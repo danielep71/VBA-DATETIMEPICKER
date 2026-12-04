@@ -132,7 +132,6 @@ Option Explicit
         UseWinAPI                   As Boolean  'WinAPI setting
         EnableKeyboardShortcut      As Boolean  'Keyboard shortcut setting
         HolidayCallbackName         As String   'Holiday callback setting
-        WriteValue                  As Date     'Transient write value
         InitialDate                 As Date     'Transient initial date
         HasInitialDate              As Boolean  'Transient initial-date flag
         SelectedDate                As Date     'Transient selected date
@@ -2860,7 +2859,6 @@ Private Sub TST_DP_RunSuite_WriteBack()
 '   TST_DP_ExpectFailedAddressReport
 '   TST_DP_ExpectFormulaProtection
 '   TST_DP_AssertWriteResultBalances
-'   gDP_WriteValue
 '   mTST_DP_ScratchSheet
 '
 ' NOTES
@@ -2885,7 +2883,7 @@ Private Sub TST_DP_RunSuite_WriteBack()
 '   release on every path
 '
 ' UPDATED
-'   2026-08-22
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2899,6 +2897,7 @@ Private Sub TST_DP_RunSuite_WriteBack()
     Dim UnionRange      As Excel.Range       'Discontiguous target range
     Dim WriteResult     As DP_WriteResult    'Structured write-back result
     Dim EmptyResult     As DP_WriteResult    'Zeroed result used to reset WriteResult
+    Dim WriteValue      As Date              'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2916,12 +2915,13 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'Clear the target cells
         mTST_DP_ScratchSheet.Range("D5:D6").ClearContents
     'Prepare the DatePicker write value
-        gDP_WriteValue = VBA.DateSerial(2026, 5, 3)
+        WriteValue = VBA.DateSerial(2026, 5, 3)
     'Populate the contiguous range through the fast bulk path
         WriteResult = EmptyResult
         M_WriteBack_PopulateRange _
             mTST_DP_ScratchSheet.Range("D5:D6"), _
             DP_WriteAction_DatePicker, _
+            WriteValue, _
             WriteResult
     'Assert the first cell received the date
         TST_DP_AssertCellDateEquals "Direct contiguous range write D5", _
@@ -2947,14 +2947,14 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'Clear the discontiguous test cells
         mTST_DP_ScratchSheet.Range("C5:C7").ClearContents
     'Prepare the DatePicker write value
-        gDP_WriteValue = VBA.DateSerial(2026, 6, 15)
+        WriteValue = VBA.DateSerial(2026, 6, 15)
     'Build the discontiguous target range
         Set UnionRange = Excel.Application.Union( _
             mTST_DP_ScratchSheet.Range("C5"), _
             mTST_DP_ScratchSheet.Range("C7"))
     'Populate the discontiguous range and capture the structured result
         WriteResult = EmptyResult
-        M_WriteBack_PopulateRange UnionRange, DP_WriteAction_DatePicker, WriteResult
+        M_WriteBack_PopulateRange UnionRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
     'Assert the result counts both areas
         TST_DP_AssertEqualsLong "Discontiguous result counts 2 areas", _
             2, WriteResult.AreasCount
@@ -2981,11 +2981,11 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'Clear the selection-based target range
         mTST_DP_ScratchSheet.Range("D5:D6").ClearContents
     'Prepare the DatePicker write value
-        gDP_WriteValue = VBA.DateSerial(2026, 7, 20)
+        WriteValue = VBA.DateSerial(2026, 7, 20)
     'Select the target range
         mTST_DP_ScratchSheet.Range("D5:D6").Select
     'Apply write-back to the current selection without table-column expansion
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, True)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue, True)
     'Assert the result reports the attempted cells
         TST_DP_AssertEqualsLong "Selection result attempts 2 cells", _
             2, VBA.CLng(WriteResult.AttemptedCount)
@@ -3032,11 +3032,11 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'Name the regression test table
         TestTable.Name = "TST_DP_Table"
     'Prepare the DatePicker write value
-        gDP_WriteValue = VBA.DateSerial(2026, 8, 25)
+        WriteValue = VBA.DateSerial(2026, 8, 25)
     'Select one data cell in the date column
         mTST_DP_ScratchSheet.Range("G5").Select
     'Apply write-back with table-column expansion enabled
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, False)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue, False)
     'Assert the expansion is reported rather than inferred from the cell count
         TST_DP_AssertTrue "Expansion result reports ExpandedToTableColumn", _
             WriteResult.ExpandedToTableColumn
@@ -3065,11 +3065,11 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'expanded a single table cell to the whole data column
         mTST_DP_ScratchSheet.Range("G5:G7").ClearContents
     'Prepare a distinct write value so a stale value cannot pass the assertion
-        gDP_WriteValue = VBA.DateSerial(2026, 9, 10)
+        WriteValue = VBA.DateSerial(2026, 9, 10)
     'Select one data cell in the date column
         mTST_DP_ScratchSheet.Range("G5").Select
     'Apply write-back with NoTableGrow omitted
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
     'Assert the safe default is reported as an unexpanded single-cell write
         TST_DP_AssertFalse "Omitted NoTableGrow reports no expansion", _
             WriteResult.ExpandedToTableColumn
@@ -3277,7 +3277,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '   D25:D27 to mirror the demo layout; no other suite writes there
 '
 ' UPDATED
-'   2026-11-14
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3302,6 +3302,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
     Dim WasProtected        As Boolean          'Sheet protection state on entry
     Dim GapUnion            As Excel.Range      'Two single-cell areas with one cell between them
     Dim GapResult           As DP_WriteResult   'Result for the two-area target with a gap
+    Dim WriteValue          As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -3420,7 +3421,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
     'that wrote the date into it. The sheet is still unprotected here
         mTST_DP_ScratchSheet.Range("D25:D27").ClearContents
         mTST_DP_ScratchSheet.Range("D26").Value = GAP_SENTINEL
-        gDP_WriteValue = VBA.DateSerial(2026, 11, 14)
+        WriteValue = VBA.DateSerial(2026, 11, 14)
     'Select the two areas, because the engine resolves its target from the
     'selection, exactly as it does when the picker writes
         Set GapUnion = Excel.Application.Union( _
@@ -3428,7 +3429,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
             mTST_DP_ScratchSheet.Range("D27"))
         TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
         GapUnion.Select
-        GapResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        GapResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
 
         TST_DP_AssertEqualsLong "Two areas with a gap count both areas", _
             2, GapResult.AreasCount
@@ -3486,7 +3487,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
         If mTST_DP_ScratchSheet.ProtectContents Then mTST_DP_ScratchSheet.Unprotect
         mTST_DP_ScratchSheet.Range("R20:T123").Clear
         mTST_DP_ScratchSheet.Range("R20:T123").Locked = True
-        gDP_WriteValue = VBA.DateSerial(2026, 9, 19)
+        WriteValue = VBA.DateSerial(2026, 9, 19)
         mTST_DP_ScratchSheet.Protect
 
     'Drive the real public write path with the first 15-cell area first
@@ -3494,7 +3495,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
             mTST_DP_ScratchSheet.Range("R20:R34"), _
             mTST_DP_ScratchSheet.Range("R40:R54"))
         CapUnion.Select
-        CapForwardResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        CapForwardResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         ShortfallText = M_WriteBack_DescribeShortfall(CapForwardResult)
 
         TST_DP_AssertEqualsLong "30 locked cells keep exact uncapped total", _
@@ -3514,7 +3515,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
             mTST_DP_ScratchSheet.Range("R40:R54"), _
             mTST_DP_ScratchSheet.Range("R20:R34"))
         CapUnion.Select
-        CapReverseResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        CapReverseResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         TST_DP_AssertEqualsLong "Reversed locked areas keep exact total", _
             30, VBA.CLng(CapReverseResult.LockedSkippedCount)
         TST_DP_AssertEqualsLong "Reversed locked areas still cap at 25", _
@@ -3550,7 +3551,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
             mTST_DP_ScratchSheet.Range("T20:T34"), _
             mTST_DP_ScratchSheet.Range("T40:T54"))
         CapUnion.Select
-        IndependentResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        IndependentResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         ShortfallText = M_WriteBack_DescribeShortfall(IndependentResult)
 
         TST_DP_AssertEqualsLong "Independent budget keeps 30 locked classifications", _
@@ -3615,7 +3616,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '------------------------------------------------------------------------------
     'Exactly 25 locked cells retain all 25 and produce no omission text
         mTST_DP_ScratchSheet.Range("R70:R94").Select
-        ExactLimitResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        ExactLimitResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         ShortfallText = M_WriteBack_DescribeShortfall(ExactLimitResult)
         TST_DP_AssertEqualsLong "Exactly 25 locked cells retain 25 addresses", _
             25, TST_DP_CountWriteAddressesForTest(ExactLimitResult.LockedSkippedAddresses)
@@ -3624,7 +3625,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 
     'Twenty-four locked cells remain unchanged by the cap policy
         mTST_DP_ScratchSheet.Range("R100:R123").Select
-        BelowLimitResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        BelowLimitResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         ShortfallText = M_WriteBack_DescribeShortfall(BelowLimitResult)
         TST_DP_AssertEqualsLong "Below-limit locked cells retain every address", _
             24, TST_DP_CountWriteAddressesForTest(BelowLimitResult.LockedSkippedAddresses)
@@ -3718,6 +3719,7 @@ Private Function TST_DP_WriteTwoAreasForTest( _
 ' DECLARE
 '------------------------------------------------------------------------------
     Dim UnionRange      As Excel.Range      'Discontiguous target in the requested order
+    Dim WriteValue      As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' PREPARE
@@ -3728,7 +3730,7 @@ Private Function TST_DP_WriteTwoAreasForTest( _
         Err.Clear
         On Error GoTo 0
     'Stage a distinct value for this write
-        gDP_WriteValue = VBA.DateSerial(2026, 9, 17)
+        WriteValue = VBA.DateSerial(2026, 9, 17)
 
 '------------------------------------------------------------------------------
 ' SELECT THE TARGET IN THE REQUESTED ORDER
@@ -3745,7 +3747,7 @@ Private Function TST_DP_WriteTwoAreasForTest( _
 '------------------------------------------------------------------------------
     'Drive the real public path. Apply emits no message box; shortfall reporting
     'belongs to its callers
-        TST_DP_WriteTwoAreasForTest = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        TST_DP_WriteTwoAreasForTest = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
 
 '------------------------------------------------------------------------------
 ' RELEASE
@@ -4140,8 +4142,6 @@ Private Function TST_DP_WriteWithFaultForTest( _
     'Set safe defaults
         Raised = False
         RaisedNumber = 0
-    'Stage the value this write applies
-        gDP_WriteValue = WriteValue
 
 '------------------------------------------------------------------------------
 ' SELECT THE TARGET
@@ -4165,7 +4165,7 @@ Private Function TST_DP_WriteWithFaultForTest( _
 '------------------------------------------------------------------------------
     'Drive the real public path and record whichever outcome it produces
         On Error Resume Next
-        TST_DP_WriteWithFaultForTest = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        TST_DP_WriteWithFaultForTest = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         If Err.Number <> 0 Then
             Raised = True
             RaisedNumber = Err.Number
@@ -4197,8 +4197,10 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '   live Err object reports error 0 with a blank description, and the real cause
 '   is gone by the time the caller sees it
 '
-'   DP_FillTableColumn did exactly this whenever it had already staged the pending
-'   write value, which is every failure inside the fill itself
+'   DP_FillTableColumn did exactly this at v1.2.0 whenever it had already staged
+'   a pending write value, which was every failure inside the fill itself. The
+'   value is now passed explicitly (#58), but the handler must still report the
+'   original error
 '
 ' INPUTS
 '   None
@@ -4231,7 +4233,7 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '   WriteBack suite creates, and removes it in both exit paths
 '
 ' UPDATED
-'   2026-08-25
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4243,7 +4245,6 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
     Dim TableRange      As Excel.Range      'Source range for the test table
     Dim TestTable       As Excel.ListObject 'Table the fill targets
     Dim CleanResult     As DP_WriteResult   'Result of the fill with no fault armed
-    Dim StagedValue     As Date             'Pending write value staged before the fill
     Dim RaisedNumber    As Long             'Error number the fill raised
     Dim RaisedText      As String           'Error description the fill raised
     Dim RaisedSource    As String           'Error source the fill raised
@@ -4287,9 +4288,6 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '------------------------------------------------------------------------------
 ' A FAILED FILL REPORTS THE ERROR THAT ACTUALLY OCCURRED
 '------------------------------------------------------------------------------
-    'Stage a recognizable pending write value, so the restore can be verified
-        StagedValue = VBA.DateSerial(2026, 2, 2)
-        gDP_WriteValue = StagedValue
     'Activate the sheet and select a data cell in the date column
         mTST_DP_ScratchSheet.Activate
         mTST_DP_ScratchSheet.Range("Q5").Select
@@ -4326,9 +4324,6 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
         TST_DP_AssertTrue "A failed table fill names the procedure and step", _
             (VBA.InStr(1, RaisedSource, "DP_FillTableColumn", vbTextCompare) > 0 And _
              VBA.InStr(1, RaisedSource, "Step=", vbTextCompare) > 0)
-    'Cleanup must still have run: preserving the error is not an excuse to skip it
-        TST_DP_AssertTrue "A failed table fill still restores the pending value", _
-            (VBA.CDbl(gDP_WriteValue) = VBA.CDbl(StagedValue))
 
 '------------------------------------------------------------------------------
 ' THE SUCCESS PATH IS UNAFFECTED
@@ -8312,7 +8307,7 @@ Private Sub TST_DP_RunSuite_SelectDate()
 '     - successful write-back to a single selected cell
 '     - gDP_HasSelectedDate is True only after successful write-back
 '     - gDP_SelectedDate matches the written date-only value
-'     - gDP_WriteValue is set to the date-only component before write-back
+'     - the written value carries no time component
 '     - repeated write-back to the same cell with a different date
 '     - zero date rejection raises a runtime error
 '     - NoTableGrow = True path does not expand table-column selection
@@ -8328,11 +8323,10 @@ Private Sub TST_DP_RunSuite_SelectDate()
 '   M_Settings_GetCloseAfterSelection
 '   gDP_HasSelectedDate
 '   gDP_SelectedDate
-'   gDP_WriteValue
 '   mTST_DP_ScratchSheet
 '
 ' NOTES
-'   gDP_WriteValue, gDP_HasSelectedDate, and gDP_SelectedDate are read directly
+'   gDP_HasSelectedDate and gDP_SelectedDate are read directly
 '   after calls to verify transient state. No public getters exist for these
 '   transient fields. Direct reads are the correct approach for these.
 '
@@ -8340,7 +8334,7 @@ Private Sub TST_DP_RunSuite_SelectDate()
 '   M_WriteBack_Apply uses the correct Excel selection as its write target.
 '
 ' UPDATED
-'   2026-08-27
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -8373,7 +8367,6 @@ Private Sub TST_DP_RunSuite_SelectDate()
     'Clear transient state before the suite
         gDP_HasSelectedDate = False
         gDP_SelectedDate = 0
-        gDP_WriteValue = 0
 
     'Configure CloseAfterSelection = False via setter so no form lifecycle
     'path attempts to close a form that was never opened
@@ -8400,9 +8393,9 @@ Private Sub TST_DP_RunSuite_SelectDate()
         TST_DP_AssertDateEquals "gDP_SelectedDate matches the written date", _
             VBA.DateSerial(2026, 5, 3), gDP_SelectedDate
 
-    'Assert gDP_WriteValue was set to the date-only component
-        TST_DP_AssertDateEquals "gDP_WriteValue is set to the date-only value", _
-            VBA.DateSerial(2026, 5, 3), VBA.CDate(gDP_WriteValue)
+    'Assert the written value carries no time component
+        TST_DP_AssertTrue "SelectDate writes a date-only value", _
+            (VBA.CDbl(TargetCell.Value2) = VBA.Int(VBA.CDbl(TargetCell.Value2)))
 
 '------------------------------------------------------------------------------
 ' REPEATED WRITE-BACK
@@ -9779,7 +9772,7 @@ Private Sub TST_DP_RunSuite_ApplicationState()
 '   preservation is a release-blocking assertion and must run unconditionally
 '
 ' UPDATED
-'   2026-09-03
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -9792,6 +9785,7 @@ Private Sub TST_DP_RunSuite_ApplicationState()
     Dim RestoredState       As Boolean          'Application.EnableEvents after write-back
     Dim ErrorNumber         As Long             'Captured error number
     Dim ErrorDescription    As String           'Captured error description
+    Dim WriteValue          As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -9861,11 +9855,11 @@ Private Sub TST_DP_RunSuite_ApplicationState()
         TargetCell.NumberFormat = "dd/mm/yyyy"
         TargetCell.Select
     'Set the value the write-back transaction will apply
-        gDP_WriteValue = VBA.DateSerial(2026, 8, 21)
+        WriteValue = VBA.DateSerial(2026, 8, 21)
     'Establish the suppressed condition before the transaction
         Excel.Application.EnableEvents = False
     'Apply the write-back transaction
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, True)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue, True)
     'Capture the restored state
         RestoredState = Excel.Application.EnableEvents
     'Assert write-back restored the disabled caller state
@@ -9887,11 +9881,11 @@ Private Sub TST_DP_RunSuite_ApplicationState()
         TargetCell.NumberFormat = "dd/mm/yyyy"
         TargetCell.Select
     'Set the value the write-back transaction will apply
-        gDP_WriteValue = VBA.DateSerial(2026, 8, 22)
+        WriteValue = VBA.DateSerial(2026, 8, 22)
     'Establish the enabled condition before the transaction
         Excel.Application.EnableEvents = True
     'Apply the write-back transaction
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, True)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue, True)
     'Capture the restored state
         RestoredState = Excel.Application.EnableEvents
     'Assert write-back restored the enabled caller state
@@ -11595,6 +11589,7 @@ Private Sub TST_DP_ExpectFailedAddressReport()
     Dim WriteResult     As DP_WriteResult   'Structured write-back result
     Dim TargetRange     As Excel.Range      'Partially writable target
     Dim ExpectedList    As String           'Expected failed address list
+    Dim WriteValue      As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -11616,13 +11611,13 @@ Private Sub TST_DP_ExpectFailedAddressReport()
         TST_DP_AssertTrue "Failed write setup creates an array formula", _
             mTST_DP_ScratchSheet.Range("I6").HasArray
     'Prepare a distinct write value
-        gDP_WriteValue = VBA.DateSerial(2026, 12, 8)
+        WriteValue = VBA.DateSerial(2026, 12, 8)
 
 '------------------------------------------------------------------------------
 ' WRITE THROUGH THE PARTIAL TARGET
 '------------------------------------------------------------------------------
     'Call the range writer directly so the run stays free of modal messages
-        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteResult
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
 
 '------------------------------------------------------------------------------
 ' ASSERT THE FAILED ADDRESSES
@@ -11797,6 +11792,7 @@ Private Sub TST_DP_ExpectFormulaProtection()
     Dim FPSavedErrDescription   As String   'Captured original error description
     Dim FPSavedErrSource        As String   'Captured original error source
     Dim ExpectedList            As String   'Expected preserved address list
+    Dim WriteValue              As Date     'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -11821,13 +11817,13 @@ Private Sub TST_DP_ExpectFormulaProtection()
         TST_DP_AssertTrue "Formula setup creates a date-returning formula", _
             mTST_DP_ScratchSheet.Range("K8").HasFormula
     'Prepare a distinct write value
-        gDP_WriteValue = VBA.DateSerial(2027, 3, 9)
+        WriteValue = VBA.DateSerial(2027, 3, 9)
 
 '------------------------------------------------------------------------------
 ' WRITE WITH PROTECTION ACTIVE
 '------------------------------------------------------------------------------
     'Default policy preserves formulas
-        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteResult
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
 
 '------------------------------------------------------------------------------
 ' ASSERT PROTECTION
@@ -11872,8 +11868,8 @@ Private Sub TST_DP_ExpectFormulaProtection()
 '------------------------------------------------------------------------------
     'An explicit override replaces formulas
         WriteResult = EmptyResult
-        gDP_WriteValue = VBA.DateSerial(2027, 4, 10)
-        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, _
+        WriteValue = VBA.DateSerial(2027, 4, 10)
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, _
             WriteResult, OverwriteFormulas:=True
 
 '------------------------------------------------------------------------------
@@ -11973,6 +11969,7 @@ Private Sub TST_DP_ExpectPartialWriteReport()
 
     Dim WriteResult     As DP_WriteResult   'Structured write-back result
     Dim TargetRange     As Excel.Range      'Partially writable target
+    Dim WriteValue      As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -11995,13 +11992,13 @@ Private Sub TST_DP_ExpectPartialWriteReport()
     'Protect the sheet so the locked cell actually rejects the write
         mTST_DP_ScratchSheet.Protect
     'Prepare a distinct write value
-        gDP_WriteValue = VBA.DateSerial(2026, 12, 1)
+        WriteValue = VBA.DateSerial(2026, 12, 1)
 
 '------------------------------------------------------------------------------
 ' WRITE THROUGH THE PARTIAL TARGET
 '------------------------------------------------------------------------------
     'Call the range writer directly so the run stays free of modal messages
-        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteResult
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
 
 '------------------------------------------------------------------------------
 ' ASSERT THE PARTIAL RESULT
@@ -12130,7 +12127,8 @@ Private Sub TST_DP_ExpectError_InvalidWriteAction()
 ' INVOKE EXPECTED ERROR
 '------------------------------------------------------------------------------
     'Call with an unsupported write action value to trigger the expected error
-        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("J2"), 99, IgnoredResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("J2"), 99, VBA.Date, _
+            IgnoredResult
 
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
@@ -13964,7 +13962,7 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 '   None
 '
 ' UPDATED
-'   2026-05-14
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -13989,7 +13987,6 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
         Snapshot.UseWinAPI = gDP_UseWinAPI
         Snapshot.EnableKeyboardShortcut = gDP_EnableKeyboardShortcut
         Snapshot.HolidayCallbackName = gDP_HolidayCallbackName
-        Snapshot.WriteValue = gDP_WriteValue
         Snapshot.InitialDate = gDP_InitialDate
         Snapshot.HasInitialDate = gDP_HasInitialDate
         Snapshot.SelectedDate = gDP_SelectedDate
@@ -14031,7 +14028,7 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 '   None
 '
 ' UPDATED
-'   2026-05-14
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -14050,7 +14047,6 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
         gDP_UseWinAPI = Snapshot.UseWinAPI
         gDP_EnableKeyboardShortcut = Snapshot.EnableKeyboardShortcut
         gDP_HolidayCallbackName = Snapshot.HolidayCallbackName
-        gDP_WriteValue = Snapshot.WriteValue
         gDP_InitialDate = Snapshot.InitialDate
         gDP_HasInitialDate = Snapshot.HasInitialDate
         gDP_SelectedDate = Snapshot.SelectedDate

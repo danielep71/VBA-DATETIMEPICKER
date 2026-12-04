@@ -420,19 +420,6 @@
       ]
     },
     {
-      "name": "gDP_WriteValue",
-      "module": "M_DP_Core",
-      "kind": "Variable",
-      "classification": "internal",
-      "channels": [
-        "project-internal",
-        "test-harness"
-      ],
-      "signatures": [
-        "gDP_WriteValue As Date"
-      ]
-    },
-    {
       "name": "gDP_ShowRightClick",
       "module": "M_DP_Settings",
       "kind": "Variable",
@@ -2176,7 +2163,7 @@
         "test-harness"
       ],
       "signatures": [
-        "Function M_WriteBack_Apply(ByVal iType As DP_WriteAction, Optional ByVal NoTableGrow As Boolean = True, Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult"
+        "Function M_WriteBack_Apply(ByVal iType As DP_WriteAction, ByVal ValueToWrite As Date, Optional ByVal NoTableGrow As Boolean = True, Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult"
       ],
       "note": "Compatibility decision (#25): internal. Hosts write through DP_FillTableColumn, DP_Today or DP_Now. DP_WriteAction and DP_WriteResult stay supported."
     },
@@ -2225,7 +2212,7 @@
         "test-harness"
       ],
       "signatures": [
-        "Sub M_WriteBack_PopulateRange(ByVal oRange As Range, ByVal iType As DP_WriteAction, ByRef Result As DP_WriteResult, Optional ByVal OverwriteFormulas As Boolean = False)"
+        "Sub M_WriteBack_PopulateRange(ByVal oRange As Range, ByVal iType As DP_WriteAction, ByVal ValueToWrite As Date, ByRef Result As DP_WriteResult, Optional ByVal OverwriteFormulas As Boolean = False)"
       ]
     },
     {

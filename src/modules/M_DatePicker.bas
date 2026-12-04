@@ -2345,7 +2345,7 @@ Public Sub DP_Now()
 
 '
 '------------------------------------------------------------------------------
-'                               WRITE NOW
+'                                  WRITE NOW
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current system date-time to the current Excel target
@@ -2367,14 +2367,14 @@ Public Sub DP_Now()
 '
 ' BEHAVIOR
 '   Ensures settings are loaded, captures the current system timestamp once,
-'   stores the timestamp as the write-back value, writes it to the current Excel
-'   target, commits the selected-date state only after successful write-back, and
-'   then closes or refreshes the picker according to gDP_CloseAfterSelection
+'   writes it to the current Excel target, commits the selected-date state only
+'   after successful write-back, and then closes or refreshes the picker
+'   according to gDP_CloseAfterSelection
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if the Now command cannot be completed
 '
-'   Restores the previous selected-date and write-value state if write-back fails
+'   Restores the previous selected-date state if write-back fails
 '
 '   Post-write-back form close / refresh is best-effort so a successful Excel
 '   write-back is not converted into a user-facing error by a visual refresh
@@ -2392,7 +2392,7 @@ Public Sub DP_Now()
 '   the whole operation. The write engine collects the facts and displays nothing
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------

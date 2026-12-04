@@ -168,7 +168,9 @@ Use only the categories needed by a release.
   save, parsing and validation; `M_DP_WriteBack` owns target resolution,
   table-column fill, range population, outcome accounting and the shortfall
   description. The `M_Settings_*` procedures and `DP_FillTableColumn` keep
-  their names and signatures in the facade. Behavior is unchanged.
+  their names and signatures in the facade. The value to write is now passed
+  to the write engine as an argument, so the internal `gDP_WriteValue` global
+  is gone. Behavior is unchanged.
 
 ### Documentation
 

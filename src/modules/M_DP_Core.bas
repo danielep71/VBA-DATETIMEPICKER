@@ -111,7 +111,6 @@ Option Private Module
 ' PUBLIC STATE
 '------------------------------------------------------------------------------
     Public gDP_Manager                  As cDatePickerManager   'DatePicker manager/controller
-    Public gDP_WriteValue               As Date                 'Picked value written to Excel
 
     Public gDP_InitialDate              As Date                 'Initial date for next form instance
     Public gDP_HasInitialDate           As Boolean              'True when initial date is available
@@ -3866,8 +3865,8 @@ Public Sub M_Picker_SelectDate( _
 '
 ' BEHAVIOR
 '   Ensures settings are loaded, captures the previous transient selection state,
-'   normalizes the selected date to a date-only value, prepares the write-back
-'   value, writes it to the current Excel target, stores the selected-date state
+'   normalizes the selected date to a date-only value, writes it to the
+'   current Excel target by passing it to M_WriteBack_Apply, stores the selected-date state
 '   only after successful write-back, and then closes or refreshes the picker
 '   according to gDP_CloseAfterSelection
 '
@@ -3875,7 +3874,7 @@ Public Sub M_Picker_SelectDate( _
 '   Raises a descriptive runtime error if the selected date is invalid, if
 '   settings cannot be loaded, or if write-back fails
 '
-'   Restores the previous selected-date and write-value state if write-back fails
+'   Restores the previous selected-date state if write-back fails
 '
 '   Post-write-back form close / refresh is best-effort so a successful Excel
 '   write-back is not converted into a user-facing error by a visual refresh
@@ -3898,7 +3897,7 @@ Public Sub M_Picker_SelectDate( _
 '   the whole operation. The write engine collects the facts and displays nothing
 '
 ' UPDATED
-'   2026-08-22
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3910,7 +3909,6 @@ Public Sub M_Picker_SelectDate( _
     Dim WriteResult         As DP_WriteResult   'Structured write-back outcome
     Dim OldSelectedDate     As Date             'Previous selected date
     Dim OldHasSelectedDate  As Boolean          'Previous selected-date availability
-    Dim OldWriteValue       As Variant          'Previous transient write value
     Dim StateCaptured       As Boolean          'True when rollback state is available
     Dim ErrorNumber         As Long             'Captured runtime error number
     Dim ErrorDescription    As String           'Captured runtime error description
@@ -3934,8 +3932,6 @@ Public Sub M_Picker_SelectDate( _
         OldSelectedDate = gDP_SelectedDate
     'Capture previous selected-date availability
         OldHasSelectedDate = gDP_HasSelectedDate
-    'Capture the previous transient write value
-        OldWriteValue = gDP_WriteValue
     'Mark rollback state as available
         StateCaptured = True
 
@@ -3954,16 +3950,10 @@ Public Sub M_Picker_SelectDate( _
         End If
 
 '------------------------------------------------------------------------------
-' PREPARE WRITE VALUE
-'------------------------------------------------------------------------------
-    'Store the date-only value to write
-        gDP_WriteValue = SelectedDateOnly
-
-'------------------------------------------------------------------------------
 ' WRITE TO EXCEL
 '------------------------------------------------------------------------------
     'Write the selected date to the current Excel target
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, NoTableGrow)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, SelectedDateOnly, NoTableGrow)
 
 '------------------------------------------------------------------------------
 ' STORE SELECTED DATE AFTER SUCCESSFUL WRITE-BACK
@@ -4025,8 +4015,6 @@ ErrorHandler:
             gDP_SelectedDate = OldSelectedDate
             'Restore previous selected-date availability
             gDP_HasSelectedDate = OldHasSelectedDate
-            'Restore the previous transient write value
-            gDP_WriteValue = OldWriteValue
             'Restore normal error handling
             On Error GoTo 0
         End If
@@ -4150,7 +4138,7 @@ Public Sub DP_Now_Impl()
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4163,7 +4151,6 @@ Public Sub DP_Now_Impl()
     Dim WriteResult         As DP_WriteResult       'Structured write-back outcome
     Dim OldSelectedDate     As Date                 'Previous selected date
     Dim OldHasSelectedDate  As Boolean              'Previous selected-date availability
-    Dim OldWriteValue       As Variant              'Previous transient write value
     Dim StateCaptured       As Boolean              'True when rollback state is available
     Dim ErrorNumber         As Long                 'Captured runtime error number
     Dim ErrorDescription    As String               'Captured runtime error description
@@ -4187,8 +4174,6 @@ Public Sub DP_Now_Impl()
         OldSelectedDate = gDP_SelectedDate
     'Capture previous selected-date availability
         OldHasSelectedDate = gDP_HasSelectedDate
-    'Capture the previous transient write value
-        OldWriteValue = gDP_WriteValue
     'Mark rollback state as available
         StateCaptured = True
 
@@ -4201,18 +4186,12 @@ Public Sub DP_Now_Impl()
         NowDate = VBA.DateValue(NowValue)
 
 '------------------------------------------------------------------------------
-' PREPARE WRITE VALUE
-'------------------------------------------------------------------------------
-    'Store the current system timestamp as the write-back value
-        gDP_WriteValue = NowValue
-
-'------------------------------------------------------------------------------
 ' WRITE TO EXCEL
 '------------------------------------------------------------------------------
-    'Apply the date-time value to the current Excel target. NoTableGrow is
+    'Write the date-time value to the current Excel target. NoTableGrow is
     'deliberately omitted so Now inherits the safe single-cell default rather
     'than opting into table-column expansion
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, NowValue)
 
 '------------------------------------------------------------------------------
 ' STORE SELECTED DATE AFTER SUCCESSFUL WRITE-BACK
@@ -4273,8 +4252,6 @@ ErrorHandler:
             gDP_SelectedDate = OldSelectedDate
             'Restore previous selected-date availability
             gDP_HasSelectedDate = OldHasSelectedDate
-            'Restore the previous transient write value
-            gDP_WriteValue = OldWriteValue
             'Restore normal error handling
             On Error GoTo 0
         End If

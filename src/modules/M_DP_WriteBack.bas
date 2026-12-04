@@ -36,7 +36,7 @@ Option Private Module
 ' DEPENDENCIES
 '   Excel object model
 '   M_DatePicker (DP_WriteResult, DP_WriteAction)
-'   M_DP_Core (gDP_WriteValue, DP_MIN_YEAR, DP_MAX_YEAR, DP_MSGBOX_TITLE)
+'   M_DP_Core (DP_MIN_YEAR, DP_MAX_YEAR, DP_MSGBOX_TITLE)
 '
 ' NOTES
 '   DP_WriteResult is the one structured outcome of a write-back. Later write
@@ -106,14 +106,13 @@ Public Function DP_FillTableColumn_Impl( _
 '   M_WriteBack_TryResolveTableColumn
 '   M_WriteBack_Apply
 '   M_WriteBack_ReportShortfall
-'   gDP_WriteValue
 '   DP_MSGBOX_TITLE
 '
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -126,17 +125,12 @@ Public Function DP_FillTableColumn_Impl( _
     Dim TableName       As String           'Owning table name
     Dim ColumnName      As String           'Resolved column name
     Dim CellCount       As Long             'Cells the fill would affect
-    Dim OldWriteValue   As Date             'Previous pending write value
-    Dim ValueApplied    As Boolean          'True once the write value was replaced
     Dim PromptText      As String           'Confirmation prompt text
     Dim HandlerStep     As String           'Current handler step for diagnostics
 
     Dim SavedErrNumber          As Long     'Captured original error number
     Dim SavedErrSource          As String   'Captured original error source
     Dim SavedErrDescription     As String   'Captured original error description
-
-    Dim CleanupErrNumber        As Long     'Captured cleanup error number
-    Dim CleanupErrDescription   As String   'Captured cleanup error description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -200,13 +194,8 @@ Public Function DP_FillTableColumn_Impl( _
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Apply table column fill"
-    'Preserve the pending write value so it can be restored on failure
-        OldWriteValue = gDP_WriteValue
-    'Stage the value the write engine will apply
-        gDP_WriteValue = ValueToWrite
-        ValueApplied = True
-    'Write through the normal engine with table expansion explicitly enabled
-        FillResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, _
+    'Write the value through the normal engine with table expansion enabled
+        FillResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, ValueToWrite, _
             NoTableGrow:=False, OverwriteFormulas:=OverwriteFormulas)
     'Publish the structured outcome
         DP_FillTableColumn_Impl = FillResult
@@ -258,44 +247,22 @@ CleanExit:
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 ErrorHandler:
-    'Capture the original error before any cleanup runs
-    '
-    'Cleanup below restores gDP_WriteValue under On Error Resume Next and clears
-    'Err. At v1.2.0 the raise that followed read Err.Number and Err.Description
-    'after that clear, so whenever ValueApplied was True the caller was handed
-    'error 0 with a blank cause instead of the failure that actually occurred.
-    'Nothing may read the live Err object below this point: see #48
+    'Capture the original error before any other statement runs. At v1.2.0
+    'cleanup cleared Err before the raise read it, and the caller was handed
+    'error 0 with a blank cause: see #48
         SavedErrNumber = Err.Number
         SavedErrSource = PROC_NAME & " | Step=" & HandlerStep
         SavedErrDescription = "Table column fill failed: " & Err.Description
-    'Restore the previous pending write value when the write failed
-        If ValueApplied Then
-            On Error Resume Next
-            gDP_WriteValue = OldWriteValue
-            'Capture a cleanup failure separately rather than letting it replace
-            'the primary failure
-            If Err.Number <> 0 Then
-                CleanupErrNumber = Err.Number
-                CleanupErrDescription = Err.Description
-            End If
-            Err.Clear
-            On Error GoTo 0
-        End If
     'Release object references
         Set TargetColumn = Nothing
-    'Append cleanup diagnostics when cleanup also failed
-        If CleanupErrNumber <> 0 Then
-            SavedErrDescription = SavedErrDescription & _
-                " Cleanup also failed while restoring the pending write value: " & _
-                CleanupErrDescription
-        End If
-    'Raise the original error after best-effort cleanup
+    'Raise the original error
         Err.Raise SavedErrNumber, SavedErrSource, SavedErrDescription
 
 End Function
 
 Public Function M_WriteBack_Apply( _
     ByVal iType As DP_WriteAction, _
+    ByVal ValueToWrite As Date, _
     Optional ByVal NoTableGrow As Boolean = True, _
     Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult
 '
@@ -313,6 +280,10 @@ Public Function M_WriteBack_Apply( _
 ' INPUTS
 '   iType
 '     DatePicker write action to apply
+'
+'   ValueToWrite
+'     The value written to every target cell. Calendar selection and Today
+'     pass a date-only value; Now passes a date-time value
 '
 '   NoTableGrow
 '     True to keep a single table-cell target as a single cell
@@ -336,7 +307,7 @@ Public Function M_WriteBack_Apply( _
 '
 ' BEHAVIOR
 '   Validates the requested write action
-'   Validates that the prepared DatePicker write value is not the zero-date
+'   Validates that ValueToWrite is not the zero-date
 '   Captures the current Excel event state
 '   Disables events during write-back
 '   Delegates target resolution and write-back to M_WriteBack_ResolveAndApplyTarget
@@ -354,15 +325,16 @@ Public Function M_WriteBack_Apply( _
 '   WrittenCount below AttemptedCount means a partial write
 '
 ' DEPENDENCIES
-'   gDP_WriteValue
 '   M_WriteBack_ResolveAndApplyTarget
 '   Application.EnableEvents
 '
 ' NOTES
-'   gDP_WriteValue is declared as Date, not Variant
+'   ValueToWrite is a Date, not a Variant. A Date cannot be Null, Empty, or an
+'   Excel error value, so this routine treats zero-date as the missing-value
+'   sentinel
 '
-'   Because a Date variable cannot be Null, Empty, or an Excel error value, this
-'   routine treats zero-date as the uninitialized write-value sentinel
+'   The value is passed explicitly rather than read from module state, so no
+'   caller has to stage, restore or roll back a shared value (#58)
 '
 '   This routine intentionally does not change calculation mode
 '
@@ -388,7 +360,7 @@ Public Function M_WriteBack_Apply( _
 '                    + FormulaSkippedCount + FailedCount
 '
 ' UPDATED
-'   2026-08-23
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -438,8 +410,8 @@ Public Function M_WriteBack_Apply( _
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate prepared write value"
-    'Reject the zero-date sentinel because gDP_WriteValue is a Date, not a Variant
-        If gDP_WriteValue = 0 Then
+    'Reject the zero-date sentinel because ValueToWrite is a Date, not a Variant
+        If ValueToWrite = 0 Then
             Err.Raise vbObjectError + 514, PROC_NAME, _
                 "DatePicker write value has not been initialized."
         End If
@@ -470,7 +442,8 @@ Public Function M_WriteBack_Apply( _
     'Track the current handler step
         HandlerStep = "Resolve and apply write-back target"
     'Apply the requested action to the current selection
-        M_WriteBack_ResolveAndApplyTarget iType, NoTableGrow, OverwriteFormulas, Result
+        M_WriteBack_ResolveAndApplyTarget iType, ValueToWrite, NoTableGrow, _
+            OverwriteFormulas, Result
     'Record the caller's event state in the same result
         Result.EventsDisabledByCaller = Not PreviousEvents
     'Publish the structured outcome
@@ -1434,6 +1407,7 @@ End Sub
 Private Sub M_WriteBack_ApplyResolvedTarget( _
     ByVal Target As Range, _
     ByVal iType As DP_WriteAction, _
+    ByVal ValueToWrite As Date, _
     ByVal OverwriteFormulas As Boolean, _
     ByRef Result As DP_WriteResult)
 '
@@ -1454,6 +1428,9 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
 '
 '   iType
 '     DatePicker write action to apply
+'
+'   ValueToWrite
+'     The value to write, as passed to M_WriteBack_Apply
 '
 '   OverwriteFormulas
 '     False preserves a cell holding a formula. True replaces it. Passed through
@@ -1498,7 +1475,7 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
 '   reports the whole write rather than its last area
 '
 ' UPDATED
-'   2026-11-09
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1569,7 +1546,8 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
     'Excel enumerates Target.Areas
         For Each Block In Target.Areas
             'Populate this target area into the accumulating result
-            M_WriteBack_PopulateRange Block, iType, Result, OverwriteFormulas
+            M_WriteBack_PopulateRange Block, iType, ValueToWrite, Result, _
+                OverwriteFormulas
             'Stop the operation on an unexpected technical failure. Continuing to
             'mutate the workbook after an error nobody classified would enlarge the
             'damage, so the remaining areas are deliberately not attempted. They are
@@ -1635,6 +1613,7 @@ End Sub
 
 Private Sub M_WriteBack_ResolveAndApplyTarget( _
     ByVal iType As DP_WriteAction, _
+    ByVal ValueToWrite As Date, _
     ByVal NoTableGrow As Boolean, _
     ByVal OverwriteFormulas As Boolean, _
     ByRef Result As DP_WriteResult)
@@ -1653,6 +1632,9 @@ Private Sub M_WriteBack_ResolveAndApplyTarget( _
 ' INPUTS
 '   iType
 '     DatePicker write action to apply
+'
+'   ValueToWrite
+'     The value to write, as passed to M_WriteBack_Apply
 '
 '   NoTableGrow
 '     True to keep a single selected table cell as a single-cell target
@@ -1691,7 +1673,7 @@ Private Sub M_WriteBack_ResolveAndApplyTarget( _
 '   safe default lives on the public entry points, not on this private stage
 '
 ' UPDATED
-'   2026-11-09
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1722,7 +1704,8 @@ Private Sub M_WriteBack_ResolveAndApplyTarget( _
 ' APPLY TO TARGET
 '------------------------------------------------------------------------------
     'Write the value to the resolved range
-        M_WriteBack_ApplyResolvedTarget Target, iType, OverwriteFormulas, Result
+        M_WriteBack_ApplyResolvedTarget Target, iType, ValueToWrite, _
+            OverwriteFormulas, Result
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1735,6 +1718,7 @@ End Sub
 Public Sub M_WriteBack_PopulateRange( _
     ByVal oRange As Range, _
     ByVal iType As DP_WriteAction, _
+    ByVal ValueToWrite As Date, _
     ByRef Result As DP_WriteResult, _
     Optional ByVal OverwriteFormulas As Boolean = False)
 '
@@ -1763,6 +1747,9 @@ Public Sub M_WriteBack_PopulateRange( _
 '   iType
 '     DatePicker write action used to resolve the value to write
 '
+'   ValueToWrite
+'     The value to write. M_WriteBack_GetPickedValue validates it
+'
 '   Result
 '     Accumulating DP_WriteResult. Counts and addresses for this range are added
 '     to whatever the result already carries, so one result can describe a target
@@ -1777,8 +1764,7 @@ Public Sub M_WriteBack_PopulateRange( _
 '   Nothing. The outcome is accumulated into Result
 '
 ' BEHAVIOR
-'   Validates the target range and write action, resolves the DatePicker write
-'   value, attempts a fast bulk write for multi-cell ranges, and falls back to
+'   Validates the target range, the write action and the value to write, attempts a fast bulk write for multi-cell ranges, and falls back to
 '   safe cell-by-cell write-back when the bulk write cannot be completed
 '
 '   Protected locked cells may be skipped by the fallback path when at least one
@@ -1854,7 +1840,7 @@ Public Sub M_WriteBack_PopulateRange( _
 '   Date and DateTime values are written through Excel's normal date handling
 '
 ' UPDATED
-'   2026-08-23
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1942,7 +1928,7 @@ Public Sub M_WriteBack_PopulateRange( _
         Select Case iType
             Case DP_WriteAction_DatePicker
                 'Resolve the current DatePicker write value
-                WriteValue = M_WriteBack_GetPickedValue
+                WriteValue = M_WriteBack_GetPickedValue(ValueToWrite)
             Case Else
                 'Reject unsupported write actions
                 Err.Raise vbObjectError + 515, PROC_NAME, _
@@ -2506,59 +2492,55 @@ WriteFail:
 
 End Function
 
-Private Function M_WriteBack_GetPickedValue() As Date
+Private Function M_WriteBack_GetPickedValue(ByVal ValueToWrite As Date) As Date
 
 '
 '------------------------------------------------------------------------------
 '                            GET PICKED WRITE VALUE
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the current DatePicker value prepared for Excel write-back
+'   Validates the value prepared for Excel write-back and returns it
 '
 ' WHY THIS EXISTS
-'   DatePicker write-back routines should retrieve the value to write through one
-'   controlled helper instead of reading transient module state directly
-'
-'   This provides one validation point before the value is written to Excel
+'   Every write-back routine validates the value to write at one controlled
+'   point before it reaches Excel
 '
 ' INPUTS
-'   None
+'   ValueToWrite
+'     The value the caller passed to M_WriteBack_Apply or
+'     M_WriteBack_PopulateRange
 '
 ' RETURNS
-'   DatePicker write value as a VBA Date
+'   ValueToWrite, unchanged, as a VBA Date
 '
 '   The returned value may contain a time component when the caller prepared a
 '   date-time value, such as through DP_Now
 '
 ' BEHAVIOR
-'   Validates that gDP_WriteValue has been initialized
-'   Preserves any time component already stored in gDP_WriteValue
+'   Rejects the zero-date sentinel
+'   Preserves any time component of ValueToWrite
 '   Validates the supported DatePicker year range
-'   Returns the validated DatePicker write value
+'   Returns the validated value
 '
 ' ERROR POLICY
-'   Raises a descriptive runtime error if the DatePicker write value is the
-'   zero-date sentinel or outside the supported DatePicker year range
+'   Raises a descriptive runtime error if the value is the zero-date sentinel
+'   or outside the supported DatePicker year range
 '
 ' DEPENDENCIES
-'   gDP_WriteValue
 '   DP_MIN_YEAR
 '   DP_MAX_YEAR
 '
 ' NOTES
-'   gDP_WriteValue is declared as Date, not Variant
-'
-'   Therefore this routine does not test for Null, Empty, Excel error values, or
-'   non-date values because those states cannot exist in a Date variable
-'
-'   The zero-date value is treated as the uninitialized write-value sentinel
+'   ValueToWrite is a Date, not a Variant, so this routine does not test for
+'   Null, Empty, Excel error values, or non-date values: those states cannot
+'   exist in a Date variable
 '
 '   Calendar day selection and Today prepare date-only values upstream
 '
 '   Now prepares a date-time value upstream
 '
 ' UPDATED
-'   2026-05-06
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2580,8 +2562,8 @@ Private Function M_WriteBack_GetPickedValue() As Date
 '------------------------------------------------------------------------------
 ' RESOLVE WRITE VALUE
 '------------------------------------------------------------------------------
-    'Read the prepared DatePicker write value
-        PickedValue = gDP_WriteValue
+    'Read the value passed by the caller
+        PickedValue = ValueToWrite
 
 '------------------------------------------------------------------------------
 ' VALIDATE INITIALIZATION STATE
