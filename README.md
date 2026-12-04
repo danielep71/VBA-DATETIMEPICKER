@@ -174,6 +174,10 @@ src/modules/M_DP_GridIcon.bas
 src/modules/M_DP_GridIconAsset.bas
 src/modules/M_DP_Settings.bas
 src/modules/M_DP_WriteBack.bas
+src/modules/M_DP_Lease.bas
+src/modules/M_DP_Runtime.bas
+src/modules/M_DP_Picker.bas
+src/modules/M_DP_FormBridge.bas
 src/classes/cDatePickerManager.cls
 src/classes/cDatePickerLabelHook.cls
 src/forms/UF_DatePicker.frm      (keep UF_DatePicker.frx beside it)
@@ -1059,7 +1063,8 @@ They may change or disappear without notice. Do not call them from host code.
 
 `M_DatePicker` is the stable facade. It declares the supported enums and types
 and one thin wrapper for each supported procedure and callback; each wrapper
-calls the matching `<Name>_Impl` procedure in `M_DP_Core` and nothing else.
+calls the matching `<Name>_Impl` procedure in the private module that owns it
+and nothing else.
 Errors reach the caller unchanged, with the same error source as before.
 
 Internal code never calls the facade: it calls the `_Impl` procedures, and only
@@ -1084,6 +1089,12 @@ and verifies its own teardown; the facade's `M_Timer_Tick` and
 [#58](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/58) moved
 settings to `M_DP_Settings` and the write engine to `M_DP_WriteBack`; the
 facade's `M_Settings_*` procedures and `DP_FillTableColumn` delegate there.
+[#59](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/59) moved the
+provider lease to `M_DP_Lease`, the runtime manager and lifecycle to
+`M_DP_Runtime`, the picker commands to `M_DP_Picker` and the form bridge to
+`M_DP_FormBridge`. Every entry path passes the one admission check,
+`M_Lease_EnsureAdmitted`. `M_DP_Core` keeps the Ribbon callbacks, the
+demo-sheet operations and the shared constants.
 
 ---
 
@@ -1134,7 +1145,9 @@ flowchart TD
     EXCEL[Excel Workbook / Worksheet]
     MANAGER[cDatePickerManager<br/>Application events and lifecycle]
     FACADE[M_DatePicker<br/>stable facade: supported API and callbacks]
-    MODULE[M_DP_Core<br/>picker, provider lease and lifecycle]
+    CORE[M_DP_Core<br/>Ribbon callbacks and demo sheet]
+    RUNTIME[M_DP_Runtime · M_DP_Lease<br/>runtime lifecycle and provider lease]
+    PICKER[M_DP_Picker · M_DP_FormBridge<br/>picker commands and form bridge]
     STATE[M_DP_Settings · M_DP_WriteBack<br/>settings and write engine]
     SERVICES[M_DP_Captions · M_DP_DatePolicy<br/>M_DP_MacroNames · M_DP_Window]
     INTEGRATIONS[M_DP_Timer · M_DP_ContextMenu · M_DP_Keyboard<br/>M_DP_GridIcon · M_DP_GridIconAsset]
@@ -1147,20 +1160,25 @@ flowchart TD
 
     EXCEL --> MANAGER
     EXCEL --> FACADE
-    FACADE --> MODULE
-    MANAGER --> MODULE
-    MODULE --> SERVICES
-    MODULE --> STATE
+    FACADE --> CORE
+    FACADE --> RUNTIME
+    FACADE --> PICKER
+    CORE --> RUNTIME
+    CORE --> PICKER
+    MANAGER --> PICKER
+    PICKER --> RUNTIME
+    PICKER --> SERVICES
+    PICKER --> STATE
     FACADE --> STATE
-    MODULE --> INTEGRATIONS
+    RUNTIME --> INTEGRATIONS
     FACADE --> INTEGRATIONS
     FORM --> SERVICES
-    MODULE --> FORM
+    PICKER --> FORM
     FORM --> HOOKS
     HOOKS --> FORM
     STATE --> SETTINGS
     INTEGRATIONS --> SURFACES
-    MODULE --> LEASE
+    RUNTIME --> LEASE
     SERVICES --> WINAPI
 ```
 
@@ -1169,7 +1187,7 @@ flowchart TD
 | Component | Responsibility |
 |---|---|
 | `M_DatePicker.bas` | Stable facade: supported enums and types, supported API wrappers, Ribbon and other Excel callbacks |
-| `M_DP_Core.bas` | Private implementation: picker show and close, selection, Today and Now, provider lease and runtime lifecycle |
+| `M_DP_Core.bas` | Private implementation: Ribbon callbacks, demo-sheet operations and shared constants |
 | `M_DP_Captions.bas` | Private: month and date captions, fixed-English month names |
 | `M_DP_DatePolicy.bas` | Private: date selectability and the optional holiday callback |
 | `M_DP_MacroNames.bas` | Private: workbook-qualified callback names and their cache |
@@ -1181,6 +1199,10 @@ flowchart TD
 | `M_DP_GridIconAsset.bas` | Private: the embedded icon image and its temporary file |
 | `M_DP_Settings.bas` | Private: setting defaults, persistence namespace, registry load and save, parsing and validation |
 | `M_DP_WriteBack.bas` | Private: write-back engine: target resolution, table-column fill, range population and outcome accounting |
+| `M_DP_Lease.bas` | Private: the single-provider runtime lease, entry-point admission and refusal reports |
+| `M_DP_Runtime.bas` | Private: the runtime manager, start, stop, repair and the verified lifecycle cleanup |
+| `M_DP_Picker.bas` | Private: preload, show, close and hide, calendar selection, Today and Now |
+| `M_DP_FormBridge.bas` | Private: loaded-form lookup, initial and selected-date state, form refresh and unload |
 | `cDatePickerManager.cls` | Application-level Excel events, selection refresh, workbook/worksheet lifecycle orchestration |
 | `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels |
@@ -1463,7 +1485,7 @@ VBA-DATETIMEPICKER/
 │  │  └─ UF_DatePicker.frx
 │  ├─ modules/
 │  │  ├─ M_DatePicker.bas   (stable facade)
-│  │  ├─ M_DP_Core.bas      (private implementation)
+│  │  ├─ M_DP_Core.bas      (private: Ribbon and demo sheet)
 │  │  ├─ M_DP_Captions.bas  (private: captions)
 │  │  ├─ M_DP_DatePolicy.bas (private: selectability and holidays)
 │  │  ├─ M_DP_MacroNames.bas (private: qualified callback names)
@@ -1474,7 +1496,11 @@ VBA-DATETIMEPICKER/
 │  │  ├─ M_DP_GridIcon.bas  (private: in-grid icon)
 │  │  ├─ M_DP_GridIconAsset.bas (private: embedded icon image)
 │  │  ├─ M_DP_Settings.bas  (private: settings)
-│  │  └─ M_DP_WriteBack.bas (private: write engine)
+│  │  ├─ M_DP_WriteBack.bas (private: write engine)
+│  │  ├─ M_DP_Lease.bas     (private: provider lease)
+│  │  ├─ M_DP_Runtime.bas   (private: runtime lifecycle)
+│  │  ├─ M_DP_Picker.bas    (private: picker commands)
+│  │  └─ M_DP_FormBridge.bas (private: form bridge)
 │  ├─ public-surface.json   (classified public surface; checked by tools/check_public_surface.py)
 │  └─ ribbon/
 │     ├─ customUI.xml

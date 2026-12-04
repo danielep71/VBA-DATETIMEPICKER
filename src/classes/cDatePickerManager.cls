@@ -83,7 +83,7 @@ Option Explicit
 '   Runtime UserForm control / label event wiring does not belong here. It is
 '   handled by cDatePickerLabelHook and UF_DatePicker
 '
-'   Right-click menu registration is owned by M_DP_Core. This class only
+'   Right-click menu registration is owned by M_DP_ContextMenu. This class only
 '   asks it to restore a missing entry from SheetBeforeRightClick (#113)
 '
 '   The manager distinguishes between:
@@ -411,7 +411,7 @@ Public Property Get Is_PickerLoaded() As Boolean
 ' RETURN STATE
 '------------------------------------------------------------------------------
     'Return whether the DatePicker form is currently loaded
-        Is_PickerLoaded = Is_UserFormLoaded(M_DP_Core.DP_FORM_NAME)
+        Is_PickerLoaded = Is_UserFormLoaded(M_DP_FormBridge.DP_FORM_NAME)
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -474,7 +474,7 @@ Public Property Get PickerVisible() As Boolean
 ' RETURN STATE
 '------------------------------------------------------------------------------
     'Return whether the DatePicker form is currently visible
-        PickerVisible = Is_UserFormVisible(M_DP_Core.DP_FORM_NAME)
+        PickerVisible = Is_UserFormVisible(M_DP_FormBridge.DP_FORM_NAME)
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE

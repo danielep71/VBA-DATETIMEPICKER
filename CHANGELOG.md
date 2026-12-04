@@ -171,6 +171,15 @@ Use only the categories needed by a release.
   their names and signatures in the facade. The value to write is now passed
   to the write engine as an argument, so the internal `gDP_WriteValue` global
   is gone. Behavior is unchanged.
+- The runtime, provider lease, picker and form bridge are split out of
+  `M_DP_Core` ([#59](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/59)):
+  `M_DP_Lease` owns the lease token and bar and the one admission check every
+  entry path passes; `M_DP_Runtime` owns the manager object, start, stop,
+  repair and the lifecycle cleanup; `M_DP_Picker` holds preload, show, close,
+  hide, selection, Today and Now; `M_DP_FormBridge` owns the loaded-form
+  lookup and the initial and selected-date state. `DP_MSGBOX_TITLE` moves to
+  `M_DP_Captions`. `M_DP_Core` keeps the Ribbon callbacks, the demo-sheet
+  operations and the shared constants. Behavior is unchanged.
 
 ### Documentation
 
@@ -198,10 +207,10 @@ Use only the categories needed by a release.
   - `M_WriteBack_Apply` and `M_Window_RemoveTitleBar` are internal. Hosts
     write through `DP_FillTableColumn`, `DP_Today` or `DP_Now`;
     `DP_WindowStyleResult` and `DP_WriteAction` stay supported.
-- **Embedded source needs twelve more modules.** Import `M_DP_Core.bas` and
-  the eleven other `M_DP_*.bas` files from `src/modules/` beside
+- **Embedded source needs sixteen more modules.** Import `M_DP_Core.bas` and
+  the fifteen other `M_DP_*.bas` files from `src/modules/` beside
   `M_DatePicker.bas` (INSTALLATION lists them in order); an upgrade replaces
-  `M_DatePicker` and adds the twelve. Host code that uses the supported API needs no change.
+  `M_DatePicker` and adds the sixteen. Host code that uses the supported API needs no change.
 - **Internal symbols are no longer visible outside the project.** The
   nineteen internal parameterless procedures, including three test seams, no
   longer appear in Alt+F8, and another VBA project that referenced the add-in

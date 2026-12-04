@@ -1,0 +1,1088 @@
+Attribute VB_Name = "M_DP_FormBridge"
+
+Option Explicit
+Option Private Module
+
+'
+'------------------------------------------------------------------------------
+' MODULE: M_DP_FormBridge
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Bridges the picker and the loaded UF_DatePicker form: form lookup, the
+'   initial and selected-date state, refresh and unload
+'
+' WHY THIS EXISTS
+'   The form reads its initial date and the current selection from shared
+'   state that the picker, the lifecycle and the form itself update. The
+'   bridge was one responsibility of M_DP_Core; one module now owns that
+'   state and the form lookup (#59)
+'
+' INPUTS
+'   None at module level
+'
+' RETURNS
+'   Nothing at module level
+'
+' BEHAVIOR
+'   Provides:
+'     - M_FormBridge_GetLoadedForm, the loaded-form lookup
+'     - M_FormBridge_ConsumeInitialDate, read once by the form on load
+'     - M_FormBridge_RefreshFromCell, M_FormBridge_RefreshSettings and
+'       M_FormBridge_AfterSuccessfulSelection
+'     - M_FormBridge_TryReuseLoadedPickerFromActiveCell and
+'       M_FormBridge_UnloadLoadedPicker
+'
+' ERROR POLICY
+'   Each procedure documents its own policy
+'
+' DEPENDENCIES
+'   VBA.UserForms
+'   M_DP_Timer (M_Timer_ApplyClockMode, M_Timer_Stop)
+'   M_DP_Window (M_Window_MoveFormToMouse)
+'   UF_DatePicker
+'
+' NOTES
+'   Option Private Module keeps every procedure out of other VBA projects
+'   and out of the macro dialog. Procedures are Public only where another
+'   module of the project calls them
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PUBLIC CONSTANTS
+'------------------------------------------------------------------------------
+    Public Const DP_FORM_NAME                      As String = "UF_DatePicker"           'DatePicker UserForm name
+
+'------------------------------------------------------------------------------
+' PUBLIC STATE
+'------------------------------------------------------------------------------
+    Public gDP_InitialDate              As Date                 'Initial date for next form instance
+    Public gDP_HasInitialDate           As Boolean              'True when initial date is available
+    Public gDP_SelectedDate             As Date                 'Currently selected date
+    Public gDP_HasSelectedDate          As Boolean              'True when selected date is available
+
+
+'
+'------------------------------------------------------------------------------
+'
+'                                 FORM BRIDGE
+'
+'------------------------------------------------------------------------------
+'
+
+Public Function M_FormBridge_ConsumeInitialDate(ByRef InitialDate As Date) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                         CONSUME FORM INITIAL DATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Supplies the initial date to UF_DatePicker during initialization
+'
+' WHY THIS EXISTS
+'   DP_Show resolves the initial date from ActiveCell before the form is shown.
+'   UF_DatePicker then consumes that value during UserForm_Initialize
+'
+' INPUTS
+'   InitialDate
+'     Output date consumed by UF_DatePicker
+'
+' RETURNS
+'   True if an initial date was available; otherwise False
+'
+' BEHAVIOR
+'   Returns the pending initial date once and clears the availability flag
+'
+' ERROR POLICY
+'   Does not raise errors directly
+'
+' DEPENDENCIES
+'   gDP_InitialDate
+'   gDP_HasInitialDate
+'
+' NOTES
+'   This routine is intentionally consumed once per form initialization
+'
+' UPDATED
+'   2026-04-28
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN INITIAL DATE
+'------------------------------------------------------------------------------
+    'Return the pending initial date if available
+        If gDP_HasInitialDate Then
+            InitialDate = gDP_InitialDate
+            M_FormBridge_ConsumeInitialDate = True
+        Else
+            InitialDate = VBA.Date
+            M_FormBridge_ConsumeInitialDate = False
+        End If
+
+'------------------------------------------------------------------------------
+' CLEAR INITIAL DATE FLAG
+'------------------------------------------------------------------------------
+    'Clear the bridge flag after consumption
+        gDP_HasInitialDate = False
+
+End Function
+
+Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Object
+
+'
+'------------------------------------------------------------------------------
+'                         FORM BRIDGE GET LOADED FORM
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns an already-loaded UserForm instance by class name or runtime name
+'
+' WHY THIS EXISTS
+'   Direct references to a UserForm default instance can instantiate it
+'
+'   This helper scans only the currently loaded VBA.UserForms collection so the
+'   lookup does not create a new default UserForm instance as a side effect
+'
+' INPUTS
+'   UserFormName
+'     UserForm class name or runtime name to locate
+'
+' RETURNS
+'   Matching loaded UserForm object
+'
+'   Nothing when no matching form is currently loaded
+'
+' BEHAVIOR
+'   Trims the requested form name
+'   Returns Nothing when the requested form name is blank
+'   Scans only currently loaded UserForms
+'   Compares both TypeName and the runtime Name property case-insensitively
+'   Prefers a visible matching instance
+'   Falls back to the first hidden matching instance when no visible match exists
+'
+' ERROR POLICY
+'   Safe-default lookup
+'   Returns Nothing on error
+'   Suppresses metadata-read errors while inspecting each loaded form
+'
+' DEPENDENCIES
+'   VBA.UserForms
+'   VBA.TypeName
+'
+' NOTES
+'   TypeName is preferred because the runtime Name property can theoretically be
+'   changed
+'
+'   The runtime Name property is still checked as a practical fallback for
+'   callers that identify a form by its current instance name
+'
+'   Public only so M_DP_Timer can reach the loaded picker; Option Private
+'   Module keeps it inside the project (#57)
+'
+' UPDATED
+'   2026-11-21
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim LoadedForm             As Object       'Loaded UserForm instance
+    Dim HiddenMatch            As Object       'First hidden matching UserForm
+    Dim NormalizedFormName     As String       'Trimmed requested form name
+    Dim FormTypeName           As String       'Loaded form class name
+    Dim FormRuntimeName        As String       'Loaded form runtime name
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the safe default
+        Set M_FormBridge_GetLoadedForm = Nothing
+    'Enable safe-default lookup handling
+        On Error GoTo FailSafe
+    'Normalize the requested form name
+        NormalizedFormName = VBA.Trim$(UserFormName)
+
+'------------------------------------------------------------------------------
+' VALIDATE INPUT
+'------------------------------------------------------------------------------
+    'Exit when no form name was supplied
+        If VBA.Len(NormalizedFormName) = 0 Then GoTo ExitProcedure
+
+'------------------------------------------------------------------------------
+' SCAN LOADED FORMS
+'------------------------------------------------------------------------------
+    'Loop through loaded UserForms without instantiating default instances
+        For Each LoadedForm In VBA.UserForms
+            'Reset current metadata
+                FormTypeName = vbNullString
+            'Reset current metadata
+                FormRuntimeName = vbNullString
+            'Suppress metadata-read errors for unusual transient form states
+                On Error Resume Next
+            'Capture the loaded form class name
+                FormTypeName = VBA.TypeName(LoadedForm)
+            'Capture the loaded form runtime name
+                FormRuntimeName = VBA.CStr(LoadedForm.Name)
+            'Clear any suppressed metadata-read error
+                Err.Clear
+            'Restore safe-default lookup handling
+                On Error GoTo FailSafe
+            'Check whether this loaded form matches the requested name
+                If VBA.StrComp(FormTypeName, NormalizedFormName, vbTextCompare) = 0 Or _
+                   VBA.StrComp(FormRuntimeName, NormalizedFormName, vbTextCompare) = 0 Then
+                    'Return immediately when a visible match is found
+                        If VBA.CBool(LoadedForm.Visible) Then
+                            Set M_FormBridge_GetLoadedForm = LoadedForm
+                            GoTo ExitProcedure
+                        End If
+                    'Keep the first hidden match as a fallback
+                        If HiddenMatch Is Nothing Then
+                            Set HiddenMatch = LoadedForm
+                        End If
+                End If
+        Next LoadedForm
+
+'------------------------------------------------------------------------------
+' RETURN HIDDEN FALLBACK
+'------------------------------------------------------------------------------
+    'Return the first hidden match when no visible match was found
+        If Not HiddenMatch Is Nothing Then
+            Set M_FormBridge_GetLoadedForm = HiddenMatch
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+ExitProcedure:
+    'Restore normal error handling
+        On Error GoTo 0
+    'Exit before the fail-safe handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' FAIL-SAFE
+'------------------------------------------------------------------------------
+FailSafe:
+    'Return the safe default
+        Set M_FormBridge_GetLoadedForm = Nothing
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Function
+
+Public Function M_FormBridge_TryReuseLoadedPickerFromActiveCell( _
+    ByVal OffsetXPx As Long, _
+    ByVal OffsetYPx As Long, _
+    ByVal CenterOnMouse As Boolean) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'               FORM BRIDGE TRY REUSE LOADED PICKER FROM ACTIVE CELL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Attempts to reuse an already-visible DatePicker form instead of unloading and
+'   rebuilding it
+'
+' WHY THIS EXISTS
+'   Before this reuse path, DP_Show unloaded and rebuilt the UserForm on every
+'   call. That was robust, but slower than necessary when the picker is already
+'   visible.
+'
+'   Reusing the visible form avoids rebuilding runtime labels, hooks, panels,
+'   fonts, settings controls, and day-grid infrastructure.
+'
+' INPUTS
+'   OffsetXPx
+'     Horizontal mouse-position offset in pixels
+'
+'   OffsetYPx
+'     Vertical mouse-position offset in pixels
+'
+'   CenterOnMouse
+'     True to center the form on the mouse position before applying offsets
+'
+' RETURNS
+'   True when an already-visible picker was refreshed and reused
+'
+'   False when no reusable visible picker exists or when reuse failed
+'
+' BEHAVIOR
+'   Resolves an already-loaded DatePicker form without creating a default
+'   instance, exits when no visible picker exists, refreshes the visible picker
+'   from the current ActiveCell when available, reapplies clock mode, repositions
+'   the form near the mouse, and returns True
+'
+' ERROR POLICY
+'   Safe fallback helper
+'
+'   Does not raise outward. If reuse fails, returns False so DP_Show can continue
+'   through the existing unload / load path
+'
+' DEPENDENCIES
+'   DP_FORM_NAME
+'   M_FormBridge_GetLoadedForm
+'   M_FormBridge_RefreshFromCell
+'   M_Timer_ApplyClockMode
+'   M_Window_MoveFormToMouse
+'
+' NOTES
+'   This helper deliberately avoids direct UF_DatePicker references
+'
+'   The existing DP_Show cold-load path remains the fallback
+'
+' UPDATED
+'   2026-05-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_FormBridge_TryReuseLoadedPickerFromActiveCell"
+
+    Dim LoadedForm          As Object           'Already-loaded DatePicker form instance
+    Dim ActiveCellRef       As Excel.Range      'Current ActiveCell reference
+    Dim HandlerStep         As String           'Current handler step for diagnostics
+    Dim ErrorNumber         As Long             'Captured runtime error number
+    Dim ErrorDescription    As String           'Captured runtime error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set safe fallback result
+        M_FormBridge_TryReuseLoadedPickerFromActiveCell = False
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+    'Initialize diagnostic step
+        HandlerStep = "Initialize"
+
+'------------------------------------------------------------------------------
+' RESOLVE LOADED FORM
+'------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Resolve loaded DatePicker form"
+    'Resolve the already-loaded DatePicker form without creating a default instance
+        Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
+    'Exit when no DatePicker form is currently loaded
+        If LoadedForm Is Nothing Then GoTo CleanExit
+    'Exit when the DatePicker form is loaded but not visible
+        If Not VBA.CBool(LoadedForm.Visible) Then GoTo CleanExit
+
+'------------------------------------------------------------------------------
+' RESOLVE ACTIVE CELL
+'------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Resolve ActiveCell"
+    'Suppress ActiveCell resolution errors
+        On Error Resume Next
+    'Resolve the current ActiveCell
+        Set ActiveCellRef = Excel.Application.ActiveCell
+    'Clear any suppressed ActiveCell error
+        Err.Clear
+    'Restore controlled error handling
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' REFRESH VISIBLE FORM
+'------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Refresh visible picker from ActiveCell"
+    'Refresh the visible picker from the current ActiveCell when available
+        If Not ActiveCellRef Is Nothing Then
+            M_FormBridge_RefreshFromCell ActiveCellRef
+        End If
+
+'------------------------------------------------------------------------------
+' REAPPLY CLOCK MODE
+'------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Apply clock mode"
+    'Reapply clock mode in case timer state was stale or reset
+        M_Timer_ApplyClockMode
+
+'------------------------------------------------------------------------------
+' REPOSITION FORM
+'------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Move visible picker to mouse"
+    'Suppress best-effort positioning errors
+        On Error Resume Next
+    'Move the visible picker close to the current mouse position
+        M_Window_MoveFormToMouse _
+            LoadedForm, _
+            OffsetXPx, _
+            OffsetYPx, _
+            CenterOnMouse
+    'Clear any suppressed positioning error
+        Err.Clear
+    'Restore controlled error handling
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' RETURN SUCCESS
+'------------------------------------------------------------------------------
+    'Return success because the existing visible picker was reused
+        M_FormBridge_TryReuseLoadedPickerFromActiveCell = True
+
+'------------------------------------------------------------------------------
+' CLEAN EXIT
+'------------------------------------------------------------------------------
+CleanExit:
+    'Suppress cleanup errors
+        On Error Resume Next
+    'Release the ActiveCell reference
+        Set ActiveCellRef = Nothing
+    'Release the loaded form reference
+        Set LoadedForm = Nothing
+    'Clear any suppressed cleanup error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+    'Exit the function
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the original error number
+        ErrorNumber = Err.Number
+    'Capture the original error description
+        ErrorDescription = Err.Description
+    'Return False so DP_Show can use the cold-load fallback path
+        M_FormBridge_TryReuseLoadedPickerFromActiveCell = False
+    'Write diagnostics without interrupting DP_Show
+        Debug.Print PROC_NAME & _
+            " | Step=" & HandlerStep & _
+            " | Error=" & VBA.CStr(ErrorNumber) & _
+            " | " & ErrorDescription
+    'Continue through cleanup
+        Resume CleanExit
+
+End Function
+
+Public Sub M_FormBridge_RefreshFromCell(ByVal TargetCell As Excel.Range)
+
+'
+'------------------------------------------------------------------------------
+'                           FORM BRIDGE REFRESH FROM CELL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Refreshes the visible DatePicker form from an explicit worksheet cell
+'
+' WHY THIS EXISTS
+'   The manager already resolves the authoritative target cell
+'
+'   The form bridge must therefore refresh from that same cell instead of
+'   independently reading Excel.Application.ActiveCell
+'
+' INPUTS
+'   TargetCell
+'     Explicit worksheet cell to use as the DatePicker context
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Exits when no target cell is supplied
+'   Normalizes the target to one physical cell
+'   Normalizes merged cells to the top-left cell of the merge area
+'   Captures workbook, worksheet, and target-address diagnostics
+'   Resolves a selected date only from non-error date-like values
+'   Locates the already-loaded DatePicker form
+'   Exits when the DatePicker form is not loaded
+'   Exits when the DatePicker form is loaded but not visible
+'   Delegates the refresh to UF_DP_RefreshFromExternalSelection
+'
+' ERROR POLICY
+'   Best-effort bridge routine
+'   Does not raise errors outward
+'   Writes diagnostics to the Immediate Window when refresh fails
+'   Releases local object references before exit
+'
+' DEPENDENCIES
+'   DP_FORM_NAME
+'   M_FormBridge_GetLoadedForm
+'   UF_DatePicker.UF_DP_RefreshFromExternalSelection
+'   Excel Range / Worksheet / Workbook object model
+'
+' NOTES
+'   This routine deliberately avoids Excel.Application.ActiveCell
+'
+'   This routine does not create or show the DatePicker form
+'
+'   If no visible DatePicker form is already loaded, the refresh is a safe no-op
+'
+' UPDATED
+'   2026-05-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME            As String = "M_FormBridge_RefreshFromCell" 'Current procedure name
+
+    Dim EffectiveCell          As Excel.Range  'Normalized explicit target cell
+    Dim LoadedForm             As Object       'Loaded DatePicker form instance
+    Dim CellValue              As Variant      'Target cell value snapshot
+    Dim SelectedDate           As Date         'Resolved selected date
+    Dim HasSelectedDate        As Boolean      'True when target contains a date-like value
+    Dim WorkbookName           As String       'Diagnostic workbook name
+    Dim WorksheetName          As String       'Diagnostic worksheet name
+    Dim TargetAddress          As String       'Diagnostic target address
+    Dim ErrorNumber            As Long         'Captured error number
+    Dim ErrorDescription       As String       'Captured error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Protect caller from bridge failures
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' VALIDATE INPUT
+'------------------------------------------------------------------------------
+    'Exit when no target cell was supplied
+        If TargetCell Is Nothing Then GoTo ExitProcedure
+
+'------------------------------------------------------------------------------
+' NORMALIZE TARGET
+'------------------------------------------------------------------------------
+    'Use the first physical cell defensively
+        Set EffectiveCell = TargetCell.Cells(1, 1)
+    'Normalize merged cells to the top-left cell of the merge area
+        If EffectiveCell.MergeCells Then
+            Set EffectiveCell = EffectiveCell.MergeArea.Cells(1, 1)
+        End If
+
+'------------------------------------------------------------------------------
+' SNAPSHOT DIAGNOSTIC CONTEXT
+'------------------------------------------------------------------------------
+    'Capture workbook name for diagnostics
+        WorkbookName = VBA.CStr(EffectiveCell.Worksheet.Parent.Name)
+    'Capture worksheet name for diagnostics
+        WorksheetName = VBA.CStr(EffectiveCell.Worksheet.Name)
+    'Capture target address for diagnostics
+        TargetAddress = VBA.CStr(EffectiveCell.Address(External:=True))
+
+'------------------------------------------------------------------------------
+' RESOLVE TARGET DATE STATE
+'------------------------------------------------------------------------------
+    'Capture the target cell value once
+        CellValue = EffectiveCell.Value
+    'Default to no selected date
+        HasSelectedDate = False
+    'Resolve a date only from non-error date-like values
+        If Not VBA.IsError(CellValue) Then
+            If VBA.IsDate(CellValue) Then
+                SelectedDate = VBA.DateValue(VBA.CDate(CellValue))
+                HasSelectedDate = True
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' RESOLVE LOADED FORM
+'------------------------------------------------------------------------------
+    'Resolve the already-loaded DatePicker form instance
+        Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
+    'Exit when the picker is not loaded
+        If LoadedForm Is Nothing Then GoTo ExitProcedure
+    'Exit when the picker is loaded but not visible
+        If Not VBA.CBool(LoadedForm.Visible) Then GoTo ExitProcedure
+
+'------------------------------------------------------------------------------
+' REFRESH FORM
+'------------------------------------------------------------------------------
+    'Refresh the visible picker from the explicit target-cell date state
+        LoadedForm.UF_DP_RefreshFromExternalSelection SelectedDate, HasSelectedDate
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+ExitProcedure:
+    'Release object references
+        Set EffectiveCell = Nothing
+    'Release object references
+        Set LoadedForm = Nothing
+    'Restore normal error handling
+        On Error GoTo 0
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Suppress diagnostic and cleanup errors
+        On Error Resume Next
+    'Write bridge diagnostics without interrupting caller flow
+        Debug.Print PROC_NAME & _
+            " | Workbook=" & WorkbookName & _
+            " | Worksheet=" & WorksheetName & _
+            " | Target=" & TargetAddress & _
+            " | Error=" & VBA.CStr(ErrorNumber) & _
+            " | " & ErrorDescription
+    'Release object references
+        Set EffectiveCell = Nothing
+    'Release object references
+        Set LoadedForm = Nothing
+    'Clear the suppressed bridge error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
+
+Public Sub M_FormBridge_AfterSuccessfulSelection(ByVal SelectedDate As Date)
+
+'
+'------------------------------------------------------------------------------
+'                     FORM BRIDGE AFTER SUCCESSFUL SELECTION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Notifies the already-loaded DatePicker UserForm after a date has been
+'   successfully selected
+'
+' WHY THIS EXISTS
+'   The companion module owns write-back, settings, and integration flow
+'
+'   The UserForm owns rendering and post-selection UI state
+'
+'   This bridge lets the companion module notify the loaded form without
+'   directly referencing the default UserForm instance and accidentally
+'   instantiating it
+'
+' INPUTS
+'   SelectedDate
+'     Date selected by the user
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Resolves the already-loaded DatePicker form instance
+'   Calls UF_DP_AfterSuccessfulSelection when a loaded form is available
+'   Performs no action when the DatePicker form is not loaded
+'   Does not create, show, or activate the DatePicker form
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error to the caller when notification fails
+'   Preserves the original error number and description
+'
+' DEPENDENCIES
+'   DP_FORM_NAME
+'   M_FormBridge_GetLoadedForm
+'   UF_DatePicker.UF_DP_AfterSuccessfulSelection
+'
+' NOTES
+'   Keep this routine aligned with the DatePicker companion-module API
+'   This routine intentionally relies on M_FormBridge_GetLoadedForm to avoid
+'   default-instance creation
+'
+' UPDATED
+'   2026-05-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME            As String = "M_FormBridge_AfterSuccessfulSelection" 'Current procedure name
+
+    Dim LoadedForm             As Object       'Loaded DatePicker form instance
+    Dim ErrorNumber            As Long         'Captured error number
+    Dim ErrorDescription       As String       'Captured error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' RESOLVE LOADED FORM
+'------------------------------------------------------------------------------
+    'Retrieve the loaded DatePicker form instance
+        Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
+
+'------------------------------------------------------------------------------
+' NOTIFY FORM
+'------------------------------------------------------------------------------
+    'Notify the loaded form after successful selection
+        If Not LoadedForm Is Nothing Then
+            LoadedForm.UF_DP_AfterSuccessfulSelection SelectedDate
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release object references
+        Set LoadedForm = Nothing
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the original error number
+        ErrorNumber = Err.Number
+    'Capture the original error description
+        ErrorDescription = Err.Description
+    'Release object references
+        Set LoadedForm = Nothing
+    'Raise a descriptive error to the caller
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
+
+End Sub
+
+Public Sub M_FormBridge_RefreshSettings()
+
+'
+'------------------------------------------------------------------------------
+'                         FORM BRIDGE REFRESH SETTINGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Refreshes settings-dependent state on an already-loaded DatePicker UserForm
+'
+' WHY THIS EXISTS
+'   The companion module owns write-back, settings, and integration flow
+'
+'   The UserForm owns rendering and settings-dependent UI state
+'
+'   This bridge lets the companion module notify the loaded form without
+'   directly referencing the default UserForm instance and accidentally
+'   instantiating it
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Resolves the already-loaded DatePicker form through the shared form bridge
+'   Performs no action when the DatePicker form is not loaded
+'   Calls UF_DP_RefreshSettings when a loaded form is available
+'   Does not create, show, activate, or otherwise instantiate the DatePicker form
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error to the caller when refresh fails
+'   Preserves the original error number and description
+'
+' DEPENDENCIES
+'   DP_FORM_NAME
+'   M_FormBridge_GetLoadedForm
+'   UF_DatePicker.UF_DP_RefreshSettings
+'
+' NOTES
+'   Keep this routine aligned with the DatePicker companion-module API
+'   This routine intentionally relies on M_FormBridge_GetLoadedForm so all form
+'   bridge routines use the same loaded-form lookup policy
+'
+'   M_FormBridge_GetLoadedForm checks both TypeName and runtime Name, prefers a
+'   visible matching instance, and falls back to a hidden matching instance
+'
+' UPDATED
+'   2026-05-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME            As String = "M_FormBridge_RefreshSettings"
+
+    Dim LoadedForm             As Object       'Loaded DatePicker form instance
+    Dim ErrorNumber            As Long         'Captured error number
+    Dim ErrorDescription       As String       'Captured error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' RESOLVE LOADED FORM
+'------------------------------------------------------------------------------
+    'Resolve the already-loaded DatePicker form instance
+        Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
+
+'------------------------------------------------------------------------------
+' REFRESH SETTINGS
+'------------------------------------------------------------------------------
+    'Refresh the DatePicker form when it is loaded
+        If Not LoadedForm Is Nothing Then
+            LoadedForm.UF_DP_RefreshSettings
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release object references
+        Set LoadedForm = Nothing
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the original error number
+        ErrorNumber = Err.Number
+    'Capture the original error description
+        ErrorDescription = Err.Description
+    'Release object references
+        Set LoadedForm = Nothing
+    'Raise a descriptive error to the caller
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
+
+End Sub
+
+Private Sub M_FormBridge_UnloadLoadedPicker()
+
+'
+'------------------------------------------------------------------------------
+'                       FORM BRIDGE UNLOAD LOADED PICKER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Unloads any already-loaded DatePicker UserForm instance
+'
+'   CURRENTLY UNUSED. Nothing in this project calls it. DP_Show, which it was
+'   written for, now reuses or refreshes a loaded form instead of unloading it,
+'   and the routine is Private, so nothing outside this module can reach it
+'
+' WHY THIS EXISTS
+'   DP_Show used to rely on UserForm_Initialize to rebuild the runtime UI and
+'   consume the pending initial-date bridge state, so a previously loaded
+'   instance had to be removed before a new one was loaded
+'
+'   The helper must avoid direct references to the DatePicker default instance
+'   because such references can instantiate the form accidentally
+'
+'   It is kept unchanged while its removal is open in #182
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Scans the currently loaded VBA.UserForms collection
+'   Collects loaded DatePicker instances by class name or runtime name
+'   Separates the scan phase from the unload phase
+'   Stops any active or stale DatePicker timer after the loaded-form scan
+'   Exits after timer cleanup when no DatePicker instance is loaded
+'   Hides each collected picker before unload to reduce visual flicker
+'   Unloads collected picker instances in reverse collection order
+'   Writes non-fatal diagnostics to the Immediate Window
+'   Does not create, show, activate, or instantiate the DatePicker form
+'
+' ERROR POLICY
+'   Best-effort cleanup
+'   Does not raise errors outward
+'   Suppresses metadata-read, timer-stop, hide, and unload failures where needed
+'   Continues through cleanup after unexpected helper failures
+'
+' DEPENDENCIES
+'   DP_FORM_NAME
+'   M_Timer_Stop
+'   VBA.UserForms
+'   VBA.TypeName
+'
+' NOTES
+'   This routine deliberately avoids direct references to UF_DatePicker
+'
+'   The scan and unload phases are separated because unloading a form changes
+'   the VBA.UserForms collection
+'
+'   A caller must not fail just because an old transient form instance or stale
+'   timer cannot be cleaned up fully
+'
+' UPDATED
+'   2026-11-09
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME            As String = "M_FormBridge_UnloadLoadedPicker"
+
+    Dim CurForm                As Object       'Current loaded UserForm instance
+    Dim LoadedForm             As Object       'DatePicker form selected for unload
+    Dim FormsToUnload          As Collection   'Matching DatePicker forms to unload
+    Dim Index                  As Long         'Collection reverse-loop index
+    Dim FormTypeName           As String       'Loaded form class name
+    Dim FormRuntimeName        As String       'Loaded form runtime name
+    Dim FormMatchesPicker      As Boolean      'True when loaded form is a DatePicker instance
+    Dim StepName               As String       'Current diagnostic step
+    Dim StepErrNumber          As Long         'Captured non-fatal cleanup error number
+    Dim StepErrDescription     As String       'Captured non-fatal cleanup error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Protect DP_Show from all unload helper failures
+        On Error GoTo FailSafe
+    'Create the collection used to decouple scan and unload phases
+        Set FormsToUnload = New Collection
+
+'------------------------------------------------------------------------------
+' SCAN LOADED USERFORMS
+'------------------------------------------------------------------------------
+    'Track the current step
+        StepName = "Scan loaded UserForms"
+    'Loop through currently loaded UserForms without unloading during enumeration
+        For Each CurForm In VBA.UserForms
+            'Reset form metadata
+                FormTypeName = vbNullString
+            'Reset form metadata
+                FormRuntimeName = vbNullString
+            'Reset match state
+                FormMatchesPicker = False
+            'Reset captured step error
+                StepErrNumber = 0
+            'Reset captured step error
+                StepErrDescription = vbNullString
+            'Suppress metadata-read errors for unusual transient form states
+                On Error Resume Next
+            'Capture the loaded form class name
+                FormTypeName = VBA.TypeName(CurForm)
+            'Capture the loaded form runtime name
+                FormRuntimeName = VBA.CStr(CurForm.Name)
+            'Capture metadata-read failure if any
+                StepErrNumber = Err.Number
+            'Capture metadata-read failure if any
+                StepErrDescription = Err.Description
+            'Clear any suppressed metadata error
+                Err.Clear
+            'Restore fail-safe handling
+                On Error GoTo FailSafe
+            'Write metadata diagnostics only when a read failed
+                If StepErrNumber <> 0 Then
+                    Debug.Print PROC_NAME & _
+                        " | Step=" & StepName & _
+                        " | Error=" & VBA.CStr(StepErrNumber) & _
+                        " | " & StepErrDescription
+                End If
+            'Evaluate whether the loaded form is a DatePicker instance
+                FormMatchesPicker = _
+                    (VBA.StrComp(FormTypeName, DP_FORM_NAME, vbTextCompare) = 0 Or _
+                     VBA.StrComp(FormRuntimeName, DP_FORM_NAME, vbTextCompare) = 0)
+            'Collect matching DatePicker forms by class name or runtime name
+                If FormMatchesPicker Then
+                    FormsToUnload.Add CurForm
+                End If
+        Next CurForm
+
+'------------------------------------------------------------------------------
+' STOP TIMER
+'------------------------------------------------------------------------------
+    'Track the current step
+        StepName = "Stop timer"
+    'Reset captured step error
+        StepErrNumber = 0
+    'Reset captured step error
+        StepErrDescription = vbNullString
+    'Suppress timer-stop errors because Application.OnTime cancellation can fail
+        On Error Resume Next
+    'Stop any active or stale DatePicker timer before continuing
+        M_Timer_Stop
+    'Capture timer-stop failure if any
+        StepErrNumber = Err.Number
+    'Capture timer-stop failure if any
+        StepErrDescription = Err.Description
+    'Clear any suppressed timer-stop error
+        Err.Clear
+    'Restore fail-safe handling
+        On Error GoTo FailSafe
+
+    'Write timer-stop diagnostics only when stop failed
+        If StepErrNumber <> 0 Then
+            Debug.Print PROC_NAME & _
+                " | Step=" & StepName & _
+                " | Error=" & VBA.CStr(StepErrNumber) & _
+                " | " & StepErrDescription
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT WHEN NO PICKER IS LOADED
+'------------------------------------------------------------------------------
+    'Exit cleanly after stale-timer cleanup when there is no loaded DatePicker form
+        If FormsToUnload.Count = 0 Then GoTo CleanExit
+
+'------------------------------------------------------------------------------
+' UNLOAD MATCHING FORMS
+'------------------------------------------------------------------------------
+    'Track the current step
+        StepName = "Unload DatePicker forms"
+    'Unload collected DatePicker forms in reverse order
+        For Index = FormsToUnload.Count To 1 Step -1
+            'Resolve the collected form reference
+                Set LoadedForm = FormsToUnload.Item(Index)
+            'Reset captured step error
+                StepErrNumber = 0
+            'Reset captured step error
+                StepErrDescription = vbNullString
+            'Suppress individual hide and unload errors
+                On Error Resume Next
+            'Hide the form first to reduce visual flicker
+                LoadedForm.Hide
+            'Clear any non-fatal hide error
+                Err.Clear
+            'Unload the DatePicker form
+                Unload LoadedForm
+            'Capture unload failure if any
+                StepErrNumber = Err.Number
+            'Capture unload failure if any
+                StepErrDescription = Err.Description
+            'Clear any suppressed unload error
+                Err.Clear
+            'Restore fail-safe handling
+                On Error GoTo FailSafe
+            'Write unload diagnostics only when unload failed
+                If StepErrNumber <> 0 Then
+                    Debug.Print PROC_NAME & _
+                        " | Step=" & StepName & _
+                        " | Index=" & VBA.CStr(Index) & _
+                        " | Error=" & VBA.CStr(StepErrNumber) & _
+                        " | " & StepErrDescription
+                End If
+            'Release the loop form reference
+                Set LoadedForm = Nothing
+        Next Index
+
+'------------------------------------------------------------------------------
+' CLEAN EXIT
+'------------------------------------------------------------------------------
+CleanExit:
+    'Release the current form reference
+        Set CurForm = Nothing
+    'Release the loaded form reference
+        Set LoadedForm = Nothing
+    'Release the collection reference
+        Set FormsToUnload = Nothing
+    'Clear any suppressed cleanup error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+    'Exit the procedure
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' FAIL-SAFE
+'------------------------------------------------------------------------------
+FailSafe:
+    'Write unload-helper diagnostics without interrupting DP_Show
+        Debug.Print PROC_NAME & _
+            " | Step=" & StepName & _
+            " | Error=" & VBA.CStr(Err.Number) & _
+            " | " & Err.Description
+    'Continue through clean exit
+        Resume CleanExit
+
+End Sub

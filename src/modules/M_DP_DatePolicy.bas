@@ -40,7 +40,7 @@ Option Private Module
 ' NOTES
 '   Option Private Module keeps these helpers out of other VBA projects and
 '   out of the macro dialog. The policy reads the settings state that
-'   M_DP_Core owns and never changes it
+'   M_DP_Settings owns and never changes it
 '
 ' UPDATED
 '   2026-11-21
