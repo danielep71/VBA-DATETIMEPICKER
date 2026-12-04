@@ -656,7 +656,7 @@ Public Sub M_Lease_ReportSettingNotApplied(ByVal EntryPoint As String)
 
 '
 '------------------------------------------------------------------------------
-'                         REPORT SETTING NOT APPLIED
+'                          REPORT SETTING NOT APPLIED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Explains why a settings setter saved its value but left the shared Excel
@@ -710,6 +710,8 @@ Public Sub M_Lease_ReportSettingNotApplied(ByVal EntryPoint As String)
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Core.M_Lease_ReportSettingNotApplied"
+
     Dim LeaseOwner      As String       'Lease owner as read now
 
 '------------------------------------------------------------------------------

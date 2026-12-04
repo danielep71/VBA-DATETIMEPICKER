@@ -121,7 +121,7 @@ Public Sub M_Settings_SetNamespace(ByVal NamespaceName As String)
 
 '
 '------------------------------------------------------------------------------
-'                        SET SETTINGS NAMESPACE
+'                            SET SETTINGS NAMESPACE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Isolates this deployment's persisted settings from every other deployment
@@ -184,7 +184,7 @@ Public Function M_Settings_GetNamespace() As String
 
 '
 '------------------------------------------------------------------------------
-'                        GET SETTINGS NAMESPACE
+'                            GET SETTINGS NAMESPACE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports the configured settings namespace
@@ -229,7 +229,7 @@ Public Sub M_Settings_SetFirstDayOfWeek(ByVal FirstDayOfWeek As Long)
 
 '
 '------------------------------------------------------------------------------
-'                           SET FIRST DAY OF WEEK
+'                            SET FIRST DAY OF WEEK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves the DatePicker first-day-of-week preference
@@ -337,7 +337,7 @@ Public Sub M_Settings_SetUseLocalNames(ByVal UseLocalDayNames As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET USE LOCAL NAMES
+'                             SET USE LOCAL NAMES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker uses local day and month names
@@ -392,7 +392,7 @@ Public Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As 
 
 '
 '------------------------------------------------------------------------------
-'                       SET ENABLE KEYBOARD SHORTCUT
+'                         SET ENABLE KEYBOARD SHORTCUT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker keyboard shortcut is enabled
@@ -473,7 +473,7 @@ Public Sub M_Settings_SetUseWinAPI(ByVal UseWinAPI As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET USE WINAPI
+'                                SET USE WINAPI
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether optional WinAPI-dependent native behavior is enabled
@@ -545,7 +545,7 @@ Public Sub M_Settings_SetAllowOutsideMonthSelection(ByVal AllowOutsideMonthSelec
 
 '
 '------------------------------------------------------------------------------
-'                       SET ALLOW OUTSIDE MONTH SELECTION
+'                      SET ALLOW OUTSIDE MONTH SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether outside-month days can be selected
@@ -599,7 +599,7 @@ Public Sub M_Settings_SetHighlightWeekends(ByVal HighlightWeekends As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET HIGHLIGHT WEEKENDS
+'                            SET HIGHLIGHT WEEKENDS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether weekend days are visually highlighted in the
@@ -673,7 +673,7 @@ Public Sub M_Settings_SetCloseAfterSelection(ByVal CloseAfterSelection As Boolea
 
 '
 '------------------------------------------------------------------------------
-'                           SET CLOSE AFTER SELECTION
+'                          SET CLOSE AFTER SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker closes after a successful write-back
@@ -726,7 +726,7 @@ Public Sub M_Settings_SetClockMode(ByVal ClockMode As DP_ClockMode)
 
 '
 '------------------------------------------------------------------------------
-'                           SET CLOCK MODE
+'                                SET CLOCK MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves the DatePicker clock-mode preference
@@ -782,7 +782,7 @@ Public Sub M_Settings_SetSizeMode(ByVal SizeMode As DP_SizeMode)
 
 '
 '------------------------------------------------------------------------------
-'                           SET SIZE MODE
+'                                SET SIZE MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves the DatePicker size-mode preference
@@ -856,7 +856,7 @@ Public Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)
 
 '
 '------------------------------------------------------------------------------
-'                           SET HOLIDAY CALLBACK
+'                             SET HOLIDAY CALLBACK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves the DatePicker holiday-callback preference
@@ -916,7 +916,7 @@ Public Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET SHOW RIGHT-CLICK
+'                             SET SHOW RIGHT-CLICK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker is available from the Excel right-click
@@ -991,7 +991,7 @@ Public Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET SHOW GRID ICON
+'                              SET SHOW GRID ICON
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker in-grid worksheet icon is enabled
@@ -1068,7 +1068,7 @@ Public Function M_Settings_GetFirstDayOfWeek() As Long
 
 '
 '------------------------------------------------------------------------------
-'                           GET FIRST DAY OF WEEK
+'                            GET FIRST DAY OF WEEK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker first-day-of-week setting
@@ -1119,7 +1119,7 @@ Public Function M_Settings_GetUseLocalNames() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET USE LOCAL NAMES
+'                             GET USE LOCAL NAMES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker uses local day and month captions
@@ -1168,7 +1168,7 @@ Public Function M_Settings_GetAllowOutsideMonthSelection() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                   GET ALLOW OUTSIDE MONTH SELECTION
+'                      GET ALLOW OUTSIDE MONTH SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether outside-month days can be selected in the DatePicker
@@ -1218,7 +1218,7 @@ Public Function M_Settings_GetFirstDayOfWeekText() As String
 
 '
 '------------------------------------------------------------------------------
-'                       GET FIRST DAY OF WEEK TEXT
+'                          GET FIRST DAY OF WEEK TEXT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker first-day-of-week setting as text
@@ -1267,7 +1267,7 @@ Public Function M_Settings_GetShowRightClick() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET SHOW RIGHT-CLICK
+'                             GET SHOW RIGHT-CLICK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether DatePicker right-click menu integration is enabled
@@ -1313,7 +1313,7 @@ Public Function M_Settings_GetShowGridIcon() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET SHOW GRID ICON
+'                              GET SHOW GRID ICON
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether DatePicker in-grid worksheet icon integration is enabled
@@ -1359,7 +1359,7 @@ Public Function M_Settings_GetEnableKeyboardShortcut() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                       GET ENABLE KEYBOARD SHORTCUT
+'                         GET ENABLE KEYBOARD SHORTCUT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker keyboard shortcut is enabled
@@ -1407,7 +1407,7 @@ Public Function M_Settings_GetUseWinAPI() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET USE WINAPI
+'                                GET USE WINAPI
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether optional WinAPI-dependent native behavior is enabled by
@@ -1458,7 +1458,7 @@ Public Function M_Settings_GetClockMode() As DP_ClockMode
 
 '
 '------------------------------------------------------------------------------
-'                           GET CLOCK MODE
+'                                GET CLOCK MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker clock-mode setting
@@ -1505,7 +1505,7 @@ Public Function M_Settings_GetSizeMode() As DP_SizeMode
 
 '
 '------------------------------------------------------------------------------
-'                           GET SIZE MODE
+'                                GET SIZE MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker size-mode setting
@@ -1554,7 +1554,7 @@ Public Function M_Settings_GetHighlightWeekends() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET HIGHLIGHT WEEKENDS
+'                            GET HIGHLIGHT WEEKENDS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether weekend days are visually highlighted in the DatePicker
@@ -1603,7 +1603,7 @@ Public Function M_Settings_GetCloseAfterSelection() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                         GET CLOSE AFTER SELECTION
+'                          GET CLOSE AFTER SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker closes after a successful write-back
@@ -1652,7 +1652,7 @@ Public Function M_Settings_GetHolidayCallback() As String
 
 '
 '------------------------------------------------------------------------------
-'                           GET HOLIDAY CALLBACK
+'                             GET HOLIDAY CALLBACK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the configured DatePicker holiday-callback name
@@ -2409,7 +2409,7 @@ Public Function DP_FillTableColumn( _
     Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult
 '
 '------------------------------------------------------------------------------
-'                           FILL TABLE COLUMN
+'                              FILL TABLE COLUMN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes one date to every cell of the Excel Table data column containing the

@@ -59,18 +59,18 @@ Option Private Module
     Private Const DP_SETTINGS_SECTION_FEATURES     As String = "Features"                'Feature settings section
     Private Const DP_SETTINGS_SECTION_ADVANCED     As String = "Advanced"                'Advanced settings section
 
-    Private Const DP_SETTING_FIRST_DAY_OF_WEEK     As String = "FirstDayOfWeek"          'First-day setting key
-    Private Const DP_SETTING_USE_LOCAL_NAMES       As String = "UseLocalNames"           'Local names setting key
-    Private Const DP_SETTING_ALLOW_OUTSIDE_MONTH_SELECTION   As String = "AllowOutsideMonth"       'Outside-month setting key
-    Private Const DP_SETTING_HIGHLIGHT_WEEKENDS    As String = "HighlightWeekends"       'Highlight weekends setting key
-    Private Const DP_SETTING_CLOSE_AFTER_SELECTION As String = "CloseAfterSelection"     'Close-after-selection setting key
-    Private Const DP_SETTING_CLOCK_MODE            As String = "ClockMode"               'Clock mode setting key
-    Private Const DP_SETTING_SIZE_MODE             As String = "SizeMode"                'Size mode setting key
-    Private Const DP_SETTING_SHOW_RIGHT_CLICK      As String = "ShowRightClick"          'Right-click setting key
-    Private Const DP_SETTING_SHOW_GRID_ICON        As String = "ShowGridIcon"            'Grid-icon setting key
-    Private Const DP_SETTING_ENABLE_KEYBOARD       As String = "EnableKeyboardShortcut"  'Keyboard shortcut setting key
-    Private Const DP_SETTING_USE_WINAPI            As String = "UseWinAPI"               'WinAPI setting key
-    Private Const DP_SETTING_HOLIDAY_CALLBACK      As String = "HolidayCallback"         'Holiday callback setting key
+    Private Const DP_SETTING_FIRST_DAY_OF_WEEK              As String = "FirstDayOfWeek"            'First-day setting key
+    Private Const DP_SETTING_USE_LOCAL_NAMES                As String = "UseLocalNames"             'Local names setting key
+    Private Const DP_SETTING_ALLOW_OUTSIDE_MONTH_SELECTION  As String = "AllowOutsideMonth"         'Outside-month setting key
+    Private Const DP_SETTING_HIGHLIGHT_WEEKENDS             As String = "HighlightWeekends"         'Highlight weekends setting key
+    Private Const DP_SETTING_CLOSE_AFTER_SELECTION          As String = "CloseAfterSelection"       'Close-after-selection setting key
+    Private Const DP_SETTING_CLOCK_MODE                     As String = "ClockMode"                 'Clock mode setting key
+    Private Const DP_SETTING_SIZE_MODE                      As String = "SizeMode"                  'Size mode setting key
+    Private Const DP_SETTING_SHOW_RIGHT_CLICK               As String = "ShowRightClick"            'Right-click setting key
+    Private Const DP_SETTING_SHOW_GRID_ICON                 As String = "ShowGridIcon"              'Grid-icon setting key
+    Private Const DP_SETTING_ENABLE_KEYBOARD                As String = "EnableKeyboardShortcut"    'Keyboard shortcut setting key
+    Private Const DP_SETTING_USE_WINAPI                     As String = "UseWinAPI"                 'WinAPI setting key
+    Private Const DP_SETTING_HOLIDAY_CALLBACK               As String = "HolidayCallback"           'Holiday callback setting key
 
     Private Const DP_SETTINGS_NAMESPACE_SEPARATOR  As String = "__"                      'Separates the legacy name from an optional namespace
 
@@ -79,31 +79,31 @@ Option Private Module
 '------------------------------------------------------------------------------
     Public Const DP_SETTINGS_APP_NAME              As String = "VBA_DATETIMEPICKER"      'Legacy registry application name
 
-    Public Const DP_DEFAULT_FIRST_DAY_OF_WEEK      As Long = vbMonday                    'Default first day of week
-    Public Const DP_DEFAULT_USE_LOCAL_NAMES        As Boolean = True                     'Default local names flag
-    Public Const DP_DEFAULT_ALLOW_OUTSIDE_MONTH_SELECTION    As Boolean = True           'Default outside-month selection flag
-    Public Const DP_DEFAULT_HIGHLIGHT_WEEKENDS     As Boolean = True                     'Default weekend highlight flag
-    Public Const DP_DEFAULT_CLOSE_AFTER_SELECTION  As Boolean = True                     'Default close-after-selection flag
-    Public Const DP_DEFAULT_SHOW_RIGHT_CLICK       As Boolean = True                     'Default right-click feature flag
-    Public Const DP_DEFAULT_SHOW_GRID_ICON         As Boolean = True                     'Default grid-icon feature flag
-    Public Const DP_DEFAULT_ENABLE_KEYBOARD        As Boolean = True                     'Default keyboard shortcut feature flag
-    Public Const DP_DEFAULT_HOLIDAY_CALLBACK       As String = vbNullString              'Default holiday callback name
+    Public Const DP_DEFAULT_FIRST_DAY_OF_WEEK               As Long = vbMonday          'Default first day of week
+    Public Const DP_DEFAULT_USE_LOCAL_NAMES                 As Boolean = True           'Default local names flag
+    Public Const DP_DEFAULT_ALLOW_OUTSIDE_MONTH_SELECTION   As Boolean = True           'Default outside-month selection flag
+    Public Const DP_DEFAULT_HIGHLIGHT_WEEKENDS              As Boolean = True           'Default weekend highlight flag
+    Public Const DP_DEFAULT_CLOSE_AFTER_SELECTION           As Boolean = True           'Default close-after-selection flag
+    Public Const DP_DEFAULT_SHOW_RIGHT_CLICK                As Boolean = True           'Default right-click feature flag
+    Public Const DP_DEFAULT_SHOW_GRID_ICON                  As Boolean = True           'Default grid-icon feature flag
+    Public Const DP_DEFAULT_ENABLE_KEYBOARD                 As Boolean = True           'Default keyboard shortcut feature flag
+    Public Const DP_DEFAULT_HOLIDAY_CALLBACK                As String = vbNullString    'Default holiday callback name
 
 '------------------------------------------------------------------------------
 ' PUBLIC STATE
 '------------------------------------------------------------------------------
-    Public gDP_ShowRightClick           As Boolean              'Show right-click menu entry
-    Public gDP_ShowGridIcon             As Boolean              'Show in-grid icon
-    Public gDP_FirstDayOfWeek           As Long                 'vbSunday or vbMonday
-    Public gDP_UseLocalNames            As Boolean              'Use local day/month captions
-    Public gDP_ClockMode                As DP_ClockMode         'Static or live clock
-    Public gDP_SizeMode                 As DP_SizeMode          'Normal or compact layout
-    Public gDP_HighlightWeekends        As Boolean              'Highlight weekend days
-    Public gDP_AllowOutsideMonthSelection As Boolean            'Allow outside-month day selection
-    Public gDP_CloseAfterSelection      As Boolean              'Close picker after successful write-back
-    Public gDP_UseWinAPI                As Boolean              'Allow optional WinAPI-dependent native behavior
-    Public gDP_EnableKeyboardShortcut   As Boolean              'Ctrl+Shift+D shortcut enabled
-    Public gDP_HolidayCallbackName      As String               'Optional holiday callback name
+    Public gDP_ShowRightClick               As Boolean      'Show right-click menu entry
+    Public gDP_ShowGridIcon                 As Boolean      'Show in-grid icon
+    Public gDP_FirstDayOfWeek               As Long         'vbSunday or vbMonday
+    Public gDP_UseLocalNames                As Boolean      'Use local day/month captions
+    Public gDP_ClockMode                    As DP_ClockMode 'Static or live clock
+    Public gDP_SizeMode                     As DP_SizeMode  'Normal or compact layout
+    Public gDP_HighlightWeekends            As Boolean      'Highlight weekend days
+    Public gDP_AllowOutsideMonthSelection   As Boolean      'Allow outside-month day selection
+    Public gDP_CloseAfterSelection          As Boolean      'Close picker after successful write-back
+    Public gDP_UseWinAPI                    As Boolean      'Allow optional WinAPI-dependent native behavior
+    Public gDP_EnableKeyboardShortcut       As Boolean      'Ctrl+Shift+D shortcut enabled
+    Public gDP_HolidayCallbackName          As String       'Optional holiday callback name
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -124,7 +124,7 @@ Private Function M_Settings_GetEffectiveAppName() As String
 
 '
 '------------------------------------------------------------------------------
-'                     RESOLVE EFFECTIVE APPLICATION NAME
+'                      RESOLVE EFFECTIVE APPLICATION NAME
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the VBA registry application name every settings read and write uses
@@ -186,7 +186,7 @@ Public Sub M_Settings_SetNamespace_Impl(ByVal NamespaceName As String)
 
 '
 '------------------------------------------------------------------------------
-'                        SET SETTINGS NAMESPACE
+'                            SET SETTINGS NAMESPACE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetNamespace
@@ -199,7 +199,7 @@ Public Sub M_Settings_SetNamespace_Impl(ByVal NamespaceName As String)
 '   As documented on M_DatePicker.M_Settings_SetNamespace
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetNamespace
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetNamespace
@@ -255,7 +255,7 @@ Public Function M_Settings_GetNamespace_Impl() As String
 
 '
 '------------------------------------------------------------------------------
-'                        GET SETTINGS NAMESPACE
+'                            GET SETTINGS NAMESPACE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetNamespace
@@ -297,10 +297,9 @@ End Function
 
 Private Function M_Settings_ValidateNamespace( _
     ByVal NamespaceName As String) As String
-
 '
 '------------------------------------------------------------------------------
-'                       VALIDATE SETTINGS NAMESPACE
+'                         VALIDATE SETTINGS NAMESPACE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Normalizes a caller-supplied namespace and rejects one that cannot be used
@@ -391,6 +390,8 @@ Private Function M_Settings_ValidateNamespace( _
                     Err.Raise vbObjectError + 2605, PROC_NAME, _
                         "The settings namespace cannot contain the character " & _
                         VBA.Mid$(Normalized, CharIndex, 1) & "."
+                Case Else
+                    'Accept every other character
             End Select
         Next CharIndex
 
@@ -1055,7 +1056,7 @@ Private Sub M_Settings_InitializeDefaults()
 
 '
 '------------------------------------------------------------------------------
-'                           INITIALIZE DEFAULT SETTINGS
+'                         INITIALIZE DEFAULT SETTINGS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Initializes DatePicker settings to module defaults
@@ -1103,6 +1104,8 @@ Private Sub M_Settings_InitializeDefaults()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_Settings.M_Settings_InitializeDefaults"
+
     Dim PlatformCanUseWinAPI    As Boolean      'True when WinAPI helpers are supported
 
 '------------------------------------------------------------------------------
@@ -1169,7 +1172,7 @@ Public Sub M_Settings_EnsureLoaded()
 
 '
 '------------------------------------------------------------------------------
-'                           ENSURE SETTINGS LOADED
+'                            ENSURE SETTINGS LOADED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Ensures DatePicker settings have been loaded before they are read or changed
@@ -1248,7 +1251,7 @@ Public Sub M_Settings_SetFirstDayOfWeek_Impl(ByVal FirstDayOfWeek As Long)
 
 '
 '------------------------------------------------------------------------------
-'                           SET FIRST DAY OF WEEK
+'                            SET FIRST DAY OF WEEK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetFirstDayOfWeek
@@ -1261,7 +1264,7 @@ Public Sub M_Settings_SetFirstDayOfWeek_Impl(ByVal FirstDayOfWeek As Long)
 '   As documented on M_DatePicker.M_Settings_SetFirstDayOfWeek
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetFirstDayOfWeek
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetFirstDayOfWeek
@@ -1395,7 +1398,7 @@ Public Sub M_Settings_SetFirstDayOfWeekText_Impl(ByVal FirstDayOfWeekText As Str
 '   As documented on M_DatePicker.M_Settings_SetFirstDayOfWeekText
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetFirstDayOfWeekText
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetFirstDayOfWeekText
@@ -1475,7 +1478,7 @@ Public Sub M_Settings_SetUseLocalNames_Impl(ByVal UseLocalDayNames As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET USE LOCAL NAMES
+'                             SET USE LOCAL NAMES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetUseLocalNames
@@ -1488,7 +1491,7 @@ Public Sub M_Settings_SetUseLocalNames_Impl(ByVal UseLocalDayNames As Boolean)
 '   As documented on M_DatePicker.M_Settings_SetUseLocalNames
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetUseLocalNames
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetUseLocalNames
@@ -1596,11 +1599,10 @@ Public Function M_Settings_ResolveKeyboardShortcutOnSave( _
     ByVal CurrentEnableKeyboard As Boolean, _
     ByVal ResolvedShowRightClick As Boolean, _
     ByVal ResolvedShowGridIcon As Boolean) As Boolean
-
 '
-'==============================================================================
-'                 RESOLVE KEYBOARD SHORTCUT ON SETTINGS SAVE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                  RESOLVE KEYBOARD SHORTCUT ON SETTINGS SAVE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the keyboard shortcut setting a settings save should persist
 '
@@ -1639,6 +1641,9 @@ Public Function M_Settings_ResolveKeyboardShortcutOnSave( _
 ' ERROR POLICY
 '   Pure. Does not raise, read global state or mutate anything
 '
+' DEPENDENCIES
+'   None
+'
 ' NOTES
 '   The two integration arguments are accepted deliberately even though they do
 '   not affect the result. They are the exact inputs the removed fallback
@@ -1651,7 +1656,7 @@ Public Function M_Settings_ResolveKeyboardShortcutOnSave( _
 '
 ' UPDATED
 '   2026-08-25
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESOLVE
@@ -1665,7 +1670,7 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
 
 '
 '------------------------------------------------------------------------------
-'                       SET ENABLE KEYBOARD SHORTCUT
+'                         SET ENABLE KEYBOARD SHORTCUT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetEnableKeyboardShortcut
@@ -1678,7 +1683,7 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
 '   As documented on M_DatePicker.M_Settings_SetEnableKeyboardShortcut
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetEnableKeyboardShortcut
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetEnableKeyboardShortcut
@@ -1750,6 +1755,7 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
     'when right-click and the grid icon were both disabled. Zero built-in entry
     'paths is a valid configuration, so the resolved value above is carried
     'forward unchanged. Do not reintroduce a fallback here: see #42
+
 '------------------------------------------------------------------------------
 ' RESOLVE CHANGE FLAG
 '------------------------------------------------------------------------------
@@ -1772,17 +1778,17 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
     'Synchronize Application.OnKey and exit when no persisted setting changed
         If Not SettingsChanged Then
             'Leave the shared binding to the owning copy and report why
-                If Not OwnsRuntime Then
-                    HandlerStep = "Report setting not applied"
-                    M_Lease_ReportSettingNotApplied PROC_NAME
-                    Exit Sub
-                End If
-            'Track the current handler step
-                HandlerStep = "Synchronize keyboard shortcut"
-            'Synchronize keyboard shortcut integration with the current setting
-                M_KeyboardShortcut_Update
-            'Exit because no registry write is required
+            If Not OwnsRuntime Then
+                HandlerStep = "Report setting not applied"
+                M_Lease_ReportSettingNotApplied PROC_NAME
                 Exit Sub
+            End If
+            'Track the current handler step
+            HandlerStep = "Synchronize keyboard shortcut"
+            'Synchronize keyboard shortcut integration with the current setting
+            M_KeyboardShortcut_Update
+            'Exit because no registry write is required
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -1841,11 +1847,11 @@ ErrorHandler:
     'Restore the previous in-memory setting when persistence failed after mutation
         If SettingsMutated And Not SettingsPersisted Then
             'Suppress rollback errors
-                On Error Resume Next
+            On Error Resume Next
             'Restore the previous keyboard shortcut setting
-                gDP_EnableKeyboardShortcut = OldEnableKeyboard
+            gDP_EnableKeyboardShortcut = OldEnableKeyboard
             'Restore normal error handling
-                On Error GoTo 0
+            On Error GoTo 0
         End If
     'Raise a descriptive error to the caller
         Err.Raise ErrorNumber, _
@@ -1858,7 +1864,7 @@ Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET USE WINAPI
+'                                SET USE WINAPI
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetUseWinAPI
@@ -1871,7 +1877,7 @@ Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
 '   As documented on M_DatePicker.M_Settings_SetUseWinAPI
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetUseWinAPI
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetUseWinAPI
@@ -1997,11 +2003,11 @@ ErrorHandler:
     'Restore the previous in-memory setting when persistence failed after mutation
         If SettingsMutated And Not SettingsPersisted Then
             'Suppress rollback errors
-                On Error Resume Next
+            On Error Resume Next
             'Restore the previous WinAPI setting
-                gDP_UseWinAPI = OldUseWinAPI
+            gDP_UseWinAPI = OldUseWinAPI
             'Restore normal error handling
-                On Error GoTo 0
+            On Error GoTo 0
         End If
     'Raise a descriptive error to the caller
         Err.Raise ErrorNumber, _
@@ -2014,7 +2020,7 @@ Public Sub M_Settings_SetAllowOutsideMonthSelection_Impl(ByVal AllowOutsideMonth
 
 '
 '------------------------------------------------------------------------------
-'                       SET ALLOW OUTSIDE MONTH SELECTION
+'                      SET ALLOW OUTSIDE MONTH SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetAllowOutsideMonthSelection
@@ -2027,7 +2033,7 @@ Public Sub M_Settings_SetAllowOutsideMonthSelection_Impl(ByVal AllowOutsideMonth
 '   As documented on M_DatePicker.M_Settings_SetAllowOutsideMonthSelection
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetAllowOutsideMonthSelection
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetAllowOutsideMonthSelection
@@ -2135,7 +2141,7 @@ Public Sub M_Settings_SetHighlightWeekends_Impl(ByVal HighlightWeekends As Boole
 
 '
 '------------------------------------------------------------------------------
-'                           SET HIGHLIGHT WEEKENDS
+'                            SET HIGHLIGHT WEEKENDS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetHighlightWeekends
@@ -2148,7 +2154,7 @@ Public Sub M_Settings_SetHighlightWeekends_Impl(ByVal HighlightWeekends As Boole
 '   As documented on M_DatePicker.M_Settings_SetHighlightWeekends
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetHighlightWeekends
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetHighlightWeekends
@@ -2257,7 +2263,7 @@ Public Sub M_Settings_SetCloseAfterSelection_Impl(ByVal CloseAfterSelection As B
 
 '
 '------------------------------------------------------------------------------
-'                           SET CLOSE AFTER SELECTION
+'                          SET CLOSE AFTER SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetCloseAfterSelection
@@ -2270,7 +2276,7 @@ Public Sub M_Settings_SetCloseAfterSelection_Impl(ByVal CloseAfterSelection As B
 '   As documented on M_DatePicker.M_Settings_SetCloseAfterSelection
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetCloseAfterSelection
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetCloseAfterSelection
@@ -2371,7 +2377,7 @@ Public Sub M_Settings_SetClockMode_Impl(ByVal ClockMode As DP_ClockMode)
 
 '
 '------------------------------------------------------------------------------
-'                           SET CLOCK MODE
+'                                SET CLOCK MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetClockMode
@@ -2384,7 +2390,7 @@ Public Sub M_Settings_SetClockMode_Impl(ByVal ClockMode As DP_ClockMode)
 '   As documented on M_DatePicker.M_Settings_SetClockMode
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetClockMode
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetClockMode
@@ -2526,7 +2532,7 @@ Public Sub M_Settings_SetSizeMode_Impl(ByVal SizeMode As DP_SizeMode)
 
 '
 '------------------------------------------------------------------------------
-'                           SET SIZE MODE
+'                                SET SIZE MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetSizeMode
@@ -2539,7 +2545,7 @@ Public Sub M_Settings_SetSizeMode_Impl(ByVal SizeMode As DP_SizeMode)
 '   As documented on M_DatePicker.M_Settings_SetSizeMode
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetSizeMode
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetSizeMode
@@ -2673,7 +2679,7 @@ Public Sub M_Settings_SetHolidayCallback_Impl(ByVal HolidayCallbackName As Strin
 
 '
 '------------------------------------------------------------------------------
-'                           SET HOLIDAY CALLBACK
+'                             SET HOLIDAY CALLBACK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetHolidayCallback
@@ -2686,7 +2692,7 @@ Public Sub M_Settings_SetHolidayCallback_Impl(ByVal HolidayCallbackName As Strin
 '   As documented on M_DatePicker.M_Settings_SetHolidayCallback
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetHolidayCallback
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetHolidayCallback
@@ -2810,11 +2816,11 @@ ErrorHandler:
     'Restore the previous in-memory setting if persistence failed after mutation
         If SettingsMutated And Not SettingsPersisted Then
             'Suppress rollback errors
-                On Error Resume Next
+            On Error Resume Next
             'Restore the previous callback name
-                gDP_HolidayCallbackName = OldCallbackName
+            gDP_HolidayCallbackName = OldCallbackName
             'Restore normal error handling
-                On Error GoTo 0
+            On Error GoTo 0
         End If
     'Raise a descriptive error to the caller
         Err.Raise ErrorNumber, _
@@ -2827,7 +2833,7 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET SHOW RIGHT-CLICK
+'                             SET SHOW RIGHT-CLICK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetShowRightClick
@@ -2840,7 +2846,7 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
 '   As documented on M_DatePicker.M_Settings_SetShowRightClick
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetShowRightClick
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetShowRightClick
@@ -2921,6 +2927,7 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
     'when right-click and the grid icon were both disabled. Zero built-in entry
     'paths is a valid configuration, so the resolved value above is carried
     'forward unchanged. Do not reintroduce a fallback here: see #42
+
 '------------------------------------------------------------------------------
 ' RESOLVE CHANGE FLAGS
 '------------------------------------------------------------------------------
@@ -2948,17 +2955,17 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
         If Not RightClickChanged Then
             If Not KeyboardChanged Then
                 'Leave the shared menus to the owning copy and report why
-                    If Not OwnsRuntime Then
-                        HandlerStep = "Report setting not applied"
-                        M_Lease_ReportSettingNotApplied PROC_NAME
-                        Exit Sub
-                    End If
-                'Track the current handler step
-                    HandlerStep = "Synchronize right-click menu"
-                'Synchronize right-click menus with the current setting
-                    M_ContextMenu_Update
-                'Exit because no registry write is required
+                If Not OwnsRuntime Then
+                    HandlerStep = "Report setting not applied"
+                    M_Lease_ReportSettingNotApplied PROC_NAME
                     Exit Sub
+                End If
+                'Track the current handler step
+                HandlerStep = "Synchronize right-click menu"
+                'Synchronize right-click menus with the current setting
+                M_ContextMenu_Update
+                'Exit because no registry write is required
+                Exit Sub
             End If
         End If
 
@@ -3034,13 +3041,13 @@ ErrorHandler:
     'Restore previous in-memory settings when persistence failed after mutation
         If SettingsMutated And Not SettingsPersisted Then
             'Suppress rollback errors
-                On Error Resume Next
+            On Error Resume Next
             'Restore the previous right-click menu setting
-                gDP_ShowRightClick = OldShowRightClick
+            gDP_ShowRightClick = OldShowRightClick
             'Restore the previous keyboard shortcut setting
-                gDP_EnableKeyboardShortcut = OldEnableKeyboard
+            gDP_EnableKeyboardShortcut = OldEnableKeyboard
             'Restore normal error handling
-                On Error GoTo 0
+            On Error GoTo 0
         End If
     'Raise a descriptive error to the caller
         Err.Raise ErrorNumber, _
@@ -3053,7 +3060,7 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           SET SHOW GRID ICON
+'                              SET SHOW GRID ICON
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetShowGridIcon
@@ -3066,7 +3073,7 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
 '   As documented on M_DatePicker.M_Settings_SetShowGridIcon
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_SetShowGridIcon
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_SetShowGridIcon
@@ -3147,6 +3154,7 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
     'when right-click and the grid icon were both disabled. Zero built-in entry
     'paths is a valid configuration, so the resolved value above is carried
     'forward unchanged. Do not reintroduce a fallback here: see #42
+
 '------------------------------------------------------------------------------
 ' RESOLVE CHANGE FLAGS
 '------------------------------------------------------------------------------
@@ -3174,15 +3182,15 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
         If Not GridIconChanged Then
             If Not KeyboardChanged Then
                 'Leave the grid icons to the owning copy and report why
-                    If Not OwnsRuntime Then
-                        HandlerStep = "Report setting not applied"
-                        M_Lease_ReportSettingNotApplied PROC_NAME
-                        Exit Sub
-                    End If
-                'Remove any stale in-grid icon when the feature is disabled
-                    If Not ShowGridIcon Then M_GridIcon_Remove
-                'Exit because no registry write is required
+                If Not OwnsRuntime Then
+                    HandlerStep = "Report setting not applied"
+                    M_Lease_ReportSettingNotApplied PROC_NAME
                     Exit Sub
+                End If
+                'Remove any stale in-grid icon when the feature is disabled
+                If Not ShowGridIcon Then M_GridIcon_Remove
+                'Exit because no registry write is required
+                Exit Sub
             End If
         End If
 
@@ -3253,13 +3261,13 @@ ErrorHandler:
     'Restore previous in-memory settings when persistence failed after mutation
         If SettingsMutated And Not SettingsPersisted Then
             'Suppress rollback errors
-                On Error Resume Next
+            On Error Resume Next
             'Restore the previous in-grid icon setting
-                gDP_ShowGridIcon = OldShowGridIcon
+            gDP_ShowGridIcon = OldShowGridIcon
             'Restore the previous keyboard shortcut setting
-                gDP_EnableKeyboardShortcut = OldEnableKeyboard
+            gDP_EnableKeyboardShortcut = OldEnableKeyboard
             'Restore normal error handling
-                On Error GoTo 0
+            On Error GoTo 0
         End If
     'Raise a descriptive error to the caller
         Err.Raise ErrorNumber, _
@@ -3272,7 +3280,7 @@ Public Function M_Settings_GetFirstDayOfWeek_Impl() As Long
 
 '
 '------------------------------------------------------------------------------
-'                           GET FIRST DAY OF WEEK
+'                            GET FIRST DAY OF WEEK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetFirstDayOfWeek
@@ -3358,7 +3366,7 @@ Public Function M_Settings_GetUseLocalNames_Impl() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET USE LOCAL NAMES
+'                             GET USE LOCAL NAMES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetUseLocalNames
@@ -3434,7 +3442,7 @@ Public Function M_Settings_GetAllowOutsideMonthSelection_Impl() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                   GET ALLOW OUTSIDE MONTH SELECTION
+'                      GET ALLOW OUTSIDE MONTH SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetAllowOutsideMonthSelection
@@ -3510,7 +3518,7 @@ Public Function M_Settings_GetFirstDayOfWeekText_Impl() As String
 
 '
 '------------------------------------------------------------------------------
-'                       GET FIRST DAY OF WEEK TEXT
+'                          GET FIRST DAY OF WEEK TEXT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetFirstDayOfWeekText
@@ -3598,7 +3606,7 @@ Public Function M_Settings_GetShowRightClick_Impl() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET SHOW RIGHT-CLICK
+'                             GET SHOW RIGHT-CLICK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetShowRightClick
@@ -3674,7 +3682,7 @@ Public Function M_Settings_GetShowGridIcon_Impl() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET SHOW GRID ICON
+'                              GET SHOW GRID ICON
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetShowGridIcon
@@ -3750,7 +3758,7 @@ Public Function M_Settings_GetEnableKeyboardShortcut_Impl() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                       GET ENABLE KEYBOARD SHORTCUT
+'                         GET ENABLE KEYBOARD SHORTCUT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetEnableKeyboardShortcut
@@ -3826,7 +3834,7 @@ Public Function M_Settings_GetUseWinAPI_Impl() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET USE WINAPI
+'                                GET USE WINAPI
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetUseWinAPI
@@ -3902,7 +3910,7 @@ Public Function M_Settings_GetClockMode_Impl() As DP_ClockMode
 
 '
 '------------------------------------------------------------------------------
-'                           GET CLOCK MODE
+'                                GET CLOCK MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetClockMode
@@ -3987,7 +3995,7 @@ Public Function M_Settings_GetSizeMode_Impl() As DP_SizeMode
 
 '
 '------------------------------------------------------------------------------
-'                           GET SIZE MODE
+'                                GET SIZE MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetSizeMode
@@ -4072,7 +4080,7 @@ Public Function M_Settings_GetHighlightWeekends_Impl() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           GET HIGHLIGHT WEEKENDS
+'                            GET HIGHLIGHT WEEKENDS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetHighlightWeekends
@@ -4148,7 +4156,7 @@ Public Function M_Settings_GetCloseAfterSelection_Impl() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                         GET CLOSE AFTER SELECTION
+'                          GET CLOSE AFTER SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetCloseAfterSelection
@@ -4224,7 +4232,7 @@ Public Function M_Settings_GetHolidayCallback_Impl() As String
 
 '
 '------------------------------------------------------------------------------
-'                           GET HOLIDAY CALLBACK
+'                             GET HOLIDAY CALLBACK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetHolidayCallback
@@ -4300,7 +4308,7 @@ Public Function M_Settings_FirstDayOfWeekToText(ByVal FirstDayOfWeek As Long) As
 
 '
 '------------------------------------------------------------------------------
-'                       CONVERT FIRST DAY OF WEEK TO TEXT
+'                      CONVERT FIRST DAY OF WEEK TO TEXT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Converts a supported DatePicker first-day-of-week value to stable text
@@ -4386,7 +4394,7 @@ Public Function M_Settings_IsValidFirstDayOfWeek(ByVal FirstDayOfWeek As Long) A
 
 '
 '------------------------------------------------------------------------------
-'                       VALIDATE FIRST DAY OF WEEK
+'                          VALIDATE FIRST DAY OF WEEK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a supplied first-day-of-week value is supported by the
@@ -4448,7 +4456,7 @@ Private Function M_Settings_IsValidClockMode(ByVal ClockMode As Long) As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           VALIDATE CLOCK MODE
+'                             VALIDATE CLOCK MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a supplied DatePicker clock mode is supported
@@ -4511,7 +4519,7 @@ Private Function M_Settings_IsValidSizeMode(ByVal SizeMode As Long) As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           VALIDATE SIZE MODE
+'                              VALIDATE SIZE MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a supplied DatePicker size mode is supported
@@ -4573,10 +4581,9 @@ End Function
 Private Function M_Settings_TryParseBoolean( _
     ByVal RawValue As String, _
     ByRef ParsedValue As Boolean) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                           TRY PARSE BOOLEAN SETTING
+'                          TRY PARSE BOOLEAN SETTING
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to parse a persisted Boolean DatePicker setting value
@@ -4628,6 +4635,8 @@ Private Function M_Settings_TryParseBoolean( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_Settings.M_Settings_TryParseBoolean"
+
     Dim NormalizedValue     As String   'Normalized setting value
 
 '------------------------------------------------------------------------------
@@ -4655,21 +4664,21 @@ Private Function M_Settings_TryParseBoolean( _
         Select Case NormalizedValue
             Case "1", "-1", "TRUE", "T", "YES", "Y", "ON"
                 'Store the parsed Boolean value
-                    ParsedValue = True
+                ParsedValue = True
                 'Return successful parsing
-                    M_Settings_TryParseBoolean = True
+                M_Settings_TryParseBoolean = True
 
             Case "0", "FALSE", "F", "NO", "N", "OFF"
                 'Store the parsed Boolean value
-                    ParsedValue = False
+                ParsedValue = False
                 'Return successful parsing
-                    M_Settings_TryParseBoolean = True
+                M_Settings_TryParseBoolean = True
 
             Case Else
                 'Reset the parsed value to a deterministic failure state
-                    ParsedValue = False
+                ParsedValue = False
                 'Return parsing failure
-                    M_Settings_TryParseBoolean = False
+                M_Settings_TryParseBoolean = False
         End Select
 
 '------------------------------------------------------------------------------
@@ -4698,10 +4707,9 @@ End Function
 Private Function M_Settings_TryParseFirstDayOfWeek( _
     ByVal RawValue As String, _
     ByRef ParsedValue As Long) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                       TRY PARSE FIRST DAY OF WEEK SETTING
+'                     TRY PARSE FIRST DAY OF WEEK SETTING
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to parse a persisted first-day-of-week DatePicker setting value
@@ -4751,6 +4759,8 @@ Private Function M_Settings_TryParseFirstDayOfWeek( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_Settings.M_Settings_TryParseFirstDayOfWeek"
+
     Dim NormalizedValue     As String   'Normalized first-day setting value
 
 '------------------------------------------------------------------------------
@@ -4778,21 +4788,21 @@ Private Function M_Settings_TryParseFirstDayOfWeek( _
         Select Case NormalizedValue
             Case "1", "VBSUNDAY", "SUNDAY", "SUN"
                 'Store the parsed first-day value
-                    ParsedValue = vbSunday
+                ParsedValue = vbSunday
                 'Return successful parsing
-                    M_Settings_TryParseFirstDayOfWeek = True
+                M_Settings_TryParseFirstDayOfWeek = True
 
             Case "2", "VBMONDAY", "MONDAY", "MON"
                 'Store the parsed first-day value
-                    ParsedValue = vbMonday
+                ParsedValue = vbMonday
                 'Return successful parsing
-                    M_Settings_TryParseFirstDayOfWeek = True
+                M_Settings_TryParseFirstDayOfWeek = True
 
             Case Else
                 'Reset the parsed value to a deterministic failure state
-                    ParsedValue = 0
+                ParsedValue = 0
                 'Return parsing failure
-                    M_Settings_TryParseFirstDayOfWeek = False
+                M_Settings_TryParseFirstDayOfWeek = False
         End Select
 
 '------------------------------------------------------------------------------
@@ -4821,10 +4831,9 @@ End Function
 Private Function M_Settings_TryParseLong( _
     ByVal RawValue As String, _
     ByRef ParsedValue As Long) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                           TRY PARSE LONG SETTING
+'                            TRY PARSE LONG SETTING
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to parse a persisted Long DatePicker setting value
@@ -4879,6 +4888,7 @@ Private Function M_Settings_TryParseLong( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME              As String = "M_DP_Settings.M_Settings_TryParseLong"
     Const LONG_MAX_VALUE         As Double = 2147483647#    'Maximum VBA Long value
     Const LONG_MIN_ABS_VALUE     As Double = 2147483648#    'Absolute minimum VBA Long value
 
@@ -4944,17 +4954,17 @@ Private Function M_Settings_TryParseLong( _
     'Loop through the numeric characters
         For CharacterIndex = 1 To VBA.Len(NumericText)
             'Read the current digit
-                CurrentCharacter = VBA.Mid$(NumericText, CharacterIndex, 1)
+            CurrentCharacter = VBA.Mid$(NumericText, CharacterIndex, 1)
             'Accumulate the absolute numeric value
-                AccumulatedValue = (AccumulatedValue * 10#) + VBA.CDbl(CurrentCharacter)
+            AccumulatedValue = (AccumulatedValue * 10#) + VBA.CDbl(CurrentCharacter)
             'Reject positive values outside the Long range
-                If SignMultiplier = 1 Then
-                    If AccumulatedValue > LONG_MAX_VALUE Then Exit Function
-                End If
+            If SignMultiplier = 1 Then
+                If AccumulatedValue > LONG_MAX_VALUE Then Exit Function
+            End If
             'Reject negative values outside the Long range
-                If SignMultiplier = -1 Then
-                    If AccumulatedValue > LONG_MIN_ABS_VALUE Then Exit Function
-                End If
+            If SignMultiplier = -1 Then
+                If AccumulatedValue > LONG_MIN_ABS_VALUE Then Exit Function
+            End If
         Next CharacterIndex
 
 '------------------------------------------------------------------------------
@@ -5050,7 +5060,6 @@ Private Function M_Settings_BooleanToStorageValue(ByVal Value As Boolean) As Str
 
 End Function
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -5076,7 +5085,7 @@ Public Sub M_Settings_UseLocalNames_Impl(ByVal UseLocalDayNames As Boolean)
 '   As documented on M_DatePicker.M_Settings_UseLocalNames
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Settings_UseLocalNames
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Settings_UseLocalNames

@@ -78,10 +78,9 @@ Public Function DP_FillTableColumn_Impl( _
     ByVal ValueToWrite As Date, _
     Optional ByVal ConfirmFill As Boolean = True, _
     Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult
-
 '
 '------------------------------------------------------------------------------
-'                           FILL TABLE COLUMN
+'                              FILL TABLE COLUMN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_FillTableColumn
@@ -122,15 +121,15 @@ Public Function DP_FillTableColumn_Impl( _
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "DP_FillTableColumn"
 
-    Dim FillResult          As DP_WriteResult   'Structured outcome of the fill
-    Dim TargetColumn        As Range        'Resolved table data column
-    Dim TableName           As String       'Owning table name
-    Dim ColumnName          As String       'Resolved column name
-    Dim CellCount           As Long         'Cells the fill would affect
-    Dim OldWriteValue       As Date         'Previous pending write value
-    Dim ValueApplied        As Boolean      'True once the write value was replaced
-    Dim PromptText          As String       'Confirmation prompt text
-    Dim HandlerStep         As String       'Current handler step for diagnostics
+    Dim FillResult      As DP_WriteResult   'Structured outcome of the fill
+    Dim TargetColumn    As Range            'Resolved table data column
+    Dim TableName       As String           'Owning table name
+    Dim ColumnName      As String           'Resolved column name
+    Dim CellCount       As Long             'Cells the fill would affect
+    Dim OldWriteValue   As Date             'Previous pending write value
+    Dim ValueApplied    As Boolean          'True once the write value was replaced
+    Dim PromptText      As String           'Confirmation prompt text
+    Dim HandlerStep     As String           'Current handler step for diagnostics
 
     Dim SavedErrNumber          As Long     'Captured original error number
     Dim SavedErrSource          As String   'Captured original error source
@@ -165,16 +164,16 @@ Public Function DP_FillTableColumn_Impl( _
     'Report and exit when the selection is not a table data cell
         If Not M_WriteBack_TryResolveTableColumn(TargetColumn, TableName, ColumnName) Then
             'Tell the user what is required, but only on the interactive path
-                If ConfirmFill Then
-                    VBA.MsgBox _
-                        "A table data cell is required." & VBA.vbCrLf & VBA.vbCrLf & _
-                        "Select a cell in the Excel Table column you want to fill, " & _
-                        "then try again.", _
-                        vbExclamation, _
-                        DP_MSGBOX_TITLE
-                End If
+            If ConfirmFill Then
+                VBA.MsgBox _
+                    "A table data cell is required." & VBA.vbCrLf & VBA.vbCrLf & _
+                    "Select a cell in the Excel Table column you want to fill, " & _
+                    "then try again.", _
+                    vbExclamation, _
+                    DP_MSGBOX_TITLE
+            End If
             'Exit cleanly. This is a usage condition, not a failure
-                GoTo CleanExit
+            GoTo CleanExit
         End If
 
 '------------------------------------------------------------------------------
@@ -187,13 +186,13 @@ Public Function DP_FillTableColumn_Impl( _
     'Describe the resolved scope before writing it
         If ConfirmFill Then
             'Build the confirmation text from the resolved target
-                PromptText = "Fill " & VBA.CStr(CellCount) & " cells in " & _
-                    TableName & "[" & ColumnName & "] with " & _
-                    VBA.Format$(ValueToWrite, "dd-mmm-yyyy") & "?"
+            PromptText = "Fill " & VBA.CStr(CellCount) & " cells in " & _
+                TableName & "[" & ColumnName & "] with " & _
+                VBA.Format$(ValueToWrite, "dd-mmm-yyyy") & "?"
             'Exit when the user declines the described scope
-                If VBA.MsgBox(PromptText, vbQuestion Or vbYesNo, DP_MSGBOX_TITLE) <> vbYes Then
-                    GoTo CleanExit
-                End If
+            If VBA.MsgBox(PromptText, vbQuestion Or vbYesNo, DP_MSGBOX_TITLE) <> vbYes Then
+                GoTo CleanExit
+            End If
         End If
 
 '------------------------------------------------------------------------------
@@ -220,20 +219,20 @@ Public Function DP_FillTableColumn_Impl( _
     'The prediction describes the scope, so it is checked against AttemptedCount
         If FillResult.AttemptedCount <> CellCount Then
             'Tell the user the described scope is not the scope that was written
-                If ConfirmFill Then
-                    VBA.MsgBox _
-                        "The fill scope changed after it was described." & _
-                        VBA.vbCrLf & VBA.vbCrLf & _
-                        "Described: " & VBA.CStr(CellCount) & " cells in " & _
-                        TableName & "[" & ColumnName & "]" & VBA.vbCrLf & _
-                        "Written to: " & VBA.CStr(FillResult.AttemptedCount) & " cells in " & _
-                        FillResult.ResolvedTargetAddress, _
-                        vbExclamation, _
-                        DP_MSGBOX_TITLE
-                End If
+            If ConfirmFill Then
+                VBA.MsgBox _
+                    "The fill scope changed after it was described." & _
+                    VBA.vbCrLf & VBA.vbCrLf & _
+                    "Described: " & VBA.CStr(CellCount) & " cells in " & _
+                    TableName & "[" & ColumnName & "]" & VBA.vbCrLf & _
+                    "Written to: " & VBA.CStr(FillResult.AttemptedCount) & " cells in " & _
+                    FillResult.ResolvedTargetAddress, _
+                    vbExclamation, _
+                    DP_MSGBOX_TITLE
+            End If
             'Record the inconsistency on every path, including the harness
-                Debug.Print PROC_NAME & ": predicted " & VBA.CStr(CellCount) & _
-                    " cells but the engine targeted " & VBA.CStr(FillResult.AttemptedCount)
+            Debug.Print PROC_NAME & ": predicted " & VBA.CStr(CellCount) & _
+                " cells but the engine targeted " & VBA.CStr(FillResult.AttemptedCount)
         End If
 
 '------------------------------------------------------------------------------
@@ -247,7 +246,7 @@ Public Function DP_FillTableColumn_Impl( _
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Release object references
@@ -275,10 +274,10 @@ ErrorHandler:
             gDP_WriteValue = OldWriteValue
             'Capture a cleanup failure separately rather than letting it replace
             'the primary failure
-                If Err.Number <> 0 Then
-                    CleanupErrNumber = Err.Number
-                    CleanupErrDescription = Err.Description
-                End If
+            If Err.Number <> 0 Then
+                CleanupErrNumber = Err.Number
+                CleanupErrDescription = Err.Description
+            End If
             Err.Clear
             On Error GoTo 0
         End If
@@ -299,10 +298,9 @@ Public Function M_WriteBack_Apply( _
     ByVal iType As DP_WriteAction, _
     Optional ByVal NoTableGrow As Boolean = True, _
     Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult
-
 '
 '------------------------------------------------------------------------------
-'                           APPLY WRITE-BACK
+'                               APPLY WRITE-BACK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies a DatePicker write-back action to the current Excel selection
@@ -431,8 +429,8 @@ Public Function M_WriteBack_Apply( _
                 'Supported DatePicker write action
             Case Else
                 'Reject unsupported write actions
-                    Err.Raise vbObjectError + 513, PROC_NAME, _
-                        "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
+                Err.Raise vbObjectError + 513, PROC_NAME, _
+                    "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
         End Select
 
 '------------------------------------------------------------------------------
@@ -491,7 +489,7 @@ Public Function M_WriteBack_Apply( _
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Protect cleanup from masking the original error
@@ -511,13 +509,13 @@ CleanExit:
     'Re-raise the original write-back error when needed
         If SavedErrNumber <> 0 Then
             'Append cleanup diagnostics when cleanup also failed
-                If CleanupErrNumber <> 0 Then
-                    SavedErrDescription = SavedErrDescription & _
-                        " Cleanup also failed while restoring Application.EnableEvents: " & _
-                        CleanupErrDescription
-                End If
+            If CleanupErrNumber <> 0 Then
+                SavedErrDescription = SavedErrDescription & _
+                    " Cleanup also failed while restoring Application.EnableEvents: " & _
+                    CleanupErrDescription
+            End If
             'Raise the original error after best-effort cleanup
-                Err.Raise SavedErrNumber, SavedErrSource, SavedErrDescription
+            Err.Raise SavedErrNumber, SavedErrSource, SavedErrDescription
         End If
     'Raise cleanup failure when there was no original write-back error
         If CleanupErrNumber <> 0 Then
@@ -547,10 +545,9 @@ Private Sub M_WriteBack_AppendAddress( _
     ByRef AddressList As String, _
     ByVal RecordedCount As Double, _
     ByVal AddressText As String)
-
 '
 '------------------------------------------------------------------------------
-'                          APPEND RESULT ADDRESS
+'                            APPEND RESULT ADDRESS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Appends one real worksheet-qualified address to a structured write-result
@@ -628,10 +625,9 @@ End Sub
 
 Private Function M_WriteBack_CountRetainedAddresses( _
     ByVal AddressList As String) As Double
-
 '
 '------------------------------------------------------------------------------
-'                    COUNT RETAINED WRITE ADDRESSES
+'                        COUNT RETAINED WRITE ADDRESSES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts the structured worksheet addresses actually retained in one result
@@ -672,10 +668,9 @@ End Function
 Public Sub M_WriteBack_Test_SetFaultInjection( _
     ByVal FailInAreaOrdinal As Long, _
     Optional ByVal FailAfterWrittenCellsInArea As Long = 0)
-
 '
 '------------------------------------------------------------------------------
-'                    ARM WRITE-BACK FAULT INJECTION
+'                        ARM WRITE-BACK FAULT INJECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Arms a single forced technical failure inside the next write-back operation
@@ -753,10 +748,9 @@ End Sub
 Private Function M_WriteBack_TestFaultShouldFire( _
     ByVal AreaOrdinal As Long, _
     ByVal WrittenInArea As Double) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                   RESOLVE ARMED WRITE-BACK FAULT
+'                        RESOLVE ARMED WRITE-BACK FAULT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether an armed write-back fault fires at this point
@@ -816,10 +810,9 @@ End Function
 
 Private Function M_WriteBack_HasCellOutcomes( _
     ByRef Result As DP_WriteResult) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                   REPORT WHETHER A RESULT HOLDS CELL OUTCOMES
+'                 REPORT WHETHER A RESULT HOLDS CELL OUTCOMES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a write result records anything that actually happened to a
@@ -874,10 +867,9 @@ End Function
 
 Public Sub M_WriteBack_ReportShortfall( _
     ByRef Result As DP_WriteResult)
-
 '
 '------------------------------------------------------------------------------
-'                          REPORT WRITE SHORTFALL
+'                            REPORT WRITE SHORTFALL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows one consolidated message describing the cells a write-back did not
@@ -955,10 +947,9 @@ End Sub
 
 Public Function M_WriteBack_DescribeShortfall( _
     ByRef Result As DP_WriteResult) As String
-
 '
 '------------------------------------------------------------------------------
-'                          DESCRIBE WRITE SHORTFALL
+'                           DESCRIBE WRITE SHORTFALL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds one human-readable description of the cells a write-back did not write
@@ -998,6 +989,8 @@ Public Function M_WriteBack_DescribeShortfall( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_WriteBack.M_WriteBack_DescribeShortfall"
+
     Dim Description     As String       'Accumulated description
     Dim OmittedCount    As Double       'Exact category count omitted by the cap
 
@@ -1080,10 +1073,9 @@ Private Function M_WriteBack_TryResolveTableColumn( _
     ByRef TargetColumn As Range, _
     ByRef TableName As String, _
     ByRef ColumnName As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                   TRY RESOLVE SELECTED TABLE COLUMN
+'                      TRY RESOLVE SELECTED TABLE COLUMN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the table data column owning the current selection, reporting
@@ -1202,28 +1194,28 @@ Private Function M_WriteBack_TryResolveTableColumn( _
     'Loop through worksheet tables
         For Each TargetTable In Anchor.Worksheet.ListObjects
             'Consider only tables that have a data body
-                If Not TargetTable.DataBodyRange Is Nothing Then
-                    'Consider only an anchor inside the table data body
-                        If Not Application.Intersect(Anchor, TargetTable.DataBodyRange) Is Nothing Then
-                            'Resolve the anchored table column index
-                                ColumnIndex = Anchor.Column - TargetTable.DataBodyRange.Column + 1
-                            'Return the resolved column when the index is valid
-                                If ColumnIndex >= 1 Then
-                                    If ColumnIndex <= TargetTable.ListColumns.Count Then
-                                        Set TargetColumn = TargetTable.ListColumns(ColumnIndex).DataBodyRange
-                                        TableName = TargetTable.Name
-                                        ColumnName = TargetTable.ListColumns(ColumnIndex).Name
-                                        M_WriteBack_TryResolveTableColumn = True
-                                    End If
-                                End If
-                            'Stop after resolving the owning table
-                                Exit For
+            If Not TargetTable.DataBodyRange Is Nothing Then
+                'Consider only an anchor inside the table data body
+                If Not Application.Intersect(Anchor, TargetTable.DataBodyRange) Is Nothing Then
+                    'Resolve the anchored table column index
+                    ColumnIndex = Anchor.Column - TargetTable.DataBodyRange.Column + 1
+                    'Return the resolved column when the index is valid
+                    If ColumnIndex >= 1 Then
+                        If ColumnIndex <= TargetTable.ListColumns.Count Then
+                            Set TargetColumn = TargetTable.ListColumns(ColumnIndex).DataBodyRange
+                            TableName = TargetTable.Name
+                            ColumnName = TargetTable.ListColumns(ColumnIndex).Name
+                            M_WriteBack_TryResolveTableColumn = True
                         End If
+                    End If
+                    'Stop after resolving the owning table
+                    Exit For
                 End If
+            End If
         Next TargetTable
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Release object references
@@ -1250,10 +1242,9 @@ Private Sub M_WriteBack_ResolveTarget( _
     ByRef TableName As String, _
     ByRef ColumnName As String, _
     Optional ByVal NoTableGrow As Boolean = True)
-
 '
 '------------------------------------------------------------------------------
-'                       RESOLVE WRITE-BACK TARGET
+'                          RESOLVE WRITE-BACK TARGET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the range the DatePicker would write to, without writing anything
@@ -1374,27 +1365,27 @@ Private Sub M_WriteBack_ResolveTarget( _
         If Target.Cells.CountLarge = 1 Then
             If Not NoTableGrow Then
                 'Loop through worksheet tables
-                    For Each TargetTable In Target.Worksheet.ListObjects
-                        'Continue only when the table has a data body
-                            If Not TargetTable.DataBodyRange Is Nothing Then
-                                'Expand only when the selected cell is inside the table data body
-                                    If Not Application.Intersect(Target, TargetTable.DataBodyRange) Is Nothing Then
-                                        'Resolve the selected table column index
-                                            ColumnIndex = Target.Column - TargetTable.DataBodyRange.Column + 1
-                                        'Expand to the table data column when the column index is valid
-                                            If ColumnIndex >= 1 Then
-                                                If ColumnIndex <= TargetTable.ListColumns.Count Then
-                                                    Set Target = TargetTable.ListColumns(ColumnIndex).DataBodyRange
-                                                    ExpandedToTableColumn = True
-                                                    TableName = TargetTable.Name
-                                                    ColumnName = TargetTable.ListColumns(ColumnIndex).Name
-                                                End If
-                                            End If
-                                        'Stop after resolving the owning table
-                                            Exit For
-                                    End If
+                For Each TargetTable In Target.Worksheet.ListObjects
+                    'Continue only when the table has a data body
+                    If Not TargetTable.DataBodyRange Is Nothing Then
+                        'Expand only when the selected cell is inside the table data body
+                        If Not Application.Intersect(Target, TargetTable.DataBodyRange) Is Nothing Then
+                            'Resolve the selected table column index
+                            ColumnIndex = Target.Column - TargetTable.DataBodyRange.Column + 1
+                            'Expand to the table data column when the column index is valid
+                            If ColumnIndex >= 1 Then
+                                If ColumnIndex <= TargetTable.ListColumns.Count Then
+                                    Set Target = TargetTable.ListColumns(ColumnIndex).DataBodyRange
+                                    ExpandedToTableColumn = True
+                                    TableName = TargetTable.Name
+                                    ColumnName = TargetTable.ListColumns(ColumnIndex).Name
+                                End If
                             End If
-                    Next TargetTable
+                            'Stop after resolving the owning table
+                            Exit For
+                        End If
+                    End If
+                Next TargetTable
             End If
         End If
 
@@ -1419,7 +1410,7 @@ Private Sub M_WriteBack_ResolveTarget( _
         Set ResolvedTarget = Target
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Release object references
@@ -1445,7 +1436,6 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
     ByVal iType As DP_WriteAction, _
     ByVal OverwriteFormulas As Boolean, _
     ByRef Result As DP_WriteResult)
-
 '
 '------------------------------------------------------------------------------
 '                       APPLY RESOLVED WRITE-BACK TARGET
@@ -1538,8 +1528,8 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
                 'Supported DatePicker write action
             Case Else
                 'Reject unsupported write actions
-                    Err.Raise vbObjectError + 513, PROC_NAME, _
-                        "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
+                Err.Raise vbObjectError + 513, PROC_NAME, _
+                    "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
         End Select
 
 '------------------------------------------------------------------------------
@@ -1579,13 +1569,13 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
     'Excel enumerates Target.Areas
         For Each Block In Target.Areas
             'Populate this target area into the accumulating result
-                M_WriteBack_PopulateRange Block, iType, Result, OverwriteFormulas
+            M_WriteBack_PopulateRange Block, iType, Result, OverwriteFormulas
             'Stop the operation on an unexpected technical failure. Continuing to
             'mutate the workbook after an error nobody classified would enlarge the
             'damage, so the remaining areas are deliberately not attempted. They are
             'therefore absent from AttemptedCount, which is what makes a
             'technical-failure result bounded rather than balanced
-                If Result.TechnicalFailureOccurred Then Exit For
+            If Result.TechnicalFailureOccurred Then Exit For
         Next Block
 
 '------------------------------------------------------------------------------
@@ -1615,16 +1605,16 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
     'M_WriteBack_ReportShortfall, which emits at most one operation-level message
         If Result.WrittenCount <= 0 Then
             'Record the zero-write operation for diagnostics
-                Debug.Print PROC_NAME & _
-                    " | Zero-write operation | Areas=" & VBA.CStr(Result.AreasCount) & _
-                    "; Attempted=" & VBA.CStr(Result.AttemptedCount) & _
-                    "; LockedSkipped=" & VBA.CStr(Result.LockedSkippedCount) & _
-                    "; FormulaSkipped=" & VBA.CStr(Result.FormulaSkippedCount) & _
-                    "; Failed=" & VBA.CStr(Result.FailedCount)
+            Debug.Print PROC_NAME & _
+                " | Zero-write operation | Areas=" & VBA.CStr(Result.AreasCount) & _
+                "; Attempted=" & VBA.CStr(Result.AttemptedCount) & _
+                "; LockedSkipped=" & VBA.CStr(Result.LockedSkippedCount) & _
+                "; FormulaSkipped=" & VBA.CStr(Result.FormulaSkippedCount) & _
+                "; Failed=" & VBA.CStr(Result.FailedCount)
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Release object references
@@ -1648,10 +1638,9 @@ Private Sub M_WriteBack_ResolveAndApplyTarget( _
     ByVal NoTableGrow As Boolean, _
     ByVal OverwriteFormulas As Boolean, _
     ByRef Result As DP_WriteResult)
-
 '
 '------------------------------------------------------------------------------
-'                       RESOLVE AND APPLY WRITE-BACK TARGET
+'                     RESOLVE AND APPLY WRITE-BACK TARGET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the current Excel write-back target, applies the requested DatePicker
@@ -1736,7 +1725,7 @@ Private Sub M_WriteBack_ResolveAndApplyTarget( _
         M_WriteBack_ApplyResolvedTarget Target, iType, OverwriteFormulas, Result
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set Target = Nothing
@@ -1748,10 +1737,9 @@ Public Sub M_WriteBack_PopulateRange( _
     ByVal iType As DP_WriteAction, _
     ByRef Result As DP_WriteResult, _
     Optional ByVal OverwriteFormulas As Boolean = False)
-
 '
 '------------------------------------------------------------------------------
-'                           POPULATE RANGE
+'                                POPULATE RANGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current DatePicker value to every cell in a resolved Excel range
@@ -1874,17 +1862,17 @@ Public Sub M_WriteBack_PopulateRange( _
 '------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_WriteBack_PopulateRange"
 
-    Dim AreaResult      As DP_WriteResult   'Outcome for this range only
-    Dim Cell            As Range            'Current target cell
-    Dim WriteValue      As Variant          'Resolved write value
-    Dim ArrayState      As Variant          'Range.HasArray for the target
-    Dim FormulaState    As Variant          'Range.HasFormula for the target
-    Dim BulkAllowed     As Boolean          'True when the fast path may be used
-    Dim AreaOrdinal     As Long             'Position of this area in the operation
-    Dim HandlerStep     As String           'Current handler step for diagnostics
-    Dim PriorLockedSkippedCount As Double   'Operation locked count before this area
-    Dim PriorFormulaSkippedCount As Double  'Operation formula count before this area
-    Dim PriorFailedCount As Double          'Operation failure count before this area
+    Dim AreaResult                  As DP_WriteResult   'Outcome for this range only
+    Dim Cell                        As Range            'Current target cell
+    Dim WriteValue                  As Variant          'Resolved write value
+    Dim ArrayState                  As Variant          'Range.HasArray for the target
+    Dim FormulaState                As Variant          'Range.HasFormula for the target
+    Dim BulkAllowed                 As Boolean          'True when the fast path may be used
+    Dim AreaOrdinal                 As Long             'Position of this area in the operation
+    Dim HandlerStep                 As String           'Current handler step for diagnostics
+    Dim PriorLockedSkippedCount     As Double           'Operation locked count before this area
+    Dim PriorFormulaSkippedCount    As Double           'Operation formula count before this area
+    Dim PriorFailedCount            As Double           'Operation failure count before this area
 
     Dim SavedErrNumber      As Long         'Captured original error number
     Dim SavedErrDescription As String       'Captured original error description
@@ -1954,11 +1942,11 @@ Public Sub M_WriteBack_PopulateRange( _
         Select Case iType
             Case DP_WriteAction_DatePicker
                 'Resolve the current DatePicker write value
-                    WriteValue = M_WriteBack_GetPickedValue
+                WriteValue = M_WriteBack_GetPickedValue
             Case Else
                 'Reject unsupported write actions
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
         End Select
 
 '------------------------------------------------------------------------------
@@ -1971,45 +1959,45 @@ Public Sub M_WriteBack_PopulateRange( _
     'Resolve whether the target touches an array formula
         If BulkAllowed Then
             'Treat an unreadable array state as a reason to refuse the fast path
-                On Error Resume Next
-                ArrayState = oRange.HasArray
-                If Err.Number <> 0 Then
-                    ArrayState = Null
-                    Err.Clear
-                End If
-                On Error GoTo ErrorHandler
+            On Error Resume Next
+            ArrayState = oRange.HasArray
+            If Err.Number <> 0 Then
+                ArrayState = Null
+                Err.Clear
+            End If
+            On Error GoTo ErrorHandler
             'Refuse the fast path when any target cell belongs to an array formula
-                If VBA.IsNull(ArrayState) Then
-                    BulkAllowed = False
-                ElseIf VBA.CBool(ArrayState) Then
-                    BulkAllowed = False
-                End If
+            If VBA.IsNull(ArrayState) Then
+                BulkAllowed = False
+            ElseIf VBA.CBool(ArrayState) Then
+                BulkAllowed = False
+            End If
         End If
     'Resolve whether the target holds formulas that policy protects
         If BulkAllowed And Not OverwriteFormulas Then
             'Treat an unreadable formula state as a reason to refuse the fast path
-                On Error Resume Next
-                FormulaState = oRange.HasFormula
-                If Err.Number <> 0 Then
-                    FormulaState = Null
-                    Err.Clear
-                End If
-                On Error GoTo ErrorHandler
+            On Error Resume Next
+            FormulaState = oRange.HasFormula
+            If Err.Number <> 0 Then
+                FormulaState = Null
+                Err.Clear
+            End If
+            On Error GoTo ErrorHandler
             'Refuse the fast path when any target cell holds a formula. Null is the
             'mixed case and must refuse, not be coerced to False
-                If VBA.IsNull(FormulaState) Then
-                    BulkAllowed = False
-                ElseIf VBA.CBool(FormulaState) Then
-                    BulkAllowed = False
-                End If
+            If VBA.IsNull(FormulaState) Then
+                BulkAllowed = False
+            ElseIf VBA.CBool(FormulaState) Then
+                BulkAllowed = False
+            End If
         End If
     'Account for the whole range and exit when the fast bulk write succeeds
         If BulkAllowed Then
             If M_WriteBack_TryBulkWriteRange(oRange, WriteValue) Then
                 'The bulk write covered every target cell
-                    AreaResult.WrittenCount = AreaResult.AttemptedCount
+                AreaResult.WrittenCount = AreaResult.AttemptedCount
                 'Skip the per-cell fallback
-                    GoTo AccumulateResult
+                GoTo AccumulateResult
             End If
         End If
 
@@ -2021,18 +2009,18 @@ Public Sub M_WriteBack_PopulateRange( _
     'Loop through each target cell
         For Each Cell In oRange.Cells
             'Count only the cells that actually received the value
-                If M_WriteBack_TryWriteCell(Cell, WriteValue, OverwriteFormulas, AreaResult) Then
-                    AreaResult.WrittenCount = AreaResult.WrittenCount + 1
-                End If
+            If M_WriteBack_TryWriteCell(Cell, WriteValue, OverwriteFormulas, AreaResult) Then
+                AreaResult.WrittenCount = AreaResult.WrittenCount + 1
+            End If
             'Raise an armed fault once the requested number of cells in this area
             'has been mutated. Disarmed in production: see
             'M_WriteBack_Test_SetFaultInjection
-                If M_WriteBack_TestFaultShouldFire(AreaOrdinal, AreaResult.WrittenCount) Then
-                    Err.Raise vbObjectError + 518, PROC_NAME, _
-                        "Injected write-back fault after " & _
-                        VBA.CStr(AreaResult.WrittenCount) & _
-                        " written cells in area " & VBA.CStr(AreaOrdinal)
-                End If
+            If M_WriteBack_TestFaultShouldFire(AreaOrdinal, AreaResult.WrittenCount) Then
+                Err.Raise vbObjectError + 518, PROC_NAME, _
+                    "Injected write-back fault after " & _
+                    VBA.CStr(AreaResult.WrittenCount) & _
+                    " written cells in area " & VBA.CStr(AreaOrdinal)
+            End If
         Next Cell
 
 '------------------------------------------------------------------------------
@@ -2053,11 +2041,11 @@ Public Sub M_WriteBack_PopulateRange( _
         If AreaResult.WrittenCount <= 0 Then
             'Record the zero-write area for diagnostics without interrupting the
             'operation or discarding what the other areas observed
-                Debug.Print PROC_NAME & _
-                    " | Zero-write area | Attempted=" & VBA.CStr(AreaResult.AttemptedCount) & _
-                    "; LockedSkipped=" & VBA.CStr(AreaResult.LockedSkippedCount - PriorLockedSkippedCount) & _
-                    "; FormulaSkipped=" & VBA.CStr(AreaResult.FormulaSkippedCount - PriorFormulaSkippedCount) & _
-                    "; Failed=" & VBA.CStr(AreaResult.FailedCount - PriorFailedCount)
+            Debug.Print PROC_NAME & _
+                " | Zero-write area | Attempted=" & VBA.CStr(AreaResult.AttemptedCount) & _
+                "; LockedSkipped=" & VBA.CStr(AreaResult.LockedSkippedCount - PriorLockedSkippedCount) & _
+                "; FormulaSkipped=" & VBA.CStr(AreaResult.FormulaSkippedCount - PriorFormulaSkippedCount) & _
+                "; Failed=" & VBA.CStr(AreaResult.FailedCount - PriorFailedCount)
         End If
 
 '------------------------------------------------------------------------------
@@ -2112,7 +2100,7 @@ AccumulateResult:
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Release object references
@@ -2182,10 +2170,9 @@ End Sub
 Private Function M_WriteBack_TryBulkWriteRange( _
     ByVal TargetRange As Range, _
     ByVal WriteValue As Variant) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                           TRY BULK WRITE RANGE
+'                             TRY BULK WRITE RANGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to write one DatePicker value to an entire Excel range in one
@@ -2289,10 +2276,9 @@ Private Function M_WriteBack_TryWriteCell( _
     ByVal WriteValue As Variant, _
     ByVal OverwriteFormulas As Boolean, _
     ByRef Result As DP_WriteResult) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                           TRY WRITE CELL
+'                                TRY WRITE CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to write one DatePicker value to one Excel cell
@@ -2524,7 +2510,7 @@ Private Function M_WriteBack_GetPickedValue() As Date
 
 '
 '------------------------------------------------------------------------------
-'                           GET PICKED WRITE VALUE
+'                            GET PICKED WRITE VALUE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker value prepared for Excel write-back
