@@ -2828,8 +2828,8 @@ End Sub
 Private Sub TST_DP_RunSuite_WriteBack()
 
 '
-'==============================================================================
-'                           WRITE-BACK SUITE
+'------------------------------------------------------------------------------
+'                               WRITE-BACK SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates DatePicker worksheet write-back behavior
@@ -2886,11 +2886,13 @@ Private Sub TST_DP_RunSuite_WriteBack()
 '
 ' UPDATED
 '   2026-08-22
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_WriteBack"
+
     Dim TargetRange     As Excel.Range       'Target range under test
     Dim TableRange      As Excel.Range       'Source range for the test table
     Dim TestTable       As Excel.ListObject  'Regression test ListObject
@@ -3198,7 +3200,7 @@ Private Sub TST_DP_RunSuite_WriteBack()
         TST_DP_ExpectError_InvalidWriteAction
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set TestTable = Nothing
@@ -3227,9 +3229,9 @@ End Sub
 Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 
 '
-'==============================================================================
-'                    MULTI-AREA WRITE RESULT SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                        MULTI-AREA WRITE RESULT SUITE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves a discontiguous write returns one complete DP_WriteResult whose totals
 '   do not depend on the order Excel enumerates Target.Areas, writes every area
@@ -3242,6 +3244,12 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '   and then discarded every fact observed so far. The public Function returned
 '   no result at all, and the totals depended on area order
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Drives the real public path. Each scenario selects a two-area Union and calls
 '   M_WriteBack_Apply, then repeats it with the areas swapped and asserts the
@@ -3249,6 +3257,15 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '
 '   Selects D25 and D27, the cells the demo's discontiguous scenario names, and
 '   asserts both receive the date while D26 keeps its value (#182)
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a suite failure by the SuiteFail handler,
+'   which restores the scratch sheet; nothing is raised to the caller
+'
+' DEPENDENCIES
+'   M_WriteBack_Apply, M_WriteBack_DescribeShortfall
+'   TST_DP_WriteTwoAreasForTest, TST_DP_WriteWithFaultForTest
+'   The scratch sheet and the TST_DP_Assert* helpers
 '
 ' NOTES
 '   M_WriteBack_Apply resolves its target from Application.Selection and emits no
@@ -3261,35 +3278,37 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '
 ' UPDATED
 '   2026-11-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_MultiAreaWriteResult"
     Const GAP_SENTINEL  As String = "Gap sentinel"  'Value the cell between the areas holds
 
-    Dim ForwardResult   As DP_WriteResult   'Result with the writable area first
-    Dim ReverseResult   As DP_WriteResult   'Result with the writable area last
-    Dim ZeroResult      As DP_WriteResult   'Result for an all-zero-write target
-    Dim CapForwardResult As DP_WriteResult  '30 locked cells, first area first
-    Dim CapReverseResult As DP_WriteResult  'Same 30 locked cells, reversed areas
-    Dim IndependentResult As DP_WriteResult 'All three capped categories together
-    Dim ExactLimitResult As DP_WriteResult  'Exactly 25 classified addresses
-    Dim BelowLimitResult As DP_WriteResult  'Fewer than 25 classified addresses
-    Dim CapUnion        As Excel.Range      'Discontiguous cap-regression target
-    Dim ShortfallText   As String           'Human diagnostic under test
-    Dim FaultedCapResult As DP_WriteResult  'Cap state preserved through #21 failure
-    Dim Raised          As Boolean          'True if technical-failure case raised
-    Dim RaisedNumber    As Long             'Raised number for technical-failure case
-    Dim WasProtected    As Boolean          'Sheet protection state on entry
-    Dim GapUnion        As Excel.Range      'Two single-cell areas with one cell between them
-    Dim GapResult       As DP_WriteResult   'Result for the two-area target with a gap
+    Dim ForwardResult       As DP_WriteResult   'Result with the writable area first
+    Dim ReverseResult       As DP_WriteResult   'Result with the writable area last
+    Dim ZeroResult          As DP_WriteResult   'Result for an all-zero-write target
+    Dim CapForwardResult    As DP_WriteResult   '30 locked cells, first area first
+    Dim CapReverseResult    As DP_WriteResult   'Same 30 locked cells, reversed areas
+    Dim IndependentResult   As DP_WriteResult   'All three capped categories together
+    Dim ExactLimitResult    As DP_WriteResult   'Exactly 25 classified addresses
+    Dim BelowLimitResult    As DP_WriteResult   'Fewer than 25 classified addresses
+    Dim CapUnion            As Excel.Range      'Discontiguous cap-regression target
+    Dim ShortfallText       As String           'Human diagnostic under test
+    Dim FaultedCapResult    As DP_WriteResult   'Cap state preserved through #21 failure
+    Dim Raised              As Boolean          'True if technical-failure case raised
+    Dim RaisedNumber        As Long             'Raised number for technical-failure case
+    Dim WasProtected        As Boolean          'Sheet protection state on entry
+    Dim GapUnion            As Excel.Range      'Two single-cell areas with one cell between them
+    Dim GapResult           As DP_WriteResult   'Result for the two-area target with a gap
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo SuiteFail
-    mTST_DP_CurrentSuite = "MultiAreaWriteResult"
+    'Route failures to the suite handler
+        On Error GoTo SuiteFail
+        mTST_DP_CurrentSuite = "MultiAreaWriteResult"
 
 '------------------------------------------------------------------------------
 ' PREPARE THE SCRATCH REGION
@@ -3614,7 +3633,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
         TST_DP_AssertWriteResultBalances "Below-limit result balances", BelowLimitResult
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Restore the sheet to the protection state the suite found
@@ -3653,19 +3672,47 @@ End Sub
 Private Function TST_DP_WriteTwoAreasForTest( _
     ByVal FirstArea As Excel.Range, _
     ByVal SecondArea As Excel.Range) As DP_WriteResult
-
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '               WRITE A TWO-AREA TARGET IN A GIVEN ORDER (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Selects a discontiguous target built in the supplied order and drives the
-'   real public write path.
+'   real public write path
 '
+' WHY THIS EXISTS
 '   M_WriteBack_Apply resolves its target from Application.Selection, so
 '   selecting the Union is how a test controls the order Target.Areas is
 '   enumerated. Building the Union with the arguments swapped is what makes the
-'   order-independence assertions meaningful.
-'==============================================================================
+'   order-independence assertions meaningful
+'
+' INPUTS
+'   FirstArea
+'     The area the Union lists first
+'
+'   SecondArea
+'     The area the Union lists second
+'
+' RETURNS
+'   The DP_WriteResult of the write
+'
+' BEHAVIOR
+'   Clears M5, stages a distinct write value, selects the Union and writes it
+'
+' ERROR POLICY
+'   Clearing M5 is best-effort. A write error reaches the calling suite
+'
+' DEPENDENCIES
+'   M_WriteBack_Apply
+'   The scratch sheet
+'
+' NOTES
+'   M_WriteBack_Apply emits no message box; shortfall reporting belongs to its
+'   callers
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -3733,9 +3780,9 @@ End Function
 Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 
 '
-'==============================================================================
-'                  WRITE TECHNICAL FAILURE SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                        WRITE TECHNICAL FAILURE SUITE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that an unexpected technical failure during a write never becomes an
 '   exception carrying no result once the workbook has been mutated
@@ -3754,6 +3801,12 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '   not use - array-formula refusal, locked cells, formula preservation - are a
 '   different path and are covered by MultiAreaWriteResult
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Drives the real public write path with a fault armed at three positions: after
 '   cells have been mutated inside one area, on entering a later area after an
@@ -3766,6 +3819,14 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '   so it must survive. That pins the raise-or-return rule to per-cell outcomes
 '   rather than to mutation, and keeps it clear of AttemptedCount, which is
 '   recorded before any cell is touched and is therefore evidence of nothing
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a suite failure by the SuiteFail handler,
+'   which restores the scratch sheet; nothing is raised to the caller
+'
+' DEPENDENCIES
+'   TST_DP_WriteWithFaultForTest, M_WriteBack_Test_SetFaultInjection
+'   The scratch sheet and the TST_DP_Assert* helpers
 '
 ' NOTES
 '   The suite works in column N, away from the ranges the other write-back suites
@@ -3785,19 +3846,20 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_WriteTechnicalFailure"
     Const INJECTED_ERROR    As Long = vbObjectError + 518
 
-    Dim IntraResult     As DP_WriteResult   'Fault fired inside one area
-    Dim CrossResult     As DP_WriteResult   'Fault fired on entering a later area
-    Dim SkipOnlyResult  As DP_WriteResult   'Fault fired after an area that only skipped
-    Dim EmptyFaultResult As DP_WriteResult  'Fault fired before anything was observed
-    Dim CleanResult     As DP_WriteResult   'Write after the fault, with nothing armed
-    Dim DisarmedResult  As DP_WriteResult   'Write after an armed fault was disarmed
+    Dim IntraResult         As DP_WriteResult   'Fault fired inside one area
+    Dim CrossResult         As DP_WriteResult   'Fault fired on entering a later area
+    Dim SkipOnlyResult      As DP_WriteResult   'Fault fired after an area that only skipped
+    Dim EmptyFaultResult    As DP_WriteResult   'Fault fired before anything was observed
+    Dim CleanResult         As DP_WriteResult   'Write after the fault, with nothing armed
+    Dim DisarmedResult      As DP_WriteResult   'Write after an armed fault was disarmed
 
     Dim Raised           As Boolean         'True when the write raised
     Dim RaisedNumber     As Long            'Error number the write raised
@@ -3808,8 +3870,9 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo SuiteFail
-    mTST_DP_CurrentSuite = "WriteTechnicalFailure"
+    'Route failures to the suite handler
+        On Error GoTo SuiteFail
+        mTST_DP_CurrentSuite = "WriteTechnicalFailure"
 
 '------------------------------------------------------------------------------
 ' PREPARE THE SCRATCH REGION
@@ -3973,7 +4036,7 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
             2, VBA.CLng(DisarmedResult.WrittenCount)
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Disarm any fault this suite left behind, whatever path it exits by
@@ -4015,27 +4078,61 @@ Private Function TST_DP_WriteWithFaultForTest( _
     ByVal FailAfterWrittenCellsInArea As Long, _
     ByRef Raised As Boolean, _
     ByRef RaisedNumber As Long) As DP_WriteResult
-
 '
-'==============================================================================
-'            WRITE A TARGET WITH A FAULT ARMED (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+'                   WRITE A TARGET WITH A FAULT ARMED (TEST)
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Selects the supplied target, optionally arms a forced technical failure, and
-'   drives the real public write path.
+'   drives the real public write path
 '
-'   Whether the write raised is reported through Raised and RaisedNumber rather
-'   than by letting the error reach the suite, because both outcomes are expected
-'   results here: a technical failure that carries facts must return, and one that
-'   carries nothing must raise. A suite-level handler could not tell them apart.
+' WHY THIS EXISTS
+'   Both outcomes are expected results here: a technical failure that carries
+'   facts must return, and one that carries nothing must raise. A suite-level
+'   handler could not tell them apart, so whether the write raised is reported
+'   through Raised and RaisedNumber instead of letting the error reach the suite
 '
-'   A UDT assignment from a function that raises does not occur, so the returned
-'   result is zeroed on the raising path. Only Raised and RaisedNumber are
-'   meaningful there.
+' INPUTS
+'   TargetRange
+'     The range to select and write
 '
-'   The fault is disarmed on every path. Injection is one-shot in production code
-'   as well, but a scenario that never reaches its armed position would otherwise
-'   leave it armed for the next suite.
-'==============================================================================
+'   WriteValue
+'     The value to write
+'
+'   FailInAreaOrdinal
+'     Target area in which the forced failure fires, zero for no fault
+'
+'   FailAfterWrittenCellsInArea
+'     Cells to write inside that area before the failure fires
+'
+'   Raised
+'     Output: True when the write raised
+'
+'   RaisedNumber
+'     Output: the number of the raised error
+'
+' RETURNS
+'   The DP_WriteResult of the write. A UDT assignment from a function that
+'   raises does not occur, so the result is zeroed on the raising path; only
+'   Raised and RaisedNumber are meaningful there
+'
+' BEHAVIOR
+'   Arms the fault when asked, selects the target, writes it and disarms the
+'   fault on every path
+'
+' ERROR POLICY
+'   The write error is captured into Raised and RaisedNumber, never raised
+'
+' DEPENDENCIES
+'   M_WriteBack_Apply, M_WriteBack_Test_SetFaultInjection
+'
+' NOTES
+'   Injection is one-shot in production code as well, but a scenario that never
+'   reaches its armed position would otherwise leave it armed for the next suite
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -4087,9 +4184,9 @@ End Function
 Private Sub TST_DP_RunSuite_ErrorPreservation()
 
 '
-'==============================================================================
-'                     ERROR PRESERVATION SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                           ERROR PRESERVATION SUITE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that a handler which cleans up before re-raising still reports the
 '   error that actually occurred
@@ -4103,10 +4200,24 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '   DP_FillTableColumn did exactly this whenever it had already staged the pending
 '   write value, which is every failure inside the fill itself
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Drives the real public DP_FillTableColumn against a real Excel Table with a
 '   write fault armed, and asserts the caller receives the injected error rather
 '   than error 0
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a suite failure by the SuiteFail handler,
+'   which removes the suite's table; nothing is raised to the caller
+'
+' DEPENDENCIES
+'   DP_FillTableColumn, M_WriteBack_Test_SetFaultInjection
+'   The scratch sheet and the TST_DP_Assert* helpers
 '
 ' NOTES
 '   The fault seam is the one added for #21. Reusing it keeps this suite free of
@@ -4121,11 +4232,12 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '
 ' UPDATED
 '   2026-08-25
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_ErrorPreservation"
     Const INJECTED_ERROR    As Long = vbObjectError + 518
 
     Dim TableRange      As Excel.Range      'Source range for the test table
@@ -4141,8 +4253,9 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo SuiteFail
-    mTST_DP_CurrentSuite = "ErrorPreservation"
+    'Route failures to the suite handler
+        On Error GoTo SuiteFail
+        mTST_DP_CurrentSuite = "ErrorPreservation"
 
 '------------------------------------------------------------------------------
 ' PREPARE A REAL TABLE
@@ -4230,7 +4343,7 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
         TST_DP_AssertWriteResultBalances "A clean table fill balances", CleanResult
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Disarm any fault this suite left behind, whatever path it exits by
@@ -8174,8 +8287,8 @@ End Sub
 Private Sub TST_DP_RunSuite_SelectDate()
 
 '
-'==============================================================================
-'                           SELECT DATE SUITE
+'------------------------------------------------------------------------------
+'                              SELECT DATE SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates M_Picker_SelectDate write-back, state capture, rollback, and
@@ -8228,11 +8341,13 @@ Private Sub TST_DP_RunSuite_SelectDate()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_SelectDate"
+
     Dim TargetCell      As Excel.Range   'Write-back target cell
 
 '------------------------------------------------------------------------------
@@ -8373,7 +8488,7 @@ Private Sub TST_DP_RunSuite_SelectDate()
             vbNullString
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set TargetCell = Nothing
@@ -9614,8 +9729,8 @@ End Sub
 Private Sub TST_DP_RunSuite_ApplicationState()
 
 '
-'==============================================================================
-'                        APPLICATION STATE SUITE
+'------------------------------------------------------------------------------
+'                           APPLICATION STATE SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates that the public DatePicker entry points preserve the caller's
@@ -9664,18 +9779,19 @@ Private Sub TST_DP_RunSuite_ApplicationState()
 '   preservation is a release-blocking assertion and must run unconditionally
 '
 ' UPDATED
-'   2026-09-03 - Removed the obsolete EnsureManager output-parameter assertion.
-'   2026-08-27
-'==============================================================================
+'   2026-09-03
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Dim TargetCell          As Excel.Range  'Write-back target under test
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_ApplicationState"
+
+    Dim TargetCell          As Excel.Range      'Write-back target under test
     Dim WriteResult         As DP_WriteResult   'Structured write-back result
-    Dim RestoredState       As Boolean      'Application.EnableEvents after write-back
-    Dim ErrorNumber         As Long         'Captured error number
-    Dim ErrorDescription    As String       'Captured error description
+    Dim RestoredState       As Boolean          'Application.EnableEvents after write-back
+    Dim ErrorNumber         As Long             'Captured error number
+    Dim ErrorDescription    As String           'Captured error description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -9796,7 +9912,7 @@ Private Sub TST_DP_RunSuite_ApplicationState()
             Excel.Application.EnableEvents
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Restore the harness run state
         Excel.Application.EnableEvents = False
@@ -11426,32 +11542,56 @@ End Sub
 Private Sub TST_DP_ExpectFailedAddressReport()
 
 '
-'==============================================================================
-'                      EXPECT FAILED ADDRESS REPORT
-'==============================================================================
-'   Places a multi-cell array formula inside the target so those cells reject the
-'   write, then asserts the result names exactly them.
+'------------------------------------------------------------------------------
+'                         EXPECT FAILED ADDRESS REPORT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Places a multi-cell array formula inside the target so those cells reject
+'   the write, then asserts the result names exactly them
 '
+' WHY THIS EXISTS
 '   Excel declines these writes silently through the object model. It raises
 '   "You cannot change part of an array" only for an interactive edit. So the
 '   engine refuses array cells before writing them, on both paths: the fast bulk
 '   path is skipped for any target touching an array, and the per-cell writer
-'   refuses each array cell individually.
+'   refuses each array cell individually
 '
-'   Without those refusals the write reports success having changed nothing, which
-'   is what this expectation is really guarding. The assertions that the array
-'   survives and that I5 was written distinguish a correct refusal from a write
-'   that silently did not happen.
+'   Without those refusals the write reports success having changed nothing,
+'   which is what this expectation is really guarding
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Builds I5:I8 with an array formula in I6:I7, writes the range, and asserts
+'   the counts, the failed addresses, the accounting invariant, that the array
+'   survives and that I5 was written. The last two distinguish a correct refusal
+'   from a write that silently did not happen
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a failure by FailedAddressFail. The array
+'   formula is cleared on every path, including a failed assertion
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange, TST_DP_ReleaseScratchArrayFormula
+'   The scratch sheet and the TST_DP_Assert* helpers
+'
+' NOTES
 '   This is the non-lock failure path. Protected locked cells are a separate
-'   classification and are covered by TST_DP_ExpectPartialWriteReport.
+'   classification and are covered by TST_DP_ExpectPartialWriteReport
 '
-'   The array formula is cleared on every path, including a failed assertion.
-'==============================================================================
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_ExpectFailedAddressReport"
+
     Dim WriteResult     As DP_WriteResult   'Structured write-back result
     Dim TargetRange     As Excel.Range      'Partially writable target
     Dim ExpectedList    As String           'Expected failed address list
@@ -11459,7 +11599,8 @@ Private Sub TST_DP_ExpectFailedAddressReport()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo FailedAddressFail
+    'Route failures to the expectation handler
+        On Error GoTo FailedAddressFail
 
 '------------------------------------------------------------------------------
 ' BUILD A PARTIALLY WRITABLE TARGET
@@ -11511,7 +11652,7 @@ Private Sub TST_DP_ExpectFailedAddressReport()
             VBA.DateSerial(2026, 12, 8), mTST_DP_ScratchSheet.Range("I5")
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Remove the array formula before leaving
         TST_DP_ReleaseScratchArrayFormula
@@ -11531,7 +11672,7 @@ FailedAddressFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Failed address reporting", _
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
-    Err.Clear
+        Err.Clear
 
 End Sub
 
@@ -11602,38 +11743,66 @@ End Sub
 Private Sub TST_DP_ExpectFormulaProtection()
 
 '
-'==============================================================================
-'                      EXPECT FORMULA PROTECTION
-'==============================================================================
+'------------------------------------------------------------------------------
+'                          EXPECT FORMULA PROTECTION
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Builds a target holding blanks, literals and formulas, then asserts that the
-'   formulas survive a default write and are replaced only on explicit request.
+'   formulas survive a default write and are replaced only on explicit request
 '
+' WHY THIS EXISTS
+'   Row 18 of the demo teaches that a date-returning formula is a valid picker
+'   target. It stays one; what changes is that selecting a date no longer
+'   deletes the formula behind it
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes K5:K8 with the default policy and asserts the formulas survive and
+'   the literal is replaced, then writes again with OverwriteFormulas and
+'   asserts the formulas are replaced
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a failure by FormulaProtectionFail, which
+'   clears the target first
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange
+'   The scratch sheet and the TST_DP_Assert* helpers
+'
+' NOTES
 '   The target is deliberately larger than one cell, so the bulk path would be
 '   eligible if formula protection did not refuse it. A formula surviving here
 '   therefore also proves the bulk gate, which is the half of this policy that
-'   per-cell inspection alone cannot cover.
+'   per-cell inspection alone cannot cover
 '
-'   Row 18 of the demo teaches that a date-returning formula is a valid picker
-'   target. It stays one; what changes is that selecting a date no longer deletes
-'   the formula behind it.
-'==============================================================================
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_ExpectFormulaProtection"
+
     Dim WriteResult     As DP_WriteResult   'Structured write-back result
     Dim EmptyResult     As DP_WriteResult   'Zeroed result used to reset WriteResult
     Dim TargetRange     As Excel.Range      'Mixed blank/literal/formula target
 
-    Dim FPSavedErrNumber      As Long   'Captured original error number
-    Dim FPSavedErrDescription As String 'Captured original error description
-    Dim FPSavedErrSource      As String 'Captured original error source
-    Dim ExpectedList    As String           'Expected preserved address list
+    Dim FPSavedErrNumber        As Long     'Captured original error number
+    Dim FPSavedErrDescription   As String   'Captured original error description
+    Dim FPSavedErrSource        As String   'Captured original error source
+    Dim ExpectedList            As String   'Expected preserved address list
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo FormulaProtectionFail
+    'Route failures to the expectation handler
+        On Error GoTo FormulaProtectionFail
 
 '------------------------------------------------------------------------------
 ' BUILD A MIXED TARGET
@@ -11725,7 +11894,7 @@ Private Sub TST_DP_ExpectFormulaProtection()
             mTST_DP_ScratchSheet.Range("K8").HasFormula
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Leave the scratch cells clear for later runs
         mTST_DP_ScratchSheet.Range("K5:K8").ClearContents
@@ -11753,33 +11922,63 @@ FormulaProtectionFail:
         TST_DP_RecordFail "Formula protection", _
             "Error " & VBA.CStr(FPSavedErrNumber) & " - " & FPSavedErrDescription & _
             " | Source=" & FPSavedErrSource
-    Err.Clear
+        Err.Clear
 
 End Sub
 
 Private Sub TST_DP_ExpectPartialWriteReport()
 
 '
-'==============================================================================
-'                      EXPECT PARTIAL WRITE REPORT
-'==============================================================================
+'------------------------------------------------------------------------------
+'                         EXPECT PARTIAL WRITE REPORT
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Protects the scratch sheet with one locked cell inside the target so the
-'   write partially succeeds, then asserts the result names the cell it skipped.
+'   write partially succeeds, then asserts the result names the cell it skipped
 '
-'   The sheet is unprotected on every path, including a failed assertion, so a
-'   protected scratch sheet cannot leak into a later suite.
-'==============================================================================
+' WHY THIS EXISTS
+'   A locked cell on a protected sheet is skipped, not failed, and the result
+'   must say which cell it was
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Locks one cell of the target, protects the sheet, writes the target and
+'   asserts the counts and the skipped address
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a failure by PartialWriteFail. The sheet
+'   is unprotected on every path, including a failed assertion, so a protected
+'   scratch sheet cannot leak into a later suite
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange
+'   The scratch sheet and the TST_DP_Assert* helpers
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_ExpectPartialWriteReport"
+
     Dim WriteResult     As DP_WriteResult   'Structured write-back result
     Dim TargetRange     As Excel.Range      'Partially writable target
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo PartialWriteFail
+    'Route failures to the expectation handler
+        On Error GoTo PartialWriteFail
 
 '------------------------------------------------------------------------------
 ' BUILD A PARTIALLY WRITABLE TARGET
@@ -11829,7 +12028,7 @@ Private Sub TST_DP_ExpectPartialWriteReport()
             VBA.LenB(VBA.CStr(mTST_DP_ScratchSheet.Range("H6").Value)) = 0
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release the sheet before leaving
         TST_DP_ReleaseScratchProtection
@@ -11849,7 +12048,7 @@ PartialWriteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Partial write reporting", _
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
-    Err.Clear
+        Err.Clear
 
 End Sub
 
@@ -11884,9 +12083,37 @@ End Sub
 Private Sub TST_DP_ExpectError_InvalidWriteAction()
 
 '
-'==============================================================================
-'                     EXPECT ERROR: INVALID WRITE ACTION
-'==============================================================================
+'------------------------------------------------------------------------------
+'                      EXPECT ERROR: INVALID WRITE ACTION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that the range writer rejects an unsupported write action
+'
+' WHY THIS EXISTS
+'   An unknown action must raise rather than write nothing silently
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls M_WriteBack_PopulateRange with action 99 and records a pass when it
+'   raises
+'
+' ERROR POLICY
+'   The expected error is caught by ExpectedError and cleared
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -11896,7 +12123,8 @@ Private Sub TST_DP_ExpectError_InvalidWriteAction()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo ExpectedError
+    'Route the expected error to its handler
+        On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
@@ -11907,15 +12135,17 @@ Private Sub TST_DP_ExpectError_InvalidWriteAction()
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
-    TST_DP_RecordFail "Unsupported write action raises", "No error was raised"
-    Exit Sub
+    'Record the missing error and leave
+        TST_DP_RecordFail "Unsupported write action raises", "No error was raised"
+        Exit Sub
 
 '------------------------------------------------------------------------------
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
-    TST_DP_RecordPass "Unsupported write action raises", Err.Description
-    Err.Clear
+    'Record the expected error and clear it
+        TST_DP_RecordPass "Unsupported write action raises", Err.Description
+        Err.Clear
 
 End Sub
 
@@ -13703,8 +13933,8 @@ End Sub
 Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 
 '
-'==============================================================================
-'                            CAPTURE SETTINGS
+'------------------------------------------------------------------------------
+'                               CAPTURE SETTINGS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Captures all DatePicker settings and transient state into a snapshot
@@ -13720,9 +13950,22 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 ' RETURNS
 '   Nothing
 '
+' BEHAVIOR
+'   Loads settings when needed, then copies every setting and transient value
+'   field by field
+'
+' ERROR POLICY
+'   None. Errors reach the caller
+'
+' DEPENDENCIES
+'   M_Settings_EnsureLoaded and the gDP_* state of M_DP_Settings and M_DP_Core
+'
+' NOTES
+'   None
+'
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' ENSURE SETTINGS ARE LOADED
@@ -13733,31 +13976,32 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 '------------------------------------------------------------------------------
 ' CAPTURE SETTINGS STATE
 '------------------------------------------------------------------------------
-    Snapshot.ShowRightClick = gDP_ShowRightClick
-    Snapshot.ShowGridIcon = gDP_ShowGridIcon
-    Snapshot.FirstDayOfWeek = gDP_FirstDayOfWeek
-    Snapshot.UseLocalNames = gDP_UseLocalNames
-    Snapshot.ClockMode = gDP_ClockMode
-    Snapshot.SizeMode = gDP_SizeMode
-    Snapshot.HighlightWeekends = gDP_HighlightWeekends
-    Snapshot.AllowOutsideMonthSelection = gDP_AllowOutsideMonthSelection
-    Snapshot.CloseAfterSelection = gDP_CloseAfterSelection
-    Snapshot.UseWinAPI = gDP_UseWinAPI
-    Snapshot.EnableKeyboardShortcut = gDP_EnableKeyboardShortcut
-    Snapshot.HolidayCallbackName = gDP_HolidayCallbackName
-    Snapshot.WriteValue = gDP_WriteValue
-    Snapshot.InitialDate = gDP_InitialDate
-    Snapshot.HasInitialDate = gDP_HasInitialDate
-    Snapshot.SelectedDate = gDP_SelectedDate
-    Snapshot.HasSelectedDate = gDP_HasSelectedDate
+    'Copy every setting and transient value into the snapshot
+        Snapshot.ShowRightClick = gDP_ShowRightClick
+        Snapshot.ShowGridIcon = gDP_ShowGridIcon
+        Snapshot.FirstDayOfWeek = gDP_FirstDayOfWeek
+        Snapshot.UseLocalNames = gDP_UseLocalNames
+        Snapshot.ClockMode = gDP_ClockMode
+        Snapshot.SizeMode = gDP_SizeMode
+        Snapshot.HighlightWeekends = gDP_HighlightWeekends
+        Snapshot.AllowOutsideMonthSelection = gDP_AllowOutsideMonthSelection
+        Snapshot.CloseAfterSelection = gDP_CloseAfterSelection
+        Snapshot.UseWinAPI = gDP_UseWinAPI
+        Snapshot.EnableKeyboardShortcut = gDP_EnableKeyboardShortcut
+        Snapshot.HolidayCallbackName = gDP_HolidayCallbackName
+        Snapshot.WriteValue = gDP_WriteValue
+        Snapshot.InitialDate = gDP_InitialDate
+        Snapshot.HasInitialDate = gDP_HasInitialDate
+        Snapshot.SelectedDate = gDP_SelectedDate
+        Snapshot.HasSelectedDate = gDP_HasSelectedDate
 
 End Sub
 
 Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 
 '
-'==============================================================================
-'                            RESTORE SETTINGS
+'------------------------------------------------------------------------------
+'                               RESTORE SETTINGS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores all DatePicker settings and transient state from a snapshot
@@ -13773,30 +14017,44 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 ' RETURNS
 '   Nothing
 '
+' BEHAVIOR
+'   Loads settings when needed, then copies every setting and transient value
+'   field by field
+'
+' ERROR POLICY
+'   None. Errors reach the caller
+'
+' DEPENDENCIES
+'   M_Settings_EnsureLoaded and the gDP_* state of M_DP_Settings and M_DP_Core
+'
+' NOTES
+'   None
+'
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESTORE SETTINGS STATE
 '------------------------------------------------------------------------------
-    gDP_ShowRightClick = Snapshot.ShowRightClick
-    gDP_ShowGridIcon = Snapshot.ShowGridIcon
-    gDP_FirstDayOfWeek = Snapshot.FirstDayOfWeek
-    gDP_UseLocalNames = Snapshot.UseLocalNames
-    gDP_ClockMode = Snapshot.ClockMode
-    gDP_SizeMode = Snapshot.SizeMode
-    gDP_HighlightWeekends = Snapshot.HighlightWeekends
-    gDP_AllowOutsideMonthSelection = Snapshot.AllowOutsideMonthSelection
-    gDP_CloseAfterSelection = Snapshot.CloseAfterSelection
-    gDP_UseWinAPI = Snapshot.UseWinAPI
-    gDP_EnableKeyboardShortcut = Snapshot.EnableKeyboardShortcut
-    gDP_HolidayCallbackName = Snapshot.HolidayCallbackName
-    gDP_WriteValue = Snapshot.WriteValue
-    gDP_InitialDate = Snapshot.InitialDate
-    gDP_HasInitialDate = Snapshot.HasInitialDate
-    gDP_SelectedDate = Snapshot.SelectedDate
-    gDP_HasSelectedDate = Snapshot.HasSelectedDate
+    'Copy every setting and transient value back from the snapshot
+        gDP_ShowRightClick = Snapshot.ShowRightClick
+        gDP_ShowGridIcon = Snapshot.ShowGridIcon
+        gDP_FirstDayOfWeek = Snapshot.FirstDayOfWeek
+        gDP_UseLocalNames = Snapshot.UseLocalNames
+        gDP_ClockMode = Snapshot.ClockMode
+        gDP_SizeMode = Snapshot.SizeMode
+        gDP_HighlightWeekends = Snapshot.HighlightWeekends
+        gDP_AllowOutsideMonthSelection = Snapshot.AllowOutsideMonthSelection
+        gDP_CloseAfterSelection = Snapshot.CloseAfterSelection
+        gDP_UseWinAPI = Snapshot.UseWinAPI
+        gDP_EnableKeyboardShortcut = Snapshot.EnableKeyboardShortcut
+        gDP_HolidayCallbackName = Snapshot.HolidayCallbackName
+        gDP_WriteValue = Snapshot.WriteValue
+        gDP_InitialDate = Snapshot.InitialDate
+        gDP_HasInitialDate = Snapshot.HasInitialDate
+        gDP_SelectedDate = Snapshot.SelectedDate
+        gDP_HasSelectedDate = Snapshot.HasSelectedDate
 
 '------------------------------------------------------------------------------
 ' PERSIST AND SYNCHRONIZE

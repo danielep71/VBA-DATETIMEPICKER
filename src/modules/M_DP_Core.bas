@@ -3837,10 +3837,9 @@ End Function
 Public Sub M_Picker_SelectDate( _
     ByVal SelectedDate As Date, _
     Optional ByVal NoTableGrow As Boolean = True)
-
 '
 '------------------------------------------------------------------------------
-'                              SELECT DATE
+'                                 SELECT DATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the selected DatePicker date, writes it to the current Excel target,
@@ -3907,14 +3906,14 @@ Public Sub M_Picker_SelectDate( _
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Picker_SelectDate"
 
-    Dim SelectedDateOnly    As Date         'Selected date without time
+    Dim SelectedDateOnly    As Date             'Selected date without time
     Dim WriteResult         As DP_WriteResult   'Structured write-back outcome
-    Dim OldSelectedDate     As Date         'Previous selected date
-    Dim OldHasSelectedDate  As Boolean      'Previous selected-date availability
-    Dim OldWriteValue       As Variant      'Previous transient write value
-    Dim StateCaptured       As Boolean      'True when rollback state is available
-    Dim ErrorNumber         As Long         'Captured runtime error number
-    Dim ErrorDescription    As String       'Captured runtime error description
+    Dim OldSelectedDate     As Date             'Previous selected date
+    Dim OldHasSelectedDate  As Boolean          'Previous selected-date availability
+    Dim OldWriteValue       As Variant          'Previous transient write value
+    Dim StateCaptured       As Boolean          'True when rollback state is available
+    Dim ErrorNumber         As Long             'Captured runtime error number
+    Dim ErrorDescription    As String           'Captured runtime error description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -3975,9 +3974,9 @@ Public Sub M_Picker_SelectDate( _
     'result instead of an exception
         If WriteResult.WrittenCount > 0 Then
             'Store the selected date
-                gDP_SelectedDate = SelectedDateOnly
+            gDP_SelectedDate = SelectedDateOnly
             'Mark the selected date as available
-                gDP_HasSelectedDate = True
+            gDP_HasSelectedDate = True
         End If
 
 '------------------------------------------------------------------------------
@@ -3988,10 +3987,10 @@ Public Sub M_Picker_SelectDate( _
     'Close the DatePicker after successful selection when configured
         If gDP_CloseAfterSelection Then
             'Hide the DatePicker form
-                DP_Hide_Impl
+            DP_Hide_Impl
         Else
             'Refresh the open DatePicker form after successful selection
-                M_FormBridge_AfterSuccessfulSelection SelectedDateOnly
+            M_FormBridge_AfterSuccessfulSelection SelectedDateOnly
         End If
     'Clear any suppressed visual lifecycle error
         Err.Clear
@@ -4021,15 +4020,15 @@ ErrorHandler:
     'Restore previous transient state when available
         If StateCaptured Then
             'Suppress rollback errors
-                On Error Resume Next
+            On Error Resume Next
             'Restore the previous selected date
-                gDP_SelectedDate = OldSelectedDate
+            gDP_SelectedDate = OldSelectedDate
             'Restore previous selected-date availability
-                gDP_HasSelectedDate = OldHasSelectedDate
+            gDP_HasSelectedDate = OldHasSelectedDate
             'Restore the previous transient write value
-                gDP_WriteValue = OldWriteValue
+            gDP_WriteValue = OldWriteValue
             'Restore normal error handling
-                On Error GoTo 0
+            On Error GoTo 0
         End If
     'Raise a descriptive error to the caller
         Err.Raise ErrorNumber, PROC_NAME, "DatePicker date selection failed: " & ErrorDescription
@@ -4040,7 +4039,7 @@ Public Sub DP_Today_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                               WRITE TODAY
+'                                 WRITE TODAY
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Today
@@ -4053,7 +4052,7 @@ Public Sub DP_Today_Impl()
 '   As documented on M_DatePicker.DP_Today
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Today
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Today
@@ -4118,7 +4117,7 @@ Public Sub DP_Now_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                               WRITE NOW
+'                                  WRITE NOW
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Now
@@ -4131,7 +4130,7 @@ Public Sub DP_Now_Impl()
 '   As documented on M_DatePicker.DP_Now
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Now
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Now
@@ -4223,9 +4222,9 @@ Public Sub DP_Now_Impl()
     'preserves that contract now that a zero-write returns a complete result
         If WriteResult.WrittenCount > 0 Then
             'Store the date-only part as the active selected date
-                gDP_SelectedDate = NowDate
+            gDP_SelectedDate = NowDate
             'Mark selected-date state as available
-                gDP_HasSelectedDate = True
+            gDP_HasSelectedDate = True
         End If
 
 '------------------------------------------------------------------------------
@@ -4236,10 +4235,10 @@ Public Sub DP_Now_Impl()
     'Close the DatePicker after successful write-back when configured
         If gDP_CloseAfterSelection Then
             'Hide the DatePicker form
-                DP_Hide_Impl
+            DP_Hide_Impl
         Else
             'Refresh the open DatePicker form using the date-only part
-                M_FormBridge_AfterSuccessfulSelection NowDate
+            M_FormBridge_AfterSuccessfulSelection NowDate
         End If
     'Clear any suppressed visual lifecycle error
         Err.Clear
@@ -4269,15 +4268,15 @@ ErrorHandler:
     'Restore previous transient state when available
         If StateCaptured Then
             'Suppress rollback errors
-                On Error Resume Next
+            On Error Resume Next
             'Restore the previous selected date
-                gDP_SelectedDate = OldSelectedDate
+            gDP_SelectedDate = OldSelectedDate
             'Restore previous selected-date availability
-                gDP_HasSelectedDate = OldHasSelectedDate
+            gDP_HasSelectedDate = OldHasSelectedDate
             'Restore the previous transient write value
-                gDP_WriteValue = OldWriteValue
+            gDP_WriteValue = OldWriteValue
             'Restore normal error handling
-                On Error GoTo 0
+            On Error GoTo 0
         End If
     'Raise a descriptive error to the caller
         Err.Raise ErrorNumber, PROC_NAME, "DatePicker Now command failed: " & ErrorDescription
