@@ -35,8 +35,8 @@ Option Private Module
 ' DEPENDENCIES
 '   Office CommandBars object model
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
-'   M_DP_Core (gDP_ShowRightClick, M_Settings_EnsureLoaded,
-'     M_Lease_IsOwner, M_Lease_TryReclaimVanished)
+'   M_DP_Settings (gDP_ShowRightClick, M_Settings_EnsureLoaded)
+'   M_DP_Core (M_Lease_IsOwner, M_Lease_TryReclaimVanished)
 '
 ' NOTES
 '   The entry runs the facade callback DP_Click. Its tag keeps the legacy

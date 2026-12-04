@@ -33,7 +33,7 @@ Option Private Module
 ' DEPENDENCIES
 '   Application.OnKey
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
-'   M_DP_Core (gDP_EnableKeyboardShortcut, M_Settings_EnsureLoaded)
+'   M_DP_Settings (gDP_EnableKeyboardShortcut, M_Settings_EnsureLoaded)
 '
 ' NOTES
 '   The shortcut runs the facade callback DP_OpenForActiveCell

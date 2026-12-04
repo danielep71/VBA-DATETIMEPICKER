@@ -37,7 +37,7 @@ Option Private Module
 ' DEPENDENCIES
 '   user32 and kernel32 on Windows
 '   M_DatePicker (DP_WindowStyleResult)
-'   M_DP_Core (gDP_UseWinAPI)
+'   M_DP_Settings (gDP_UseWinAPI)
 '
 ' NOTES
 '   Every Declare is Private, so no other module calls the API directly. The

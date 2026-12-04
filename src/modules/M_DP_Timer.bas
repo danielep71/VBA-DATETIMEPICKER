@@ -34,8 +34,8 @@ Option Private Module
 ' DEPENDENCIES
 '   Application.OnTime
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
-'   M_DP_Core (gDP_ClockMode, DP_FORM_NAME, M_Settings_EnsureLoaded,
-'     M_FormBridge_GetLoadedForm)
+'   M_DP_Settings (gDP_ClockMode, M_Settings_EnsureLoaded)
+'   M_DP_Core (DP_FORM_NAME, M_FormBridge_GetLoadedForm)
 '   UF_DatePicker
 '
 ' NOTES
