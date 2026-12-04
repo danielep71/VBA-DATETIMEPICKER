@@ -70,7 +70,7 @@ Public Sub DP_Preload_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                           PRELOAD DATEPICKER
+'                              PRELOAD DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Preload
@@ -83,7 +83,7 @@ Public Sub DP_Preload_Impl()
 '   As documented on M_DatePicker.DP_Preload
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Preload
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Preload
@@ -109,11 +109,11 @@ Public Sub DP_Preload_Impl()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "DP_Preload"
+    Const PROC_NAME         As String = "DP_Preload"
 
-    Dim LoadedForm      As Object       'Already-loaded DatePicker form instance
-    Dim ErrorNumber     As Long         'Captured preload error number
-    Dim ErrorDescription As String      'Captured preload error description
+    Dim LoadedForm          As Object           'Already-loaded DatePicker form instance
+    Dim ErrorNumber         As Long             'Captured preload error number
+    Dim ErrorDescription    As String           'Captured preload error description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -174,7 +174,7 @@ Public Sub DP_Preload_Impl()
         M_Timer_Stop
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Release local object reference
@@ -215,7 +215,7 @@ Public Sub DP_Show_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                           SHOW DATEPICKER
+'                               SHOW DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Show
@@ -228,7 +228,7 @@ Public Sub DP_Show_Impl()
 '   As documented on M_DatePicker.DP_Show
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Show
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Show
@@ -308,7 +308,7 @@ Public Sub DP_Show_Impl()
             FORM_MOUSE_OFFSET_YPX, _
             FORM_CENTER_ON_MOUSE) Then
             'Exit because the visible picker was refreshed instead of rebuilt
-                Exit Sub
+            Exit Sub
         End If
     'Default the initial date to today
         InitialDate = VBA.Date
@@ -341,21 +341,21 @@ Public Sub DP_Show_Impl()
     'Use ActiveCell only when a value was read successfully
         If HasActiveCellValue Then
             'Ignore Excel error values
-                If Not VBA.IsError(CellValue) Then
-                    'Evaluate only date-like values
-                        If VBA.IsDate(CellValue) Then
-                            'Suppress conversion errors for unusual date-like values
-                                On Error Resume Next
-                            'Resolve the ActiveCell date without time
-                                InitialDate = VBA.DateValue(VBA.CDate(CellValue))
-                            'Store whether the conversion succeeded
-                                HasCellDate = (Err.Number = 0)
-                            'Clear any suppressed conversion error
-                                Err.Clear
-                            'Restore controlled error handling
-                                On Error GoTo ErrorHandler
-                        End If
+            If Not VBA.IsError(CellValue) Then
+                'Evaluate only date-like values
+                If VBA.IsDate(CellValue) Then
+                    'Suppress conversion errors for unusual date-like values
+                    On Error Resume Next
+                    'Resolve the ActiveCell date without time
+                    InitialDate = VBA.DateValue(VBA.CDate(CellValue))
+                    'Store whether the conversion succeeded
+                    HasCellDate = (Err.Number = 0)
+                    'Clear any suppressed conversion error
+                    Err.Clear
+                    'Restore controlled error handling
+                    On Error GoTo ErrorHandler
                 End If
+            End If
         End If
     'Restore the default initial date when no valid ActiveCell date was resolved
         If Not HasCellDate Then InitialDate = VBA.Date
@@ -392,25 +392,25 @@ Public Sub DP_Show_Impl()
     'Load the DatePicker form only when no reusable instance exists
         If LoadedForm Is Nothing Then
             'Track the current step
-                StepName = "Load UF_DatePicker"
+            StepName = "Load UF_DatePicker"
             'Load the DatePicker form while it is still hidden
-                Load UF_DatePicker
+            Load UF_DatePicker
             'Track the current step
-                StepName = "Resolve loaded DatePicker form"
+            StepName = "Resolve loaded DatePicker form"
             'Resolve the loaded DatePicker form instance
-                Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
+            Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
             'Fallback to the default instance if the bridge did not resolve it
-                If LoadedForm Is Nothing Then Set LoadedForm = UF_DatePicker
+            If LoadedForm Is Nothing Then Set LoadedForm = UF_DatePicker
             'Reject unresolved DatePicker form instance
-                If LoadedForm Is Nothing Then
-                    Err.Raise vbObjectError + 513, PROC_NAME, _
-                        "Unable to resolve loaded DatePicker form instance"
-                End If
+            If LoadedForm Is Nothing Then
+                Err.Raise vbObjectError + 513, PROC_NAME, _
+                    "Unable to resolve loaded DatePicker form instance"
+            End If
         Else
             'Track the current step
-                StepName = "Refresh reused DatePicker form"
+            StepName = "Refresh reused DatePicker form"
             'Refresh the already-loaded form from the current ActiveCell context
-                LoadedForm.UF_DP_RefreshFromExternalSelection InitialDate, HasCellDate
+            LoadedForm.UF_DP_RefreshFromExternalSelection InitialDate, HasCellDate
         End If
 
 '------------------------------------------------------------------------------
@@ -481,7 +481,7 @@ Public Sub DP_Click_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                       DATEPICKER CLICK ENTRY POINT
+'                         DATEPICKER CLICK ENTRY POINT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Click
@@ -494,7 +494,7 @@ Public Sub DP_Click_Impl()
 '   As documented on M_DatePicker.DP_Click
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Click
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Click
@@ -563,7 +563,7 @@ Public Sub DP_OpenForActiveCell_Impl()
 '   As documented on M_DatePicker.DP_OpenForActiveCell
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_OpenForActiveCell
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_OpenForActiveCell
@@ -619,7 +619,7 @@ Public Sub DP_Close_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                           CLOSE DATEPICKER
+'                               CLOSE DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Close
@@ -632,7 +632,7 @@ Public Sub DP_Close_Impl()
 '   As documented on M_DatePicker.DP_Close
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Close
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Close
@@ -656,7 +656,9 @@ Public Sub DP_Close_Impl()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Dim LoadedForm      As Object        'Loaded DatePicker form instance
+    Const PROC_NAME     As String = "DP_Close"
+
+    Dim LoadedForm      As Object       'Loaded DatePicker form instance
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -678,9 +680,9 @@ Public Sub DP_Close_Impl()
     'Hide and unload the loaded form when present
         If Not LoadedForm Is Nothing Then
             'Hide the form before unloading to reduce visible teardown artifacts
-                LoadedForm.Visible = False
+            LoadedForm.Visible = False
             'Unload the loaded form instance
-                Unload LoadedForm
+            Unload LoadedForm
         End If
 
 '------------------------------------------------------------------------------
@@ -711,7 +713,7 @@ Public Sub DP_Hide_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                           HIDE DATEPICKER
+'                               HIDE DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Hide
@@ -724,7 +726,7 @@ Public Sub DP_Hide_Impl()
 '   As documented on M_DatePicker.DP_Hide
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Hide
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Hide
@@ -748,7 +750,9 @@ Public Sub DP_Hide_Impl()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Dim LoadedForm      As Object        'Loaded DatePicker form instance
+    Const PROC_NAME     As String = "DP_Hide"
+
+    Dim LoadedForm      As Object       'Loaded DatePicker form instance
 
 '------------------------------------------------------------------------------
 ' INITIALIZE

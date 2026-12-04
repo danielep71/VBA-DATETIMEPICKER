@@ -363,7 +363,7 @@ Public Property Get Is_PickerLoaded() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS PICKER LOADED
+'                               IS PICKER LOADED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker UserForm is currently loaded in memory
@@ -400,6 +400,11 @@ Public Property Get Is_PickerLoaded() As Boolean
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "cDatePickerManager.Is_PickerLoaded"
+
+'------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
     'Return a safe default unless the loaded-state check succeeds
@@ -426,7 +431,7 @@ Public Property Get PickerVisible() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           PICKER VISIBLE
+'                                PICKER VISIBLE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker UserForm is currently visible on screen
@@ -461,6 +466,11 @@ Public Property Get PickerVisible() As Boolean
 ' UPDATED
 '   2026-05-03
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "cDatePickerManager.PickerVisible"
 
 '------------------------------------------------------------------------------
 ' INITIALIZE

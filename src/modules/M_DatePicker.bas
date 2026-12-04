@@ -1714,7 +1714,7 @@ Public Sub DP_Preload()
 
 '
 '------------------------------------------------------------------------------
-'                           PRELOAD DATEPICKER
+'                              PRELOAD DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the DatePicker UserForm once and keeps it hidden for fast later display
@@ -1775,7 +1775,7 @@ Public Sub DP_ForceReleaseProviderLease()
 
 '
 '------------------------------------------------------------------------------
-'                     FORCE RELEASE PROVIDER LEASE
+'                         FORCE RELEASE PROVIDER LEASE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes the one-provider lease regardless of who owns it, so an operator can
@@ -1898,7 +1898,7 @@ Public Sub DP_Show()
 
 '
 '------------------------------------------------------------------------------
-'                           SHOW DATEPICKER
+'                               SHOW DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the DatePicker UserForm modelessly using ActiveCell as the initial
@@ -1965,7 +1965,7 @@ Public Sub DP_Click()
 
 '
 '------------------------------------------------------------------------------
-'                       DATEPICKER CLICK ENTRY POINT
+'                         DATEPICKER CLICK ENTRY POINT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Public macro callback entry point for DatePicker launch actions
@@ -2125,7 +2125,7 @@ Public Sub DP_Close()
 
 '
 '------------------------------------------------------------------------------
-'                           CLOSE DATEPICKER
+'                               CLOSE DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Closes the DatePicker form when it is loaded and stops transient UI activity
@@ -2180,7 +2180,7 @@ Public Sub DP_Hide()
 
 '
 '------------------------------------------------------------------------------
-'                           HIDE DATEPICKER
+'                               HIDE DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Hides the DatePicker form without unloading it
@@ -2294,7 +2294,7 @@ Public Sub DP_Today()
 
 '
 '------------------------------------------------------------------------------
-'                               WRITE TODAY
+'                                 WRITE TODAY
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current system date to the current Excel target

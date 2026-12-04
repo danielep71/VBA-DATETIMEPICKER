@@ -76,7 +76,7 @@ Public Function M_FormBridge_ConsumeInitialDate(ByRef InitialDate As Date) As Bo
 
 '
 '------------------------------------------------------------------------------
-'                         CONSUME FORM INITIAL DATE
+'                          CONSUME FORM INITIAL DATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Supplies the initial date to UF_DatePicker during initialization
@@ -187,6 +187,8 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME            As String = "M_DP_FormBridge.M_FormBridge_GetLoadedForm"
+
     Dim LoadedForm             As Object       'Loaded UserForm instance
     Dim HiddenMatch            As Object       'First hidden matching UserForm
     Dim NormalizedFormName     As String       'Trimmed requested form name
@@ -215,32 +217,32 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
     'Loop through loaded UserForms without instantiating default instances
         For Each LoadedForm In VBA.UserForms
             'Reset current metadata
-                FormTypeName = vbNullString
+            FormTypeName = vbNullString
             'Reset current metadata
-                FormRuntimeName = vbNullString
+            FormRuntimeName = vbNullString
             'Suppress metadata-read errors for unusual transient form states
-                On Error Resume Next
+            On Error Resume Next
             'Capture the loaded form class name
-                FormTypeName = VBA.TypeName(LoadedForm)
+            FormTypeName = VBA.TypeName(LoadedForm)
             'Capture the loaded form runtime name
-                FormRuntimeName = VBA.CStr(LoadedForm.Name)
+            FormRuntimeName = VBA.CStr(LoadedForm.Name)
             'Clear any suppressed metadata-read error
-                Err.Clear
+            Err.Clear
             'Restore safe-default lookup handling
-                On Error GoTo FailSafe
+            On Error GoTo FailSafe
             'Check whether this loaded form matches the requested name
-                If VBA.StrComp(FormTypeName, NormalizedFormName, vbTextCompare) = 0 Or _
-                   VBA.StrComp(FormRuntimeName, NormalizedFormName, vbTextCompare) = 0 Then
-                    'Return immediately when a visible match is found
-                        If VBA.CBool(LoadedForm.Visible) Then
-                            Set M_FormBridge_GetLoadedForm = LoadedForm
-                            GoTo ExitProcedure
-                        End If
-                    'Keep the first hidden match as a fallback
-                        If HiddenMatch Is Nothing Then
-                            Set HiddenMatch = LoadedForm
-                        End If
+            If VBA.StrComp(FormTypeName, NormalizedFormName, vbTextCompare) = 0 Or _
+               VBA.StrComp(FormRuntimeName, NormalizedFormName, vbTextCompare) = 0 Then
+                'Return immediately when a visible match is found
+                If VBA.CBool(LoadedForm.Visible) Then
+                    Set M_FormBridge_GetLoadedForm = LoadedForm
+                    GoTo ExitProcedure
                 End If
+                'Keep the first hidden match as a fallback
+                If HiddenMatch Is Nothing Then
+                    Set HiddenMatch = LoadedForm
+                End If
+            End If
         Next LoadedForm
 
 '------------------------------------------------------------------------------
@@ -275,10 +277,9 @@ Public Function M_FormBridge_TryReuseLoadedPickerFromActiveCell( _
     ByVal OffsetXPx As Long, _
     ByVal OffsetYPx As Long, _
     ByVal CenterOnMouse As Boolean) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'               FORM BRIDGE TRY REUSE LOADED PICKER FROM ACTIVE CELL
+'             FORM BRIDGE TRY REUSE LOADED PICKER FROM ACTIVE CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to reuse an already-visible DatePicker form instead of unloading and
@@ -425,7 +426,7 @@ Public Function M_FormBridge_TryReuseLoadedPickerFromActiveCell( _
         M_FormBridge_TryReuseLoadedPickerFromActiveCell = True
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Suppress cleanup errors
@@ -465,7 +466,7 @@ Public Sub M_FormBridge_RefreshFromCell(ByVal TargetCell As Excel.Range)
 
 '
 '------------------------------------------------------------------------------
-'                           FORM BRIDGE REFRESH FROM CELL
+'                        FORM BRIDGE REFRESH FROM CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Refreshes the visible DatePicker form from an explicit worksheet cell
@@ -641,7 +642,7 @@ Public Sub M_FormBridge_AfterSuccessfulSelection(ByVal SelectedDate As Date)
 
 '
 '------------------------------------------------------------------------------
-'                     FORM BRIDGE AFTER SUCCESSFUL SELECTION
+'                    FORM BRIDGE AFTER SUCCESSFUL SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Notifies the already-loaded DatePicker UserForm after a date has been
@@ -939,44 +940,44 @@ Private Sub M_FormBridge_UnloadLoadedPicker()
     'Loop through currently loaded UserForms without unloading during enumeration
         For Each CurForm In VBA.UserForms
             'Reset form metadata
-                FormTypeName = vbNullString
+            FormTypeName = vbNullString
             'Reset form metadata
-                FormRuntimeName = vbNullString
+            FormRuntimeName = vbNullString
             'Reset match state
-                FormMatchesPicker = False
+            FormMatchesPicker = False
             'Reset captured step error
-                StepErrNumber = 0
+            StepErrNumber = 0
             'Reset captured step error
-                StepErrDescription = vbNullString
+            StepErrDescription = vbNullString
             'Suppress metadata-read errors for unusual transient form states
-                On Error Resume Next
+            On Error Resume Next
             'Capture the loaded form class name
-                FormTypeName = VBA.TypeName(CurForm)
+            FormTypeName = VBA.TypeName(CurForm)
             'Capture the loaded form runtime name
-                FormRuntimeName = VBA.CStr(CurForm.Name)
+            FormRuntimeName = VBA.CStr(CurForm.Name)
             'Capture metadata-read failure if any
-                StepErrNumber = Err.Number
+            StepErrNumber = Err.Number
             'Capture metadata-read failure if any
-                StepErrDescription = Err.Description
+            StepErrDescription = Err.Description
             'Clear any suppressed metadata error
-                Err.Clear
+            Err.Clear
             'Restore fail-safe handling
-                On Error GoTo FailSafe
+            On Error GoTo FailSafe
             'Write metadata diagnostics only when a read failed
-                If StepErrNumber <> 0 Then
-                    Debug.Print PROC_NAME & _
-                        " | Step=" & StepName & _
-                        " | Error=" & VBA.CStr(StepErrNumber) & _
-                        " | " & StepErrDescription
-                End If
+            If StepErrNumber <> 0 Then
+                Debug.Print PROC_NAME & _
+                    " | Step=" & StepName & _
+                    " | Error=" & VBA.CStr(StepErrNumber) & _
+                    " | " & StepErrDescription
+            End If
             'Evaluate whether the loaded form is a DatePicker instance
-                FormMatchesPicker = _
-                    (VBA.StrComp(FormTypeName, DP_FORM_NAME, vbTextCompare) = 0 Or _
-                     VBA.StrComp(FormRuntimeName, DP_FORM_NAME, vbTextCompare) = 0)
+            FormMatchesPicker = _
+                (VBA.StrComp(FormTypeName, DP_FORM_NAME, vbTextCompare) = 0 Or _
+                 VBA.StrComp(FormRuntimeName, DP_FORM_NAME, vbTextCompare) = 0)
             'Collect matching DatePicker forms by class name or runtime name
-                If FormMatchesPicker Then
-                    FormsToUnload.Add CurForm
-                End If
+            If FormMatchesPicker Then
+                FormsToUnload.Add CurForm
+            End If
         Next CurForm
 
 '------------------------------------------------------------------------------
@@ -1023,41 +1024,41 @@ Private Sub M_FormBridge_UnloadLoadedPicker()
     'Unload collected DatePicker forms in reverse order
         For Index = FormsToUnload.Count To 1 Step -1
             'Resolve the collected form reference
-                Set LoadedForm = FormsToUnload.Item(Index)
+            Set LoadedForm = FormsToUnload.Item(Index)
             'Reset captured step error
-                StepErrNumber = 0
+            StepErrNumber = 0
             'Reset captured step error
-                StepErrDescription = vbNullString
+            StepErrDescription = vbNullString
             'Suppress individual hide and unload errors
-                On Error Resume Next
+            On Error Resume Next
             'Hide the form first to reduce visual flicker
-                LoadedForm.Hide
+            LoadedForm.Hide
             'Clear any non-fatal hide error
-                Err.Clear
+            Err.Clear
             'Unload the DatePicker form
-                Unload LoadedForm
+            Unload LoadedForm
             'Capture unload failure if any
-                StepErrNumber = Err.Number
+            StepErrNumber = Err.Number
             'Capture unload failure if any
-                StepErrDescription = Err.Description
+            StepErrDescription = Err.Description
             'Clear any suppressed unload error
-                Err.Clear
+            Err.Clear
             'Restore fail-safe handling
-                On Error GoTo FailSafe
+            On Error GoTo FailSafe
             'Write unload diagnostics only when unload failed
-                If StepErrNumber <> 0 Then
-                    Debug.Print PROC_NAME & _
-                        " | Step=" & StepName & _
-                        " | Index=" & VBA.CStr(Index) & _
-                        " | Error=" & VBA.CStr(StepErrNumber) & _
-                        " | " & StepErrDescription
-                End If
+            If StepErrNumber <> 0 Then
+                Debug.Print PROC_NAME & _
+                    " | Step=" & StepName & _
+                    " | Index=" & VBA.CStr(Index) & _
+                    " | Error=" & VBA.CStr(StepErrNumber) & _
+                    " | " & StepErrDescription
+            End If
             'Release the loop form reference
-                Set LoadedForm = Nothing
+            Set LoadedForm = Nothing
         Next Index
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Release the current form reference

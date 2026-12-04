@@ -132,6 +132,8 @@ Public Sub M_Picker_EnsureManager()
 '   gDP_Manager
 '
 ' NOTES
+'   2026-09-03 restored the parameterless Excel macro entry point
+'
 '   This routine is the canonical manager bootstrapper
 '
 '   The Is_Hooked check prevents a stale manager object from silently disabling
@@ -151,8 +153,7 @@ Public Sub M_Picker_EnsureManager()
 '   DP_RepairRuntime is the only entry point that force-enables Excel events
 '
 ' UPDATED
-'   2026-09-03 - Restored a parameterless Excel macro entry point.
-'   2026-08-21
+'   2026-09-03
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -168,6 +169,7 @@ Public Sub M_Picker_EnsureManager()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the error handler
         On Error GoTo ErrorHandler
 
 '------------------------------------------------------------------------------
@@ -231,16 +233,18 @@ Public Sub M_Picker_EnsureManager()
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
+    'Leave before the error handler
         Exit Sub
 
 '------------------------------------------------------------------------------
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 ErrorHandler:
+    'Capture the error number
         ErrorNumber = Err.Number
-
+    'Capture the error description
         ErrorDescription = Err.Description
-
+    'Raise a descriptive error
         Err.Raise ErrorNumber, PROC_NAME, _
             "DatePicker manager initialization failed: " & ErrorDescription
 
@@ -250,7 +254,7 @@ Private Sub M_Lifecycle_ResetObservation()
 
 '
 '------------------------------------------------------------------------------
-'                        RESET LIFECYCLE OBSERVATION
+'                         RESET LIFECYCLE OBSERVATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears every field describing the previous lifecycle operation
@@ -288,30 +292,38 @@ Private Sub M_Lifecycle_ResetObservation()
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    mDP_LifecycleLastTrace = VBA.vbNullString
-    mDP_LifecycleLastCleanupDetail = VBA.vbNullString
-    mDP_LifecycleLastCriticalClean = False
-    mDP_LifecycleLastLeaseReleased = False
-    mDP_LifecycleLastPrimaryNumber = 0
-    mDP_LifecycleLastPrimaryStep = VBA.vbNullString
-    mDP_LifecycleLastPrimaryDescription = VBA.vbNullString
+'------------------------------------------------------------------------------
+' RESET OBSERVATION
+'------------------------------------------------------------------------------
+    'Clear the cleanup trace and its first failure detail
+        mDP_LifecycleLastTrace = VBA.vbNullString
+        mDP_LifecycleLastCleanupDetail = VBA.vbNullString
+    'Clear the critical-clean and lease-release verdicts
+        mDP_LifecycleLastCriticalClean = False
+        mDP_LifecycleLastLeaseReleased = False
+    'Clear the primary failure
+        mDP_LifecycleLastPrimaryNumber = 0
+        mDP_LifecycleLastPrimaryStep = VBA.vbNullString
+        mDP_LifecycleLastPrimaryDescription = VBA.vbNullString
+    'Clear the operation outcome
+        mDP_LifecycleLastOperation = VBA.vbNullString
+        mDP_LifecycleLastSucceeded = False
+    'Clear the cleanup accounting
+        mDP_LifecycleLastCleanupAttempted = False
+        mDP_LifecycleLastCleanupFailureCount = 0
+    'Clear the lease classification of the last call
+        mDP_LifecycleLastLeaseWasAlreadyOwned = False
+        mDP_LifecycleLastLeaseAcquiredThisCall = False
 
-    mDP_LifecycleLastOperation = VBA.vbNullString
-    mDP_LifecycleLastSucceeded = False
-    mDP_LifecycleLastCleanupAttempted = False
-    mDP_LifecycleLastCleanupFailureCount = 0
-    mDP_LifecycleLastLeaseWasAlreadyOwned = False
-    mDP_LifecycleLastLeaseAcquiredThisCall = False
 End Sub
 
 Private Sub M_Lifecycle_SetPrimaryFailure( _
     ByVal ErrorNumber As Long, _
     ByVal StepName As String, _
     ByVal ErrorDescription As String)
-
 '
 '------------------------------------------------------------------------------
-'                        RECORD THE PRIMARY FAILURE
+'                          RECORD THE PRIMARY FAILURE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Records the failure that caused a lifecycle operation to stop
@@ -354,9 +366,13 @@ Private Sub M_Lifecycle_SetPrimaryFailure( _
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    mDP_LifecycleLastPrimaryNumber = ErrorNumber
-    mDP_LifecycleLastPrimaryStep = StepName
-    mDP_LifecycleLastPrimaryDescription = ErrorDescription
+'------------------------------------------------------------------------------
+' RECORD
+'------------------------------------------------------------------------------
+    'Store the captured primary failure
+        mDP_LifecycleLastPrimaryNumber = ErrorNumber
+        mDP_LifecycleLastPrimaryStep = StepName
+        mDP_LifecycleLastPrimaryDescription = ErrorDescription
 
 End Sub
 
@@ -364,10 +380,9 @@ Private Function M_Lifecycle_TryConsumeFault( _
     ByVal StepName As String, _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                       CONSUME AN INJECTED LIFECYCLE FAULT
+'                     CONSUME AN INJECTED LIFECYCLE FAULT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a fault is armed for the named transaction step, and consumes
@@ -414,18 +429,33 @@ Private Function M_Lifecycle_TryConsumeFault( _
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
-    M_Lifecycle_TryConsumeFault = False
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set safe default outputs
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
+        M_Lifecycle_TryConsumeFault = False
 
-    If mDP_LifecycleFaultNumber = 0 Then Exit Function
-    If VBA.StrComp(mDP_LifecycleFaultStep, StepName, vbBinaryCompare) <> 0 Then Exit Function
+'------------------------------------------------------------------------------
+' MATCH THE ARMED STEP
+'------------------------------------------------------------------------------
+    'Do nothing when no fault is armed
+        If mDP_LifecycleFaultNumber = 0 Then Exit Function
+    'Do nothing when the fault is armed for another step
+        If VBA.StrComp(mDP_LifecycleFaultStep, StepName, vbBinaryCompare) <> 0 Then Exit Function
 
-    ErrorNumber = mDP_LifecycleFaultNumber
-    ErrorDescription = "Injected lifecycle fault at " & StepName
-    mDP_LifecycleFaultStep = VBA.vbNullString
-    mDP_LifecycleFaultNumber = 0
-    M_Lifecycle_TryConsumeFault = True
+'------------------------------------------------------------------------------
+' CONSUME THE FAULT
+'------------------------------------------------------------------------------
+    'Hand back the armed number and a description naming the step
+        ErrorNumber = mDP_LifecycleFaultNumber
+        ErrorDescription = "Injected lifecycle fault at " & StepName
+    'Disarm, so the fault fires once
+        mDP_LifecycleFaultStep = VBA.vbNullString
+        mDP_LifecycleFaultNumber = 0
+    'Report that the fault fired
+        M_Lifecycle_TryConsumeFault = True
 
 End Function
 
@@ -433,7 +463,7 @@ Private Sub M_Lifecycle_RaiseIfFault(ByVal StepName As String)
 
 '
 '------------------------------------------------------------------------------
-'                        RAISE AN INJECTED LIFECYCLE FAULT
+'                      RAISE AN INJECTED LIFECYCLE FAULT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Raises an armed fault outward, for boundaries that report failure by raising
@@ -469,12 +499,21 @@ Private Sub M_Lifecycle_RaiseIfFault(ByVal StepName As String)
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    Dim ErrorNumber As Long
-    Dim ErrorDescription As String
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_Runtime.M_Lifecycle_RaiseIfFault"
 
-    If M_Lifecycle_TryConsumeFault(StepName, ErrorNumber, ErrorDescription) Then
-        Err.Raise ErrorNumber, "M_Lifecycle_TestFault", ErrorDescription
-    End If
+    Dim ErrorNumber         As Long             'Armed error number
+    Dim ErrorDescription    As String           'Description naming the step
+
+'------------------------------------------------------------------------------
+' RAISE
+'------------------------------------------------------------------------------
+    'Raise the armed fault when one is armed for this step
+        If M_Lifecycle_TryConsumeFault(StepName, ErrorNumber, ErrorDescription) Then
+            Err.Raise ErrorNumber, "M_Lifecycle_TestFault", ErrorDescription
+        End If
 
 End Sub
 
@@ -484,10 +523,9 @@ Private Sub M_Lifecycle_RecordCleanupStep( _
     ByVal ErrorNumber As Long, _
     ByVal ErrorDescription As String, _
     Optional ByVal CountFailure As Boolean = True)
-
 '
 '------------------------------------------------------------------------------
-'                          RECORD ONE CLEANUP STEP
+'                           RECORD ONE CLEANUP STEP
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Appends one step outcome to the cleanup trace and accounts for its failure
@@ -541,38 +579,55 @@ Private Sub M_Lifecycle_RecordCleanupStep( _
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    Dim StepText As String
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Runtime.M_Lifecycle_RecordCleanupStep"
 
-    If Succeeded Then
-        StepText = StepName & "=PASS"
-    Else
-        StepText = StepName & "=FAIL"
-        If ErrorNumber <> 0 Then StepText = StepText & "(" & VBA.CStr(ErrorNumber) & ")"
-    End If
+    Dim StepText        As String           'Trace entry for this step
 
-    If VBA.LenB(mDP_LifecycleLastTrace) = 0 Then
-        mDP_LifecycleLastTrace = StepText
-    Else
-        mDP_LifecycleLastTrace = mDP_LifecycleLastTrace & " > " & StepText
-    End If
-
-    If Not Succeeded Then
-        If CountFailure Then
-            mDP_LifecycleLastCleanupFailureCount = _
-                mDP_LifecycleLastCleanupFailureCount + 1
+'------------------------------------------------------------------------------
+' BUILD THE TRACE ENTRY
+'------------------------------------------------------------------------------
+    'Describe the step outcome, with the error number when there is one
+        If Succeeded Then
+            StepText = StepName & "=PASS"
+        Else
+            StepText = StepName & "=FAIL"
+            If ErrorNumber <> 0 Then StepText = StepText & "(" & VBA.CStr(ErrorNumber) & ")"
         End If
-        If VBA.LenB(mDP_LifecycleLastCleanupDetail) = 0 Then
-            mDP_LifecycleLastCleanupDetail = StepName
-            If ErrorNumber <> 0 Then
-                mDP_LifecycleLastCleanupDetail = mDP_LifecycleLastCleanupDetail & _
-                    " | Error=" & VBA.CStr(ErrorNumber)
+
+'------------------------------------------------------------------------------
+' APPEND TO THE TRACE
+'------------------------------------------------------------------------------
+    'Start the trace or append to it
+        If VBA.LenB(mDP_LifecycleLastTrace) = 0 Then
+            mDP_LifecycleLastTrace = StepText
+        Else
+            mDP_LifecycleLastTrace = mDP_LifecycleLastTrace & " > " & StepText
+        End If
+
+'------------------------------------------------------------------------------
+' ACCOUNT FOR A FAILURE
+'------------------------------------------------------------------------------
+    'Count the failure unless the caller opted out, and keep the first detail
+        If Not Succeeded Then
+            If CountFailure Then
+                mDP_LifecycleLastCleanupFailureCount = _
+                    mDP_LifecycleLastCleanupFailureCount + 1
             End If
-            If VBA.LenB(ErrorDescription) > 0 Then
-                mDP_LifecycleLastCleanupDetail = mDP_LifecycleLastCleanupDetail & _
-                    " | " & ErrorDescription
+            If VBA.LenB(mDP_LifecycleLastCleanupDetail) = 0 Then
+                mDP_LifecycleLastCleanupDetail = StepName
+                If ErrorNumber <> 0 Then
+                    mDP_LifecycleLastCleanupDetail = mDP_LifecycleLastCleanupDetail & _
+                        " | Error=" & VBA.CStr(ErrorNumber)
+                End If
+                If VBA.LenB(ErrorDescription) > 0 Then
+                    mDP_LifecycleLastCleanupDetail = mDP_LifecycleLastCleanupDetail & _
+                        " | " & ErrorDescription
+                End If
             End If
         End If
-    End If
 
 End Sub
 
@@ -616,8 +671,12 @@ Public Sub M_Lifecycle_Test_ArmFault(ByVal StepName As String, ByVal ErrorNumber
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    mDP_LifecycleFaultStep = VBA.Trim$(StepName)
-    mDP_LifecycleFaultNumber = ErrorNumber
+'------------------------------------------------------------------------------
+' ARM
+'------------------------------------------------------------------------------
+    'Arm the named step with the error number to raise there
+        mDP_LifecycleFaultStep = VBA.Trim$(StepName)
+        mDP_LifecycleFaultNumber = ErrorNumber
 
 End Sub
 
@@ -659,11 +718,20 @@ Public Sub M_Lifecycle_Test_Reset(ByVal ResetState As Boolean)
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    If Not ResetState Then Exit Sub
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
+    'Do nothing unless the caller asks for a reset
+        If Not ResetState Then Exit Sub
 
-    mDP_LifecycleFaultStep = VBA.vbNullString
-    mDP_LifecycleFaultNumber = 0
-    M_Lifecycle_ResetObservation
+'------------------------------------------------------------------------------
+' RESET
+'------------------------------------------------------------------------------
+    'Disarm any armed fault
+        mDP_LifecycleFaultStep = VBA.vbNullString
+        mDP_LifecycleFaultNumber = 0
+    'Clear the observation of the last lifecycle call
+        M_Lifecycle_ResetObservation
 
 End Sub
 
@@ -703,7 +771,11 @@ Public Function M_Lifecycle_Test_LastTrace() As String
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastTrace = mDP_LifecycleLastTrace
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the trace of the last lifecycle call
+        M_Lifecycle_Test_LastTrace = mDP_LifecycleLastTrace
 
 End Function
 
@@ -743,7 +815,11 @@ Public Function M_Lifecycle_Test_LastCleanupDetail() As String
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastCleanupDetail = mDP_LifecycleLastCleanupDetail
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the first cleanup failure detail of the last lifecycle call
+        M_Lifecycle_Test_LastCleanupDetail = mDP_LifecycleLastCleanupDetail
 
 End Function
 
@@ -783,7 +859,11 @@ Public Function M_Lifecycle_Test_LastCriticalClean() As Boolean
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastCriticalClean = mDP_LifecycleLastCriticalClean
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the critical-clean verdict of the last lifecycle call
+        M_Lifecycle_Test_LastCriticalClean = mDP_LifecycleLastCriticalClean
 
 End Function
 
@@ -823,7 +903,11 @@ Public Function M_Lifecycle_Test_LastLeaseReleased() As Boolean
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastLeaseReleased = mDP_LifecycleLastLeaseReleased
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the lease-release verdict of the last lifecycle call
+        M_Lifecycle_Test_LastLeaseReleased = mDP_LifecycleLastLeaseReleased
 
 End Function
 
@@ -863,7 +947,11 @@ Public Function M_Lifecycle_Test_HasLocalOwnerToken() As Boolean
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_HasLocalOwnerToken = (VBA.LenB(mDP_RuntimeOwnerId) > 0)
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Report whether this project holds a lease token
+        M_Lifecycle_Test_HasLocalOwnerToken = (VBA.LenB(mDP_RuntimeOwnerId) > 0)
 
 End Function
 
@@ -903,7 +991,11 @@ Public Function M_Lifecycle_Test_LastPrimaryNumber() As Long
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastPrimaryNumber = mDP_LifecycleLastPrimaryNumber
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the primary failure number of the last lifecycle call
+        M_Lifecycle_Test_LastPrimaryNumber = mDP_LifecycleLastPrimaryNumber
 
 End Function
 
@@ -943,7 +1035,11 @@ Public Function M_Lifecycle_Test_LastPrimaryStep() As String
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastPrimaryStep = mDP_LifecycleLastPrimaryStep
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the primary failure step of the last lifecycle call
+        M_Lifecycle_Test_LastPrimaryStep = mDP_LifecycleLastPrimaryStep
 
 End Function
 
@@ -983,7 +1079,11 @@ Public Function M_Lifecycle_Test_LastPrimaryDescription() As String
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastPrimaryDescription = mDP_LifecycleLastPrimaryDescription
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the primary failure description of the last lifecycle call
+        M_Lifecycle_Test_LastPrimaryDescription = mDP_LifecycleLastPrimaryDescription
 
 End Function
 
@@ -1023,7 +1123,11 @@ Public Function M_Lifecycle_Test_LastOperation() As String
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastOperation = mDP_LifecycleLastOperation
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the operation name of the last lifecycle call
+        M_Lifecycle_Test_LastOperation = mDP_LifecycleLastOperation
 
 End Function
 
@@ -1063,7 +1167,11 @@ Public Function M_Lifecycle_Test_LastSucceeded() As Boolean
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastSucceeded = mDP_LifecycleLastSucceeded
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the operation outcome of the last lifecycle call
+        M_Lifecycle_Test_LastSucceeded = mDP_LifecycleLastSucceeded
 
 End Function
 
@@ -1103,7 +1211,11 @@ Public Function M_Lifecycle_Test_LastCleanupAttempted() As Boolean
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastCleanupAttempted = mDP_LifecycleLastCleanupAttempted
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the cleanup-attempted flag of the last lifecycle call
+        M_Lifecycle_Test_LastCleanupAttempted = mDP_LifecycleLastCleanupAttempted
 
 End Function
 
@@ -1143,7 +1255,11 @@ Public Function M_Lifecycle_Test_LastCleanupFailureCount() As Long
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastCleanupFailureCount = mDP_LifecycleLastCleanupFailureCount
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the cleanup failure count of the last lifecycle call
+        M_Lifecycle_Test_LastCleanupFailureCount = mDP_LifecycleLastCleanupFailureCount
 
 End Function
 
@@ -1183,7 +1299,11 @@ Public Function M_Lifecycle_Test_LastLeaseWasAlreadyOwned() As Boolean
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastLeaseWasAlreadyOwned = mDP_LifecycleLastLeaseWasAlreadyOwned
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the pre-owned lease flag of the last lifecycle call
+        M_Lifecycle_Test_LastLeaseWasAlreadyOwned = mDP_LifecycleLastLeaseWasAlreadyOwned
 
 End Function
 
@@ -1223,14 +1343,17 @@ Public Function M_Lifecycle_Test_LastLeaseAcquiredThisCall() As Boolean
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    M_Lifecycle_Test_LastLeaseAcquiredThisCall = mDP_LifecycleLastLeaseAcquiredThisCall
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the acquired-this-call flag of the last lifecycle call
+        M_Lifecycle_Test_LastLeaseAcquiredThisCall = mDP_LifecycleLastLeaseAcquiredThisCall
 
 End Function
 
 Private Function M_Lifecycle_TryReleaseManager( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                        RELEASE THE MANAGER, VERIFIED
@@ -1259,34 +1382,63 @@ Private Function M_Lifecycle_TryReleaseManager( _
 '
 ' DEPENDENCIES
 '   gDP_Manager
+'
+' NOTES
+'   None
+'
 ' UPDATED
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_Runtime.M_Lifecycle_TryReleaseManager"
 
-    Set gDP_Manager = Nothing
-    M_Lifecycle_TryReleaseManager = (gDP_Manager Is Nothing)
-    If Not M_Lifecycle_TryReleaseManager Then
-        ErrorNumber = vbObjectError + 2710
-        ErrorDescription = "DatePicker manager reference remained live after release"
-    End If
-    Exit Function
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route failures to the Failed handler
+        On Error GoTo Failed
+    'Set safe default outputs
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
+'------------------------------------------------------------------------------
+' RELEASE THE MANAGER
+'------------------------------------------------------------------------------
+    'Clear the manager reference
+        Set gDP_Manager = Nothing
+    'Prove the reference is gone
+        M_Lifecycle_TryReleaseManager = (gDP_Manager Is Nothing)
+        If Not M_Lifecycle_TryReleaseManager Then
+            ErrorNumber = vbObjectError + 2710
+            ErrorDescription = "DatePicker manager reference remained live after release"
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Err.Clear
-    M_Lifecycle_TryReleaseManager = False
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Report the failure without raising
+        Err.Clear
+        M_Lifecycle_TryReleaseManager = False
 
 End Function
 
 Private Function M_Lifecycle_TryClosePickerForm( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                       CLOSE THE PICKER FORM, VERIFIED
@@ -1327,37 +1479,71 @@ Private Function M_Lifecycle_TryClosePickerForm( _
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    Dim LoadedForm As Object
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Runtime.M_Lifecycle_TryClosePickerForm"
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+    Dim LoadedForm      As Object           'Loaded DatePicker form, if any
 
-    Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
-    If Not LoadedForm Is Nothing Then
-        LoadedForm.Visible = False
-        Unload LoadedForm
-    End If
-    Set LoadedForm = Nothing
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route failures to the Failed handler
+        On Error GoTo Failed
+    'Set safe default outputs
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    gDP_InitialDate = 0
-    gDP_HasInitialDate = False
+'------------------------------------------------------------------------------
+' UNLOAD THE FORM
+'------------------------------------------------------------------------------
+    'Hide and unload the loaded form, if any
+        Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
+        If Not LoadedForm Is Nothing Then
+            LoadedForm.Visible = False
+            Unload LoadedForm
+        End If
+        Set LoadedForm = Nothing
 
-    Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
-    M_Lifecycle_TryClosePickerForm = (LoadedForm Is Nothing)
-    If Not M_Lifecycle_TryClosePickerForm Then
-        ErrorNumber = vbObjectError + 2713
-        ErrorDescription = "A DatePicker form remained loaded after unload"
-    End If
-    Set LoadedForm = Nothing
-    Exit Function
+'------------------------------------------------------------------------------
+' CLEAR THE INITIAL DATE
+'------------------------------------------------------------------------------
+    'Drop the initial date staged for the next form instance
+        gDP_InitialDate = 0
+        gDP_HasInitialDate = False
 
+'------------------------------------------------------------------------------
+' VERIFY
+'------------------------------------------------------------------------------
+    'Prove no DatePicker form is still loaded
+        Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
+        M_Lifecycle_TryClosePickerForm = (LoadedForm Is Nothing)
+        If Not M_Lifecycle_TryClosePickerForm Then
+            ErrorNumber = vbObjectError + 2713
+            ErrorDescription = "A DatePicker form remained loaded after unload"
+        End If
+    'Release the form reference
+        Set LoadedForm = Nothing
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Set LoadedForm = Nothing
-    Err.Clear
-    M_Lifecycle_TryClosePickerForm = False
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Release the form reference and report the failure without raising
+        Set LoadedForm = Nothing
+        Err.Clear
+        M_Lifecycle_TryClosePickerForm = False
 
 End Function
 
@@ -1365,7 +1551,6 @@ Private Function M_Lifecycle_TryRestoreEnableEvents( _
     ByVal DesiredValue As Boolean, _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                     RESTORE APPLICATION EVENTS, VERIFIED
@@ -1402,36 +1587,65 @@ Private Function M_Lifecycle_TryRestoreEnableEvents( _
 '   forces events on deliberately, because a caller that left them off is the
 '   condition repair exists to fix. That decision belongs to the caller, which is
 '   why the desired value is a parameter here rather than a policy
+'
 ' UPDATED
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_Runtime.M_Lifecycle_TryRestoreEnableEvents"
 
-    Excel.Application.EnableEvents = DesiredValue
-    If Excel.Application.EnableEvents <> DesiredValue Then
-        ErrorNumber = vbObjectError + 2722
-        ErrorDescription = "Application.EnableEvents did not restore to the caller state"
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route failures to the Failed handler
+        On Error GoTo Failed
+    'Set safe default outputs
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
+
+'------------------------------------------------------------------------------
+' RESTORE EVENTS
+'------------------------------------------------------------------------------
+    'Assign the requested state and prove it reads back
+        Excel.Application.EnableEvents = DesiredValue
+        If Excel.Application.EnableEvents <> DesiredValue Then
+            ErrorNumber = vbObjectError + 2722
+            ErrorDescription = "Application.EnableEvents did not restore to the caller state"
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Report the verified restore
+        M_Lifecycle_TryRestoreEnableEvents = True
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
         Exit Function
-    End If
 
-    M_Lifecycle_TryRestoreEnableEvents = True
-    Exit Function
-
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Err.Clear
-    M_Lifecycle_TryRestoreEnableEvents = False
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Report the failure without raising
+        Err.Clear
+        M_Lifecycle_TryRestoreEnableEvents = False
 
 End Function
 
 Public Function M_Lifecycle_TryReleaseLease( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                     RELEASE THE PROVIDER LEASE, VERIFIED
@@ -1479,71 +1693,108 @@ Public Function M_Lifecycle_TryReleaseLease( _
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    Dim CurrentOwner As String
-    Dim LeaseBar As Object
-    Dim FaultErrNumber As Long
-    Dim FaultErrDescription As String
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_Runtime.M_Lifecycle_TryReleaseLease"
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+    Dim CurrentOwner            As String           'Owner token the lease carries now
+    Dim LeaseBar                As Object           'Lease command bar
+    Dim FaultErrNumber          As Long             'Injected fault number
+    Dim FaultErrDescription     As String           'Injected fault description
 
-    If VBA.LenB(mDP_RuntimeOwnerId) = 0 Then
-        M_Lifecycle_TryReleaseLease = True
-        Exit Function
-    End If
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route failures to the Failed handler
+        On Error GoTo Failed
+    'Set safe default outputs
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    CurrentOwner = M_Lease_ReadOwner()
-    If VBA.LenB(CurrentOwner) = 0 Then
-        mDP_RuntimeOwnerId = VBA.vbNullString
-        M_Lifecycle_TryReleaseLease = True
-        Exit Function
-    End If
+'------------------------------------------------------------------------------
+' CLASSIFY THE LEASE
+'------------------------------------------------------------------------------
+    'Nothing to release when this project holds no token
+        If VBA.LenB(mDP_RuntimeOwnerId) = 0 Then
+            M_Lifecycle_TryReleaseLease = True
+            Exit Function
+        End If
+    'A lease that is already gone only needs the local token cleared
+        CurrentOwner = M_Lease_ReadOwner()
+        If VBA.LenB(CurrentOwner) = 0 Then
+            mDP_RuntimeOwnerId = VBA.vbNullString
+            M_Lifecycle_TryReleaseLease = True
+            Exit Function
+        End If
+    'Never delete a lease that carries another token
+        If VBA.StrComp(CurrentOwner, mDP_RuntimeOwnerId, vbBinaryCompare) <> 0 Then
+            ErrorNumber = vbObjectError + 2717
+            ErrorDescription = "Provider lease owner is ambiguous or no longer matches the retained local token"
+            Exit Function
+        End If
 
-    If VBA.StrComp(CurrentOwner, mDP_RuntimeOwnerId, vbBinaryCompare) <> 0 Then
-        ErrorNumber = vbObjectError + 2717
-        ErrorDescription = "Provider lease owner is ambiguous or no longer matches the retained local token"
-        Exit Function
-    End If
+'------------------------------------------------------------------------------
+' APPLY AN INJECTED FAULT
+'------------------------------------------------------------------------------
+    'Fail here when a test armed the Lease.Delete step
+        If M_Lifecycle_TryConsumeFault("Lease.Delete", FaultErrNumber, FaultErrDescription) Then
+            ErrorNumber = FaultErrNumber
+            ErrorDescription = FaultErrDescription
+            Exit Function
+        End If
 
-    If M_Lifecycle_TryConsumeFault("Lease.Delete", FaultErrNumber, FaultErrDescription) Then
-        ErrorNumber = FaultErrNumber
-        ErrorDescription = FaultErrDescription
-        Exit Function
-    End If
+'------------------------------------------------------------------------------
+' RESOLVE THE LEASE BAR
+'------------------------------------------------------------------------------
+    'A bar that cannot be resolved is released only when the lease reads as free
+        Set LeaseBar = M_Lease_GetBar()
+        If LeaseBar Is Nothing Then
+            CurrentOwner = M_Lease_ReadOwner()
+            If VBA.LenB(CurrentOwner) = 0 Then
+                mDP_RuntimeOwnerId = VBA.vbNullString
+                M_Lifecycle_TryReleaseLease = True
+            Else
+                ErrorNumber = vbObjectError + 2718
+                ErrorDescription = "Provider lease could not be resolved for verified deletion"
+            End If
+            Exit Function
+        End If
 
-    Set LeaseBar = M_Lease_GetBar()
-    If LeaseBar Is Nothing Then
+'------------------------------------------------------------------------------
+' DELETE AND VERIFY
+'------------------------------------------------------------------------------
+    'Delete the bar
+        LeaseBar.Delete
+        Set LeaseBar = Nothing
+    'Clear the token only once the lease reads as free
         CurrentOwner = M_Lease_ReadOwner()
         If VBA.LenB(CurrentOwner) = 0 Then
             mDP_RuntimeOwnerId = VBA.vbNullString
             M_Lifecycle_TryReleaseLease = True
         Else
-            ErrorNumber = vbObjectError + 2718
-            ErrorDescription = "Provider lease could not be resolved for verified deletion"
+            ErrorNumber = vbObjectError + 2719
+            ErrorDescription = "Provider lease deletion did not produce a verified free lease"
         End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
         Exit Function
-    End If
 
-    LeaseBar.Delete
-    Set LeaseBar = Nothing
-
-    CurrentOwner = M_Lease_ReadOwner()
-    If VBA.LenB(CurrentOwner) = 0 Then
-        mDP_RuntimeOwnerId = VBA.vbNullString
-        M_Lifecycle_TryReleaseLease = True
-    Else
-        ErrorNumber = vbObjectError + 2719
-        ErrorDescription = "Provider lease deletion did not produce a verified free lease"
-    End If
-    Exit Function
-
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Set LeaseBar = Nothing
-    Err.Clear
-    M_Lifecycle_TryReleaseLease = False
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Release the bar reference and report the failure without raising
+        Set LeaseBar = Nothing
+        Err.Clear
+        M_Lifecycle_TryReleaseLease = False
 
 End Function
 
@@ -1552,7 +1803,6 @@ Private Function M_Lifecycle_Cleanup( _
     ByVal EntryPoint As String, _
     Optional ByVal RestoreApplicationEvents As Boolean = False, _
     Optional ByVal DesiredEnableEvents As Boolean = True) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                       THE SHUTDOWN CLEANUP TRANSACTION
@@ -1611,140 +1861,202 @@ Private Function M_Lifecycle_Cleanup( _
 '
 '   The keyboard step contributes to critical cleanliness but cannot verify its
 '   own outcome; see M_KeyboardShortcut_TryRemove
+'
 ' UPDATED
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    Dim StepSucceeded As Boolean
-    Dim StepErrNumber As Long
-    Dim StepErrDescription As String
-    Dim CriticalClean As Boolean
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_Runtime.M_Lifecycle_Cleanup"
 
-    mDP_LifecycleLastTrace = VBA.vbNullString
-    mDP_LifecycleLastCleanupDetail = VBA.vbNullString
-    mDP_LifecycleLastCriticalClean = False
-    mDP_LifecycleLastLeaseReleased = False
-    mDP_LifecycleLastCleanupAttempted = True
-    mDP_LifecycleLastCleanupFailureCount = 0
-    CriticalClean = True
+    Dim StepSucceeded       As Boolean  'Outcome of the current step
+    Dim StepErrNumber       As Long     'Error number of the current step
+    Dim StepErrDescription  As String   'Error description of the current step
+    Dim CriticalClean       As Boolean  'True while every critical step succeeded
 
-    StepErrNumber = 0
-    StepErrDescription = VBA.vbNullString
-    If M_Lifecycle_TryConsumeFault("Cleanup.Manager", StepErrNumber, StepErrDescription) Then
-        StepSucceeded = False
-    Else
-        StepSucceeded = M_Lifecycle_TryReleaseManager(StepErrNumber, StepErrDescription)
-    End If
-    M_Lifecycle_RecordCleanupStep "Manager", StepSucceeded, StepErrNumber, StepErrDescription
-    CriticalClean = CriticalClean And StepSucceeded
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Reset the observation fields for this transaction
+        mDP_LifecycleLastTrace = VBA.vbNullString
+        mDP_LifecycleLastCleanupDetail = VBA.vbNullString
+        mDP_LifecycleLastCriticalClean = False
+        mDP_LifecycleLastLeaseReleased = False
+        mDP_LifecycleLastCleanupAttempted = True
+        mDP_LifecycleLastCleanupFailureCount = 0
+    'Assume clean until a critical step fails
+        CriticalClean = True
 
-    StepErrNumber = 0
-    StepErrDescription = VBA.vbNullString
-    If M_Lifecycle_TryConsumeFault("Cleanup.Timer", StepErrNumber, StepErrDescription) Then
-        StepSucceeded = False
-    Else
-        StepSucceeded = M_Timer_TryStop(StepErrNumber, StepErrDescription)
-    End If
-    M_Lifecycle_RecordCleanupStep "Timer", StepSucceeded, StepErrNumber, StepErrDescription
-    CriticalClean = CriticalClean And StepSucceeded
-
-    StepErrNumber = 0
-    StepErrDescription = VBA.vbNullString
-    If M_Lifecycle_TryConsumeFault("Cleanup.Form", StepErrNumber, StepErrDescription) Then
-        StepSucceeded = False
-    Else
-        StepSucceeded = M_Lifecycle_TryClosePickerForm(StepErrNumber, StepErrDescription)
-    End If
-    M_Lifecycle_RecordCleanupStep "Form", StepSucceeded, StepErrNumber, StepErrDescription
-    CriticalClean = CriticalClean And StepSucceeded
-
-    StepErrNumber = 0
-    StepErrDescription = VBA.vbNullString
-    If M_Lifecycle_TryConsumeFault("Cleanup.Grid", StepErrNumber, StepErrDescription) Then
-        StepSucceeded = False
-    Else
-        StepSucceeded = M_GridIcon_TryPurgeAll(StepErrNumber, StepErrDescription)
-    End If
-    M_Lifecycle_RecordCleanupStep "Grid", StepSucceeded, StepErrNumber, StepErrDescription
-    CriticalClean = CriticalClean And StepSucceeded
-
-    StepErrNumber = 0
-    StepErrDescription = VBA.vbNullString
-    If M_Lifecycle_TryConsumeFault("Cleanup.ContextMenu", StepErrNumber, StepErrDescription) Then
-        StepSucceeded = False
-    Else
-        StepSucceeded = M_ContextMenu_TryRemove(StepErrNumber, StepErrDescription)
-    End If
-    M_Lifecycle_RecordCleanupStep "ContextMenu", StepSucceeded, StepErrNumber, StepErrDescription
-    CriticalClean = CriticalClean And StepSucceeded
-
-    StepErrNumber = 0
-    StepErrDescription = VBA.vbNullString
-    If M_Lifecycle_TryConsumeFault("Cleanup.Keyboard", StepErrNumber, StepErrDescription) Then
-        StepSucceeded = False
-    Else
-        StepSucceeded = M_KeyboardShortcut_TryRemove(StepErrNumber, StepErrDescription)
-    End If
-    M_Lifecycle_RecordCleanupStep "Keyboard", StepSucceeded, StepErrNumber, StepErrDescription
-    CriticalClean = CriticalClean And StepSucceeded
-
-    On Error Resume Next
-    Err.Clear
-    M_GetQualifiedMacroName_ClearCache
-    StepErrNumber = Err.Number
-    StepErrDescription = Err.Description
-    Err.Clear
-    On Error GoTo 0
-    StepSucceeded = (StepErrNumber = 0)
-    M_Lifecycle_RecordCleanupStep "CallbackCache", StepSucceeded, StepErrNumber, StepErrDescription
-
-    If RestoreApplicationEvents Then
+'------------------------------------------------------------------------------
+' RELEASE THE MANAGER
+'------------------------------------------------------------------------------
+    'Attempt the step unless a test armed a fault for it
         StepErrNumber = 0
         StepErrDescription = VBA.vbNullString
-        If M_Lifecycle_TryConsumeFault("Cleanup.EnableEvents", StepErrNumber, StepErrDescription) Then
+        If M_Lifecycle_TryConsumeFault("Cleanup.Manager", StepErrNumber, StepErrDescription) Then
             StepSucceeded = False
         Else
-            StepSucceeded = M_Lifecycle_TryRestoreEnableEvents( _
-                DesiredEnableEvents, StepErrNumber, StepErrDescription)
+            StepSucceeded = M_Lifecycle_TryReleaseManager(StepErrNumber, StepErrDescription)
         End If
-        M_Lifecycle_RecordCleanupStep "EnableEvents", StepSucceeded, StepErrNumber, StepErrDescription
+    'Trace the outcome and fold it into critical cleanliness
+        M_Lifecycle_RecordCleanupStep "Manager", StepSucceeded, StepErrNumber, StepErrDescription
         CriticalClean = CriticalClean And StepSucceeded
-    End If
 
-    mDP_LifecycleLastCriticalClean = CriticalClean
+'------------------------------------------------------------------------------
+' STOP THE TIMER
+'------------------------------------------------------------------------------
+    'Attempt the step unless a test armed a fault for it
+        StepErrNumber = 0
+        StepErrDescription = VBA.vbNullString
+        If M_Lifecycle_TryConsumeFault("Cleanup.Timer", StepErrNumber, StepErrDescription) Then
+            StepSucceeded = False
+        Else
+            StepSucceeded = M_Timer_TryStop(StepErrNumber, StepErrDescription)
+        End If
+    'Trace the outcome and fold it into critical cleanliness
+        M_Lifecycle_RecordCleanupStep "Timer", StepSucceeded, StepErrNumber, StepErrDescription
+        CriticalClean = CriticalClean And StepSucceeded
 
-    If ReleaseLease Then
-        If CriticalClean Then
+'------------------------------------------------------------------------------
+' UNLOAD THE FORM
+'------------------------------------------------------------------------------
+    'Attempt the step unless a test armed a fault for it
+        StepErrNumber = 0
+        StepErrDescription = VBA.vbNullString
+        If M_Lifecycle_TryConsumeFault("Cleanup.Form", StepErrNumber, StepErrDescription) Then
+            StepSucceeded = False
+        Else
+            StepSucceeded = M_Lifecycle_TryClosePickerForm(StepErrNumber, StepErrDescription)
+        End If
+    'Trace the outcome and fold it into critical cleanliness
+        M_Lifecycle_RecordCleanupStep "Form", StepSucceeded, StepErrNumber, StepErrDescription
+        CriticalClean = CriticalClean And StepSucceeded
+
+'------------------------------------------------------------------------------
+' PURGE THE GRID ICONS
+'------------------------------------------------------------------------------
+    'Attempt the step unless a test armed a fault for it
+        StepErrNumber = 0
+        StepErrDescription = VBA.vbNullString
+        If M_Lifecycle_TryConsumeFault("Cleanup.Grid", StepErrNumber, StepErrDescription) Then
+            StepSucceeded = False
+        Else
+            StepSucceeded = M_GridIcon_TryPurgeAll(StepErrNumber, StepErrDescription)
+        End If
+    'Trace the outcome and fold it into critical cleanliness
+        M_Lifecycle_RecordCleanupStep "Grid", StepSucceeded, StepErrNumber, StepErrDescription
+        CriticalClean = CriticalClean And StepSucceeded
+
+'------------------------------------------------------------------------------
+' REMOVE THE CONTEXT MENU
+'------------------------------------------------------------------------------
+    'Attempt the step unless a test armed a fault for it
+        StepErrNumber = 0
+        StepErrDescription = VBA.vbNullString
+        If M_Lifecycle_TryConsumeFault("Cleanup.ContextMenu", StepErrNumber, StepErrDescription) Then
+            StepSucceeded = False
+        Else
+            StepSucceeded = M_ContextMenu_TryRemove(StepErrNumber, StepErrDescription)
+        End If
+    'Trace the outcome and fold it into critical cleanliness
+        M_Lifecycle_RecordCleanupStep "ContextMenu", StepSucceeded, StepErrNumber, StepErrDescription
+        CriticalClean = CriticalClean And StepSucceeded
+
+'------------------------------------------------------------------------------
+' REMOVE THE KEYBOARD SHORTCUT
+'------------------------------------------------------------------------------
+    'Attempt the step unless a test armed a fault for it
+        StepErrNumber = 0
+        StepErrDescription = VBA.vbNullString
+        If M_Lifecycle_TryConsumeFault("Cleanup.Keyboard", StepErrNumber, StepErrDescription) Then
+            StepSucceeded = False
+        Else
+            StepSucceeded = M_KeyboardShortcut_TryRemove(StepErrNumber, StepErrDescription)
+        End If
+    'Trace the outcome and fold it into critical cleanliness
+        M_Lifecycle_RecordCleanupStep "Keyboard", StepSucceeded, StepErrNumber, StepErrDescription
+        CriticalClean = CriticalClean And StepSucceeded
+
+'------------------------------------------------------------------------------
+' CLEAR THE CALLBACK CACHE
+'------------------------------------------------------------------------------
+    'Clear the cache and capture any error without raising
+        On Error Resume Next
+        Err.Clear
+        M_GetQualifiedMacroName_ClearCache
+        StepErrNumber = Err.Number
+        StepErrDescription = Err.Description
+        Err.Clear
+        On Error GoTo 0
+    'Trace the outcome; the cache is not a critical step
+        StepSucceeded = (StepErrNumber = 0)
+        M_Lifecycle_RecordCleanupStep "CallbackCache", StepSucceeded, StepErrNumber, StepErrDescription
+
+'------------------------------------------------------------------------------
+' RESTORE EVENTS
+'------------------------------------------------------------------------------
+    'Restore Application.EnableEvents only when the caller asked for it
+        If RestoreApplicationEvents Then
             StepErrNumber = 0
             StepErrDescription = VBA.vbNullString
-            If M_Lifecycle_TryConsumeFault("Cleanup.Lease", StepErrNumber, StepErrDescription) Then
+            If M_Lifecycle_TryConsumeFault("Cleanup.EnableEvents", StepErrNumber, StepErrDescription) Then
                 StepSucceeded = False
             Else
-                StepSucceeded = M_Lifecycle_TryReleaseLease(StepErrNumber, StepErrDescription)
+                StepSucceeded = M_Lifecycle_TryRestoreEnableEvents( _
+                    DesiredEnableEvents, StepErrNumber, StepErrDescription)
             End If
-            M_Lifecycle_RecordCleanupStep "Lease", StepSucceeded, StepErrNumber, StepErrDescription
-            mDP_LifecycleLastLeaseReleased = StepSucceeded
-        Else
-            M_Lifecycle_RecordCleanupStep "Lease", False, _
-                vbObjectError + 2720, "Lease retained because critical cleanup is incomplete", _
-                CountFailure:=False
-            mDP_LifecycleLastLeaseReleased = False
+            M_Lifecycle_RecordCleanupStep "EnableEvents", StepSucceeded, StepErrNumber, StepErrDescription
+            CriticalClean = CriticalClean And StepSucceeded
         End If
-    Else
-        If VBA.LenB(mDP_LifecycleLastTrace) > 0 Then
-            mDP_LifecycleLastTrace = mDP_LifecycleLastTrace & " > Lease=RETAINED"
+
+'------------------------------------------------------------------------------
+' RELEASE THE LEASE
+'------------------------------------------------------------------------------
+    'Publish critical cleanliness before deciding on the lease
+        mDP_LifecycleLastCriticalClean = CriticalClean
+    'Release the lease only over a clean runtime; otherwise record why it stays
+        If ReleaseLease Then
+            If CriticalClean Then
+                StepErrNumber = 0
+                StepErrDescription = VBA.vbNullString
+                If M_Lifecycle_TryConsumeFault("Cleanup.Lease", StepErrNumber, StepErrDescription) Then
+                    StepSucceeded = False
+                Else
+                    StepSucceeded = M_Lifecycle_TryReleaseLease(StepErrNumber, StepErrDescription)
+                End If
+                M_Lifecycle_RecordCleanupStep "Lease", StepSucceeded, StepErrNumber, StepErrDescription
+                mDP_LifecycleLastLeaseReleased = StepSucceeded
+            Else
+                M_Lifecycle_RecordCleanupStep "Lease", False, _
+                    vbObjectError + 2720, "Lease retained because critical cleanup is incomplete", _
+                    CountFailure:=False
+                mDP_LifecycleLastLeaseReleased = False
+            End If
         Else
-            mDP_LifecycleLastTrace = "Lease=RETAINED"
+            If VBA.LenB(mDP_LifecycleLastTrace) > 0 Then
+                mDP_LifecycleLastTrace = mDP_LifecycleLastTrace & " > Lease=RETAINED"
+            Else
+                mDP_LifecycleLastTrace = "Lease=RETAINED"
+            End If
         End If
-    End If
 
-    M_Lifecycle_Cleanup = CriticalClean
-    If ReleaseLease Then M_Lifecycle_Cleanup = (CriticalClean And mDP_LifecycleLastLeaseReleased)
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Report success only when the critical steps and any requested release succeeded
+        M_Lifecycle_Cleanup = CriticalClean
+        If ReleaseLease Then M_Lifecycle_Cleanup = (CriticalClean And mDP_LifecycleLastLeaseReleased)
 
-    If Not M_Lifecycle_Cleanup Then
-        Debug.Print EntryPoint & " | Incomplete cleanup | " & _
-            mDP_LifecycleLastTrace & " | " & mDP_LifecycleLastCleanupDetail
-    End If
+'------------------------------------------------------------------------------
+' REPORT AN INCOMPLETE CLEANUP
+'------------------------------------------------------------------------------
+    'Leave a diagnostic line when the transaction did not complete
+        If Not M_Lifecycle_Cleanup Then
+            Debug.Print EntryPoint & " | Incomplete cleanup | " & _
+                mDP_LifecycleLastTrace & " | " & mDP_LifecycleLastCleanupDetail
+        End If
 
 End Function
 
@@ -1765,7 +2077,7 @@ Public Sub DP_Start_Impl()
 '   As documented on M_DatePicker.DP_Start
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Start
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Start
@@ -1790,88 +2102,123 @@ Public Sub DP_Start_Impl()
 '   2026-11-21
 '------------------------------------------------------------------------------
 
-    Const PROC_NAME As String = "DP_Start"
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "DP_Start"
 
-    Dim HandlerStep As String
-    Dim ErrorNumber As Long
-    Dim ErrorDescription As String
-    Dim ErrorSource As String
-    Dim CallerEnableEvents As Boolean
-    Dim HasCallerEnableEvents As Boolean
-    Dim PreOwned As Boolean
-    Dim AcquiredThisCall As Boolean
+    Dim HandlerStep             As String   'Step reported when a failure occurs
+    Dim ErrorNumber             As Long     'Captured error number
+    Dim ErrorDescription        As String   'Captured error description
+    Dim ErrorSource             As String   'Captured error source
+    Dim CallerEnableEvents      As Boolean  'Caller Application.EnableEvents state
+    Dim HasCallerEnableEvents   As Boolean  'True once the caller state was captured
+    Dim PreOwned                As Boolean  'True when this project held the lease on entry
+    Dim AcquiredThisCall        As Boolean  'True when this call acquired the lease
 
-    On Error GoTo ErrorHandler
-    M_Lifecycle_ResetObservation
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route failures to the error handler
+        On Error GoTo ErrorHandler
+    'Start a fresh lifecycle observation for this operation
+        M_Lifecycle_ResetObservation
+        mDP_LifecycleLastOperation = PROC_NAME
 
-    mDP_LifecycleLastOperation = PROC_NAME
-    HandlerStep = "Capture caller event state"
-    CallerEnableEvents = Excel.Application.EnableEvents
-    HasCallerEnableEvents = True
+'------------------------------------------------------------------------------
+' CAPTURE CALLER STATE
+'------------------------------------------------------------------------------
+    'Remember the caller event state so it can be restored
+        HandlerStep = "Capture caller event state"
+        CallerEnableEvents = Excel.Application.EnableEvents
+        HasCallerEnableEvents = True
 
-    HandlerStep = "Classify existing provider lease"
-    PreOwned = M_Lease_IsOwner()
+'------------------------------------------------------------------------------
+' ACQUIRE THE PROVIDER LEASE
+'------------------------------------------------------------------------------
+    'Classify the lease before admission
+        HandlerStep = "Classify existing provider lease"
+        PreOwned = M_Lease_IsOwner()
+        mDP_LifecycleLastLeaseWasAlreadyOwned = PreOwned
+    'Stop quietly when admission is refused
+        HandlerStep = "Acquire provider lease"
+        If Not M_Lease_EnsureAdmitted(PROC_NAME) Then GoTo CleanExit
+    'Record whether this call is the one that acquired the lease
+        AcquiredThisCall = (Not PreOwned And M_Lease_IsOwner())
+        mDP_LifecycleLastLeaseAcquiredThisCall = AcquiredThisCall
+        HandlerStep = "After provider admission"
+        M_Lifecycle_RaiseIfFault "Start.AfterAdmission"
 
-    mDP_LifecycleLastLeaseWasAlreadyOwned = PreOwned
-    HandlerStep = "Acquire provider lease"
-    If Not M_Lease_EnsureAdmitted(PROC_NAME) Then GoTo CleanExit
-    AcquiredThisCall = (Not PreOwned And M_Lease_IsOwner())
+'------------------------------------------------------------------------------
+' BUILD THE RUNTIME
+'------------------------------------------------------------------------------
+    'Create the manager
+        HandlerStep = "Ensure manager"
+        M_Picker_EnsureManager
+        M_Lifecycle_RaiseIfFault "Start.AfterManager"
+    'Synchronize the right-click menu
+        HandlerStep = "Synchronize right-click menu"
+        M_ContextMenu_Update
+        M_Lifecycle_RaiseIfFault "Start.AfterContextMenu"
+    'Synchronize the keyboard shortcut
+        HandlerStep = "Synchronize keyboard shortcut"
+        M_KeyboardShortcut_Update
+        M_Lifecycle_RaiseIfFault "Start.AfterKeyboard"
+    'Pre-create the hidden grid icon
+        HandlerStep = "Pre-create hidden grid icon"
+        M_GridIcon_PreCreateHidden
+        M_Lifecycle_RaiseIfFault "Start.AfterGrid"
+    'Refresh the context for the current selection
+        HandlerStep = "Refresh current selection context"
+        gDP_Manager.Handle_SelectionChange
+        M_Lifecycle_RaiseIfFault "Start.AfterRefresh"
 
-    mDP_LifecycleLastLeaseAcquiredThisCall = AcquiredThisCall
-    HandlerStep = "After provider admission"
-    M_Lifecycle_RaiseIfFault "Start.AfterAdmission"
-
-    HandlerStep = "Ensure manager"
-    M_Picker_EnsureManager
-    M_Lifecycle_RaiseIfFault "Start.AfterManager"
-
-    HandlerStep = "Synchronize right-click menu"
-    M_ContextMenu_Update
-    M_Lifecycle_RaiseIfFault "Start.AfterContextMenu"
-
-    HandlerStep = "Synchronize keyboard shortcut"
-    M_KeyboardShortcut_Update
-    M_Lifecycle_RaiseIfFault "Start.AfterKeyboard"
-
-    HandlerStep = "Pre-create hidden grid icon"
-    M_GridIcon_PreCreateHidden
-    M_Lifecycle_RaiseIfFault "Start.AfterGrid"
-
-    HandlerStep = "Refresh current selection context"
-    gDP_Manager.Handle_SelectionChange
-    M_Lifecycle_RaiseIfFault "Start.AfterRefresh"
-
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
 CleanExit:
-    HandlerStep = "Restore caller event state"
-    If HasCallerEnableEvents Then Excel.Application.EnableEvents = CallerEnableEvents
-    mDP_LifecycleLastSucceeded = M_Lease_IsOwner()
-    Exit Sub
-
-ErrorHandler:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    ErrorSource = Err.Source
-    M_Lifecycle_SetPrimaryFailure ErrorNumber, HandlerStep, ErrorDescription
-
-    mDP_LifecycleLastSucceeded = False
-    On Error Resume Next
-    If AcquiredThisCall Then
-        M_Lifecycle_Cleanup True, PROC_NAME & ".Rollback", _
-            HasCallerEnableEvents, CallerEnableEvents
-    ElseIf PreOwned Then
-        mDP_LifecycleLastTrace = "PreOwnedRuntime=PRESERVED"
-        mDP_LifecycleLastCriticalClean = True
-        mDP_LifecycleLastLeaseReleased = False
-    End If
-    If Not AcquiredThisCall Then
+    'Restore the caller event state
+        HandlerStep = "Restore caller event state"
         If HasCallerEnableEvents Then Excel.Application.EnableEvents = CallerEnableEvents
-    End If
-    Err.Clear
-    On Error GoTo 0
+    'Report success only while this project owns the runtime
+        mDP_LifecycleLastSucceeded = M_Lease_IsOwner()
+        Exit Sub
 
-    Err.Raise ErrorNumber, _
-        PROC_NAME & " | Step=" & HandlerStep & " | Source=" & ErrorSource, _
-        "DatePicker startup failed: " & ErrorDescription
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Capture the error source
+        ErrorSource = Err.Source
+    'Record the primary failure and the failed outcome
+        M_Lifecycle_SetPrimaryFailure ErrorNumber, HandlerStep, ErrorDescription
+        mDP_LifecycleLastSucceeded = False
+    'Suppress rollback errors
+        On Error Resume Next
+    'Roll back a runtime this call acquired; preserve one it found already owned
+        If AcquiredThisCall Then
+            M_Lifecycle_Cleanup True, PROC_NAME & ".Rollback", _
+                HasCallerEnableEvents, CallerEnableEvents
+        ElseIf PreOwned Then
+            mDP_LifecycleLastTrace = "PreOwnedRuntime=PRESERVED"
+            mDP_LifecycleLastCriticalClean = True
+            mDP_LifecycleLastLeaseReleased = False
+        End If
+    'Restore the caller event state when the rollback did not
+        If Not AcquiredThisCall Then
+            If HasCallerEnableEvents Then Excel.Application.EnableEvents = CallerEnableEvents
+        End If
+    'Restore normal error handling
+        Err.Clear
+        On Error GoTo 0
+    'Raise a descriptive error
+        Err.Raise ErrorNumber, _
+            PROC_NAME & " | Step=" & HandlerStep & " | Source=" & ErrorSource, _
+            "DatePicker startup failed: " & ErrorDescription
 
 End Sub
 
@@ -1892,7 +2239,7 @@ Public Sub DP_RepairRuntime_Impl()
 '   As documented on M_DatePicker.DP_RepairRuntime
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_RepairRuntime
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_RepairRuntime
@@ -1912,75 +2259,113 @@ Public Sub DP_RepairRuntime_Impl()
 '   2026-11-21
 '------------------------------------------------------------------------------
 
-    Const PROC_NAME As String = "DP_RepairRuntime"
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "DP_RepairRuntime"
 
-    Dim HandlerStep As String
-    Dim ErrorNumber As Long
-    Dim ErrorDescription As String
-    Dim ErrorSource As String
+    Dim HandlerStep         As String   'Step reported when a failure occurs
+    Dim ErrorNumber         As Long     'Captured error number
+    Dim ErrorDescription    As String   'Captured error description
+    Dim ErrorSource         As String   'Captured error source
 
-    On Error GoTo ErrorHandler
-    M_Lifecycle_ResetObservation
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route failures to the error handler
+        On Error GoTo ErrorHandler
+    'Start a fresh lifecycle observation for this operation
+        M_Lifecycle_ResetObservation
+        mDP_LifecycleLastOperation = PROC_NAME
+        mDP_LifecycleLastLeaseWasAlreadyOwned = M_Lease_IsOwner()
+        mDP_LifecycleLastLeaseAcquiredThisCall = False
 
-    mDP_LifecycleLastOperation = PROC_NAME
-    mDP_LifecycleLastLeaseWasAlreadyOwned = M_Lease_IsOwner()
-    mDP_LifecycleLastLeaseAcquiredThisCall = False
-    HandlerStep = "Verify provider ownership"
-    If Not M_Lease_IsOwner() Then
-        M_Lease_ReportRefusal PROC_NAME
-        Exit Sub
-    End If
-
-    HandlerStep = "Re-enable Excel events"
-    Excel.Application.EnableEvents = True
-
-    HandlerStep = "Clean existing runtime"
-    If Not M_Lifecycle_Cleanup(False, PROC_NAME & ".Prepare") Then
-        Err.Raise vbObjectError + 2721, PROC_NAME, _
-            "DatePicker runtime repair refused to rebuild over incomplete cleanup: " & _
-            mDP_LifecycleLastCleanupDetail
-    End If
-
-    HandlerStep = "Recreate manager"
-    M_Picker_EnsureManager
-    M_Lifecycle_RaiseIfFault "Repair.AfterManager"
-
-    HandlerStep = "Synchronize right-click menu"
-    M_ContextMenu_Update
-    M_Lifecycle_RaiseIfFault "Repair.AfterContextMenu"
-
-    HandlerStep = "Synchronize keyboard shortcut"
-    M_KeyboardShortcut_Update
-    M_Lifecycle_RaiseIfFault "Repair.AfterKeyboard"
-
-    HandlerStep = "Refresh current selection context"
-    If Not gDP_Manager Is Nothing Then gDP_Manager.Handle_SelectionChange
-    M_Lifecycle_RaiseIfFault "Repair.AfterRefresh"
-
-
-    mDP_LifecycleLastSucceeded = True
-    Exit Sub
-
-ErrorHandler:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    ErrorSource = Err.Source
-    M_Lifecycle_SetPrimaryFailure ErrorNumber, HandlerStep, ErrorDescription
-
-    mDP_LifecycleLastSucceeded = False
-    On Error Resume Next
-    If M_Lease_IsOwner() Then
-        If VBA.StrComp(HandlerStep, "Clean existing runtime", vbBinaryCompare) <> 0 Then
-            M_Lifecycle_Cleanup False, PROC_NAME & ".Rollback"
+'------------------------------------------------------------------------------
+' VERIFY OWNERSHIP
+'------------------------------------------------------------------------------
+    'Refuse to repair a runtime this project does not own
+        HandlerStep = "Verify provider ownership"
+        If Not M_Lease_IsOwner() Then
+            M_Lease_ReportRefusal PROC_NAME
+            Exit Sub
         End If
-    End If
-    Excel.Application.EnableEvents = True
-    Err.Clear
-    On Error GoTo 0
 
-    Err.Raise ErrorNumber, _
-        PROC_NAME & " | Step=" & HandlerStep & " | Source=" & ErrorSource, _
-        "DatePicker runtime repair failed: " & ErrorDescription
+'------------------------------------------------------------------------------
+' CLEAN THE EXISTING RUNTIME
+'------------------------------------------------------------------------------
+    'Re-enable Excel events
+        HandlerStep = "Re-enable Excel events"
+        Excel.Application.EnableEvents = True
+    'Refuse to rebuild over an incomplete cleanup
+        HandlerStep = "Clean existing runtime"
+        If Not M_Lifecycle_Cleanup(False, PROC_NAME & ".Prepare") Then
+            Err.Raise vbObjectError + 2721, PROC_NAME, _
+                "DatePicker runtime repair refused to rebuild over incomplete cleanup: " & _
+                mDP_LifecycleLastCleanupDetail
+        End If
+
+'------------------------------------------------------------------------------
+' REBUILD THE RUNTIME
+'------------------------------------------------------------------------------
+    'Recreate the manager
+        HandlerStep = "Recreate manager"
+        M_Picker_EnsureManager
+        M_Lifecycle_RaiseIfFault "Repair.AfterManager"
+    'Synchronize the right-click menu
+        HandlerStep = "Synchronize right-click menu"
+        M_ContextMenu_Update
+        M_Lifecycle_RaiseIfFault "Repair.AfterContextMenu"
+    'Synchronize the keyboard shortcut
+        HandlerStep = "Synchronize keyboard shortcut"
+        M_KeyboardShortcut_Update
+        M_Lifecycle_RaiseIfFault "Repair.AfterKeyboard"
+    'Refresh the context for the current selection
+        HandlerStep = "Refresh current selection context"
+        If Not gDP_Manager Is Nothing Then gDP_Manager.Handle_SelectionChange
+        M_Lifecycle_RaiseIfFault "Repair.AfterRefresh"
+
+'------------------------------------------------------------------------------
+' RECORD SUCCESS
+'------------------------------------------------------------------------------
+    'Report the completed repair
+        mDP_LifecycleLastSucceeded = True
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Capture the error source
+        ErrorSource = Err.Source
+    'Record the primary failure and the failed outcome
+        M_Lifecycle_SetPrimaryFailure ErrorNumber, HandlerStep, ErrorDescription
+        mDP_LifecycleLastSucceeded = False
+    'Suppress rollback errors
+        On Error Resume Next
+    'Roll back a partial rebuild, unless the cleanup itself is what failed
+        If M_Lease_IsOwner() Then
+            If VBA.StrComp(HandlerStep, "Clean existing runtime", vbBinaryCompare) <> 0 Then
+                M_Lifecycle_Cleanup False, PROC_NAME & ".Rollback"
+            End If
+        End If
+    'Leave Excel events enabled
+        Excel.Application.EnableEvents = True
+    'Restore normal error handling
+        Err.Clear
+        On Error GoTo 0
+    'Raise a descriptive error
+        Err.Raise ErrorNumber, _
+            PROC_NAME & " | Step=" & HandlerStep & " | Source=" & ErrorSource, _
+            "DatePicker runtime repair failed: " & ErrorDescription
 
 End Sub
 
@@ -2001,7 +2386,7 @@ Public Sub DP_Stop_Impl()
 '   As documented on M_DatePicker.DP_Stop
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_Stop
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_Stop
@@ -2022,38 +2407,65 @@ Public Sub DP_Stop_Impl()
 '   2026-11-21
 '------------------------------------------------------------------------------
 
-    Dim CallerEnableEvents As Boolean
-    Dim HasCallerEnableEvents As Boolean
-    Dim OwnedOnEntry As Boolean
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "DP_Stop"
 
-    On Error Resume Next
-    M_Lifecycle_ResetObservation
-    mDP_LifecycleLastOperation = "DP_Stop"
+    Dim CallerEnableEvents      As Boolean  'Caller Application.EnableEvents state
+    Dim HasCallerEnableEvents   As Boolean  'True when the caller state was captured
+    Dim OwnedOnEntry            As Boolean  'True when this project can prove ownership
 
-    CallerEnableEvents = Excel.Application.EnableEvents
-    HasCallerEnableEvents = (Err.Number = 0)
-    Err.Clear
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Stop never raises: suppress every error
+        On Error Resume Next
+    'Start a fresh lifecycle observation for this operation
+        M_Lifecycle_ResetObservation
+        mDP_LifecycleLastOperation = "DP_Stop"
 
-    OwnedOnEntry = M_Lease_IsOwner()
-    mDP_LifecycleLastLeaseWasAlreadyOwned = OwnedOnEntry
-    mDP_LifecycleLastLeaseAcquiredThisCall = False
-    If Not OwnedOnEntry Then
-        OwnedOnEntry = M_Lease_TryReclaimVanished("DP_Stop")
-        mDP_LifecycleLastLeaseAcquiredThisCall = OwnedOnEntry
-    End If
+'------------------------------------------------------------------------------
+' CAPTURE CALLER STATE
+'------------------------------------------------------------------------------
+    'Remember the caller event state so cleanup can restore it
+        CallerEnableEvents = Excel.Application.EnableEvents
+        HasCallerEnableEvents = (Err.Number = 0)
+        Err.Clear
 
-    If Not OwnedOnEntry Then
-        Debug.Print "DP_Stop | Skipped | This copy cannot prove runtime ownership, " & _
-            "so it touches nothing"
-        mDP_LifecycleLastSucceeded = False
-        GoTo CleanExit
-    End If
+'------------------------------------------------------------------------------
+' ESTABLISH OWNERSHIP
+'------------------------------------------------------------------------------
+    'Classify the lease on entry
+        OwnedOnEntry = M_Lease_IsOwner()
+        mDP_LifecycleLastLeaseWasAlreadyOwned = OwnedOnEntry
+        mDP_LifecycleLastLeaseAcquiredThisCall = False
+    'Reclaim a lease whose owner has vanished
+        If Not OwnedOnEntry Then
+            OwnedOnEntry = M_Lease_TryReclaimVanished("DP_Stop")
+            mDP_LifecycleLastLeaseAcquiredThisCall = OwnedOnEntry
+        End If
+    'Touch nothing without proven ownership
+        If Not OwnedOnEntry Then
+            Debug.Print "DP_Stop | Skipped | This copy cannot prove runtime ownership, " & _
+                "so it touches nothing"
+            mDP_LifecycleLastSucceeded = False
+            GoTo CleanExit
+        End If
 
-    mDP_LifecycleLastSucceeded = M_Lifecycle_Cleanup( _
-        True, "DP_Stop", HasCallerEnableEvents, CallerEnableEvents)
+'------------------------------------------------------------------------------
+' CLEAN UP
+'------------------------------------------------------------------------------
+    'Run the shutdown transaction and release the lease
+        mDP_LifecycleLastSucceeded = M_Lifecycle_Cleanup( _
+            True, "DP_Stop", HasCallerEnableEvents, CallerEnableEvents)
 
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
 CleanExit:
-    Err.Clear
-    On Error GoTo 0
+    'Clear any suppressed error and restore normal error handling
+        Err.Clear
+        On Error GoTo 0
 
 End Sub

@@ -80,7 +80,7 @@ Public Sub DP_ForceReleaseProviderLease_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                     FORCE RELEASE PROVIDER LEASE
+'                         FORCE RELEASE PROVIDER LEASE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_ForceReleaseProviderLease
@@ -93,7 +93,7 @@ Public Sub DP_ForceReleaseProviderLease_Impl()
 '   As documented on M_DatePicker.DP_ForceReleaseProviderLease
 '
 ' RETURNS
-'   As documented on M_DatePicker.DP_ForceReleaseProviderLease
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.DP_ForceReleaseProviderLease
@@ -144,24 +144,43 @@ End Sub
 Public Sub M_Lease_Test_ClearOwnerToken()
 
 '
-'==============================================================================
-'                     CLEAR LOCAL OWNER TOKEN (TEST)
-'==============================================================================
-'   Drops this project's lease token without touching the lease itself.
+'------------------------------------------------------------------------------
+'                        CLEAR LOCAL OWNER TOKEN (TEST)
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Drops this project's lease token without touching the lease itself
 '
-'   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API and
-'   is classified internal in src/public-surface.json.
+' WHY THIS EXISTS
+'   A regression suite cannot load a second VBA project. This reproduces
+'   exactly the state a second provider sees, and the state a VBA project reset
+'   leaves behind: the lease survives, the local token does not
 '
-'   It exists because a regression suite cannot load a second VBA project. This
-'   reproduces exactly the state a second provider sees, and the state a VBA
-'   project reset leaves behind:
+' INPUTS
+'   None
 '
-'       the lease survives, the local token does not
+' RETURNS
+'   Nothing
 '
-'   It never deletes, creates or rewrites a lease. Clearing a token can only ever
-'   make this project less privileged, so a stray call cannot seize ownership or
-'   destroy another provider's registrations.
-'==============================================================================
+' BEHAVIOR
+'   Clears mDP_RuntimeOwnerId
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   mDP_RuntimeOwnerId
+'
+' NOTES
+'   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API
+'   and is classified internal in src/public-surface.json
+'
+'   It never deletes, creates or rewrites a lease. Clearing a token can only
+'   ever make this project less privileged, so a stray call cannot seize
+'   ownership or destroy another provider's registrations
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' CLEAR
@@ -174,27 +193,50 @@ End Sub
 Public Sub M_Lease_Test_SilenceRefusalReport(ByVal Silence As Boolean)
 
 '
-'==============================================================================
-'                   SILENCE THE REFUSAL REPORT (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+'                      SILENCE THE REFUSAL REPORT (TEST)
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Suppresses the operator-facing refusal message box and counts refusals
-'   instead.
+'   instead
 '
-'   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API and
-'   is classified internal in src/public-surface.json.
+' WHY THIS EXISTS
+'   #37 requires automated coverage of the real entry points under a refused
+'   lease. Those paths report refusal through a modal MsgBox, and
+'   Application.DisplayAlerts does not suppress VBA.MsgBox, so an unattended
+'   regression run would block forever waiting for a click
 '
-'   It exists because #37 requires automated coverage of the real entry points
-'   under a refused lease. Those paths report refusal through a modal MsgBox,
-'   and Application.DisplayAlerts does not suppress VBA.MsgBox, so an unattended
-'   regression run would block forever waiting for a click.
+' INPUTS
+'   Silence
+'     True to count refusals instead of showing the message box
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stores the reporting mode and resets the refusal counter, so each suite
+'   measures its own refusals
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   mDP_LeaseRefusalSilenced
+'   mDP_LeaseRefusalCount
+'
+' NOTES
+'   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API
+'   and is classified internal in src/public-surface.json
 '
 '   Silencing only affects reporting. Admission itself is unchanged: a refused
-'   provider is still refused, and no shared state is mutated either way.
+'   provider is still refused, and no shared state is mutated either way
 '
-'   Enabling resets the counter so each suite measures its own refusals. A run
-'   that leaves this True would hide genuine conflicts from the operator, so the
-'   suite restores it in its exit path.
-'==============================================================================
+'   A run that leaves this True would hide genuine conflicts from the operator,
+'   so the suite restores it in its exit path
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' SET
@@ -209,18 +251,39 @@ End Sub
 Public Function M_Lease_Test_RefusalReportCount() As Long
 
 '
-'==============================================================================
-'                   READ THE REFUSAL COUNT (TEST)
-'==============================================================================
-'   Reports how many refusals were raised since reporting was silenced.
+'------------------------------------------------------------------------------
+'                        READ THE REFUSAL COUNT (TEST)
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reports how many refusals were raised since reporting was silenced
 '
-'   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API and
-'   is classified internal in src/public-surface.json.
-'
+' WHY THIS EXISTS
 '   A refusal that is silently skipped and a refusal that never happened look
 '   identical from outside. This lets a suite prove the entry path actually
-'   refused, rather than merely proving that nothing visible occurred.
-'==============================================================================
+'   refused, rather than merely proving that nothing visible occurred
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The number of refusals counted since the last silence call
+'
+' BEHAVIOR
+'   Returns mDP_LeaseRefusalCount unchanged
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   mDP_LeaseRefusalCount
+'
+' NOTES
+'   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API
+'   and is classified internal in src/public-surface.json
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' READ
@@ -233,14 +296,44 @@ End Function
 Public Sub M_Lease_ReportRefusal(ByVal EntryPoint As String)
 
 '
-'==============================================================================
-'                          REPORT LEASE REFUSAL
-'==============================================================================
-'   Tells the operator why a DatePicker entry point declined to act.
+'------------------------------------------------------------------------------
+'                             REPORT LEASE REFUSAL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tells the operator why a DatePicker entry point declined to act
 '
-'   A refused provider produces no visible change, so without this it would look
-'   like the DatePicker simply failed to start.
-'==============================================================================
+' WHY THIS EXISTS
+'   A refused provider produces no visible change, so without this it would
+'   look like the DatePicker simply failed to start
+'
+' INPUTS
+'   EntryPoint
+'     Name of the refused entry point, for diagnostics
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes a line to the Immediate Window. When reporting is silenced, counts
+'   the refusal and returns; otherwise shows a modal message box explaining the
+'   conflict and how to recover
+'
+' ERROR POLICY
+'   Does not raise. Reporting errors are suppressed
+'
+' DEPENDENCIES
+'   DP_MSGBOX_TITLE
+'   mDP_LeaseRefusalSilenced
+'   mDP_LeaseRefusalCount
+'
+' NOTES
+'   An automated suite has to drive the real entry points, and a modal message
+'   box would block the run waiting for a human; see
+'   M_Lease_Test_SilenceRefusalReport
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' REPORT
@@ -334,7 +427,7 @@ Public Sub M_Lease_ReportSettingNotApplied(ByVal EntryPoint As String)
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_DP_Core.M_Lease_ReportSettingNotApplied"
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_ReportSettingNotApplied"
 
     Dim LeaseOwner      As String       'Lease owner as read now
 
@@ -367,11 +460,10 @@ End Sub
 Public Function M_Lease_EnsureAdmitted( _
     ByVal EntryPoint As String, _
     Optional ByVal ReportToUser As Boolean = True) As Boolean
-
 '
-'==============================================================================
-'                            ENSURE RUNTIME ADMISSION
-'==============================================================================
+'------------------------------------------------------------------------------
+'                           ENSURE RUNTIME ADMISSION
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Single admission gate for every runtime entry path. Proves this project owns
 '   the provider lease before any manager creation, form load or application-wide
@@ -420,7 +512,7 @@ Public Function M_Lease_EnsureAdmitted( _
 '
 ' UPDATED
 '   2026-08-25
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -446,10 +538,10 @@ Public Function M_Lease_EnsureAdmitted( _
             M_Lease_ReportRefusal EntryPoint
         Else
             'Record the silent refusal so diagnostics still show the cause
-                On Error Resume Next
-                Debug.Print EntryPoint & _
-                    " | Refused | Provider lease not held; entry path declined"
-                Err.Clear
+            On Error Resume Next
+            Debug.Print EntryPoint & _
+                " | Refused | Provider lease not held; entry path declined"
+            Err.Clear
         End If
 
 End Function
@@ -458,7 +550,7 @@ Public Function M_Lease_NewOwnerId() As String
 
 '
 '------------------------------------------------------------------------------
-'                          NEW RUNTIME OWNER ID
+'                             NEW RUNTIME OWNER ID
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Generates the ephemeral token that identifies this provider while it holds
@@ -522,7 +614,7 @@ Public Function M_Lease_LocalOwnerId() As String
 
 '
 '------------------------------------------------------------------------------
-'                          GET LOCAL OWNER ID
+'                              GET LOCAL OWNER ID
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the lease token this project holds, or an empty string
@@ -566,13 +658,40 @@ End Function
 Public Function M_Lease_GetBar() As Object
 
 '
-'==============================================================================
-'                            GET LEASE BAR
-'==============================================================================
-'   Returns the lease command bar, or Nothing when no bar of that name exists.
+'------------------------------------------------------------------------------
+'                                GET LEASE BAR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the lease command bar, or Nothing when no bar of that name exists
 '
-'   Resolving by name never creates anything: absence is an ordinary answer.
-'==============================================================================
+' WHY THIS EXISTS
+'   Every lease read and release starts from the bar, and resolving it by name
+'   raises when it does not exist
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The lease command bar
+'
+'   Nothing when no bar named DP_LEASE_BAR_NAME exists
+'
+' BEHAVIOR
+'   Resolves the bar by name and suppresses the lookup error
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   Excel.Application.CommandBars
+'   DP_LEASE_BAR_NAME
+'
+' NOTES
+'   Resolving by name never creates anything: absence is an ordinary answer
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESOLVE
@@ -592,7 +711,7 @@ Public Function M_Lease_ReadOwner() As String
 
 '
 '------------------------------------------------------------------------------
-'                          READ LEASE OWNER
+'                               READ LEASE OWNER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports which provider currently holds the runtime lease
@@ -638,6 +757,8 @@ Public Function M_Lease_ReadOwner() As String
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_ReadOwner"
+
     Dim LeaseBar        As Object       'Resolved lease command bar
     Dim Ctl             As Object       'Current control while scanning
     Dim FoundToken      As String       'Token read from the marker
@@ -687,7 +808,7 @@ Public Function M_Lease_TryReclaimVanished(ByVal EntryPoint As String) As Boolea
 
 '
 '------------------------------------------------------------------------------
-'                       RECLAIM A VANISHED PROVIDER LEASE
+'                      RECLAIM A VANISHED PROVIDER LEASE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores ownership for a project whose lease bar disappeared while it still
@@ -763,15 +884,42 @@ End Function
 Public Function M_Lease_IsOwner() As Boolean
 
 '
-'==============================================================================
-'                              IS LEASE OWNER
-'==============================================================================
-'   Reports whether this VBA project currently holds the runtime lease.
+'------------------------------------------------------------------------------
+'                                IS LEASE OWNER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reports whether this VBA project currently holds the runtime lease
 '
+' WHY THIS EXISTS
+'   Holding a local token is not proof of ownership. A project reset clears the
+'   token, and another provider's lease carries a different one
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when this project holds a token and the lease carries that same token
+'
+'   False otherwise, including when the lease cannot be read
+'
+' BEHAVIOR
+'   Returns False when no local token exists; otherwise compares the token with
+'   the owner read from the lease
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   mDP_RuntimeOwnerId
+'   M_Lease_ReadOwner
+'
+' NOTES
 '   Both halves must agree: this project must hold a token, and the lease must
-'   still carry that same token. A project reset clears the first, and another
-'   provider's lease fails the second.
-'==============================================================================
+'   still carry that same token
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' COMPARE
@@ -797,7 +945,7 @@ Public Function M_Lease_TryAcquire() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                          ACQUIRE PROVIDER LEASE
+'                            ACQUIRE PROVIDER LEASE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Claims the one-provider runtime lease, or reports that another provider holds
@@ -943,17 +1091,17 @@ Public Function M_Lease_TryAcquire() As Boolean
         Else
             'Remove only the bar this attempt created, and only when it is still
             'the object this attempt created
-                If CreatedBar Then
-                    If Not LeaseBar Is Nothing Then
-                        LeaseBar.Delete
-                    End If
+            If CreatedBar Then
+                If Not LeaseBar Is Nothing Then
+                    LeaseBar.Delete
                 End If
-                mDP_RuntimeOwnerId = VBA.vbNullString
-                Debug.Print PROC_NAME & " | Refused | Lease could not be verified after creation"
+            End If
+            mDP_RuntimeOwnerId = VBA.vbNullString
+            Debug.Print PROC_NAME & " | Refused | Lease could not be verified after creation"
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set LeaseBar = Nothing
@@ -1000,16 +1148,26 @@ Public Sub M_Lease_Release()
 '
 '   The outcome is observable through M_Lifecycle_Test_HasLocalOwnerToken rather
 '   than from this routine, which reports nothing to its caller
+'
 ' UPDATED
 '   2026-09-05
 '------------------------------------------------------------------------------
 
-    Dim ErrorNumber As Long
-    Dim ErrorDescription As String
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_Lease.M_Lease_Release"
 
-    If Not M_Lifecycle_TryReleaseLease(ErrorNumber, ErrorDescription) Then
-        Debug.Print "M_Lease_Release | Retained | Error=" & _
-            VBA.CStr(ErrorNumber) & " | " & ErrorDescription
-    End If
+    Dim ErrorNumber         As Long             'Release error number
+    Dim ErrorDescription    As String           'Release error description
+
+'------------------------------------------------------------------------------
+' RELEASE
+'------------------------------------------------------------------------------
+    'Attempt the verified release and log a retained lease
+        If Not M_Lifecycle_TryReleaseLease(ErrorNumber, ErrorDescription) Then
+            Debug.Print "M_Lease_Release | Retained | Error=" & _
+                VBA.CStr(ErrorNumber) & " | " & ErrorDescription
+        End If
 
 End Sub

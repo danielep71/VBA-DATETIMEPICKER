@@ -187,7 +187,7 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 '   As documented on M_DatePicker.Ribbon_Reset
 '
 ' RETURNS
-'   As documented on M_DatePicker.Ribbon_Reset
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.Ribbon_Reset
