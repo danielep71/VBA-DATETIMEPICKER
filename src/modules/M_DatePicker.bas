@@ -24,7 +24,9 @@ Option Explicit
 ' BEHAVIOR
 '   Every procedure delegates at once to the matching <Name>_Impl procedure,
 '   qualified with the name of the private module that holds it: M_DP_Core,
-'   M_DP_Timer for M_Timer_Tick, M_DP_GridIcon for M_GridIcon_PurgeAll
+'   M_DP_Settings for the M_Settings_* procedures, M_DP_WriteBack for
+'   DP_FillTableColumn, M_DP_Timer for M_Timer_Tick, M_DP_GridIcon for
+'   M_GridIcon_PurgeAll
 '
 ' ERROR POLICY
 '   Wrappers have no error handler: errors raised by the implementation reach
@@ -32,6 +34,8 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   M_DP_Core
+'   M_DP_Settings
+'   M_DP_WriteBack
 '   M_DP_Timer
 '   M_DP_GridIcon
 '
@@ -147,7 +151,7 @@ Public Sub M_Settings_SetNamespace(ByVal NamespaceName As String)
 '   namespace cannot be used
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetNamespace_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetNamespace_Impl, which holds the implementation
 '
 ' NOTES
 '   Call this before anything that loads settings, which includes ordinary
@@ -172,7 +176,7 @@ Public Sub M_Settings_SetNamespace(ByVal NamespaceName As String)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetNamespace_Impl NamespaceName
+        M_DP_Settings.M_Settings_SetNamespace_Impl NamespaceName
 
 End Sub
 
@@ -203,7 +207,7 @@ Public Function M_Settings_GetNamespace() As String
 '   Does not raise
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetNamespace_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetNamespace_Impl, which holds the implementation
 '
 ' NOTES
 '   An empty result means the deployment persists exactly where earlier releases
@@ -217,7 +221,7 @@ Public Function M_Settings_GetNamespace() As String
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetNamespace = M_DP_Core.M_Settings_GetNamespace_Impl()
+        M_Settings_GetNamespace = M_DP_Settings.M_Settings_GetNamespace_Impl()
 
 End Function
 
@@ -255,7 +259,7 @@ Public Sub M_Settings_SetFirstDayOfWeek(ByVal FirstDayOfWeek As Long)
 '   in-memory value is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetFirstDayOfWeek_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetFirstDayOfWeek_Impl, which holds the implementation
 '
 ' NOTES
 '   Supported values are vbSunday and vbMonday
@@ -273,7 +277,7 @@ Public Sub M_Settings_SetFirstDayOfWeek(ByVal FirstDayOfWeek As Long)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetFirstDayOfWeek_Impl FirstDayOfWeek
+        M_DP_Settings.M_Settings_SetFirstDayOfWeek_Impl FirstDayOfWeek
 
 End Sub
 
@@ -308,7 +312,7 @@ Public Sub M_Settings_SetFirstDayOfWeekText(ByVal FirstDayOfWeekText As String)
 '   cannot be parsed, or if the delegated first-day setting update fails
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetFirstDayOfWeekText_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetFirstDayOfWeekText_Impl, which holds the implementation
 '
 ' NOTES
 '   Accepted values depend on M_Settings_TryParseFirstDayOfWeek and should include
@@ -325,7 +329,7 @@ Public Sub M_Settings_SetFirstDayOfWeekText(ByVal FirstDayOfWeekText As String)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetFirstDayOfWeekText_Impl FirstDayOfWeekText
+        M_DP_Settings.M_Settings_SetFirstDayOfWeekText_Impl FirstDayOfWeekText
 
 End Sub
 
@@ -363,7 +367,7 @@ Public Sub M_Settings_SetUseLocalNames(ByVal UseLocalDayNames As Boolean)
 '   in-memory setting is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetUseLocalNames_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetUseLocalNames_Impl, which holds the implementation
 '
 ' NOTES
 '   The argument name is preserved for compatibility, but this setting controls
@@ -380,7 +384,7 @@ Public Sub M_Settings_SetUseLocalNames(ByVal UseLocalDayNames As Boolean)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetUseLocalNames_Impl UseLocalDayNames
+        M_DP_Settings.M_Settings_SetUseLocalNames_Impl UseLocalDayNames
 
 End Sub
 
@@ -433,7 +437,7 @@ Public Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As 
 '   rolled back because the user preference has already been committed
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetEnableKeyboardShortcut_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetEnableKeyboardShortcut_Impl, which holds the implementation
 '
 ' NOTES
 '   Disabling right-click menu access, in-grid icon access, and keyboard shortcut
@@ -461,7 +465,7 @@ Public Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As 
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetEnableKeyboardShortcut_Impl EnableKeyboardShortcut
+        M_DP_Settings.M_Settings_SetEnableKeyboardShortcut_Impl EnableKeyboardShortcut
 
 End Sub
 
@@ -508,7 +512,7 @@ Public Sub M_Settings_SetUseWinAPI(ByVal UseWinAPI As Boolean)
 '   in-memory setting is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetUseWinAPI_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetUseWinAPI_Impl, which holds the implementation
 '
 ' NOTES
 '   This setter controls the user / project preference only
@@ -533,7 +537,7 @@ Public Sub M_Settings_SetUseWinAPI(ByVal UseWinAPI As Boolean)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetUseWinAPI_Impl UseWinAPI
+        M_DP_Settings.M_Settings_SetUseWinAPI_Impl UseWinAPI
 
 End Sub
 
@@ -571,7 +575,7 @@ Public Sub M_Settings_SetAllowOutsideMonthSelection(ByVal AllowOutsideMonthSelec
 '   in-memory setting is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetAllowOutsideMonthSelection_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetAllowOutsideMonthSelection_Impl, which holds the implementation
 '
 ' NOTES
 '   The form should call M_DatePolicy_CanSelectDate before accepting a day click
@@ -587,7 +591,7 @@ Public Sub M_Settings_SetAllowOutsideMonthSelection(ByVal AllowOutsideMonthSelec
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetAllowOutsideMonthSelection_Impl AllowOutsideMonthSelection
+        M_DP_Settings.M_Settings_SetAllowOutsideMonthSelection_Impl AllowOutsideMonthSelection
 
 End Sub
 
@@ -632,7 +636,7 @@ Public Sub M_Settings_SetHighlightWeekends(ByVal HighlightWeekends As Boolean)
 '   in-memory setting is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetHighlightWeekends_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetHighlightWeekends_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine owns validation, persistence, and rollback only
@@ -661,7 +665,7 @@ Public Sub M_Settings_SetHighlightWeekends(ByVal HighlightWeekends As Boolean)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetHighlightWeekends_Impl HighlightWeekends
+        M_DP_Settings.M_Settings_SetHighlightWeekends_Impl HighlightWeekends
 
 End Sub
 
@@ -698,7 +702,7 @@ Public Sub M_Settings_SetCloseAfterSelection(ByVal CloseAfterSelection As Boolea
 '   in-memory setting is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetCloseAfterSelection_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetCloseAfterSelection_Impl, which holds the implementation
 '
 ' NOTES
 '   This setting controls form lifecycle after successful write-back only
@@ -714,7 +718,7 @@ Public Sub M_Settings_SetCloseAfterSelection(ByVal CloseAfterSelection As Boolea
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetCloseAfterSelection_Impl CloseAfterSelection
+        M_DP_Settings.M_Settings_SetCloseAfterSelection_Impl CloseAfterSelection
 
 End Sub
 
@@ -755,7 +759,7 @@ Public Sub M_Settings_SetClockMode(ByVal ClockMode As DP_ClockMode)
 '   in-memory clock mode is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetClockMode_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetClockMode_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine intentionally applies the timer mode even when the requested
@@ -770,7 +774,7 @@ Public Sub M_Settings_SetClockMode(ByVal ClockMode As DP_ClockMode)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetClockMode_Impl ClockMode
+        M_DP_Settings.M_Settings_SetClockMode_Impl ClockMode
 
 End Sub
 
@@ -815,7 +819,7 @@ Public Sub M_Settings_SetSizeMode(ByVal SizeMode As DP_SizeMode)
 '   in-memory size mode is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetSizeMode_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetSizeMode_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine owns validation, persistence, and rollback only
@@ -844,7 +848,7 @@ Public Sub M_Settings_SetSizeMode(ByVal SizeMode As DP_SizeMode)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetSizeMode_Impl SizeMode
+        M_DP_Settings.M_Settings_SetSizeMode_Impl SizeMode
 
 End Sub
 
@@ -886,7 +890,7 @@ Public Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)
 '   in-memory callback name is restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetHolidayCallback_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetHolidayCallback_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine intentionally does not execute or validate the callback by
@@ -904,7 +908,7 @@ Public Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetHolidayCallback_Impl HolidayCallbackName
+        M_DP_Settings.M_Settings_SetHolidayCallback_Impl HolidayCallbackName
 
 End Sub
 
@@ -949,7 +953,7 @@ Public Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)
 '   in-memory settings are restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetShowRightClick_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetShowRightClick_Impl, which holds the implementation
 '
 ' NOTES
 '   Disabling both right-click menu access and in-grid icon access leaves the
@@ -979,7 +983,7 @@ Public Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetShowRightClick_Impl ShowRightClick
+        M_DP_Settings.M_Settings_SetShowRightClick_Impl ShowRightClick
 
 End Sub
 
@@ -1023,7 +1027,7 @@ Public Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)
 '   in-memory settings are restored before the error is re-raised
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_SetShowGridIcon_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_SetShowGridIcon_Impl, which holds the implementation
 '
 ' NOTES
 '   Disabling both right-click menu access and in-grid icon access leaves the
@@ -1056,7 +1060,7 @@ Public Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_SetShowGridIcon_Impl ShowGridIcon
+        M_DP_Settings.M_Settings_SetShowGridIcon_Impl ShowGridIcon
 
 End Sub
 
@@ -1091,7 +1095,7 @@ Public Function M_Settings_GetFirstDayOfWeek() As Long
 '   loaded in-memory first-day setting is unsupported
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetFirstDayOfWeek_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetFirstDayOfWeek_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine does not read the registry directly
@@ -1107,7 +1111,7 @@ Public Function M_Settings_GetFirstDayOfWeek() As Long
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetFirstDayOfWeek = M_DP_Core.M_Settings_GetFirstDayOfWeek_Impl()
+        M_Settings_GetFirstDayOfWeek = M_DP_Settings.M_Settings_GetFirstDayOfWeek_Impl()
 
 End Function
 
@@ -1140,7 +1144,7 @@ Public Function M_Settings_GetUseLocalNames() As Boolean
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetUseLocalNames_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetUseLocalNames_Impl, which holds the implementation
 '
 ' NOTES
 '   The historical procedure name is preserved for compatibility
@@ -1156,7 +1160,7 @@ Public Function M_Settings_GetUseLocalNames() As Boolean
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetUseLocalNames = M_DP_Core.M_Settings_GetUseLocalNames_Impl()
+        M_Settings_GetUseLocalNames = M_DP_Settings.M_Settings_GetUseLocalNames_Impl()
 
 End Function
 
@@ -1190,7 +1194,7 @@ Public Function M_Settings_GetAllowOutsideMonthSelection() As Boolean
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetAllowOutsideMonthSelection_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetAllowOutsideMonthSelection_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine does not read the registry directly
@@ -1206,7 +1210,7 @@ Public Function M_Settings_GetAllowOutsideMonthSelection() As Boolean
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetAllowOutsideMonthSelection = M_DP_Core.M_Settings_GetAllowOutsideMonthSelection_Impl()
+        M_Settings_GetAllowOutsideMonthSelection = M_DP_Settings.M_Settings_GetAllowOutsideMonthSelection_Impl()
 
 End Function
 
@@ -1239,7 +1243,7 @@ Public Function M_Settings_GetFirstDayOfWeekText() As String
 '   first-day setting is unsupported, or if the value cannot be converted to text
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetFirstDayOfWeekText_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetFirstDayOfWeekText_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine does not read the registry directly
@@ -1255,7 +1259,7 @@ Public Function M_Settings_GetFirstDayOfWeekText() As String
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetFirstDayOfWeekText = M_DP_Core.M_Settings_GetFirstDayOfWeekText_Impl()
+        M_Settings_GetFirstDayOfWeekText = M_DP_Settings.M_Settings_GetFirstDayOfWeekText_Impl()
 
 End Function
 
@@ -1288,7 +1292,7 @@ Public Function M_Settings_GetShowRightClick() As Boolean
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetShowRightClick_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetShowRightClick_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine does not read the registry directly
@@ -1301,7 +1305,7 @@ Public Function M_Settings_GetShowRightClick() As Boolean
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetShowRightClick = M_DP_Core.M_Settings_GetShowRightClick_Impl()
+        M_Settings_GetShowRightClick = M_DP_Settings.M_Settings_GetShowRightClick_Impl()
 
 End Function
 
@@ -1334,7 +1338,7 @@ Public Function M_Settings_GetShowGridIcon() As Boolean
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetShowGridIcon_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetShowGridIcon_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine does not create, move, or remove the worksheet icon
@@ -1347,7 +1351,7 @@ Public Function M_Settings_GetShowGridIcon() As Boolean
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetShowGridIcon = M_DP_Core.M_Settings_GetShowGridIcon_Impl()
+        M_Settings_GetShowGridIcon = M_DP_Settings.M_Settings_GetShowGridIcon_Impl()
 
 End Function
 
@@ -1380,7 +1384,7 @@ Public Function M_Settings_GetEnableKeyboardShortcut() As Boolean
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetEnableKeyboardShortcut_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetEnableKeyboardShortcut_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine reports the setting only
@@ -1395,7 +1399,7 @@ Public Function M_Settings_GetEnableKeyboardShortcut() As Boolean
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetEnableKeyboardShortcut = M_DP_Core.M_Settings_GetEnableKeyboardShortcut_Impl()
+        M_Settings_GetEnableKeyboardShortcut = M_DP_Settings.M_Settings_GetEnableKeyboardShortcut_Impl()
 
 End Function
 
@@ -1430,7 +1434,7 @@ Public Function M_Settings_GetUseWinAPI() As Boolean
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetUseWinAPI_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetUseWinAPI_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine returns the normalized setting state
@@ -1446,7 +1450,7 @@ Public Function M_Settings_GetUseWinAPI() As Boolean
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetUseWinAPI = M_DP_Core.M_Settings_GetUseWinAPI_Impl()
+        M_Settings_GetUseWinAPI = M_DP_Settings.M_Settings_GetUseWinAPI_Impl()
 
 End Function
 
@@ -1480,7 +1484,7 @@ Public Function M_Settings_GetClockMode() As DP_ClockMode
 '   loaded in-memory clock mode is unsupported
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetClockMode_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetClockMode_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine does not start, stop, or resynchronize the live-clock timer
@@ -1493,7 +1497,7 @@ Public Function M_Settings_GetClockMode() As DP_ClockMode
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetClockMode = M_DP_Core.M_Settings_GetClockMode_Impl()
+        M_Settings_GetClockMode = M_DP_Settings.M_Settings_GetClockMode_Impl()
 
 End Function
 
@@ -1527,7 +1531,7 @@ Public Function M_Settings_GetSizeMode() As DP_SizeMode
 '   loaded in-memory size mode is unsupported
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetSizeMode_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetSizeMode_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine reports the setting only
@@ -1542,7 +1546,7 @@ Public Function M_Settings_GetSizeMode() As DP_SizeMode
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetSizeMode = M_DP_Core.M_Settings_GetSizeMode_Impl()
+        M_Settings_GetSizeMode = M_DP_Settings.M_Settings_GetSizeMode_Impl()
 
 End Function
 
@@ -1576,7 +1580,7 @@ Public Function M_Settings_GetHighlightWeekends() As Boolean
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetHighlightWeekends_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetHighlightWeekends_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine reports the setting only
@@ -1591,7 +1595,7 @@ Public Function M_Settings_GetHighlightWeekends() As Boolean
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetHighlightWeekends = M_DP_Core.M_Settings_GetHighlightWeekends_Impl()
+        M_Settings_GetHighlightWeekends = M_DP_Settings.M_Settings_GetHighlightWeekends_Impl()
 
 End Function
 
@@ -1625,7 +1629,7 @@ Public Function M_Settings_GetCloseAfterSelection() As Boolean
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetCloseAfterSelection_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetCloseAfterSelection_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine reports the setting only
@@ -1640,7 +1644,7 @@ Public Function M_Settings_GetCloseAfterSelection() As Boolean
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetCloseAfterSelection = M_DP_Core.M_Settings_GetCloseAfterSelection_Impl()
+        M_Settings_GetCloseAfterSelection = M_DP_Settings.M_Settings_GetCloseAfterSelection_Impl()
 
 End Function
 
@@ -1673,7 +1677,7 @@ Public Function M_Settings_GetHolidayCallback() As String
 '   Raises a descriptive runtime error if settings cannot be loaded
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_GetHolidayCallback_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_GetHolidayCallback_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine reports the configured callback name only
@@ -1688,7 +1692,7 @@ Public Function M_Settings_GetHolidayCallback() As String
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_Settings_GetHolidayCallback = M_DP_Core.M_Settings_GetHolidayCallback_Impl()
+        M_Settings_GetHolidayCallback = M_DP_Settings.M_Settings_GetHolidayCallback_Impl()
 
 End Function
 
@@ -2467,7 +2471,7 @@ Public Function DP_FillTableColumn( _
 '   inconsistency rather than a partial write, and is reported as one
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_FillTableColumn_Impl, which holds the implementation
+'   M_DP_WriteBack.DP_FillTableColumn_Impl, which holds the implementation
 '
 ' NOTES
 '   The write itself is delegated to M_WriteBack_Apply with NoTableGrow:=False
@@ -2502,7 +2506,7 @@ Public Function DP_FillTableColumn( _
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        DP_FillTableColumn = M_DP_Core.DP_FillTableColumn_Impl( _
+        DP_FillTableColumn = M_DP_WriteBack.DP_FillTableColumn_Impl( _
             ValueToWrite, _
             ConfirmFill, _
             OverwriteFormulas)
@@ -2679,7 +2683,7 @@ Public Sub M_Settings_UseLocalNames(ByVal UseLocalDayNames As Boolean)
 '   Lets M_Settings_SetUseLocalNames error behavior propagate unchanged
 '
 ' DEPENDENCIES
-'   M_DP_Core.M_Settings_UseLocalNames_Impl, which holds the implementation
+'   M_DP_Settings.M_Settings_UseLocalNames_Impl, which holds the implementation
 '
 ' NOTES
 '   Keep this routine as a thin compatibility wrapper
@@ -2693,7 +2697,7 @@ Public Sub M_Settings_UseLocalNames(ByVal UseLocalDayNames As Boolean)
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.M_Settings_UseLocalNames_Impl UseLocalDayNames
+        M_DP_Settings.M_Settings_UseLocalNames_Impl UseLocalDayNames
 
 End Sub
 

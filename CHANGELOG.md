@@ -162,6 +162,13 @@ Use only the categories needed by a release.
   its own teardown for `DP_Stop` and `DP_RepairRuntime`; every callback
   registered with Excel still names the facade (`DP_Click`,
   `DP_OpenForActiveCell`, `M_Timer_Tick`). Behavior is unchanged.
+- Settings and the write engine are split out of `M_DP_Core`
+  ([#58](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/58)):
+  `M_DP_Settings` owns defaults, the persistence namespace, registry load and
+  save, parsing and validation; `M_DP_WriteBack` owns target resolution,
+  table-column fill, range population, outcome accounting and the shortfall
+  description. The `M_Settings_*` procedures and `DP_FillTableColumn` keep
+  their names and signatures in the facade. Behavior is unchanged.
 
 ### Documentation
 
@@ -189,10 +196,10 @@ Use only the categories needed by a release.
   - `M_WriteBack_Apply` and `M_Window_RemoveTitleBar` are internal. Hosts
     write through `DP_FillTableColumn`, `DP_Today` or `DP_Now`;
     `DP_WindowStyleResult` and `DP_WriteAction` stay supported.
-- **Embedded source needs ten more modules.** Import `M_DP_Core.bas` and the
-  nine other `M_DP_*.bas` files from `src/modules/` beside `M_DatePicker.bas`
-  (INSTALLATION lists them in order); an upgrade replaces `M_DatePicker` and
-  adds the ten. Host code that uses the supported API needs no change.
+- **Embedded source needs twelve more modules.** Import `M_DP_Core.bas` and
+  the eleven other `M_DP_*.bas` files from `src/modules/` beside
+  `M_DatePicker.bas` (INSTALLATION lists them in order); an upgrade replaces
+  `M_DatePicker` and adds the twelve. Host code that uses the supported API needs no change.
 - **Internal symbols are no longer visible outside the project.** The
   nineteen internal parameterless procedures, including three test seams, no
   longer appear in Alt+F8, and another VBA project that referenced the add-in

@@ -172,6 +172,8 @@ src/modules/M_DP_ContextMenu.bas
 src/modules/M_DP_Keyboard.bas
 src/modules/M_DP_GridIcon.bas
 src/modules/M_DP_GridIconAsset.bas
+src/modules/M_DP_Settings.bas
+src/modules/M_DP_WriteBack.bas
 src/classes/cDatePickerManager.cls
 src/classes/cDatePickerLabelHook.cls
 src/forms/UF_DatePicker.frm      (keep UF_DatePicker.frx beside it)
@@ -1079,6 +1081,9 @@ application-wide integrations: `M_DP_Timer`, `M_DP_ContextMenu`,
 `M_DP_Keyboard`, `M_DP_GridIcon` and `M_DP_GridIconAsset`. Each owns its state
 and verifies its own teardown; the facade's `M_Timer_Tick` and
 `M_GridIcon_PurgeAll` delegate to `M_DP_Timer` and `M_DP_GridIcon`.
+[#58](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/58) moved
+settings to `M_DP_Settings` and the write engine to `M_DP_WriteBack`; the
+facade's `M_Settings_*` procedures and `DP_FillTableColumn` delegate there.
 
 ---
 
@@ -1129,7 +1134,8 @@ flowchart TD
     EXCEL[Excel Workbook / Worksheet]
     MANAGER[cDatePickerManager<br/>Application events and lifecycle]
     FACADE[M_DatePicker<br/>stable facade: supported API and callbacks]
-    MODULE[M_DP_Core<br/>settings, write-back and infrastructure]
+    MODULE[M_DP_Core<br/>picker, provider lease and lifecycle]
+    STATE[M_DP_Settings · M_DP_WriteBack<br/>settings and write engine]
     SERVICES[M_DP_Captions · M_DP_DatePolicy<br/>M_DP_MacroNames · M_DP_Window]
     INTEGRATIONS[M_DP_Timer · M_DP_ContextMenu · M_DP_Keyboard<br/>M_DP_GridIcon · M_DP_GridIconAsset]
     FORM[UF_DatePicker<br/>runtime UI and interaction]
@@ -1144,13 +1150,15 @@ flowchart TD
     FACADE --> MODULE
     MANAGER --> MODULE
     MODULE --> SERVICES
+    MODULE --> STATE
+    FACADE --> STATE
     MODULE --> INTEGRATIONS
     FACADE --> INTEGRATIONS
     FORM --> SERVICES
     MODULE --> FORM
     FORM --> HOOKS
     HOOKS --> FORM
-    MODULE --> SETTINGS
+    STATE --> SETTINGS
     INTEGRATIONS --> SURFACES
     MODULE --> LEASE
     SERVICES --> WINAPI
@@ -1161,7 +1169,7 @@ flowchart TD
 | Component | Responsibility |
 |---|---|
 | `M_DatePicker.bas` | Stable facade: supported enums and types, supported API wrappers, Ribbon and other Excel callbacks |
-| `M_DP_Core.bas` | Private implementation: settings, write-back engine, provider lease and runtime lifecycle |
+| `M_DP_Core.bas` | Private implementation: picker show and close, selection, Today and Now, provider lease and runtime lifecycle |
 | `M_DP_Captions.bas` | Private: month and date captions, fixed-English month names |
 | `M_DP_DatePolicy.bas` | Private: date selectability and the optional holiday callback |
 | `M_DP_MacroNames.bas` | Private: workbook-qualified callback names and their cache |
@@ -1171,6 +1179,8 @@ flowchart TD
 | `M_DP_Keyboard.bas` | Private: the Ctrl+Shift+D shortcut through `Application.OnKey` |
 | `M_DP_GridIcon.bas` | Private: the in-grid icon shape, its placement and ownership |
 | `M_DP_GridIconAsset.bas` | Private: the embedded icon image and its temporary file |
+| `M_DP_Settings.bas` | Private: setting defaults, persistence namespace, registry load and save, parsing and validation |
+| `M_DP_WriteBack.bas` | Private: write-back engine: target resolution, table-column fill, range population and outcome accounting |
 | `cDatePickerManager.cls` | Application-level Excel events, selection refresh, workbook/worksheet lifecycle orchestration |
 | `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels |
@@ -1462,7 +1472,9 @@ VBA-DATETIMEPICKER/
 │  │  ├─ M_DP_ContextMenu.bas (private: right-click entry)
 │  │  ├─ M_DP_Keyboard.bas  (private: keyboard shortcut)
 │  │  ├─ M_DP_GridIcon.bas  (private: in-grid icon)
-│  │  └─ M_DP_GridIconAsset.bas (private: embedded icon image)
+│  │  ├─ M_DP_GridIconAsset.bas (private: embedded icon image)
+│  │  ├─ M_DP_Settings.bas  (private: settings)
+│  │  └─ M_DP_WriteBack.bas (private: write engine)
 │  ├─ public-surface.json   (classified public surface; checked by tools/check_public_surface.py)
 │  └─ ribbon/
 │     ├─ customUI.xml

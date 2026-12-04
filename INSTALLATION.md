@@ -68,7 +68,7 @@ or copied workbooks.
 | Order | Repository source | VBE component | Responsibility |
 |---:|---|---|---|
 | 1 | `src/modules/M_DatePicker.bas` | `M_DatePicker` | Stable facade: supported enums and types, supported API, and Excel callbacks |
-| 2 | `src/modules/M_DP_Core.bas` | `M_DP_Core` | Private implementation (`Option Private Module`): settings, write-back, integrations, timer, and provider lease |
+| 2 | `src/modules/M_DP_Core.bas` | `M_DP_Core` | Private implementation (`Option Private Module`): picker, selection, provider lease and runtime lifecycle |
 | 3 | `src/modules/M_DP_Captions.bas` | `M_DP_Captions` | Private: month and date captions |
 | 4 | `src/modules/M_DP_DatePolicy.bas` | `M_DP_DatePolicy` | Private: date selectability and the optional holiday callback |
 | 5 | `src/modules/M_DP_MacroNames.bas` | `M_DP_MacroNames` | Private: workbook-qualified callback names |
@@ -78,14 +78,16 @@ or copied workbooks.
 | 9 | `src/modules/M_DP_Keyboard.bas` | `M_DP_Keyboard` | Private: Ctrl+Shift+D shortcut |
 | 10 | `src/modules/M_DP_GridIcon.bas` | `M_DP_GridIcon` | Private: in-grid icon shape and placement |
 | 11 | `src/modules/M_DP_GridIconAsset.bas` | `M_DP_GridIconAsset` | Private: embedded grid-icon image |
-| 12 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
-| 13 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
-| 14 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
+| 12 | `src/modules/M_DP_Settings.bas` | `M_DP_Settings` | Private: settings, defaults and registry persistence |
+| 13 | `src/modules/M_DP_WriteBack.bas` | `M_DP_WriteBack` | Private: write-back engine |
+| 14 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
+| 15 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
+| 16 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
 
-Import all eleven modules. `M_DatePicker` delegates to the private `M_DP_*`
+Import all thirteen modules. `M_DatePicker` delegates to the private `M_DP_*`
 modules, which call one another, so none of them compiles without the others.
 An upgrade from a release before `v1.3.0` replaces `M_DatePicker` and adds the
-ten `M_DP_*` modules; nothing else changes for host code.
+twelve `M_DP_*` modules; nothing else changes for host code.
 
 Additional source. Only the RibbonX metadata is genuinely optional; the rest is
 required to compile or to test the project as it currently stands:
@@ -99,7 +101,7 @@ required to compile or to test the project as it currently stands:
 | `demo/M_DEMO_BUILDER.bas` | Demonstration builder, **required by `M_DP_DEMO` and, independently, by the regression harness** |
 
 > [!IMPORTANT]
-> The fourteen `src/` components above do not compile on their own. `M_DP_Core`
+> The sixteen `src/` components above do not compile on their own. `M_DP_Core`
 > implements the Ribbon demo command, and that command calls
 > `DP_Demo_EnsureDemoSheet`, which lives in `demo/M_DP_DEMO.bas`. Omitting the
 > demo source leaves an unresolved reference at **Debug → Compile VBAProject**.

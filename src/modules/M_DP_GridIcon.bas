@@ -36,8 +36,9 @@ Option Private Module
 '   Excel Shapes object model
 '   M_DP_GridIconAsset (M_GridIcon_EnsureEmbeddedIconFile)
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
-'   M_DP_Core (gDP_ShowGridIcon, DP_THEME_COLOR_HEADER,
-'     M_Settings_EnsureLoaded, M_Lease_LocalOwnerId, M_Lease_NewOwnerId)
+'   M_DP_Settings (gDP_ShowGridIcon, M_Settings_EnsureLoaded)
+'   M_DP_Core (DP_THEME_COLOR_HEADER, M_Lease_LocalOwnerId,
+'     M_Lease_NewOwnerId)
 '
 ' NOTES
 '   The icon runs the facade callback DP_Click. The image bytes live in

@@ -34,8 +34,8 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   Application.Run
-'   M_DP_Core (DP_MIN_YEAR, DP_MAX_YEAR,
-'     gDP_AllowOutsideMonthSelection, gDP_HolidayCallbackName)
+'   M_DP_Core (DP_MIN_YEAR, DP_MAX_YEAR)
+'   M_DP_Settings (gDP_AllowOutsideMonthSelection, gDP_HolidayCallbackName)
 '
 ' NOTES
 '   Option Private Module keeps these helpers out of other VBA projects and
