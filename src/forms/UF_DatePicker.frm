@@ -13267,6 +13267,7 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
 '   UF_SettingsPanel_HoverReset
 '   UF_SettingsPanel_Hide
 '   UF_DayGrid_Populate
+'   M_FormBridge_SetSelectedDate
 '
 ' NOTES
 '   This routine does not write to Excel
@@ -13275,7 +13276,7 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
 '   that day-cell rendering does not fall back to stale global selection state
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -13341,20 +13342,16 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
             mKeyboardDate = DisplayDate
             'Mark keyboard navigation date as available
             mHasKeyboardDate = True
-            'Align the global selected-date state with the external selection
-            gDP_SelectedDate = DisplayDate
-            'Mark the global selected-date state as available
-            gDP_HasSelectedDate = True
+            'Align the bridge selected-date state with the external selection
+            M_FormBridge_SetSelectedDate DisplayDate, True
         Else
 
             'Clear the keyboard navigation date
             mKeyboardDate = 0
             'Mark keyboard navigation date as unavailable
             mHasKeyboardDate = False
-            'Clear the global selected-date value
-            gDP_SelectedDate = 0
-            'Mark the global selected-date state as unavailable
-            gDP_HasSelectedDate = False
+            'Clear the bridge selected-date state
+            M_FormBridge_SetSelectedDate 0, False
 
         End If
 

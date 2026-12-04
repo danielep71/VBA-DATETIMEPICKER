@@ -29,6 +29,7 @@ Option Private Module
 '     - DP_Start_Impl, DP_Stop_Impl and DP_RepairRuntime_Impl
 '     - M_Lifecycle_Cleanup, the ordered cleanup transaction, which calls the
 '       verified teardown of each integration module
+'     - M_Lifecycle_GetLastOutcome for the Ribbon reset callback
 '     - the M_Lifecycle_Test_* seams used by the regression harness
 '
 ' ERROR POLICY
@@ -37,11 +38,11 @@ Option Private Module
 ' DEPENDENCIES
 '   Excel object model
 '   cDatePickerManager
-'   M_DP_Lease (M_Lease_EnsureAdmitted, M_Lease_IsOwner, M_Lease_ReadOwner,
-'     M_Lease_ReportRefusal, M_Lease_TryAcquire, M_Lease_TryReclaimVanished,
-'     M_Lease_GetBar)
-'   M_DP_FormBridge (DP_FORM_NAME, M_FormBridge_GetLoadedForm, the
-'     initial-date state)
+'   M_DP_Lease (M_Lease_EnsureAdmitted, M_Lease_IsOwner, M_Lease_ReportRefusal,
+'     M_Lease_TryAcquire, M_Lease_TryReclaimVanished, M_Lease_TryRelease,
+'     M_Lease_LocalOwnerId)
+'   M_DP_FormBridge (DP_FORM_NAME, M_FormBridge_GetLoadedForm,
+'     M_FormBridge_SetInitialDate)
 '   M_DP_Settings (M_Settings_EnsureLoaded)
 '   M_DP_Timer, M_DP_ContextMenu, M_DP_Keyboard, M_DP_GridIcon (verified
 '     teardown and registration updates)
@@ -74,8 +75,8 @@ Option Private Module
     Private mDP_LifecycleLastPrimaryNumber          As Long     'Primary lifecycle failure number preserved across cleanup
     Private mDP_LifecycleLastPrimaryStep            As String   'Primary lifecycle failure step preserved across cleanup
     Private mDP_LifecycleLastPrimaryDescription     As String   'Primary lifecycle failure description preserved across cleanup
-    Public mDP_LifecycleLastOperation               As String   'Lifecycle entry point represented by the current diagnostic state
-    Public mDP_LifecycleLastSucceeded               As Boolean  'True only when the lifecycle entry point completed its contract
+    Private mDP_LifecycleLastOperation              As String   'Lifecycle entry point represented by the current diagnostic state
+    Private mDP_LifecycleLastSucceeded              As Boolean  'True only when the lifecycle entry point completed its contract
     Private mDP_LifecycleLastCleanupAttempted       As Boolean  'True once the lifecycle cleanup transaction was entered
     Private mDP_LifecycleLastCleanupFailureCount    As Long     'Number of cleanup steps that actually failed
     Private mDP_LifecycleLastLeaseWasAlreadyOwned   As Boolean  'True when the provider lease pre-dated the lifecycle call
@@ -931,27 +932,28 @@ Public Function M_Lifecycle_Test_HasLocalOwnerToken() As Boolean
 '   The recorded value
 '
 ' BEHAVIOR
-'   Reads one observation field. Free of side effects
+'   Reads the local token through M_Lease_LocalOwnerId. Free of side effects
 '
 ' ERROR POLICY
 '   Cannot raise
 '
 ' DEPENDENCIES
-'   The mDP_Lifecycle* fields
+'   M_Lease_LocalOwnerId
 '
 ' NOTES
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
+'
 ' UPDATED
-'   2026-09-05
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Report whether this project holds a lease token
-        M_Lifecycle_Test_HasLocalOwnerToken = (VBA.LenB(mDP_RuntimeOwnerId) > 0)
+        M_Lifecycle_Test_HasLocalOwnerToken = (VBA.LenB(M_Lease_LocalOwnerId()) > 0)
 
 End Function
 
@@ -1469,14 +1471,13 @@ Private Function M_Lifecycle_TryClosePickerForm( _
 ' DEPENDENCIES
 '   M_FormBridge_GetLoadedForm
 '   DP_FORM_NAME
-'   gDP_InitialDate
-'   gDP_HasInitialDate
+'   M_FormBridge_SetInitialDate
 '
 ' NOTES
 '   The bridge state is cleared between the unload and the verification, so a
 '   stale initial date cannot survive into the next runtime
 ' UPDATED
-'   2026-09-05
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1510,8 +1511,7 @@ Private Function M_Lifecycle_TryClosePickerForm( _
 ' CLEAR THE INITIAL DATE
 '------------------------------------------------------------------------------
     'Drop the initial date staged for the next form instance
-        gDP_InitialDate = 0
-        gDP_HasInitialDate = False
+        M_FormBridge_SetInitialDate 0, False
 
 '------------------------------------------------------------------------------
 ' VERIFY
@@ -1643,54 +1643,51 @@ Failed:
 
 End Function
 
-Public Function M_Lifecycle_TryReleaseLease( _
+Private Function M_Lifecycle_TryReleaseLease( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
+'
 '
 '------------------------------------------------------------------------------
 '                     RELEASE THE PROVIDER LEASE, VERIFIED
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Releases the provider lease only when its deletion can be verified, and
-'   retains the local ownership token whenever it cannot
+'   Releases the provider lease through the verified release, after the
+'   Lease.Delete fault seam
 '
 ' WHY THIS EXISTS
-'   This is the defect #50 was filed for. Release cleared the local token whether
-'   or not the lease bar was actually deleted, so a failed teardown surrendered
-'   the proof of ownership while the lease survived. No project could then
-'   release it, and every guarded entry point refused
+'   The shutdown transaction needs a deterministic way to fail the lease
+'   deletion in a test, and the lease module must stay the only writer of the
+'   owner token (#59)
 '
 ' INPUTS
 '   ErrorNumber, ErrorDescription
 '     Receive the failure when release cannot be verified
 '
 ' RETURNS
-'   True only when the lease is verified free, was already free, or this project
-'   never held it
+'   True only when the lease is verified free, was already free, or this
+'   project never held it
 '
 ' BEHAVIOR
-'   Treats a missing local token and an already-free lease as released. Refuses
-'   when the current owner no longer matches the retained token. Otherwise
-'   deletes the bar and re-reads the owner, clearing the local token only once
-'   the lease reads as free
+'   When this project owns the lease and a test armed the Lease.Delete step,
+'   reports the injected fault and deletes nothing. Otherwise delegates to
+'   M_Lease_TryRelease
 '
 ' ERROR POLICY
 '   Never raises outward
 '
 ' DEPENDENCIES
-'   M_Lease_ReadOwner
-'   M_Lease_GetBar
-'   mDP_RuntimeOwnerId
+'   M_Lease_IsOwner
+'   M_Lease_TryRelease
+'   M_Lifecycle_TryConsumeFault
 '
 ' NOTES
-'   The ambiguous-owner refusal matters as much as the verification. A lease
-'   whose owner token has changed belongs to someone else, and deleting it would
-'   be the same class of defect as deleting an unowned grid-icon shape
+'   The fault applies only where the old in-line release reached it: a held
+'   lease whose marker still carries this project's token. Every other case is
+'   classified by M_Lease_TryRelease exactly as before
 '
-'   Every failure path leaves mDP_RuntimeOwnerId intact, so a later retry still
-'   has the proof it needs
 ' UPDATED
-'   2026-09-05
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1698,103 +1695,33 @@ Public Function M_Lifecycle_TryReleaseLease( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_DP_Runtime.M_Lifecycle_TryReleaseLease"
 
-    Dim CurrentOwner            As String           'Owner token the lease carries now
-    Dim LeaseBar                As Object           'Lease command bar
     Dim FaultErrNumber          As Long             'Injected fault number
     Dim FaultErrDescription     As String           'Injected fault description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    'Route failures to the Failed handler
-        On Error GoTo Failed
     'Set safe default outputs
         ErrorNumber = 0
         ErrorDescription = VBA.vbNullString
 
 '------------------------------------------------------------------------------
-' CLASSIFY THE LEASE
-'------------------------------------------------------------------------------
-    'Nothing to release when this project holds no token
-        If VBA.LenB(mDP_RuntimeOwnerId) = 0 Then
-            M_Lifecycle_TryReleaseLease = True
-            Exit Function
-        End If
-    'A lease that is already gone only needs the local token cleared
-        CurrentOwner = M_Lease_ReadOwner()
-        If VBA.LenB(CurrentOwner) = 0 Then
-            mDP_RuntimeOwnerId = VBA.vbNullString
-            M_Lifecycle_TryReleaseLease = True
-            Exit Function
-        End If
-    'Never delete a lease that carries another token
-        If VBA.StrComp(CurrentOwner, mDP_RuntimeOwnerId, vbBinaryCompare) <> 0 Then
-            ErrorNumber = vbObjectError + 2717
-            ErrorDescription = "Provider lease owner is ambiguous or no longer matches the retained local token"
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
 ' APPLY AN INJECTED FAULT
 '------------------------------------------------------------------------------
-    'Fail here when a test armed the Lease.Delete step
-        If M_Lifecycle_TryConsumeFault("Lease.Delete", FaultErrNumber, FaultErrDescription) Then
-            ErrorNumber = FaultErrNumber
-            ErrorDescription = FaultErrDescription
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' RESOLVE THE LEASE BAR
-'------------------------------------------------------------------------------
-    'A bar that cannot be resolved is released only when the lease reads as free
-        Set LeaseBar = M_Lease_GetBar()
-        If LeaseBar Is Nothing Then
-            CurrentOwner = M_Lease_ReadOwner()
-            If VBA.LenB(CurrentOwner) = 0 Then
-                mDP_RuntimeOwnerId = VBA.vbNullString
-                M_Lifecycle_TryReleaseLease = True
-            Else
-                ErrorNumber = vbObjectError + 2718
-                ErrorDescription = "Provider lease could not be resolved for verified deletion"
+    'Fail here when this project owns the lease and a test armed Lease.Delete
+        If M_Lease_IsOwner() Then
+            If M_Lifecycle_TryConsumeFault("Lease.Delete", FaultErrNumber, FaultErrDescription) Then
+                ErrorNumber = FaultErrNumber
+                ErrorDescription = FaultErrDescription
+                Exit Function
             End If
-            Exit Function
         End If
 
 '------------------------------------------------------------------------------
-' DELETE AND VERIFY
+' RELEASE
 '------------------------------------------------------------------------------
-    'Delete the bar
-        LeaseBar.Delete
-        Set LeaseBar = Nothing
-    'Clear the token only once the lease reads as free
-        CurrentOwner = M_Lease_ReadOwner()
-        If VBA.LenB(CurrentOwner) = 0 Then
-            mDP_RuntimeOwnerId = VBA.vbNullString
-            M_Lifecycle_TryReleaseLease = True
-        Else
-            ErrorNumber = vbObjectError + 2719
-            ErrorDescription = "Provider lease deletion did not produce a verified free lease"
-        End If
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Leave before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Failed:
-    'Capture the error number
-        ErrorNumber = Err.Number
-    'Capture the error description
-        ErrorDescription = Err.Description
-    'Release the bar reference and report the failure without raising
-        Set LeaseBar = Nothing
-        Err.Clear
-        M_Lifecycle_TryReleaseLease = False
+    'Delegate the verified release to the lease module
+        M_Lifecycle_TryReleaseLease = M_Lease_TryRelease(ErrorNumber, ErrorDescription)
 
 End Function
 
@@ -2059,6 +1986,56 @@ Private Function M_Lifecycle_Cleanup( _
         End If
 
 End Function
+
+Public Sub M_Lifecycle_GetLastOutcome( _
+    ByRef Operation As String, _
+    ByRef Succeeded As Boolean)
+'
+'------------------------------------------------------------------------------
+'                       READ THE LAST LIFECYCLE OUTCOME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reports which lifecycle entry point ran last and whether it succeeded
+'
+' WHY THIS EXISTS
+'   The Ribbon reset callback must tell a refusal from a success after it ran
+'   start or repair, without reading the lifecycle state directly (#59)
+'
+' INPUTS
+'   Operation
+'     Receives the name of the last lifecycle entry point
+'
+'   Succeeded
+'     Receives True only when that entry point completed its contract
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Copies the two observation fields to the outputs. Free of side effects
+'
+' ERROR POLICY
+'   Cannot raise
+'
+' DEPENDENCIES
+'   mDP_LifecycleLastOperation
+'   mDP_LifecycleLastSucceeded
+'
+' NOTES
+'   Production counterpart of M_Lifecycle_Test_LastOperation and _LastSucceeded
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Report the last lifecycle operation and its outcome
+        Operation = mDP_LifecycleLastOperation
+        Succeeded = mDP_LifecycleLastSucceeded
+
+End Sub
 
 Public Sub DP_Start_Impl()
 

@@ -29,7 +29,8 @@ Option Private Module
 '       passes before it touches shared Excel state
 '     - M_Lease_TryAcquire, M_Lease_IsOwner, M_Lease_ReadOwner and
 '       M_Lease_TryReclaimVanished
-'     - M_Lease_Release and DP_ForceReleaseProviderLease_Impl
+'     - M_Lease_TryRelease, the verified release, with M_Lease_Release and
+'       DP_ForceReleaseProviderLease_Impl
 '     - the refusal and setting-not-applied reports
 '     - the M_Lease_Test_* seams used by the regression harness
 '
@@ -39,7 +40,6 @@ Option Private Module
 ' DEPENDENCIES
 '   Office CommandBars object model
 '   M_DP_Captions (DP_MSGBOX_TITLE)
-'   M_DP_Runtime (M_Lifecycle_TryReleaseLease)
 '
 ' NOTES
 '   The lease bar name and marker tag are stable identifiers shared with
@@ -63,7 +63,7 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
-    Public mDP_RuntimeOwnerId           As String               'Ephemeral lease token, non-empty only while this project owns the lease
+    Private mDP_RuntimeOwnerId          As String               'Ephemeral lease token, non-empty only while this project owns the lease
     Private mDP_LeaseRefusalSilenced    As Boolean              'Test-only: suppress the modal refusal report so entry paths stay drivable
     Private mDP_LeaseRefusalCount       As Long                 'Test-only: refusal reports raised while silenced
 
@@ -655,7 +655,7 @@ Public Function M_Lease_LocalOwnerId() As String
 
 End Function
 
-Public Function M_Lease_GetBar() As Object
+Private Function M_Lease_GetBar() As Object
 
 '
 '------------------------------------------------------------------------------
@@ -1110,6 +1110,154 @@ Public Function M_Lease_TryAcquire() As Boolean
 
 End Function
 
+Public Function M_Lease_TryRelease( _
+    ByRef ErrorNumber As Long, _
+    ByRef ErrorDescription As String) As Boolean
+'
+'------------------------------------------------------------------------------
+'                     RELEASE THE PROVIDER LEASE, VERIFIED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Releases the provider lease only when its deletion can be verified, and
+'   retains the local ownership token whenever it cannot
+'
+' WHY THIS EXISTS
+'   This is the defect #50 was filed for. Release cleared the local token
+'   whether or not the lease bar was actually deleted, so a failed teardown
+'   surrendered the proof of ownership while the lease survived. No project
+'   could then release it, and every guarded entry point refused
+'
+' INPUTS
+'   ErrorNumber, ErrorDescription
+'     Receive the failure when release cannot be verified
+'
+' RETURNS
+'   True only when the lease is verified free, was already free, or this
+'   project never held it
+'
+' BEHAVIOR
+'   Treats a missing local token and an already-free lease as released.
+'   Refuses when the current owner no longer matches the retained token.
+'   Otherwise deletes the bar and re-reads the owner, clearing the local token
+'   only once the lease reads as free
+'
+' ERROR POLICY
+'   Never raises outward
+'
+' DEPENDENCIES
+'   mDP_RuntimeOwnerId
+'   M_Lease_ReadOwner
+'   M_Lease_GetBar
+'
+' NOTES
+'   The ambiguous-owner refusal matters as much as the verification. A lease
+'   whose owner token has changed belongs to someone else, and deleting it
+'   would be the same class of defect as deleting an unowned grid-icon shape
+'
+'   Every failure path leaves mDP_RuntimeOwnerId intact, so a later retry still
+'   has the proof it needs
+'
+'   Moved from M_DP_Runtime.M_Lifecycle_TryReleaseLease so the token is
+'   written only here (#59). The lifecycle keeps its Lease.Delete fault seam
+'   in front of this call
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_TryRelease"
+
+    Dim CurrentOwner    As String       'Owner token the lease carries now
+    Dim LeaseBar        As Object       'Lease command bar
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route failures to the Failed handler
+        On Error GoTo Failed
+    'Set safe default outputs
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
+
+'------------------------------------------------------------------------------
+' CLASSIFY THE LEASE
+'------------------------------------------------------------------------------
+    'Nothing to release when this project holds no token
+        If VBA.LenB(mDP_RuntimeOwnerId) = 0 Then
+            M_Lease_TryRelease = True
+            Exit Function
+        End If
+    'A lease that is already gone only needs the local token cleared
+        CurrentOwner = M_Lease_ReadOwner()
+        If VBA.LenB(CurrentOwner) = 0 Then
+            mDP_RuntimeOwnerId = VBA.vbNullString
+            M_Lease_TryRelease = True
+            Exit Function
+        End If
+    'Never delete a lease that carries another token
+        If VBA.StrComp(CurrentOwner, mDP_RuntimeOwnerId, vbBinaryCompare) <> 0 Then
+            ErrorNumber = vbObjectError + 2717
+            ErrorDescription = "Provider lease owner is ambiguous or no longer matches the retained local token"
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' RESOLVE THE LEASE BAR
+'------------------------------------------------------------------------------
+    'A bar that cannot be resolved is released only when the lease reads as free
+        Set LeaseBar = M_Lease_GetBar()
+        If LeaseBar Is Nothing Then
+            CurrentOwner = M_Lease_ReadOwner()
+            If VBA.LenB(CurrentOwner) = 0 Then
+                mDP_RuntimeOwnerId = VBA.vbNullString
+                M_Lease_TryRelease = True
+            Else
+                ErrorNumber = vbObjectError + 2718
+                ErrorDescription = "Provider lease could not be resolved for verified deletion"
+            End If
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' DELETE AND VERIFY
+'------------------------------------------------------------------------------
+    'Delete the bar
+        LeaseBar.Delete
+        Set LeaseBar = Nothing
+    'Clear the token only once the lease reads as free
+        CurrentOwner = M_Lease_ReadOwner()
+        If VBA.LenB(CurrentOwner) = 0 Then
+            mDP_RuntimeOwnerId = VBA.vbNullString
+            M_Lease_TryRelease = True
+        Else
+            ErrorNumber = vbObjectError + 2719
+            ErrorDescription = "Provider lease deletion did not produce a verified free lease"
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Release the bar reference and report the failure without raising
+        Set LeaseBar = Nothing
+        Err.Clear
+        M_Lease_TryRelease = False
+
+End Function
+
 Public Sub M_Lease_Release()
 
 '
@@ -1117,12 +1265,12 @@ Public Sub M_Lease_Release()
 '                          RELEASE THE PROVIDER LEASE
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Supported wrapper that attempts to release the provider lease
+'   Attempts the verified release of the provider lease and logs a retained
+'   lease
 '
 ' WHY THIS EXISTS
 '   The lease release is part of the shutdown transaction, but the operation is
-'   also reachable on its own. This keeps the supported name while delegating the
-'   verified release to the transaction helper
+'   also reachable on its own, for example from the regression harness
 '
 ' INPUTS
 '   None
@@ -1131,14 +1279,14 @@ Public Sub M_Lease_Release()
 '   Nothing
 '
 ' BEHAVIOR
-'   Delegates to M_Lifecycle_TryReleaseLease and writes a diagnostic when the
-'   lease is retained rather than released
+'   Delegates to M_Lease_TryRelease and writes a diagnostic when the lease is
+'   retained rather than released
 '
 ' ERROR POLICY
 '   Never raises outward
 '
 ' DEPENDENCIES
-'   M_Lifecycle_TryReleaseLease
+'   M_Lease_TryRelease
 '
 ' NOTES
 '   Retention is not failure. A lease that could not be verifiably deleted is
@@ -1149,8 +1297,11 @@ Public Sub M_Lease_Release()
 '   The outcome is observable through M_Lifecycle_Test_HasLocalOwnerToken rather
 '   than from this routine, which reports nothing to its caller
 '
+'   It calls M_Lease_TryRelease directly, so the lifecycle Lease.Delete fault
+'   seam does not apply here; only the shutdown transaction consults it (#59)
+'
 ' UPDATED
-'   2026-09-05
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1165,7 +1316,7 @@ Public Sub M_Lease_Release()
 ' RELEASE
 '------------------------------------------------------------------------------
     'Attempt the verified release and log a retained lease
-        If Not M_Lifecycle_TryReleaseLease(ErrorNumber, ErrorDescription) Then
+        If Not M_Lease_TryRelease(ErrorNumber, ErrorDescription) Then
             Debug.Print "M_Lease_Release | Retained | Error=" & _
                 VBA.CStr(ErrorNumber) & " | " & ErrorDescription
         End If

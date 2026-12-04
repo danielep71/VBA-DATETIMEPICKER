@@ -198,8 +198,11 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 '
 ' DEPENDENCIES
 '   IRibbonControl
-'   DP_Start
-'   DP_RepairRuntime
+'   M_Lease_IsOwner
+'   M_Lease_ReadOwner
+'   DP_Start_Impl
+'   DP_RepairRuntime_Impl
+'   M_Lifecycle_GetLastOutcome
 '   M_Ribbon_ResetShouldStart
 '   M_Ribbon_LifecycleSucceeded
 '   Ribbon_ReportInfo
@@ -209,7 +212,7 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -219,6 +222,8 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 
     Dim StartInstead    As Boolean      'True to start rather than repair
     Dim OperationName   As String       'Lifecycle operation this callback ran
+    Dim LastOperation   As String       'Lifecycle operation that ran last
+    Dim LastSucceeded   As Boolean      'True when that operation succeeded
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -243,9 +248,11 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 '------------------------------------------------------------------------------
 ' CONFIRM SUCCESS
 '------------------------------------------------------------------------------
+    'Read the outcome the lifecycle recorded
+        M_Lifecycle_GetLastOutcome LastOperation, LastSucceeded
     'Say nothing more after a refusal: it has already been reported
         If Not M_Ribbon_LifecycleSucceeded(OperationName, _
-            mDP_LifecycleLastOperation, mDP_LifecycleLastSucceeded) Then
+            LastOperation, LastSucceeded) Then
             Exit Sub
         End If
     'Report the successful start or repair to the user

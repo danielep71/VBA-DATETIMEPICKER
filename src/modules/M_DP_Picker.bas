@@ -38,8 +38,9 @@ Option Private Module
 '   M_DatePicker (DP_WriteResult)
 '   M_DP_Lease (M_Lease_EnsureAdmitted)
 '   M_DP_Runtime (M_Picker_EnsureManager)
-'   M_DP_FormBridge (DP_FORM_NAME, the loaded-form helpers, the initial and
-'     selected-date state)
+'   M_DP_FormBridge (DP_FORM_NAME, the loaded-form helpers,
+'     M_FormBridge_SetInitialDate, M_FormBridge_SetSelectedDate and the
+'     selected-date state it reads)
 '   M_DP_Settings (M_Settings_EnsureLoaded, gDP_CloseAfterSelection)
 '   M_DP_WriteBack (M_WriteBack_Apply, M_WriteBack_ReportShortfall)
 '   M_DP_Timer (M_Timer_ApplyClockMode, M_Timer_Stop)
@@ -103,7 +104,7 @@ Public Sub DP_Preload_Impl()
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -149,13 +150,9 @@ Public Sub DP_Preload_Impl()
 ' INITIALIZE BRIDGE STATE
 '------------------------------------------------------------------------------
     'Use today as the preload display date
-        gDP_InitialDate = VBA.Date
-    'Mark the preload initial date as available
-        gDP_HasInitialDate = True
+        M_FormBridge_SetInitialDate VBA.Date, True
     'Clear selected-date state during preload
-        gDP_SelectedDate = 0
-    'Mark selected-date state as unavailable during preload
-        gDP_HasSelectedDate = False
+        M_FormBridge_SetSelectedDate 0, False
 
 '------------------------------------------------------------------------------
 ' LOAD FORM HIDDEN
@@ -250,7 +247,7 @@ Public Sub DP_Show_Impl()
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -374,16 +371,12 @@ Public Sub DP_Show_Impl()
     'Track the current step
         StepName = "Store bridge state"
     'Store the initial date for the next refresh or form instance
-        gDP_InitialDate = InitialDate
-    'Mark the initial date as available
-        gDP_HasInitialDate = True
+        M_FormBridge_SetInitialDate InitialDate, True
     'Store selected-date state when ActiveCell contains a valid date
         If HasCellDate Then
-            gDP_SelectedDate = InitialDate
-            gDP_HasSelectedDate = True
+            M_FormBridge_SetSelectedDate InitialDate, True
         Else
-            gDP_SelectedDate = 0
-            gDP_HasSelectedDate = False
+            M_FormBridge_SetSelectedDate 0, False
         End If
 
 '------------------------------------------------------------------------------
@@ -650,7 +643,7 @@ Public Sub DP_Close_Impl()
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -689,9 +682,7 @@ Public Sub DP_Close_Impl()
 ' CLEAR TRANSIENT BRIDGE STATE
 '------------------------------------------------------------------------------
     'Clear the initial-date bridge value
-        gDP_InitialDate = 0
-    'Clear initial-date bridge availability
-        gDP_HasInitialDate = False
+        M_FormBridge_SetInitialDate 0, False
 
 '------------------------------------------------------------------------------
 ' RELEASE LOCAL REFERENCES
@@ -921,9 +912,7 @@ Public Sub M_Picker_SelectDate( _
     'result instead of an exception
         If WriteResult.WrittenCount > 0 Then
             'Store the selected date
-            gDP_SelectedDate = SelectedDateOnly
-            'Mark the selected date as available
-            gDP_HasSelectedDate = True
+            M_FormBridge_SetSelectedDate SelectedDateOnly, True
         End If
 
 '------------------------------------------------------------------------------
@@ -968,10 +957,8 @@ ErrorHandler:
         If StateCaptured Then
             'Suppress rollback errors
             On Error Resume Next
-            'Restore the previous selected date
-            gDP_SelectedDate = OldSelectedDate
-            'Restore previous selected-date availability
-            gDP_HasSelectedDate = OldHasSelectedDate
+            'Restore the previous selected date and its availability
+            M_FormBridge_SetSelectedDate OldSelectedDate, OldHasSelectedDate
             'Restore normal error handling
             On Error GoTo 0
         End If
@@ -1158,9 +1145,7 @@ Public Sub DP_Now_Impl()
     'preserves that contract now that a zero-write returns a complete result
         If WriteResult.WrittenCount > 0 Then
             'Store the date-only part as the active selected date
-            gDP_SelectedDate = NowDate
-            'Mark selected-date state as available
-            gDP_HasSelectedDate = True
+            M_FormBridge_SetSelectedDate NowDate, True
         End If
 
 '------------------------------------------------------------------------------
@@ -1205,10 +1190,8 @@ ErrorHandler:
         If StateCaptured Then
             'Suppress rollback errors
             On Error Resume Next
-            'Restore the previous selected date
-            gDP_SelectedDate = OldSelectedDate
-            'Restore previous selected-date availability
-            gDP_HasSelectedDate = OldHasSelectedDate
+            'Restore the previous selected date and its availability
+            M_FormBridge_SetSelectedDate OldSelectedDate, OldHasSelectedDate
             'Restore normal error handling
             On Error GoTo 0
         End If

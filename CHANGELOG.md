@@ -177,8 +177,10 @@ Use only the categories needed by a release.
   entry path passes; `M_DP_Runtime` owns the manager object, start, stop,
   repair and the lifecycle cleanup; `M_DP_Picker` holds preload, show, close,
   hide, selection, Today and Now; `M_DP_FormBridge` owns the loaded-form
-  lookup and the initial and selected-date state. `DP_MSGBOX_TITLE` moves to
-  `M_DP_Captions`. `M_DP_Core` keeps the Ribbon callbacks, the demo-sheet
+  lookup and the initial and selected-date state. Each module is the only
+  writer of its state: other modules change the date state through two
+  form-bridge setters, and the lease module no longer calls into the
+  lifecycle. `DP_MSGBOX_TITLE` moves to `M_DP_Captions`. `M_DP_Core` keeps the Ribbon callbacks, the demo-sheet
   operations and the shared constants. Behavior is unchanged.
 
 ### Documentation

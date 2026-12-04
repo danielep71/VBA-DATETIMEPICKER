@@ -1093,8 +1093,11 @@ facade's `M_Settings_*` procedures and `DP_FillTableColumn` delegate there.
 provider lease to `M_DP_Lease`, the runtime manager and lifecycle to
 `M_DP_Runtime`, the picker commands to `M_DP_Picker` and the form bridge to
 `M_DP_FormBridge`. Every entry path passes the one admission check,
-`M_Lease_EnsureAdmitted`. `M_DP_Core` keeps the Ribbon callbacks, the
-demo-sheet operations and the shared constants.
+`M_Lease_EnsureAdmitted`. Only `M_DP_Lease` writes the lease token, and other
+modules change the initial and selected-date state only through
+`M_FormBridge_SetInitialDate` and `M_FormBridge_SetSelectedDate`. `M_DP_Core`
+keeps the Ribbon callbacks, the demo-sheet operations and the shared
+constants.
 
 ---
 

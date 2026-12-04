@@ -593,12 +593,12 @@
       "kind": "Variable",
       "classification": "internal",
       "channels": [
-        "project-internal",
         "test-harness"
       ],
       "signatures": [
         "gDP_InitialDate As Date"
-      ]
+      ],
+      "note": "Owned by M_DP_FormBridge; production code outside it writes the date state only through M_FormBridge_SetInitialDate / M_FormBridge_SetSelectedDate (#59)."
     },
     {
       "name": "gDP_HasInitialDate",
@@ -606,12 +606,12 @@
       "kind": "Variable",
       "classification": "internal",
       "channels": [
-        "project-internal",
         "test-harness"
       ],
       "signatures": [
         "gDP_HasInitialDate As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_FormBridge; production code outside it writes the date state only through M_FormBridge_SetInitialDate / M_FormBridge_SetSelectedDate (#59)."
     },
     {
       "name": "gDP_SelectedDate",
@@ -624,7 +624,8 @@
       ],
       "signatures": [
         "gDP_SelectedDate As Date"
-      ]
+      ],
+      "note": "Owned by M_DP_FormBridge; production code outside it writes the date state only through M_FormBridge_SetInitialDate / M_FormBridge_SetSelectedDate (#59)."
     },
     {
       "name": "gDP_HasSelectedDate",
@@ -637,7 +638,8 @@
       ],
       "signatures": [
         "gDP_HasSelectedDate As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_FormBridge; production code outside it writes the date state only through M_FormBridge_SetInitialDate / M_FormBridge_SetSelectedDate (#59)."
     },
     {
       "name": "M_Settings_SetNamespace",
@@ -1625,6 +1627,18 @@
       ]
     },
     {
+      "name": "M_Lease_TryRelease",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Lease_TryRelease(ByRef ErrorNumber As Long, ByRef ErrorDescription As String) As Boolean"
+      ]
+    },
+    {
       "name": "M_Lifecycle_Test_ArmFault",
       "module": "M_DP_Runtime",
       "kind": "Sub",
@@ -1634,6 +1648,18 @@
       ],
       "signatures": [
         "Sub M_Lifecycle_Test_ArmFault(ByVal StepName As String, ByVal ErrorNumber As Long)"
+      ]
+    },
+    {
+      "name": "M_Lifecycle_GetLastOutcome",
+      "module": "M_DP_Runtime",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Lifecycle_GetLastOutcome(ByRef Operation As String, ByRef Succeeded As Boolean)"
       ]
     },
     {
@@ -1835,19 +1861,6 @@
       ]
     },
     {
-      "name": "M_Lease_GetBar",
-      "module": "M_DP_Lease",
-      "kind": "Function",
-      "classification": "internal",
-      "channels": [
-        "project-internal"
-      ],
-      "signatures": [
-        "Function M_Lease_GetBar() As Object"
-      ],
-      "note": "Transitional (#59): Public only while the lease release and the Ribbon reset still read it across modules; the next #59 commit makes it Private again."
-    },
-    {
       "name": "M_Lease_ReadOwner",
       "module": "M_DP_Lease",
       "kind": "Function",
@@ -1870,19 +1883,6 @@
       "signatures": [
         "Sub M_Lease_ReportRefusal(ByVal EntryPoint As String)"
       ]
-    },
-    {
-      "name": "mDP_RuntimeOwnerId",
-      "module": "M_DP_Lease",
-      "kind": "Variable",
-      "classification": "internal",
-      "channels": [
-        "project-internal"
-      ],
-      "signatures": [
-        "mDP_RuntimeOwnerId As String"
-      ],
-      "note": "Transitional (#59): Public only while the lease release and the Ribbon reset still read it across modules; the next #59 commit makes it Private again."
     },
     {
       "name": "DP_Start",
@@ -2101,45 +2101,6 @@
         "Sub DP_Stop_Impl()"
       ],
       "note": "Implementation of the facade procedure DP_Stop; internal code calls it instead of the facade wrapper."
-    },
-    {
-      "name": "M_Lifecycle_TryReleaseLease",
-      "module": "M_DP_Runtime",
-      "kind": "Function",
-      "classification": "internal",
-      "channels": [
-        "project-internal"
-      ],
-      "signatures": [
-        "Function M_Lifecycle_TryReleaseLease(ByRef ErrorNumber As Long, ByRef ErrorDescription As String) As Boolean"
-      ],
-      "note": "Transitional (#59): Public only while the lease release and the Ribbon reset still read it across modules; the next #59 commit makes it Private again."
-    },
-    {
-      "name": "mDP_LifecycleLastOperation",
-      "module": "M_DP_Runtime",
-      "kind": "Variable",
-      "classification": "internal",
-      "channels": [
-        "project-internal"
-      ],
-      "signatures": [
-        "mDP_LifecycleLastOperation As String"
-      ],
-      "note": "Transitional (#59): Public only while the lease release and the Ribbon reset still read it across modules; the next #59 commit makes it Private again."
-    },
-    {
-      "name": "mDP_LifecycleLastSucceeded",
-      "module": "M_DP_Runtime",
-      "kind": "Variable",
-      "classification": "internal",
-      "channels": [
-        "project-internal"
-      ],
-      "signatures": [
-        "mDP_LifecycleLastSucceeded As Boolean"
-      ],
-      "note": "Transitional (#59): Public only while the lease release and the Ribbon reset still read it across modules; the next #59 commit makes it Private again."
     },
     {
       "name": "M_FormBridge_GetLoadedForm",
@@ -2914,6 +2875,30 @@
       ],
       "signatures": [
         "Function M_FormBridge_TryReuseLoadedPickerFromActiveCell(ByVal OffsetXPx As Long, ByVal OffsetYPx As Long, ByVal CenterOnMouse As Boolean) As Boolean"
+      ]
+    },
+    {
+      "name": "M_FormBridge_SetInitialDate",
+      "module": "M_DP_FormBridge",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_FormBridge_SetInitialDate(ByVal InitialDate As Date, ByVal HasInitialDate As Boolean)"
+      ]
+    },
+    {
+      "name": "M_FormBridge_SetSelectedDate",
+      "module": "M_DP_FormBridge",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_FormBridge_SetSelectedDate(ByVal SelectedDate As Date, ByVal HasSelectedDate As Boolean)"
       ]
     },
     {

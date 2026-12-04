@@ -27,6 +27,8 @@ Option Private Module
 '   Provides:
 '     - M_FormBridge_GetLoadedForm, the loaded-form lookup
 '     - M_FormBridge_ConsumeInitialDate, read once by the form on load
+'     - M_FormBridge_SetInitialDate and M_FormBridge_SetSelectedDate, the only
+'       production writers of the initial and selected-date state
 '     - M_FormBridge_RefreshFromCell, M_FormBridge_RefreshSettings and
 '       M_FormBridge_AfterSuccessfulSelection
 '     - M_FormBridge_TryReuseLoadedPickerFromActiveCell and
@@ -45,6 +47,9 @@ Option Private Module
 '   Option Private Module keeps every procedure out of other VBA projects
 '   and out of the macro dialog. Procedures are Public only where another
 '   module of the project calls them
+'
+'   The date state stays Public so the form can read it and the regression
+'   harness can arrange it; other modules write it only through the setters
 '
 ' UPDATED
 '   2026-12-04
@@ -128,6 +133,112 @@ Public Function M_FormBridge_ConsumeInitialDate(ByRef InitialDate As Date) As Bo
         gDP_HasInitialDate = False
 
 End Function
+
+Public Sub M_FormBridge_SetInitialDate( _
+    ByVal InitialDate As Date, _
+    ByVal HasInitialDate As Boolean)
+'
+'------------------------------------------------------------------------------
+'                            STORE THE INITIAL DATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stores the initial date staged for the next form instance and whether it is available
+'
+' WHY THIS EXISTS
+'   The initial date staged for the next form instance is form-bridge state. Other modules change it only through
+'   this procedure, so the state has one owner (#59)
+'
+' INPUTS
+'   InitialDate
+'     Date the next form instance opens on; 0 when cleared
+'
+'   HasInitialDate
+'     True when InitialDate holds a date
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Assigns gDP_InitialDate and gDP_HasInitialDate
+'
+' ERROR POLICY
+'   Cannot raise
+'
+' DEPENDENCIES
+'   gDP_InitialDate
+'   gDP_HasInitialDate
+'
+' NOTES
+'   Called by M_DP_Picker (DP_Preload_Impl, DP_Show_Impl, DP_Close_Impl) and
+'   M_DP_Runtime (M_Lifecycle_TryClosePickerForm)
+'
+'   The regression harness may still assign the state directly
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' STORE
+'------------------------------------------------------------------------------
+    'Store the date and its availability
+        gDP_InitialDate = InitialDate
+        gDP_HasInitialDate = HasInitialDate
+
+End Sub
+
+Public Sub M_FormBridge_SetSelectedDate( _
+    ByVal SelectedDate As Date, _
+    ByVal HasSelectedDate As Boolean)
+'
+'------------------------------------------------------------------------------
+'                           STORE THE SELECTED DATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stores the selected date and whether it is available
+'
+' WHY THIS EXISTS
+'   The selected date is form-bridge state. Other modules change it only through
+'   this procedure, so the state has one owner (#59)
+'
+' INPUTS
+'   SelectedDate
+'     Date the picker shows as selected; 0 when cleared
+'
+'   HasSelectedDate
+'     True when SelectedDate holds a date
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Assigns gDP_SelectedDate and gDP_HasSelectedDate
+'
+' ERROR POLICY
+'   Cannot raise
+'
+' DEPENDENCIES
+'   gDP_SelectedDate
+'   gDP_HasSelectedDate
+'
+' NOTES
+'   Called by M_DP_Picker (DP_Preload_Impl, DP_Show_Impl, M_Picker_SelectDate,
+'   DP_Now_Impl) and UF_DatePicker (UF_DP_RefreshFromExternalSelection)
+'
+'   The regression harness may still assign the state directly
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' STORE
+'------------------------------------------------------------------------------
+    'Store the date and its availability
+        gDP_SelectedDate = SelectedDate
+        gDP_HasSelectedDate = HasSelectedDate
+
+End Sub
 
 Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Object
 
