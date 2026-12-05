@@ -1428,7 +1428,7 @@ It does not blindly retry `Worksheets.Add`.
 State=PASS; Run=911; Passed=911; Failed=0; CleanupFailures=0
 ```
 
-This is the latest recorded **standard regression pack**, 911/911 at [`69a94d0`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/69a94d0a00d35f33bcb0ace7ca98a6b6399d94f2), during the unreleased `v1.2.3` work, on the embedded macro-enabled workbook. At that commit the harness had 31 standard suites, 32 with UI smoke; the UI smoke total was not observed. The current source has 38 standard suites, 39 with UI smoke, so 911 is not its total. The current source's totals are re-measured at release certification, which for a tagged commit on both packaged hosts will be recorded in [#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122).
+This is the latest recorded **standard regression pack**, 911/911 at [`69a94d0`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/69a94d0a00d35f33bcb0ace7ca98a6b6399d94f2), during the unreleased `v1.2.3` work, on the embedded macro-enabled workbook. At that commit the harness had 31 standard suites, 32 with UI smoke; the UI smoke total was not observed. The current source has 39 standard suites, 40 with UI smoke, so 911 is not its total. The current source's totals are re-measured at release certification, which for a tagged commit on both packaged hosts will be recorded in [#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122).
 
 For `v1.2.2` the pack recorded 879 standard and 882 with UI smoke (28 and 29 suites).
 
