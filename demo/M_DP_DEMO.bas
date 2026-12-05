@@ -889,7 +889,7 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 
 '
 '------------------------------------------------------------------------------
-'                       BUILD SINGLE-CELL SECTION
+'                          BUILD SINGLE-CELL SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the basic single-cell scenario section
