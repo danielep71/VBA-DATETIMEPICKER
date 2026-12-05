@@ -1765,8 +1765,9 @@ Public Sub M_WriteBack_PopulateRange( _
 '   Nothing. The outcome is accumulated into Result
 '
 ' BEHAVIOR
-'   Validates the target range, the write action and the value to write, attempts a fast bulk write for multi-cell ranges, and falls back to
-'   safe cell-by-cell write-back when the bulk write cannot be completed
+'   Validates the target range, the write action and the value to write,
+'   attempts a fast bulk write for multi-cell ranges, and falls back to safe
+'   cell-by-cell write-back when the bulk write cannot be completed
 '
 '   Protected locked cells may be skipped by the fallback path when at least one
 '   target cell is written successfully
@@ -1847,7 +1848,7 @@ Public Sub M_WriteBack_PopulateRange( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_WriteBack_PopulateRange"
+    Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_PopulateRange"
 
     Dim AreaResult                  As DP_WriteResult   'Outcome for this range only
     Dim Cell                        As Range            'Current target cell
@@ -1861,8 +1862,8 @@ Public Sub M_WriteBack_PopulateRange( _
     Dim PriorFormulaSkippedCount    As Double           'Operation formula count before this area
     Dim PriorFailedCount            As Double           'Operation failure count before this area
 
-    Dim SavedErrNumber      As Long         'Captured original error number
-    Dim SavedErrDescription As String       'Captured original error description
+    Dim SavedErrNumber      As Long     'Captured original error number
+    Dim SavedErrDescription As String   'Captured original error description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
