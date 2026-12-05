@@ -1,60 +1,62 @@
 Attribute VB_Name = "M_DEMO_BUILDER"
+
+Option Explicit
+Option Private Module
+
+'
 '------------------------------------------------------------------------------
 ' MODULE: M_DEMO_BUILDER
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Provides reusable helper routines to build, reset, and format DEMO sheets
-'   consistently.
+'   Builds the DatePicker demo sheets: fast-mode transaction around a build,
+'   sheet creation and reset, the title / subtitle template, cell and band
+'   formatting, demo tables and shape buttons.
 '
 ' WHY THIS EXISTS
-'   DEMO / showcase workbooks often require repeated setup logic for:
-'     - worksheet creation / retrieval
-'     - sheet reset before rebuild
-'     - title / subtitle bands
-'     - section headers
-'     - label and input formatting
-'     - output formatting
-'     - borders
-'     - named ranges
-'     - validation lists
-'     - helper-list storage
-'     - placeholder DEMO buttons
-'     - Forms check boxes
-'     - table / log setup
-'     - temporary fast-mode state changes
+'   M_DP_DEMO composes the demo from these helpers so that every demo sheet
+'   starts from the same baseline and a rebuild is repeatable. Keeping the
+'   helpers apart from the composition keeps M_DP_DEMO about what the demo
+'   shows, not how a sheet is drawn.
 '
-'   Centralizing those concerns in one standard module keeps DEMO-sheet
-'   construction:
-'     - more consistent
-'     - easier to maintain
-'     - easier to reuse across projects
+' INPUTS
+'   None at module level
 '
-' DESIGN
-'   - This module is workbook-oriented and defaults build operations to
-'     ThisWorkbook unless a different target workbook is explicitly supplied.
-'   - Sheet reset is now explicit-only and requires a Worksheet reference.
-'   - Workbook names and helper validation lists are created in the caller's
-'     target workbook, not hard-wired to ThisWorkbook.
-'   - Range / worksheet / workbook ownership is validated in the main public
-'     entry points to reduce cross-sheet and cross-workbook mistakes.
-'   - Button creation, checkbox creation, validation helpers, and table helpers
-'     are grouped separately so the public surface is easier to navigate.
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Groups, in order:
+'     - application state: DEMO_FastMode_* (#52 transaction)
+'     - worksheet build / reset: DEMO_Sheet_*
+'     - formatting: DEMO_SetRangeBorder, DEMO_Format_*, DEMO_Write_BandHeader
+'     - tables: DEMO_Table_AppendRow, DEMO_Create_TableSection
+'     - buttons: DEMO_Btn_*, DEMO_DEMOButton_NotAssigned
+'     - private helpers
+'
+' ERROR POLICY
+'   Public helpers validate their arguments and raise vbObjectError-based
+'   errors with "M_DEMO_BUILDER.<procedure>" as the source. Only steps marked
+'   best-effort suppress errors.
+'
+' DEPENDENCIES
+'   Excel object model; Office shapes (msoShapeRoundedRectangle).
+'   Consumers: demo/M_DP_DEMO.bas and the regression harness
+'   test/M_cDP_Test.bas.
+'
+' NOTES
+'   Option Private Module: the Public procedures are project-internal and do
+'   not appear in the Macros dialog. None of them is supported DatePicker API;
+'   src/public-surface.json covers only the production modules.
+'
+'   Build operations default to ThisWorkbook unless the caller passes another
+'   target workbook. Range / worksheet ownership is checked at the public
+'   entry points.
+'
+'   Versioned with the project. See the VERSION file at the repository root.
 '
 ' UPDATED
-'   2026-11-15
-'
-' AUTHOR
-'   Daniele Penza
-'
-' VERSION
-'   Versioned with the project. See the VERSION file at the repository root
+'   2026-12-05
 '------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' MODULE SETTINGS
-'------------------------------------------------------------------------------
-    Option Explicit         'Force explicit declaration of all variables
-    Option Private Module   'Hide support routines from the Macro dialog
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -135,7 +137,7 @@ Attribute VB_Name = "M_DEMO_BUILDER"
 
 '------------------------------------------------------------------------------
 '
-'                        APPLICATION STATE / PROGRESS
+'                              APPLICATION STATE
 '
 '------------------------------------------------------------------------------
 
@@ -143,7 +145,7 @@ Public Sub DEMO_FastMode_Begin( _
     ByRef StateOut As tDEMOFastModeState)
 '
 '------------------------------------------------------------------------------
-'                              BEGIN FAST MODE
+'                               BEGIN FAST MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Captures the current Excel Application state and switches Excel into a
@@ -163,7 +165,7 @@ Public Sub DEMO_FastMode_Begin( _
 '     Output structure that receives the saved Application state.
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   Refuses re-entry on a record that is still active, resets the record,
@@ -175,6 +177,11 @@ Public Sub DEMO_FastMode_Begin( _
 '   Entry is a transaction. A failure partway through rolls back every property
 '   already applied, leaves the record inert, and re-raises the original failure
 '   rather than anything rollback reported
+'
+' DEPENDENCIES
+'   Excel Application object
+'   DEMO_FastMode_RaiseIfFault
+'   DEMO_FastMode_Rollback* helpers
 '
 ' NOTES
 '   Capture happens once, before any mutation. Capturing and applying property
@@ -276,7 +283,7 @@ Public Sub DEMO_FastMode_Begin( _
         Exit Sub
 
 '------------------------------------------------------------------------------
-' BEGIN FAILED
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 BeginFailed:
     'Capture the original failure before any rollback can replace it
@@ -296,6 +303,7 @@ BeginFailed:
         StateOut.EnableEventsApplied = False
         StateOut.DisplayAlertsApplied = False
         StateOut.CalculationApplied = False
+    'Restore normal error handling
         On Error GoTo 0
     'Re-raise the failure that stopped the entry, not whatever rollback reported
         Err.Raise SavedErrNumber, PROC_NAME, SavedErrDescription
@@ -306,7 +314,7 @@ Public Sub DEMO_FastMode_End( _
     ByRef StateIn As tDEMOFastModeState)
 '
 '------------------------------------------------------------------------------
-'                               END FAST MODE
+'                                END FAST MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores a previously saved Excel Application state.
@@ -319,7 +327,7 @@ Public Sub DEMO_FastMode_End( _
 '     Previously captured Application-state snapshot.
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   Exits silently on a record that captured nothing, then restores each
@@ -330,6 +338,10 @@ Public Sub DEMO_FastMode_End( _
 '   Never raises outward. Every restoration is attempted even after an earlier
 '   one fails, and failures are counted in the record rather than suppressed
 '   silently
+'
+' DEPENDENCIES
+'   Excel Application object
+'   DEMO_FastMode_Restore* helpers
 '
 ' NOTES
 '   Safe to call after a failed Begin and safe to call twice. A failed Begin has
@@ -383,10 +395,9 @@ Private Sub DEMO_FastMode_RecordRestoreFailure( _
     ByVal StepName As String, _
     ByVal ErrorNumber As Long, _
     ByVal ErrorDescription As String)
-
 '
 '------------------------------------------------------------------------------
-'                      RECORD A FAILED RESTORATION
+'                         RECORD A FAILED RESTORATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts a restoration End could not complete and keeps the first detail
@@ -440,7 +451,7 @@ Private Sub DEMO_FastMode_RestoreScreenUpdating(ByRef StateIn As tDEMOFastModeSt
 
 '
 '------------------------------------------------------------------------------
-'                        RESTORE SCREEN UPDATING
+'                           RESTORE SCREEN UPDATING
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.ScreenUpdating when fast mode changed it
@@ -495,7 +506,7 @@ Private Sub DEMO_FastMode_RestoreEnableEvents(ByRef StateIn As tDEMOFastModeStat
 
 '
 '------------------------------------------------------------------------------
-'                         RESTORE ENABLE EVENTS
+'                            RESTORE ENABLE EVENTS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.EnableEvents when fast mode changed it
@@ -550,7 +561,7 @@ Private Sub DEMO_FastMode_RestoreDisplayAlerts(ByRef StateIn As tDEMOFastModeSta
 
 '
 '------------------------------------------------------------------------------
-'                        RESTORE DISPLAY ALERTS
+'                            RESTORE DISPLAY ALERTS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.DisplayAlerts when fast mode changed it
@@ -604,7 +615,7 @@ Private Sub DEMO_FastMode_RestoreCalculation(ByRef StateIn As tDEMOFastModeState
 
 '
 '------------------------------------------------------------------------------
-'                          RESTORE CALCULATION
+'                             RESTORE CALCULATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.Calculation when fast mode changed it
@@ -704,6 +715,8 @@ Private Sub DEMO_FastMode_RaiseIfFault(ByVal StepName As String)
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_FastMode_RaiseIfFault"
+
     Dim FaultNumber As Long     'Armed number being consumed
     Dim SlotIndex   As Long     'Slot being examined
     Dim MatchedSlot As Long     'Slot holding this boundary, or -1
@@ -737,10 +750,9 @@ End Sub
 Public Sub DEMO_FastMode_Test_ArmFault( _
     ByVal StepName As String, _
     ByVal ErrorNumber As Long)
-
 '
 '------------------------------------------------------------------------------
-'                       ARM A FAST-MODE FAULT
+'                            ARM A FAST-MODE FAULT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Arms a one-shot fault for one fast-mode boundary
@@ -787,6 +799,8 @@ Public Sub DEMO_FastMode_Test_ArmFault( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_FastMode_Test_ArmFault"
+
     Dim SlotIndex As Long   'Slot being filled
 
 '------------------------------------------------------------------------------
@@ -821,10 +835,9 @@ Private Sub DEMO_FastMode_RecordRollbackFailure( _
     ByVal StepName As String, _
     ByVal ErrorNumber As Long, _
     ByVal ErrorDescription As String)
-
 '
 '------------------------------------------------------------------------------
-'                       RECORD A FAILED ROLLBACK
+'                           RECORD A FAILED ROLLBACK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts a rollback a failed entry could not complete and keeps the first detail
@@ -880,7 +893,7 @@ Private Sub DEMO_FastMode_RollbackScreenUpdating(ByRef StateIn As tDEMOFastModeS
 
 '
 '------------------------------------------------------------------------------
-'                       ROLL BACK SCREEN UPDATING
+'                          ROLL BACK SCREEN UPDATING
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Undoes this entry's ScreenUpdating change after a failed Begin
@@ -936,7 +949,7 @@ Private Sub DEMO_FastMode_RollbackEnableEvents(ByRef StateIn As tDEMOFastModeSta
 
 '
 '------------------------------------------------------------------------------
-'                        ROLL BACK ENABLE EVENTS
+'                           ROLL BACK ENABLE EVENTS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Undoes this entry's EnableEvents change after a failed Begin
@@ -992,7 +1005,7 @@ Private Sub DEMO_FastMode_RollbackDisplayAlerts(ByRef StateIn As tDEMOFastModeSt
 
 '
 '------------------------------------------------------------------------------
-'                       ROLL BACK DISPLAY ALERTS
+'                           ROLL BACK DISPLAY ALERTS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Undoes this entry's DisplayAlerts change after a failed Begin
@@ -1048,7 +1061,7 @@ Private Sub DEMO_FastMode_RollbackCalculation(ByRef StateIn As tDEMOFastModeStat
 
 '
 '------------------------------------------------------------------------------
-'                        ROLL BACK CALCULATION
+'                            ROLL BACK CALCULATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Undoes this entry's Calculation change after a failed Begin
@@ -1107,10 +1120,9 @@ Public Function DEMO_FastMode_ResolveFailure( _
     ByRef State As tDEMOFastModeState, _
     ByRef ResolvedNumber As Long, _
     ByRef ResolvedDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                    RESOLVE THE FAST-MODE OPERATION OUTCOME
+'                   RESOLVE THE FAST-MODE OPERATION OUTCOME
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether an operation that used fast mode must report failure, and
@@ -1173,6 +1185,8 @@ Public Function DEMO_FastMode_ResolveFailure( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_FastMode_ResolveFailure"
+
     Dim CleanupEvidence As String   'Secondary rollback and restoration detail
 
 '------------------------------------------------------------------------------
@@ -1228,7 +1242,7 @@ End Function
 
 '------------------------------------------------------------------------------
 '
-'                         WORKSHEET BUILD / RESET
+'                           WORKSHEET BUILD / RESET
 '
 '------------------------------------------------------------------------------
 
@@ -1238,7 +1252,7 @@ Public Function DEMO_Sheet_GetOrCreate( _
     As Worksheet
 '
 '------------------------------------------------------------------------------
-'                           GET OR CREATE SHEET
+'                             GET OR CREATE SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an existing worksheet by name, or creates it if missing.
@@ -1266,6 +1280,12 @@ Public Function DEMO_Sheet_GetOrCreate( _
 ' ERROR POLICY
 '   Raises errors normally
 '
+' DEPENDENCIES
+'   Excel Workbook / Worksheets object model
+'
+' NOTES
+'   The name match is case-insensitive, like Excel sheet names
+'
 ' UPDATED
 '   2026-04-24
 '------------------------------------------------------------------------------
@@ -1273,6 +1293,8 @@ Public Function DEMO_Sheet_GetOrCreate( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_GetOrCreate"
+
     Dim WS As Worksheet     'Worksheet iterator / result
 
 '------------------------------------------------------------------------------
@@ -1280,16 +1302,14 @@ Public Function DEMO_Sheet_GetOrCreate( _
 '------------------------------------------------------------------------------
     'Reject a missing workbook reference
         If Wb Is Nothing Then
-            Err.Raise vbObjectError + 2001, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_GetOrCreate", _
-                      "Workbook reference cannot be Nothing."
+            Err.Raise vbObjectError + 2001, PROC_NAME, _
+                "Workbook reference cannot be Nothing."
         End If
 
     'Reject a blank worksheet name
-        If Len(Trim$(SheetName)) = 0 Then
-            Err.Raise vbObjectError + 2002, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_GetOrCreate", _
-                      "Worksheet name cannot be blank."
+        If VBA.Len(VBA.Trim$(SheetName)) = 0 Then
+            Err.Raise vbObjectError + 2002, PROC_NAME, _
+                "Worksheet name cannot be blank."
         End If
 
 '------------------------------------------------------------------------------
@@ -1297,7 +1317,7 @@ Public Function DEMO_Sheet_GetOrCreate( _
 '------------------------------------------------------------------------------
     'Search for an existing worksheet with the requested name
         For Each WS In Wb.Worksheets
-            If StrComp(WS.Name, SheetName, vbTextCompare) = 0 Then
+            If VBA.StrComp(WS.Name, SheetName, vbTextCompare) = 0 Then
                 Set DEMO_Sheet_GetOrCreate = WS
                 Exit Function
             End If
@@ -1339,7 +1359,7 @@ Public Sub DEMO_Sheet_Reset( _
     Optional ByVal ReProtectAtEnd As Boolean = False)
 '
 '------------------------------------------------------------------------------
-'                                RESET SHEET
+'                                 RESET SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears a worksheet to a clean, reusable state for DEMO-sheet rebuilding.
@@ -1424,7 +1444,7 @@ Public Sub DEMO_Sheet_Reset( _
 '     FALSE => leave the sheet unprotected after reset
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Requires an explicit Worksheet reference
@@ -1437,6 +1457,11 @@ Public Sub DEMO_Sheet_Reset( _
 ' ERROR POLICY
 '   Raises errors normally except for explicitly marked best-effort cleanup
 '   steps guarded with On Error Resume Next
+'
+' DEPENDENCIES
+'   Excel Worksheet object model
+'   DEMO_Sheet_CaptureProtectionState
+'   DEMO_Sheet_ReProtectFromState
 '
 ' NOTES
 '   Excel does not expose the prior UserInterfaceOnly state of an already
@@ -1454,7 +1479,9 @@ Public Sub DEMO_Sheet_Reset( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Dim i                       As Long                    'Reverse loop index
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_Reset"
+
+    Dim ItemIndex               As Long                    'Reverse loop index
     Dim ProtectState            As tSheetProtectionState   'Captured worksheet protection state
     Dim UnprotectedForReset     As Boolean                 'TRUE when the sheet was successfully unprotected here
 
@@ -1467,9 +1494,8 @@ Public Sub DEMO_Sheet_Reset( _
 '------------------------------------------------------------------------------
     'Reject a missing worksheet reference
         If WS Is Nothing Then
-            Err.Raise vbObjectError + 2101, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_Reset", _
-                      "Worksheet reference cannot be Nothing."
+            Err.Raise vbObjectError + 2101, PROC_NAME, _
+                "Worksheet reference cannot be Nothing."
         End If
 
 '------------------------------------------------------------------------------
@@ -1489,13 +1515,12 @@ Public Sub DEMO_Sheet_Reset( _
 '------------------------------------------------------------------------------
     'Temporarily unprotect the sheet when protection is active
         If ProtectState.WasProtected Then
-            If Len(ProtectPassword) > 0 Then
+            If VBA.Len(ProtectPassword) > 0 Then
                 WS.Unprotect Password:=ProtectPassword
                 UnprotectedForReset = True
             Else
-                Err.Raise vbObjectError + 2100, _
-                          "M_DEMO_BUILDER.DEMO_Sheet_Reset", _
-                          "Worksheet is protected and no password was supplied."
+                Err.Raise vbObjectError + 2100, PROC_NAME, _
+                    "Worksheet is protected and no password was supplied."
             End If
         End If
 
@@ -1504,9 +1529,9 @@ Public Sub DEMO_Sheet_Reset( _
 '------------------------------------------------------------------------------
     'Delete all shapes currently present on the worksheet when requested
         If DeleteShapes Then
-            For i = WS.Shapes.Count To 1 Step -1
-                WS.Shapes(i).Delete
-            Next i
+            For ItemIndex = WS.Shapes.Count To 1 Step -1
+                WS.Shapes(ItemIndex).Delete
+            Next ItemIndex
         End If
 
 '------------------------------------------------------------------------------
@@ -1514,9 +1539,9 @@ Public Sub DEMO_Sheet_Reset( _
 '------------------------------------------------------------------------------
     'Delete all ListObjects currently present on the worksheet when requested
         If DeleteTables Then
-            For i = WS.ListObjects.Count To 1 Step -1
-                WS.ListObjects(i).Delete
-            Next i
+            For ItemIndex = WS.ListObjects.Count To 1 Step -1
+                WS.ListObjects(ItemIndex).Delete
+            Next ItemIndex
         End If
 
 '------------------------------------------------------------------------------
@@ -1598,47 +1623,37 @@ Public Sub DEMO_Sheet_Reset( _
 '------------------------------------------------------------------------------
 ' REMOVE PAGE BREAKS
 '------------------------------------------------------------------------------
-    'Remove page breaks on a best-effort basis when requested
+    'Remove manual page breaks and hide their indicators on a best-effort basis
         If RemovePageBreaks Then
             On Error Resume Next
-
-            'Remove any manual page breaks
-                WS.ResetAllPageBreaks
-
-            'Hide page-break indicators on the sheet
-                WS.DisplayPageBreaks = False
-
+            WS.ResetAllPageBreaks
+            WS.DisplayPageBreaks = False
             On Error GoTo CleanFail
         End If
 
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
 CleanExit:
-'------------------------------------------------------------------------------
-' OPTIONAL RE-PROTECT
-'------------------------------------------------------------------------------
     'Re-protect the sheet when requested and when it was successfully unprotected here
         If UnprotectedForReset And ReProtectAtEnd Then
             DEMO_Sheet_ReProtectFromState WS, ProtectPassword, ProtectState
         End If
-
-'------------------------------------------------------------------------------
-' RE-RAISE ERROR AFTER CLEANUP
-'------------------------------------------------------------------------------
     'Re-raise the captured error after cleanup when needed
         If SavedErrNumber <> 0 Then
             Err.Raise SavedErrNumber, SavedErrSource, SavedErrDescription
         End If
+    'Leave before the error handler
+        Exit Sub
 
-    Exit Sub
-
-CleanFail:
 '------------------------------------------------------------------------------
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
+CleanFail:
     'Capture the original error details before cleanup
         SavedErrNumber = Err.Number
         SavedErrSource = Err.Source
         SavedErrDescription = Err.Description
-
     'Continue through the centralized cleanup path
         Resume CleanExit
 
@@ -1660,7 +1675,7 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     Optional ByVal ShowVerticalScrollBar As Boolean = True, Optional ByVal ZoomPercent As Long = 0)
 '
 '------------------------------------------------------------------------------
-'                           BUILD DEMO TEMPLATE
+'                             BUILD DEMO TEMPLATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates or rebuilds a DEMO worksheet with a standard title / subtitle
@@ -1723,7 +1738,7 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 '     View settings applied only when the target workbook is active.
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Uses the requested workbook or defaults to ThisWorkbook
@@ -1760,6 +1775,8 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate"
+
     Dim Wb                          As Workbook       'Target workbook
     Dim WS                          As Worksheet      'Target worksheet
 
@@ -1800,52 +1817,46 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 ' VALIDATE
 '------------------------------------------------------------------------------
     'Reject an empty worksheet name
-        If Len(Trim$(WS_Name)) = 0 Then
-            Err.Raise vbObjectError + 2000, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "Worksheet name cannot be blank."
+        If VBA.Len(VBA.Trim$(WS_Name)) = 0 Then
+            Err.Raise vbObjectError + 2000, PROC_NAME, _
+                "Worksheet name cannot be blank."
         End If
 
     'Reject invalid freeze-row requests when pane freezing is enabled
         If IsFrozenPane Then
             If FreezeAtRow < 2 Then
-                Err.Raise vbObjectError + 2013, _
-                          "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                          "FreezeAtRow must be >= 2 when IsFrozenPane = True."
+                Err.Raise vbObjectError + 2013, PROC_NAME, _
+                    "FreezeAtRow must be >= 2 when IsFrozenPane = True."
             End If
         End If
 
     'Reject invalid body-row ranges
         If BodyRowFrom < 1 Or BodyRowTo < BodyRowFrom Then
-            Err.Raise vbObjectError + 2014, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "Invalid body-row range."
+            Err.Raise vbObjectError + 2014, PROC_NAME, _
+                "Invalid body-row range."
         End If
 
     'Reject invalid width settings
         If LeftMarginColumnWidth <= 0# Or _
            ContentColumnWidth <= 0# Or _
            SeparatorColumnWidth <= 0# Then
-            Err.Raise vbObjectError + 2015, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "Column widths must be positive."
+            Err.Raise vbObjectError + 2015, PROC_NAME, _
+                "Column widths must be positive."
         End If
 
     'Reject invalid row-height settings
         If TitleRowHeight <= 0# Or _
            SubTitleRowHeight <= 0# Or _
            BodyRowHeight <= 0# Then
-            Err.Raise vbObjectError + 2016, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "Row heights must be positive."
+            Err.Raise vbObjectError + 2016, PROC_NAME, _
+                "Row heights must be positive."
         End If
 
     'Reject invalid zoom values when explicitly provided
         If ZoomPercent <> 0 Then
             If ZoomPercent < 10 Or ZoomPercent > 400 Then
-                Err.Raise vbObjectError + 2017, _
-                          "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                          "ZoomPercent must be 0 or between 10 and 400."
+                Err.Raise vbObjectError + 2017, PROC_NAME, _
+                    "ZoomPercent must be 0 or between 10 and 400."
             End If
         End If
 
@@ -1856,16 +1867,15 @@ Public Sub DEMO_Sheet_BuildTemplate( _
         On Error GoTo CleanFail
 
     'Use the requested workbook when supplied; otherwise default to ThisWorkbook
-        If IsMissing(TargetWorkbook) Or IsEmpty(TargetWorkbook) Then
+        If VBA.IsMissing(TargetWorkbook) Or VBA.IsEmpty(TargetWorkbook) Then
             Set Wb = ThisWorkbook
 
-        ElseIf IsObject(TargetWorkbook) Then
+        ElseIf VBA.IsObject(TargetWorkbook) Then
             If TypeOf TargetWorkbook Is Workbook Then
                 Set Wb = TargetWorkbook
             Else
-                Err.Raise vbObjectError + 2018, _
-                          "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                          "TargetWorkbook must be a Workbook object when supplied."
+                Err.Raise vbObjectError + 2018, PROC_NAME, _
+                    "TargetWorkbook must be a Workbook object when supplied."
             End If
 
             If Wb Is Nothing Then
@@ -1873,9 +1883,8 @@ Public Sub DEMO_Sheet_BuildTemplate( _
             End If
 
         Else
-            Err.Raise vbObjectError + 2018, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "TargetWorkbook must be a Workbook object when supplied."
+            Err.Raise vbObjectError + 2018, PROC_NAME, _
+                "TargetWorkbook must be a Workbook object when supplied."
         End If
 
 '------------------------------------------------------------------------------
@@ -1904,44 +1913,40 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     'Reject freeze-row requests beyond the worksheet last row
         If IsFrozenPane Then
             If FreezeAtRow > MaxRow Then
-                Err.Raise vbObjectError + 2026, _
-                          "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                          "FreezeAtRow cannot exceed the worksheet last row."
+                Err.Raise vbObjectError + 2026, PROC_NAME, _
+                    "FreezeAtRow cannot exceed the worksheet last row."
             End If
         End If
     'Reject body-row requests beyond the worksheet last row
         If BodyRowTo > MaxRow Then
-            Err.Raise vbObjectError + 2027, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "BodyRowTo cannot exceed the worksheet last row."
+            Err.Raise vbObjectError + 2027, PROC_NAME, _
+                "BodyRowTo cannot exceed the worksheet last row."
         End If
 
 '------------------------------------------------------------------------------
 ' RESOLVE CONTENT COLUMN BLOCK
 '------------------------------------------------------------------------------
     'Resolve the trimmed content-column specification
-        ContentText = Trim$(ContentColumns)
+        ContentText = VBA.Trim$(ContentColumns)
     'Reject a blank content-column specification
-        If Len(ContentText) = 0 Then
-            Err.Raise vbObjectError + 2021, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "ContentColumns cannot be blank."
+        If VBA.Len(ContentText) = 0 Then
+            Err.Raise vbObjectError + 2021, PROC_NAME, _
+                "ContentColumns cannot be blank."
         End If
     'Split the content-column specification
-        ContentParts = Split(ContentText, ":")
+        ContentParts = VBA.Split(ContentText, ":")
     'Resolve the content-column range when a single column was supplied
         If UBound(ContentParts) = 0 Then
-            ContentFirstColIndex = WS.Range(Trim$(ContentParts(0)) & "1").Column
+            ContentFirstColIndex = WS.Range(VBA.Trim$(ContentParts(0)) & "1").Column
             ContentLastColIndex = ContentFirstColIndex
     'Resolve the content-column range when a standard two-part range was supplied
         ElseIf UBound(ContentParts) = 1 Then
-            ContentFirstColIndex = WS.Range(Trim$(ContentParts(0)) & "1").Column
-            ContentLastColIndex = WS.Range(Trim$(ContentParts(1)) & "1").Column
+            ContentFirstColIndex = WS.Range(VBA.Trim$(ContentParts(0)) & "1").Column
+            ContentLastColIndex = WS.Range(VBA.Trim$(ContentParts(1)) & "1").Column
     'Reject invalid multi-part content-column specifications
         Else
-            Err.Raise vbObjectError + 2022, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "ContentColumns must resolve to one column or one contiguous column range."
+            Err.Raise vbObjectError + 2022, PROC_NAME, _
+                "ContentColumns must resolve to one column or one contiguous column range."
         End If
     'Normalize reversed content-column specifications
         If ContentLastColIndex < ContentFirstColIndex Then
@@ -1951,15 +1956,13 @@ Public Sub DEMO_Sheet_BuildTemplate( _
         End If
     'Reject content-column blocks that do not leave room for separator + hidden block
         If ContentLastColIndex > MaxCol - 2 Then
-            Err.Raise vbObjectError + 2023, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "ContentColumns must leave room for a separator column and at least one hidden trailing column."
+            Err.Raise vbObjectError + 2023, PROC_NAME, _
+                "ContentColumns must leave room for a separator column and at least one hidden trailing column."
         End If
     'Reject content-column blocks that end before column B
         If ContentLastColIndex < 2 Then
-            Err.Raise vbObjectError + 2024, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "ContentColumns must extend at least through column B."
+            Err.Raise vbObjectError + 2024, PROC_NAME, _
+                "ContentColumns must extend at least through column B."
         End If
     'Resolve the normalized content-column address
         EffectiveContentColumns = DEMO_Sheet_ColumnLetter(ContentFirstColIndex) & ":" & _
@@ -1983,16 +1986,14 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 '------------------------------------------------------------------------------
     'Reject invalid row-hide requests
         If HideRowsFrom < 1 Or HideRowsFrom > MaxRow Then
-            Err.Raise vbObjectError + 2019, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                      "HideRowsFrom must be between 1 and the worksheet last row."
+            Err.Raise vbObjectError + 2019, PROC_NAME, _
+                "HideRowsFrom must be between 1 and the worksheet last row."
         End If
     'Reject scroll-area restriction requests that would leave no visible rows
         If RestrictScrollAreaToVisible Then
             If HideRowsFrom = 1 Then
-                Err.Raise vbObjectError + 2020, _
-                          "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", _
-                          "RestrictScrollAreaToVisible requires at least one visible worksheet row."
+                Err.Raise vbObjectError + 2020, PROC_NAME, _
+                    "RestrictScrollAreaToVisible requires at least one visible worksheet row."
             End If
         End If
 
@@ -2015,7 +2016,7 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 ' APPLY COLUMN / ROW LAYOUT
 '------------------------------------------------------------------------------
     'Apply the configured left-margin column widths
-        If Len(Trim$(LeftMarginColumns)) > 0 Then
+        If VBA.Len(VBA.Trim$(LeftMarginColumns)) > 0 Then
             WS.Columns(LeftMarginColumns).ColumnWidth = LeftMarginColumnWidth
         End If
     'Apply the configured main content-block widths
@@ -2027,7 +2028,7 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     'Apply the configured subtitle-row height
         WS.Rows(2).RowHeight = SubTitleRowHeight
     'Apply the configured body-row height range
-        WS.Rows(CStr(BodyRowFrom) & ":" & CStr(BodyRowTo)).RowHeight = BodyRowHeight
+        WS.Rows(VBA.CStr(BodyRowFrom) & ":" & VBA.CStr(BodyRowTo)).RowHeight = BodyRowHeight
 
 '------------------------------------------------------------------------------
 ' RESOLVE TITLE / SUBTITLE BANDS
@@ -2067,7 +2068,7 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 '------------------------------------------------------------------------------
     'Hide all rows from HideRowsFrom to the final worksheet row when requested
         If HideRowsFrom < MaxRow Then
-            WS.Rows(CStr(HideRowsFrom) & ":" & CStr(MaxRow)).Hidden = True
+            WS.Rows(VBA.CStr(HideRowsFrom) & ":" & VBA.CStr(MaxRow)).Hidden = True
         End If
     'Hide all columns from the derived first hidden column to the final worksheet column
         If EffectiveHideFromColIndex <= MaxCol Then
@@ -2099,71 +2100,69 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     'Apply window-level view settings only when the target workbook is active
         If Wb Is ActiveWorkbook Then
             'Capture the prior active-sheet / selection / scroll context on a best-effort basis
-                On Error Resume Next
-                Set PriorActiveSheet = ActiveSheet
-                Set PriorSelection = Selection
-                PriorScrollRow = ActiveWindow.ScrollRow
-                PriorScrollColumn = ActiveWindow.ScrollColumn
-                HasPriorContext = Not PriorActiveSheet Is Nothing
-                On Error GoTo CleanFail
+            On Error Resume Next
+            Set PriorActiveSheet = ActiveSheet
+            Set PriorSelection = Selection
+            PriorScrollRow = ActiveWindow.ScrollRow
+            PriorScrollColumn = ActiveWindow.ScrollColumn
+            HasPriorContext = Not PriorActiveSheet Is Nothing
+            On Error GoTo CleanFail
             'Activate the target sheet in the current window
-                WS.Activate
+            WS.Activate
             'Apply active-window and application-level view settings
-                With ActiveWindow
-                    .DisplayGridlines = Not HideGridlines
-                    .DisplayHeadings = ShowHeadings
-                    .DisplayHorizontalScrollBar = ShowHorizontalScrollBar
-                    .DisplayVerticalScrollBar = ShowVerticalScrollBar
+            With ActiveWindow
+                .DisplayGridlines = Not HideGridlines
+                .DisplayHeadings = ShowHeadings
+                .DisplayHorizontalScrollBar = ShowHorizontalScrollBar
+                .DisplayVerticalScrollBar = ShowVerticalScrollBar
 
-                    If ZoomPercent <> 0 Then .Zoom = ZoomPercent
+                If ZoomPercent <> 0 Then .Zoom = ZoomPercent
 
-                    .FreezePanes = False
-                    .SplitColumn = 0
+                .FreezePanes = False
+                .SplitColumn = 0
 
-                    If IsFrozenPane Then
-                        '.SplitRow = FreezeAtRow - 1
-                        WS.Range("A" & CStr(FreezeAtRow)).Select
-                        .FreezePanes = True
-                    Else
-                        .SplitRow = 0
-                    End If
-                End With
+                If IsFrozenPane Then
+                    WS.Range("A" & VBA.CStr(FreezeAtRow)).Select
+                    .FreezePanes = True
+                Else
+                    .SplitRow = 0
+                End If
+            End With
 
             'Apply formula-bar visibility
-                Application.DisplayFormulaBar = ShowFormulaBar
+            Application.DisplayFormulaBar = ShowFormulaBar
 
             'Restore the prior active-sheet / selection / scroll context on a best-effort basis
-                If HasPriorContext Then
-                    On Error Resume Next
-                    If Not PriorActiveSheet Is Nothing Then PriorActiveSheet.Activate
-                    If Not PriorSelection Is Nothing Then PriorSelection.Select
-                    ActiveWindow.ScrollRow = PriorScrollRow
-                    ActiveWindow.ScrollColumn = PriorScrollColumn
-                    On Error GoTo CleanFail
-                End If
+            If HasPriorContext Then
+                On Error Resume Next
+                If Not PriorActiveSheet Is Nothing Then PriorActiveSheet.Activate
+                If Not PriorSelection Is Nothing Then PriorSelection.Select
+                ActiveWindow.ScrollRow = PriorScrollRow
+                ActiveWindow.ScrollColumn = PriorScrollColumn
+                On Error GoTo CleanFail
+            End If
 
         End If
 
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
 CleanExit:
-'------------------------------------------------------------------------------
-' RE-RAISE ERROR AFTER CLEANUP
-'------------------------------------------------------------------------------
     'Re-raise the captured error after cleanup when needed
         If SavedErrNum <> 0 Then
             Err.Raise SavedErrNum, SavedErrSrc, SavedErrDesc
         End If
+    'Leave before the error handler
+        Exit Sub
 
-    Exit Sub
-
-CleanFail:
 '------------------------------------------------------------------------------
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
+CleanFail:
     'Capture the original error before cleanup
         SavedErrNum = Err.Number
         SavedErrSrc = Err.Source
         SavedErrDesc = Err.Description
-
     'Continue through the centralized cleanup path
         Resume CleanExit
 
@@ -2171,7 +2170,7 @@ End Sub
 
 '------------------------------------------------------------------------------
 '
-'                          FORMATTING / VISUAL HELPERS
+'                                  FORMATTING
 '
 '------------------------------------------------------------------------------
 
@@ -2183,7 +2182,7 @@ Public Sub DEMO_SetRangeBorder( _
     Optional ByVal InsideColor As Long = vbWhite)
 '
 '------------------------------------------------------------------------------
-'                             SET RANGE BORDER
+'                               SET RANGE BORDER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies a consistent border format to a target range.
@@ -2219,7 +2218,7 @@ Public Sub DEMO_SetRangeBorder( _
 '     Default = vbWhite
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Exits quietly if Target Is Nothing
@@ -2289,18 +2288,18 @@ Public Sub DEMO_SetRangeBorder( _
         If IncludeInside Then
 
             'Apply the inside horizontal borders
-                With Target.Borders(xlInsideHorizontal)
-                    .LineStyle = xlContinuous
-                    .Weight = BorderWeight
-                    .Color = InsideColor
-                End With
+            With Target.Borders(xlInsideHorizontal)
+                .LineStyle = xlContinuous
+                .Weight = BorderWeight
+                .Color = InsideColor
+            End With
 
             'Apply the inside vertical borders
-                With Target.Borders(xlInsideVertical)
-                    .LineStyle = xlContinuous
-                    .Weight = BorderWeight
-                    .Color = InsideColor
-                End With
+            With Target.Borders(xlInsideVertical)
+                .LineStyle = xlContinuous
+                .Weight = BorderWeight
+                .Color = InsideColor
+            End With
 
         End If
 
@@ -2310,7 +2309,7 @@ Public Sub DEMO_Format_Labels( _
     ByVal TargetRange As Range)
 '
 '------------------------------------------------------------------------------
-'                               FORMAT LABELS
+'                                FORMAT LABELS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies a standard label format to a target range.
@@ -2324,7 +2323,7 @@ Public Sub DEMO_Format_Labels( _
 '     Range to format as a label block.
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Exits quietly if TargetRange Is Nothing
@@ -2333,6 +2332,13 @@ Public Sub DEMO_Format_Labels( _
 '
 ' ERROR POLICY
 '   Raises errors normally
+'
+' DEPENDENCIES
+'   COLOR_LABEL_BACK, COLOR_LABEL_FONT
+'   DEMO_SetRangeBorder
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-04-24
@@ -2368,7 +2374,7 @@ Public Sub DEMO_Format_InputCell( _
     ByVal TargetRange As Range)
 '
 '------------------------------------------------------------------------------
-'                           FORMAT INPUT CELL
+'                              FORMAT INPUT CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Formats one or more DEMO control-input cells consistently.
@@ -2382,7 +2388,7 @@ Public Sub DEMO_Format_InputCell( _
 '     Range of input cells to format.
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Exits quietly if TargetRange Is Nothing
@@ -2392,6 +2398,13 @@ Public Sub DEMO_Format_InputCell( _
 '
 ' ERROR POLICY
 '   Raises errors normally
+'
+' DEPENDENCIES
+'   COLOR_INPUT
+'   DEMO_SetRangeBorder
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-04-24
@@ -2425,7 +2438,7 @@ Public Sub DEMO_Format_OutputCell( _
     ByVal TargetRange As Range)
 '
 '------------------------------------------------------------------------------
-'                           FORMAT OUTPUT CELL
+'                              FORMAT OUTPUT CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Formats one or more output / result cells consistently.
@@ -2439,7 +2452,7 @@ Public Sub DEMO_Format_OutputCell( _
 '     Range of output cells to format.
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Exits quietly if TargetRange Is Nothing
@@ -2448,6 +2461,12 @@ Public Sub DEMO_Format_OutputCell( _
 '
 ' ERROR POLICY
 '   Raises errors normally
+'
+' DEPENDENCIES
+'   DEMO_SetRangeBorder
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-04-24
@@ -2490,7 +2509,7 @@ Public Sub DEMO_Write_BandHeader( _
     Optional ByVal IsCentered As Boolean = True)
 '
 '------------------------------------------------------------------------------
-'                            WRITE BAND HEADER
+'                              WRITE BAND HEADER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes and formats one header band without merged cells.
@@ -2529,7 +2548,7 @@ Public Sub DEMO_Write_BandHeader( _
 '     FALSE => left align the band
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Exits quietly if TargetRange Is Nothing
@@ -2544,9 +2563,22 @@ Public Sub DEMO_Write_BandHeader( _
 ' ERROR POLICY
 '   Raises errors normally
 '
+' DEPENDENCIES
+'   DEMO_IsSingleRowRange
+'   DEMO_SetRangeBorder
+'
+' NOTES
+'   Merged cells are avoided on purpose: xlCenterAcrossSelection centers the
+'   text without merging, so later sorting, selection and resets stay simple
+'
 ' UPDATED
 '   2026-04-24
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Write_BandHeader"
 
 '------------------------------------------------------------------------------
 ' VALIDATE
@@ -2556,16 +2588,14 @@ Public Sub DEMO_Write_BandHeader( _
 
     'Reject multi-area ranges
         If TargetRange.Areas.Count > 1 Then
-            Err.Raise vbObjectError + 2041, _
-                      "M_DEMO_BUILDER.DEMO_Write_BandHeader", _
-                      "TargetRange must be one contiguous range."
+            Err.Raise vbObjectError + 2041, PROC_NAME, _
+                "TargetRange must be one contiguous range."
         End If
 
     'Reject ranges spanning more than one row
         If Not DEMO_IsSingleRowRange(TargetRange) Then
-            Err.Raise vbObjectError + 2042, _
-                      "M_DEMO_BUILDER.DEMO_Write_BandHeader", _
-                      "TargetRange must be a single-row range."
+            Err.Raise vbObjectError + 2042, PROC_NAME, _
+                "TargetRange must be a single-row range."
         End If
 
 '------------------------------------------------------------------------------
@@ -2613,7 +2643,9 @@ Public Sub DEMO_Write_BandHeader( _
 End Sub
 
 '------------------------------------------------------------------------------
-' TABLE HELPERS
+'
+'                                    TABLES
+'
 '------------------------------------------------------------------------------
 
 Public Sub DEMO_Table_AppendRow( _
@@ -2621,7 +2653,7 @@ Public Sub DEMO_Table_AppendRow( _
     ByVal RowValues As Variant)
 '
 '------------------------------------------------------------------------------
-'                             APPEND TABLE ROW
+'                               APPEND TABLE ROW
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Appends one row of values to an Excel table.
@@ -2640,7 +2672,7 @@ Public Sub DEMO_Table_AppendRow( _
 '       Array(Value1, Value2, Value3, ...)
 '
 ' RETURNS
-'   None.
+'   Nothing
 '
 ' BEHAVIOR
 '   - Exits quietly if TableObject Is Nothing
@@ -2655,6 +2687,14 @@ Public Sub DEMO_Table_AppendRow( _
 ' ERROR POLICY
 '   Raises errors normally.
 '
+' DEPENDENCIES
+'   DEMO_Array_IsOneDimensional
+'   DEMO_BuildRowMatrixFromVector
+'
+' NOTES
+'   The row is written in one assignment from a 1xN matrix rather than cell by
+'   cell
+'
 ' UPDATED
 '   2026-04-24
 '------------------------------------------------------------------------------
@@ -2662,6 +2702,8 @@ Public Sub DEMO_Table_AppendRow( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Table_AppendRow"
+
     Dim LR                  As ListRow      'Newly appended row
     Dim LoBound             As Long         'Lower bound of the values array
     Dim HiBound             As Long         'Upper bound of the values array
@@ -2675,21 +2717,19 @@ Public Sub DEMO_Table_AppendRow( _
         If TableObject Is Nothing Then Exit Sub
 
     'Reject a non-array RowValues argument
-        If Not IsArray(RowValues) Then
-            Err.Raise vbObjectError + 2012, _
-                      "M_DEMO_BUILDER.DEMO_Table_AppendRow", _
-                      "RowValues must be a one-dimensional array."
+        If Not VBA.IsArray(RowValues) Then
+            Err.Raise vbObjectError + 2012, PROC_NAME, _
+                "RowValues must be a one-dimensional array."
         End If
 
     'Reject arrays that are not one-dimensional
         If Not DEMO_Array_IsOneDimensional(RowValues) Then
-            Err.Raise vbObjectError + 2072, _
-                      "M_DEMO_BUILDER.DEMO_Table_AppendRow", _
-                      "RowValues must be a one-dimensional array."
+            Err.Raise vbObjectError + 2072, PROC_NAME, _
+                "RowValues must be a one-dimensional array."
         End If
 
 '------------------------------------------------------------------------------
-' INITIALIZE
+' ADD ROW
 '------------------------------------------------------------------------------
     'Add one new row to the table
         Set LR = TableObject.ListRows.Add
@@ -2728,7 +2768,7 @@ Public Function DEMO_Create_TableSection( _
     As ListObject
 '
 '------------------------------------------------------------------------------
-'                         CREATE TABLE SECTION
+'                             CREATE TABLE SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds a standard titled section containing a formatted ListObject table.
@@ -2795,6 +2835,8 @@ Public Function DEMO_Create_TableSection( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Create_TableSection"
+
     Dim HeaderCount         As Long          'Number of table columns
     Dim HeaderRange         As Range         'Formatted header row
     Dim TableRange          As Range         'Range used to create the ListObject
@@ -2806,86 +2848,75 @@ Public Function DEMO_Create_TableSection( _
 '------------------------------------------------------------------------------
     'Reject a missing worksheet reference
         If WS Is Nothing Then
-            Err.Raise vbObjectError + 2121, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "Worksheet reference cannot be Nothing."
+            Err.Raise vbObjectError + 2121, PROC_NAME, _
+                "Worksheet reference cannot be Nothing."
         End If
 
     'Reject a missing section-header range
         If SectionHeaderRange Is Nothing Then
-            Err.Raise vbObjectError + 2122, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "SectionHeaderRange cannot be Nothing."
+            Err.Raise vbObjectError + 2122, PROC_NAME, _
+                "SectionHeaderRange cannot be Nothing."
         End If
 
     'Reject a missing header top-left cell
         If HeaderTopLeft Is Nothing Then
-            Err.Raise vbObjectError + 2123, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "HeaderTopLeft cannot be Nothing."
+            Err.Raise vbObjectError + 2123, PROC_NAME, _
+                "HeaderTopLeft cannot be Nothing."
         End If
 
     'Reject ranges that do not belong to the supplied worksheet
         If Not DEMO_RangeBelongsToWorksheet(SectionHeaderRange, WS) Or _
            Not DEMO_RangeBelongsToWorksheet(HeaderTopLeft, WS) Then
-            Err.Raise vbObjectError + 2127, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "SectionHeaderRange and HeaderTopLeft must belong to the supplied worksheet."
+            Err.Raise vbObjectError + 2127, PROC_NAME, _
+                "SectionHeaderRange and HeaderTopLeft must belong to the supplied worksheet."
         End If
 
     'Reject multi-area section-header ranges
         If SectionHeaderRange.Areas.Count > 1 Then
-            Err.Raise vbObjectError + 2073, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "SectionHeaderRange must be one contiguous range."
+            Err.Raise vbObjectError + 2073, PROC_NAME, _
+                "SectionHeaderRange must be one contiguous range."
         End If
 
     'Reject section-header ranges spanning more than one row
         If Not DEMO_IsSingleRowRange(SectionHeaderRange) Then
-            Err.Raise vbObjectError + 2074, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "SectionHeaderRange must be a single-row range."
+            Err.Raise vbObjectError + 2074, PROC_NAME, _
+                "SectionHeaderRange must be a single-row range."
         End If
 
     'Reject non-scalar HeaderTopLeft values
         If HeaderTopLeft.Cells.CountLarge <> 1 Then
-            Err.Raise vbObjectError + 2075, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "HeaderTopLeft must be a single cell."
+            Err.Raise vbObjectError + 2075, PROC_NAME, _
+                "HeaderTopLeft must be a single cell."
         End If
 
     'Reject a non-array header specification
-        If Not IsArray(Headers) Then
-            Err.Raise vbObjectError + 2124, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "Headers must be a one-dimensional array."
+        If Not VBA.IsArray(Headers) Then
+            Err.Raise vbObjectError + 2124, PROC_NAME, _
+                "Headers must be a one-dimensional array."
         End If
 
     'Reject header arrays that are not one-dimensional
         If Not DEMO_Array_IsOneDimensional(Headers) Then
-            Err.Raise vbObjectError + 2076, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "Headers must be a one-dimensional array."
+            Err.Raise vbObjectError + 2076, PROC_NAME, _
+                "Headers must be a one-dimensional array."
         End If
 
     'Reject a blank table name
-        If Len(Trim$(TableName)) = 0 Then
-            Err.Raise vbObjectError + 2125, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "TableName cannot be blank."
+        If VBA.Len(VBA.Trim$(TableName)) = 0 Then
+            Err.Raise vbObjectError + 2125, PROC_NAME, _
+                "TableName cannot be blank."
         End If
 
 '------------------------------------------------------------------------------
-' INITIALIZE
+' BUILD HEADER MATRIX
 '------------------------------------------------------------------------------
     'Determine the number of header captions
         HeaderCount = UBound(Headers) - LBound(Headers) + 1
 
     'Reject an empty header specification
         If HeaderCount < 1 Then
-            Err.Raise vbObjectError + 2126, _
-                      "M_DEMO_BUILDER.DEMO_Create_TableSection", _
-                      "Headers must contain at least one element."
+            Err.Raise vbObjectError + 2126, PROC_NAME, _
+                "Headers must contain at least one element."
         End If
 
     'Build a 1xN header matrix from the supplied one-dimensional array
@@ -2946,7 +2977,7 @@ Public Function DEMO_Create_TableSection( _
         Lo.Name = TableName
 
     'Apply the requested built-in table style when one was provided
-        If Len(Trim$(TableStyleName)) > 0 Then
+        If VBA.Len(VBA.Trim$(TableStyleName)) > 0 Then
             Lo.TableStyle = TableStyleName
         End If
 
@@ -2959,7 +2990,9 @@ Public Function DEMO_Create_TableSection( _
 End Function
 
 '------------------------------------------------------------------------------
-' BUTTON HELPERS
+'
+'                                   BUTTONS
+'
 '------------------------------------------------------------------------------
 
 Public Sub DEMO_Btn_Add( _
@@ -2974,7 +3007,7 @@ Public Sub DEMO_Btn_Add( _
     Optional ByVal IsPrimary As Boolean = True)
 '
 '------------------------------------------------------------------------------
-'                             ADD DEMO BUTTON
+'                               ADD DEMO BUTTON
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates one DEMO button as a worksheet Shape.
@@ -3016,7 +3049,7 @@ Public Sub DEMO_Btn_Add( _
 '     (UI_COLOR_NEUTRAL_200 fill, UI_COLOR_NEUTRAL_900 caption).
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Deletes an existing same-name shape on the target sheet when present
@@ -3026,7 +3059,15 @@ Public Sub DEMO_Btn_Add( _
 '   - Assigns the requested action macro
 '
 ' ERROR POLICY
-'   Raises errors normally
+'   Raises errors normally. Deleting a missing same-name shape is suppressed
+'
+' DEPENDENCIES
+'   UI_COLOR_PRIMARY_BG, UI_COLOR_PRIMARY_FG
+'   UI_COLOR_NEUTRAL_200, UI_COLOR_NEUTRAL_900
+'   DEMO_BuildOnActionText
+'
+' NOTES
+'   A blank ShapeName gets a generated "UI_BTN_<caption>_<timer>" name
 '
 ' UPDATED
 '   2026-11-09
@@ -3035,6 +3076,8 @@ Public Sub DEMO_Btn_Add( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Btn_Add"
+
     Dim Shp                 As Shape       'Created button shape
 
 '------------------------------------------------------------------------------
@@ -3042,23 +3085,21 @@ Public Sub DEMO_Btn_Add( _
 '------------------------------------------------------------------------------
     'Reject a missing worksheet reference
         If WS Is Nothing Then
-            Err.Raise vbObjectError + 2007, _
-                      "M_DEMO_BUILDER.DEMO_Btn_Add", _
-                      "Worksheet reference cannot be Nothing."
+            Err.Raise vbObjectError + 2007, PROC_NAME, _
+                "Worksheet reference cannot be Nothing."
         End If
     'Reject nonpositive dimensions
         If ShapeWidth <= 0 Or ShapeHeight <= 0 Then
-            Err.Raise vbObjectError + 2009, _
-                      "M_DEMO_BUILDER.DEMO_Btn_Add", _
-                      "Button width and height must be positive."
+            Err.Raise vbObjectError + 2009, PROC_NAME, _
+                "Button width and height must be positive."
         End If
     'Manage a blank shape name
-        If Len(Trim$(ShapeName)) = 0 Then
-            ShapeName = "UI_BTN_" & Replace(CaptionText, " ", "_") & "_" & CLng(Timer * 1000)
+        If VBA.Len(VBA.Trim$(ShapeName)) = 0 Then
+            ShapeName = "UI_BTN_" & VBA.Replace(CaptionText, " ", "_") & "_" & VBA.CLng(VBA.Timer * 1000)
         End If
 
 '------------------------------------------------------------------------------
-' INITIALIZE
+' REMOVE EXISTING SHAPE
 '------------------------------------------------------------------------------
     'Delete an existing same-name shape on the target sheet when present
         On Error Resume Next
@@ -3089,12 +3130,13 @@ Public Sub DEMO_Btn_Add( _
 '------------------------------------------------------------------------------
     'Apply button styling and visible caption text
         With Shp
-            .Fill.ForeColor.RGB = IIf(IsPrimary, UI_COLOR_PRIMARY_BG, UI_COLOR_NEUTRAL_200)
+            .Fill.ForeColor.RGB = VBA.IIf(IsPrimary, UI_COLOR_PRIMARY_BG, UI_COLOR_NEUTRAL_200)
             .Line.Visible = msoFalse
             .Line.ForeColor.RGB = RGB(90, 90, 90)
             .TextFrame2.TextRange.Text = CaptionText
             .TextFrame2.TextRange.Font.Size = 10
-            .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = IIf(IsPrimary, UI_COLOR_PRIMARY_FG, UI_COLOR_NEUTRAL_900)
+            .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = _
+                VBA.IIf(IsPrimary, UI_COLOR_PRIMARY_FG, UI_COLOR_NEUTRAL_900)
             .TextFrame2.TextRange.Font.Bold = msoTrue
             .TextFrame2.VerticalAnchor = msoAnchorMiddle
             .TextFrame2.TextRange.ParagraphFormat.Alignment = msoAlignCenter
@@ -3119,7 +3161,7 @@ Public Sub DEMO_Btn_AddGrid( _
     Optional ByVal OffsetTop As Double = 8)
 '
 '------------------------------------------------------------------------------
-'                           ADD BUTTON GRID
+'                               ADD BUTTON GRID
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates a regular grid of DEMO buttons from a compact button specification.
@@ -3178,7 +3220,7 @@ Public Sub DEMO_Btn_AddGrid( _
 '     Top offset from AnchorCell.
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Computes a regular button grid from AnchorCell
@@ -3191,6 +3233,11 @@ Public Sub DEMO_Btn_AddGrid( _
 '
 ' DEPENDENCIES
 '   - DEMO_Btn_Add
+'   - DEMO_Array_IsOneDimensional
+'
+' NOTES
+'   A legacy numeric fill color in the 3rd element is rejected rather than
+'   silently ignored (#183)
 '
 ' UPDATED
 '   2026-11-09
@@ -3199,7 +3246,9 @@ Public Sub DEMO_Btn_AddGrid( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Dim i                   As Long      'Loop index
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Btn_AddGrid"
+
+    Dim SpecIndex           As Long      'Loop index
     Dim GridRow             As Long      'Zero-based button row
     Dim GridCol             As Long      'Zero-based button column
     Dim ButtonLeft          As Double    'Computed button left position
@@ -3214,168 +3263,150 @@ Public Sub DEMO_Btn_AddGrid( _
 '------------------------------------------------------------------------------
     'Reject a missing worksheet reference
         If WS Is Nothing Then
-            Err.Raise vbObjectError + 2131, _
-                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                      "Worksheet reference cannot be Nothing."
+            Err.Raise vbObjectError + 2131, PROC_NAME, _
+                "Worksheet reference cannot be Nothing."
         End If
 
     'Reject a missing anchor cell
         If AnchorCell Is Nothing Then
-            Err.Raise vbObjectError + 2132, _
-                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                      "AnchorCell cannot be Nothing."
+            Err.Raise vbObjectError + 2132, PROC_NAME, _
+                "AnchorCell cannot be Nothing."
         End If
 
     'Reject anchor cells that do not belong to the target worksheet
         If Not DEMO_RangeBelongsToWorksheet(AnchorCell, WS) Then
-            Err.Raise vbObjectError + 2138, _
-                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                      "AnchorCell must belong to the supplied worksheet."
+            Err.Raise vbObjectError + 2138, PROC_NAME, _
+                "AnchorCell must belong to the supplied worksheet."
         End If
 
     'Reject anchor ranges that are not scalar
         If AnchorCell.Cells.CountLarge <> 1 Then
-            Err.Raise vbObjectError + 2139, _
-                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                      "AnchorCell must be a single cell."
+            Err.Raise vbObjectError + 2139, PROC_NAME, _
+                "AnchorCell must be a single cell."
         End If
 
     'Reject a non-array button specification input
-        If Not IsArray(ButtonSpecs) Then
-            Err.Raise vbObjectError + 2133, _
-                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                      "ButtonSpecs must be an array."
+        If Not VBA.IsArray(ButtonSpecs) Then
+            Err.Raise vbObjectError + 2133, PROC_NAME, _
+                "ButtonSpecs must be an array."
         End If
 
     'Reject outer arrays that are not one-dimensional
         If Not DEMO_Array_IsOneDimensional(ButtonSpecs) Then
-            Err.Raise vbObjectError + 2140, _
-                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                      "ButtonSpecs must be a one-dimensional array."
+            Err.Raise vbObjectError + 2140, PROC_NAME, _
+                "ButtonSpecs must be a one-dimensional array."
         End If
 
     'Reject an invalid buttons-per-row value
         If ButtonsPerRow < 1 Then
-            Err.Raise vbObjectError + 2134, _
-                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                      "ButtonsPerRow must be >= 1."
+            Err.Raise vbObjectError + 2134, PROC_NAME, _
+                "ButtonsPerRow must be >= 1."
         End If
 
     'Reject nonpositive button dimensions
         If ButtonWidth <= 0 Or ButtonHeight <= 0 Then
-            Err.Raise vbObjectError + 2135, _
-                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                      "ButtonWidth and ButtonHeight must be positive."
+            Err.Raise vbObjectError + 2135, PROC_NAME, _
+                "ButtonWidth and ButtonHeight must be positive."
         End If
 
 '------------------------------------------------------------------------------
 ' BUILD BUTTON GRID
 '------------------------------------------------------------------------------
     'Create each button from the supplied grid specification
-        For i = LBound(ButtonSpecs) To UBound(ButtonSpecs)
+        For SpecIndex = LBound(ButtonSpecs) To UBound(ButtonSpecs)
 
             'Read the current button specification item
-                SpecItem = ButtonSpecs(i)
+            SpecItem = ButtonSpecs(SpecIndex)
 
             'Reject a non-array button specification item
-                If Not IsArray(SpecItem) Then
-                    Err.Raise vbObjectError + 2136, _
-                              "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                              "Each ButtonSpecs item must be an array."
-                End If
+            If Not VBA.IsArray(SpecItem) Then
+                Err.Raise vbObjectError + 2136, PROC_NAME, _
+                    "Each ButtonSpecs item must be an array."
+            End If
 
             'Reject specification items that are not one-dimensional
-                If Not DEMO_Array_IsOneDimensional(SpecItem) Then
-                    Err.Raise vbObjectError + 2161, _
-                              "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                              "Each ButtonSpecs item must be a one-dimensional array."
-                End If
+            If Not DEMO_Array_IsOneDimensional(SpecItem) Then
+                Err.Raise vbObjectError + 2161, PROC_NAME, _
+                    "Each ButtonSpecs item must be a one-dimensional array."
+            End If
 
             'Capture the upper bound of the current specification item
-                SpecUBound = UBound(SpecItem)
+            SpecUBound = UBound(SpecItem)
 
             'Reject a specification item with fewer than name + caption
-                If SpecUBound < 1 Then
-                    Err.Raise vbObjectError + 2137, _
-                              "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                              "Each ButtonSpecs item must contain at least ButtonName and ButtonCaption."
-                End If
+            If SpecUBound < 1 Then
+                Err.Raise vbObjectError + 2137, PROC_NAME, _
+                    "Each ButtonSpecs item must contain at least ButtonName and ButtonCaption."
+            End If
 
             'Compute the zero-based grid row
-                GridRow = (i - LBound(ButtonSpecs)) \ ButtonsPerRow
+            GridRow = (SpecIndex - LBound(ButtonSpecs)) \ ButtonsPerRow
 
             'Compute the zero-based grid column
-                GridCol = (i - LBound(ButtonSpecs)) Mod ButtonsPerRow
+            GridCol = (SpecIndex - LBound(ButtonSpecs)) Mod ButtonsPerRow
 
             'Compute the left position of the current button
-                ButtonLeft = AnchorCell.Left + OffsetLeft + (GridCol * (ButtonWidth + GapX))
+            ButtonLeft = AnchorCell.Left + OffsetLeft + (GridCol * (ButtonWidth + GapX))
 
             'Compute the top position of the current button
-                ButtonTop = AnchorCell.Top + OffsetTop + (GridRow * (ButtonHeight + GapY))
+            ButtonTop = AnchorCell.Top + OffsetTop + (GridRow * (ButtonHeight + GapY))
 
-'------------------------------------------------------------------------------
-' RESOLVE OPTIONAL ACTION MACRO / PRIMARY STYLE
-'------------------------------------------------------------------------------
             'Initialize the default action macro
-                ActionMacro = "DEMO_DEMOButton_NotAssigned"
+            ActionMacro = "DEMO_DEMOButton_NotAssigned"
 
             'Initialize the default style, matching DEMO_Btn_Add
-                IsPrimary = True
+            IsPrimary = True
 
             'Resolve the optional 3rd element
-                If SpecUBound >= 2 Then
+            If SpecUBound >= 2 Then
 
-                    'Treat text as ActionMacro
-                        If VarType(SpecItem(2)) = vbString Then
-                            ActionMacro = CStr(SpecItem(2))
+                'Treat text as ActionMacro
+                If VBA.VarType(SpecItem(2)) = vbString Then
+                    ActionMacro = VBA.CStr(SpecItem(2))
 
-                    'Treat a Boolean as IsPrimary
-                        ElseIf VarType(SpecItem(2)) = vbBoolean Then
-                            IsPrimary = CBool(SpecItem(2))
+                'Treat a Boolean as IsPrimary
+                ElseIf VBA.VarType(SpecItem(2)) = vbBoolean Then
+                    IsPrimary = VBA.CBool(SpecItem(2))
 
-                    'Reject anything else, including a legacy numeric fill color
-                        Else
-                            Err.Raise vbObjectError + 2162, _
-                                      "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                                      "The 3rd ButtonSpecs element must be an ActionMacro string or an IsPrimary Boolean."
-                        End If
-
+                'Reject anything else, including a legacy numeric fill color
+                Else
+                    Err.Raise vbObjectError + 2162, PROC_NAME, _
+                        "The 3rd ButtonSpecs element must be an ActionMacro string or an IsPrimary Boolean."
                 End If
+
+            End If
 
             'Resolve the optional 4th element as IsPrimary
-                If SpecUBound >= 3 Then
-                    If VarType(SpecItem(3)) = vbBoolean Then
-                        IsPrimary = CBool(SpecItem(3))
-                    Else
-                        Err.Raise vbObjectError + 2162, _
-                                  "M_DEMO_BUILDER.DEMO_Btn_AddGrid", _
-                                  "The 4th ButtonSpecs element must be an IsPrimary Boolean."
-                    End If
+            If SpecUBound >= 3 Then
+                If VBA.VarType(SpecItem(3)) = vbBoolean Then
+                    IsPrimary = VBA.CBool(SpecItem(3))
+                Else
+                    Err.Raise vbObjectError + 2162, PROC_NAME, _
+                        "The 4th ButtonSpecs element must be an IsPrimary Boolean."
                 End If
+            End If
 
-'------------------------------------------------------------------------------
-' CREATE CURRENT BUTTON
-'------------------------------------------------------------------------------
             'Create the current button with the resolved action macro and style
-                DEMO_Btn_Add _
-                    WS, _
-                    CStr(SpecItem(0)), _
-                    CStr(SpecItem(1)), _
-                    ButtonLeft, _
-                    ButtonTop, _
-                    ButtonWidth, _
-                    ButtonHeight, _
-                    ActionMacro, _
-                    IsPrimary
+            DEMO_Btn_Add _
+                WS, _
+                VBA.CStr(SpecItem(0)), _
+                VBA.CStr(SpecItem(1)), _
+                ButtonLeft, _
+                ButtonTop, _
+                ButtonWidth, _
+                ButtonHeight, _
+                ActionMacro, _
+                IsPrimary
 
-        Next i
+        Next SpecIndex
 
 End Sub
 
 Public Sub DEMO_DEMOButton_NotAssigned()
+
 '
 '------------------------------------------------------------------------------
-'                       PLACEHOLDER BUTTON ACTION
+'                          PLACEHOLDER BUTTON ACTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Default OnAction target for DEMO buttons created without an action macro.
@@ -3389,18 +3420,21 @@ Public Sub DEMO_DEMOButton_NotAssigned()
 '   None
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   - Tells the user that the button has no action assigned yet
 '   - Changes nothing in the workbook
 '
+' ERROR POLICY
+'   None expected
+'
+' DEPENDENCIES
+'   VBA.MsgBox
+'
 ' NOTES
 '   - Public, as a Shape.OnAction target. Option Private Module keeps it out
 '     of the Macros dialog.
-'
-' ERROR POLICY
-'   None expected
 '
 ' UPDATED
 '   2026-11-09
@@ -3418,7 +3452,9 @@ Public Sub DEMO_DEMOButton_NotAssigned()
 End Sub
 
 '------------------------------------------------------------------------------
-' PRIVATE HELPERS
+'
+'                               PRIVATE HELPERS
+'
 '------------------------------------------------------------------------------
 
 Private Function DEMO_Sheet_ColumnLetter( _
@@ -3426,7 +3462,7 @@ Private Function DEMO_Sheet_ColumnLetter( _
     As String
 '
 '------------------------------------------------------------------------------
-'                             COLUMN LETTER
+'                                COLUMN LETTER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the Excel column letter for a 1-based column index.
@@ -3443,8 +3479,17 @@ Private Function DEMO_Sheet_ColumnLetter( _
 '   String
 '     Excel column letter text.
 '
+' BEHAVIOR
+'   Converts the index to base-26 letters, most significant letter first
+'
 ' ERROR POLICY
 '   Raises when ColIndex is less than 1.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-04-24
@@ -3453,38 +3498,39 @@ Private Function DEMO_Sheet_ColumnLetter( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Dim N                   As Long          'Working column index
-    Dim R                   As Long          'Current base-26 remainder
-    Dim S                   As String        'Accumulated column text
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_ColumnLetter"
+
+    Dim WorkingIndex        As Long          'Working column index
+    Dim Remainder           As Long          'Current base-26 remainder
+    Dim LetterText          As String        'Accumulated column text
 
 '------------------------------------------------------------------------------
 ' VALIDATE
 '------------------------------------------------------------------------------
     'Reject invalid column indices
         If ColIndex < 1 Then
-            Err.Raise vbObjectError + 2025, _
-                      "M_DEMO_BUILDER.DEMO_Sheet_ColumnLetter", _
-                      "Column index must be >= 1."
+            Err.Raise vbObjectError + 2025, PROC_NAME, _
+                "Column index must be >= 1."
         End If
 
 '------------------------------------------------------------------------------
 ' CONVERT INDEX TO LETTER
 '------------------------------------------------------------------------------
     'Initialize the working index
-        N = ColIndex
+        WorkingIndex = ColIndex
 
     'Convert the numeric column index to Excel letter notation
-        Do While N > 0
-            R = (N - 1) Mod 26
-            S = Chr$(65 + R) & S
-            N = (N - 1) \ 26
+        Do While WorkingIndex > 0
+            Remainder = (WorkingIndex - 1) Mod 26
+            LetterText = VBA.Chr$(65 + Remainder) & LetterText
+            WorkingIndex = (WorkingIndex - 1) \ 26
         Loop
 
 '------------------------------------------------------------------------------
 ' ASSIGN RESULT
 '------------------------------------------------------------------------------
     'Return the resolved column letter
-        DEMO_Sheet_ColumnLetter = S
+        DEMO_Sheet_ColumnLetter = LetterText
 
 End Function
 
@@ -3494,7 +3540,7 @@ Private Function DEMO_RangeBelongsToWorksheet( _
     As Boolean
 '
 '------------------------------------------------------------------------------
-'                        RANGE BELONGS TO WORKSHEET
+'                          RANGE BELONGS TO WORKSHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns TRUE when the supplied range belongs to the supplied worksheet.
@@ -3513,6 +3559,19 @@ Private Function DEMO_RangeBelongsToWorksheet( _
 ' RETURNS
 '   Boolean
 '     TRUE when TargetRange belongs to WS; otherwise FALSE.
+'
+' BEHAVIOR
+'   Returns FALSE when either reference is missing, otherwise compares
+'   the range parent with WS
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-04-24
@@ -3537,7 +3596,7 @@ Private Function DEMO_IsSingleRowRange( _
     As Boolean
 '
 '------------------------------------------------------------------------------
-'                           IS SINGLE-ROW RANGE
+'                             IS SINGLE-ROW RANGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns TRUE when the supplied range is contiguous and spans exactly one
@@ -3554,6 +3613,19 @@ Private Function DEMO_IsSingleRowRange( _
 ' RETURNS
 '   Boolean
 '     TRUE when TargetRange is one contiguous single-row range.
+'
+' BEHAVIOR
+'   Returns FALSE for a missing or multi-area range, otherwise TRUE when
+'   the range spans one row
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-04-24
@@ -3584,7 +3656,7 @@ Private Function DEMO_Array_DimensionCount( _
     As Long
 '
 '------------------------------------------------------------------------------
-'                         ARRAY DIMENSION COUNT
+'                            ARRAY DIMENSION COUNT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the number of dimensions in a Variant array.
@@ -3601,6 +3673,19 @@ Private Function DEMO_Array_DimensionCount( _
 '   Long
 '     Number of dimensions when Arr is an allocated array; otherwise 0.
 '
+' BEHAVIOR
+'   Returns 0 for a non-array, otherwise probes LBound per dimension until
+'   the first missing dimension raises
+'
+' ERROR POLICY
+'   The expected LBound failure ends the probe and is suppressed
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   The probe stops at 60 dimensions, the VBA maximum
+'
 ' UPDATED
 '   2026-04-24
 '------------------------------------------------------------------------------
@@ -3612,10 +3697,10 @@ Private Function DEMO_Array_DimensionCount( _
     Dim DummyBound          As Long      'Throwaway LBound value used only for probing
 
 '------------------------------------------------------------------------------
-' INITIALIZE
+' VALIDATE INPUTS
 '------------------------------------------------------------------------------
     'Return 0 immediately when the supplied value is not an array
-        If Not IsArray(Arr) Then
+        If Not VBA.IsArray(Arr) Then
             Exit Function
         End If
 
@@ -3630,8 +3715,12 @@ Private Function DEMO_Array_DimensionCount( _
             DEMO_Array_DimensionCount = DimIndex
         Next DimIndex
 
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
 CleanExit:
-    On Error GoTo 0
+    'Restore normal error handling after the expected probing failure
+        On Error GoTo 0
 
 End Function
 
@@ -3640,7 +3729,7 @@ Private Function DEMO_Array_IsOneDimensional( _
     As Boolean
 '
 '------------------------------------------------------------------------------
-'                        ARRAY IS ONE-DIMENSIONAL
+'                           ARRAY IS ONE-DIMENSIONAL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns TRUE when the supplied Variant contains a one-dimensional array.
@@ -3656,6 +3745,18 @@ Private Function DEMO_Array_IsOneDimensional( _
 ' RETURNS
 '   Boolean
 '     TRUE when Arr contains a one-dimensional array.
+'
+' BEHAVIOR
+'   Returns whether DEMO_Array_DimensionCount reports exactly one dimension
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   DEMO_Array_DimensionCount
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-04-24
@@ -3675,7 +3776,7 @@ Private Function DEMO_BuildRowMatrixFromVector( _
     As Variant
 '
 '------------------------------------------------------------------------------
-'                        BUILD ROW MATRIX FROM VECTOR
+'                         BUILD ROW MATRIX FROM VECTOR
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Converts a one-dimensional array into a 1xN two-dimensional array suitable
@@ -3696,6 +3797,19 @@ Private Function DEMO_BuildRowMatrixFromVector( _
 '   Variant
 '     A 1xN two-dimensional array.
 '
+' BEHAVIOR
+'   Copies the first ItemCount values of the vector into a 1-based
+'   1 x ItemCount matrix
+'
+' ERROR POLICY
+'   Raises errors normally
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   A 1 x N matrix can be assigned to a one-row range in one call
+'
 ' UPDATED
 '   2026-04-24
 '------------------------------------------------------------------------------
@@ -3704,7 +3818,7 @@ Private Function DEMO_BuildRowMatrixFromVector( _
 ' DECLARE
 '------------------------------------------------------------------------------
     Dim MatrixOut()         As Variant   'Output 1xN matrix
-    Dim i                   As Long      '1-based output index
+    Dim ItemIndex           As Long      '1-based output index
     Dim LoBound             As Long      'Lower bound of the source vector
 
 '------------------------------------------------------------------------------
@@ -3726,9 +3840,9 @@ Private Function DEMO_BuildRowMatrixFromVector( _
 ' COPY VALUES
 '------------------------------------------------------------------------------
     'Copy the requested number of items into the 1xN output matrix
-        For i = 1 To ItemCount
-            MatrixOut(1, i) = VectorIn(LoBound + i - 1)
-        Next i
+        For ItemIndex = 1 To ItemCount
+            MatrixOut(1, ItemIndex) = VectorIn(LoBound + ItemIndex - 1)
+        Next ItemIndex
 
 '------------------------------------------------------------------------------
 ' ASSIGN RESULT
@@ -3743,7 +3857,7 @@ Private Sub DEMO_Table_DeleteWorkbookTableIfExists( _
     ByVal TableName As String)
 '
 '------------------------------------------------------------------------------
-'                     DELETE WORKBOOK TABLE IF EXISTS
+'                       DELETE WORKBOOK TABLE IF EXISTS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes a workbook table with the supplied name when it exists anywhere in
@@ -3762,10 +3876,19 @@ Private Sub DEMO_Table_DeleteWorkbookTableIfExists( _
 '     Table name to remove when present.
 '
 ' RETURNS
-'   None
+'   Nothing
+'
+' BEHAVIOR
+'   Scans every worksheet and deletes the first ListObject with that name
 '
 ' ERROR POLICY
 '   Best effort only. Quietly exits when the table name is not found.
+'
+' DEPENDENCIES
+'   Excel ListObjects object model
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-04-24
@@ -3774,6 +3897,8 @@ Private Sub DEMO_Table_DeleteWorkbookTableIfExists( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Table_DeleteWorkbookTableIfExists"
+
     Dim WS                  As Worksheet   'Worksheet iterator
     Dim Lo                  As ListObject  'Resolved existing table
 
@@ -3786,7 +3911,7 @@ Private Sub DEMO_Table_DeleteWorkbookTableIfExists( _
         End If
 
     'Leave when the table name is blank
-        If Len(Trim$(TableName)) = 0 Then
+        If VBA.Len(VBA.Trim$(TableName)) = 0 Then
             Exit Sub
         End If
 
@@ -3816,7 +3941,7 @@ Private Function DEMO_Sheet_CaptureProtectionState( _
     As tSheetProtectionState
 '
 '------------------------------------------------------------------------------
-'                      CAPTURE SHEET PROTECTION STATE
+'                        CAPTURE SHEET PROTECTION STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Captures the main worksheet protection flags and Allow* permissions exposed
@@ -3835,6 +3960,19 @@ Private Function DEMO_Sheet_CaptureProtectionState( _
 '   tSheetProtectionState
 '     Snapshot of the accessible worksheet protection state.
 '
+' BEHAVIOR
+'   Returns a zero state for a missing or unprotected sheet, otherwise the
+'   protection flags and the Allow* permissions
+'
+' ERROR POLICY
+'   Raises errors normally
+'
+' DEPENDENCIES
+'   tSheetProtectionState
+'
+' NOTES
+'   Excel does not expose UserInterfaceOnly, so it is not captured
+'
 ' UPDATED
 '   2026-04-24
 '------------------------------------------------------------------------------
@@ -3842,6 +3980,8 @@ Private Function DEMO_Sheet_CaptureProtectionState( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_CaptureProtectionState"
+
     Dim StateOut            As tSheetProtectionState   'Captured protection state
 
 '------------------------------------------------------------------------------
@@ -3907,7 +4047,7 @@ Private Sub DEMO_Sheet_ReProtectFromState( _
     ByRef StateIn As tSheetProtectionState)
 '
 '------------------------------------------------------------------------------
-'                      RE-PROTECT SHEET FROM STATE
+'                         RE-PROTECT SHEET FROM STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Re-protects a worksheet using a previously captured protection snapshot.
@@ -3928,7 +4068,17 @@ Private Sub DEMO_Sheet_ReProtectFromState( _
 '     Previously captured protection state.
 '
 ' RETURNS
-'   None
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing for a missing sheet or a state that was not protected,
+'   otherwise calls Worksheet.Protect with every captured flag
+'
+' ERROR POLICY
+'   Raises errors normally, including a wrong password
+'
+' DEPENDENCIES
+'   tSheetProtectionState
 '
 ' NOTES
 '   Excel does not expose the prior UserInterfaceOnly state for an already
@@ -3978,7 +4128,7 @@ Private Function DEMO_BuildOnActionText( _
     As String
 '
 '------------------------------------------------------------------------------
-'                            BUILD ONACTION TEXT
+'                             BUILD ONACTION TEXT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the Shape.OnAction text for a macro assignment.
@@ -3999,6 +4149,21 @@ Private Function DEMO_BuildOnActionText( _
 '   String
 '     Normalized OnAction text.
 '
+' BEHAVIOR
+'   Falls back to DEMO_DEMOButton_NotAssigned for a blank name, keeps text
+'   that already holds "!", otherwise prefixes the quoted name of the workbook
+'   that contains this module
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   ThisWorkbook
+'
+' NOTES
+'   Qualifying with ThisWorkbook makes the button run this project's macro
+'   even when the button sits in another workbook
+'
 ' UPDATED
 '   2026-04-24
 '------------------------------------------------------------------------------
@@ -4007,11 +4172,11 @@ Private Function DEMO_BuildOnActionText( _
 ' NORMALIZE MACRO TEXT
 '------------------------------------------------------------------------------
     'Use the default placeholder when blank
-        If Len(Trim$(ActionMacro)) = 0 Then
+        If VBA.Len(VBA.Trim$(ActionMacro)) = 0 Then
             ActionMacro = "DEMO_DEMOButton_NotAssigned"
         End If
     'Preserve already qualified workbook!macro text
-        If InStr(1, ActionMacro, "!", vbTextCompare) > 0 Then
+        If VBA.InStr(1, ActionMacro, "!", vbTextCompare) > 0 Then
             DEMO_BuildOnActionText = ActionMacro
             Exit Function
         End If
@@ -4021,6 +4186,6 @@ Private Function DEMO_BuildOnActionText( _
 '------------------------------------------------------------------------------
     'Qualify the macro against the workbook containing this module
         DEMO_BuildOnActionText = _
-            "'" & Replace$(ThisWorkbook.Name, "'", "''") & "'!" & ActionMacro
+            "'" & VBA.Replace(ThisWorkbook.Name, "'", "''") & "'!" & ActionMacro
 
 End Function
