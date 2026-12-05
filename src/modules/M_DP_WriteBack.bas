@@ -1765,8 +1765,14 @@ Public Sub M_WriteBack_PopulateRange( _
 '   Nothing. The outcome is accumulated into Result
 '
 ' BEHAVIOR
-'   Validates the target range, the write action and the value to write, attempts a fast bulk write for multi-cell ranges, and falls back to
-'   safe cell-by-cell write-back when the bulk write cannot be completed
+'   Validates the target range, the write action and the value to write,
+'   attempts a fast bulk write for multi-cell ranges, and falls back when the
+'   bulk write is refused or cannot be completed:
+'     - on an unprotected sheet, each multi-cell area is filled run by run:
+'       plain cells are written in contiguous blocks and only cells whose
+'       formula text starts with "=" go through the per-cell policy
+'     - on a protected sheet, and for any area whose formula text cannot be
+'       read, every cell goes through the per-cell policy
 '
 '   Protected locked cells may be skipped by the fallback path when at least one
 '   target cell is written successfully
@@ -1805,7 +1811,8 @@ Public Sub M_WriteBack_PopulateRange( _
 ' DEPENDENCIES
 '   M_WriteBack_GetPickedValue
 '   M_WriteBack_TryBulkWriteRange
-'   M_WriteBack_TryWriteCell
+'   M_WriteBack_TryPopulateAreaRuns
+'   M_WriteBack_WriteAreaCell
 '
 ' NOTES
 '   Counts are accumulated locally and added to Result once, so a raised error
@@ -1837,32 +1844,46 @@ Public Sub M_WriteBack_PopulateRange( _
 '   human is told about a partial write belongs to the entry point that was
 '   invoked, which sees the whole operation rather than one area
 '
+'   A refused bulk write no longer sends the whole area through the per-cell
+'   path. On an unprotected sheet the run-by-run fill gives every cell the
+'   outcome the per-cell path would give, in the same row-major order, while
+'   writing the plain cells in blocks. See #241
+'
+'   A protected sheet keeps the per-cell path. Each cell there needs its own
+'   Locked check, and a block write that raises cannot say which cell refused
+'
+'   Excel state such as Calculation and ScreenUpdating is not changed by either
+'   fallback
+'
 '   This routine intentionally uses Range.Value rather than Range.Value2 so VBA
 '   Date and DateTime values are written through Excel's normal date handling
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_WriteBack_PopulateRange"
+    Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_PopulateRange"
 
     Dim AreaResult                  As DP_WriteResult   'Outcome for this range only
     Dim Cell                        As Range            'Current target cell
+    Dim TargetArea                  As Range            'Current area of the target
     Dim WriteValue                  As Variant          'Resolved write value
     Dim ArrayState                  As Variant          'Range.HasArray for the target
     Dim FormulaState                As Variant          'Range.HasFormula for the target
     Dim BulkAllowed                 As Boolean          'True when the fast path may be used
+    Dim RunsAllowed                 As Boolean          'True when areas may be filled run by run
+    Dim AreaFilled                  As Boolean          'True when an area was filled run by run
     Dim AreaOrdinal                 As Long             'Position of this area in the operation
     Dim HandlerStep                 As String           'Current handler step for diagnostics
     Dim PriorLockedSkippedCount     As Double           'Operation locked count before this area
     Dim PriorFormulaSkippedCount    As Double           'Operation formula count before this area
     Dim PriorFailedCount            As Double           'Operation failure count before this area
 
-    Dim SavedErrNumber      As Long         'Captured original error number
-    Dim SavedErrDescription As String       'Captured original error description
+    Dim SavedErrNumber      As Long     'Captured original error number
+    Dim SavedErrDescription As String   'Captured original error description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1993,22 +2014,38 @@ Public Sub M_WriteBack_PopulateRange( _
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Populate target cells through safe fallback"
-    'Loop through each target cell
-        For Each Cell In oRange.Cells
-            'Count only the cells that actually received the value
-            If M_WriteBack_TryWriteCell(Cell, WriteValue, OverwriteFormulas, AreaResult) Then
-                AreaResult.WrittenCount = AreaResult.WrittenCount + 1
+    'Fill unprotected areas run by run. A protected sheet keeps the per-cell
+    'path, because there every cell needs its own Locked check. An unreadable
+    'protection state is treated as protected
+        On Error Resume Next
+        RunsAllowed = Not oRange.Worksheet.ProtectContents
+        If Err.Number <> 0 Then
+            RunsAllowed = False
+            Err.Clear
+        End If
+        On Error GoTo ErrorHandler
+    'Fill each area in the order Excel enumerates them
+        For Each TargetArea In oRange.Areas
+            'Fill a multi-cell unprotected area run by run when its formula
+            'text can be read. See #241
+            AreaFilled = False
+            If RunsAllowed Then
+                If TargetArea.Cells.CountLarge > 1 Then
+                    AreaFilled = M_WriteBack_TryPopulateAreaRuns(TargetArea, _
+                        WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult)
+                End If
             End If
-            'Raise an armed fault once the requested number of cells in this area
-            'has been mutated. Disarmed in production: see
+            'Otherwise write the area one cell at a time. Each cell is counted
+            'only when it received the value, and an armed test fault fires
+            'once its threshold is reached. Disarmed in production: see
             'M_WriteBack_Test_SetFaultInjection
-            If M_WriteBack_TestFaultShouldFire(AreaOrdinal, AreaResult.WrittenCount) Then
-                Err.Raise vbObjectError + 518, PROC_NAME, _
-                    "Injected write-back fault after " & _
-                    VBA.CStr(AreaResult.WrittenCount) & _
-                    " written cells in area " & VBA.CStr(AreaOrdinal)
+            If Not AreaFilled Then
+                For Each Cell In TargetArea.Cells
+                    M_WriteBack_WriteAreaCell Cell, WriteValue, OverwriteFormulas, _
+                        AreaOrdinal, AreaResult
+                Next Cell
             End If
-        Next Cell
+        Next TargetArea
 
 '------------------------------------------------------------------------------
 ' RESOLVE WRITE RESULT
@@ -2092,6 +2129,7 @@ AccumulateResult:
 CleanExit:
     'Release object references
         Set Cell = Nothing
+        Set TargetArea = Nothing
     'Exit the procedure
         Exit Sub
 
@@ -2106,6 +2144,7 @@ ErrorHandler:
         SavedErrDescription = "DatePicker range population failed: " & Err.Description
     'Release object references
         Set Cell = Nothing
+        Set TargetArea = Nothing
     'Refuse to re-enter. Accumulation below is arithmetic and string joining and
     'cannot realistically fail, but a handler that resumes into a block able to
     'raise back into the same handler would spin. A second entry raises instead
@@ -2151,6 +2190,563 @@ ErrorHandler:
             "; " & SavedErrDescription
     'Accumulate what this area observed before returning to the caller
         Resume AccumulateResult
+
+End Sub
+
+Private Function M_WriteBack_TryPopulateAreaRuns( _
+    ByVal TargetArea As Range, _
+    ByVal WriteValue As Variant, _
+    ByVal OverwriteFormulas As Boolean, _
+    ByVal AreaOrdinal As Long, _
+    ByRef AreaResult As DP_WriteResult) As Boolean
+'
+'------------------------------------------------------------------------------
+'                           POPULATE AREA RUN BY RUN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Fills one unprotected target area by writing its plain cells in contiguous
+'   runs and sending only its formula-text cells through the per-cell policy
+'
+' WHY THIS EXISTS
+'   One formula, one array formula or one failed bulk write used to send the
+'   whole area through the per-cell path. A 10,000-row table column holding a
+'   single formula therefore paid for 10,000 separate writes. See #241
+'
+'   Reading the formula text of the area in one call finds the few cells that
+'   need per-cell inspection, so every other cell can be written in runs
+'
+' INPUTS
+'   TargetArea
+'     One rectangular area of the target, on a sheet whose contents are not
+'     protected
+'
+'   WriteValue
+'     Resolved value to write
+'
+'   OverwriteFormulas
+'     Formula policy passed to M_WriteBack_TryWriteCell
+'
+'   AreaOrdinal
+'     Position of the area in the operation, used by the test fault injection
+'
+'   AreaResult
+'     Accumulating result of the calling M_WriteBack_PopulateRange
+'
+' RETURNS
+'   True when the area was handled here. Every cell of the area then has an
+'   outcome in AreaResult
+'
+'   False when the formula text of the area could not be read as a grid. No
+'   cell has been touched and the caller must use the per-cell path
+'
+' BEHAVIOR
+'   Reads TargetArea.Formula as one grid, then walks the grid in the row-major
+'   order the per-cell path uses:
+'     - a cell whose formula text starts with "=" ends the open run, and is
+'       classified and written by M_WriteBack_TryWriteCell
+'     - any other cell joins the open run
+'
+'   Each run is written by M_WriteBack_WriteAreaRun as soon as it ends, so
+'   outcomes are produced in the same order as the per-cell path
+'
+' ERROR POLICY
+'   A failure to read the formula grid returns False and touches nothing
+'
+'   Any later error, including an armed test fault, is not handled here and
+'   reaches the error handler of M_WriteBack_PopulateRange, which keeps the
+'   outcomes already recorded in AreaResult
+'
+' DEPENDENCIES
+'   M_WriteBack_WriteAreaRun
+'   M_WriteBack_WriteAreaCell
+'
+' NOTES
+'   A cell is sent through the per-cell policy whenever its formula text starts
+'   with "=". That covers formulas, array formulas and text constants that look
+'   like formulas. M_WriteBack_TryWriteCell then decides, so the classification
+'   cannot differ from the per-cell path
+'
+'   A cell whose formula text does not start with "=" holds no formula and no
+'   array, so on an unprotected sheet the per-cell path would write it. Writing
+'   it as part of a run gives the same outcome
+'
+'   Excel state such as Calculation and ScreenUpdating is not changed
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_TryPopulateAreaRuns"
+
+    Dim FormulaGrid     As Variant  'Formula text of every area cell
+    Dim FormulaText     As Variant  'Formula text of the current cell
+    Dim NeedsCellPolicy As Boolean  'True when the cell holds "=" text
+    Dim RowCount        As Long     'Rows in the area
+    Dim ColumnCount     As Long     'Columns in the area
+    Dim RowIndex        As Long     'Current area row
+    Dim ColumnIndex     As Long     'Current area column
+    Dim HasRun          As Boolean  'True while a run of plain cells is open
+    Dim RunStartRow     As Long     'Area row where the open run starts
+    Dim RunStartColumn  As Long     'Area column where the open run starts
+    Dim RunEndRow       As Long     'Area row where the open run ends
+    Dim RunEndColumn    As Long     'Area column where the open run ends
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set safe default result
+        M_WriteBack_TryPopulateAreaRuns = False
+
+'------------------------------------------------------------------------------
+' READ AREA FORMULA TEXT
+'------------------------------------------------------------------------------
+    'Capture the area shape
+        RowCount = TargetArea.Rows.Count
+        ColumnCount = TargetArea.Columns.Count
+    'Read the formula text of the whole area in one call. An unreadable area is
+    'handed back to the per-cell path before any of its cells is touched
+        On Error Resume Next
+        FormulaGrid = TargetArea.Formula
+        If Err.Number <> 0 Then
+            Err.Clear
+            On Error GoTo 0
+            Exit Function
+        End If
+        On Error GoTo 0
+    'Hand back an area whose formula text did not arrive as a grid of its shape
+        If Not VBA.IsArray(FormulaGrid) Then Exit Function
+        If UBound(FormulaGrid, 1) <> RowCount Then Exit Function
+        If UBound(FormulaGrid, 2) <> ColumnCount Then Exit Function
+
+'------------------------------------------------------------------------------
+' FILL THE AREA IN ROW-MAJOR ORDER
+'------------------------------------------------------------------------------
+    'Commit to this path: from here on every area cell is handled below
+        M_WriteBack_TryPopulateAreaRuns = True
+    'Walk the area in the order the per-cell path walks it
+        For RowIndex = 1 To RowCount
+            For ColumnIndex = 1 To ColumnCount
+                'Decide whether the cell needs the per-cell policy
+                FormulaText = FormulaGrid(RowIndex, ColumnIndex)
+                NeedsCellPolicy = False
+                If VBA.VarType(FormulaText) = vbString Then
+                    NeedsCellPolicy = (VBA.Left$(FormulaText, 1) = "=")
+                End If
+                If NeedsCellPolicy Then
+                    'Write the plain cells gathered before this cell first
+                    If HasRun Then
+                        M_WriteBack_WriteAreaRun TargetArea, ColumnCount, _
+                            RunStartRow, RunStartColumn, RunEndRow, RunEndColumn, _
+                            WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult
+                        HasRun = False
+                    End If
+                    'Classify and write this cell through the per-cell policy
+                    M_WriteBack_WriteAreaCell TargetArea.Cells(RowIndex, ColumnIndex), _
+                        WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult
+                Else
+                    'Open a run at the first plain cell
+                    If Not HasRun Then
+                        HasRun = True
+                        RunStartRow = RowIndex
+                        RunStartColumn = ColumnIndex
+                    End If
+                    'Extend the open run to this cell
+                    RunEndRow = RowIndex
+                    RunEndColumn = ColumnIndex
+                End If
+            Next ColumnIndex
+        Next RowIndex
+    'Write the run still open at the end of the area
+        If HasRun Then
+            M_WriteBack_WriteAreaRun TargetArea, ColumnCount, _
+                RunStartRow, RunStartColumn, RunEndRow, RunEndColumn, _
+                WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult
+        End If
+
+End Function
+
+Private Sub M_WriteBack_WriteAreaRun( _
+    ByVal TargetArea As Range, _
+    ByVal ColumnCount As Long, _
+    ByVal StartRow As Long, _
+    ByVal StartColumn As Long, _
+    ByVal EndRow As Long, _
+    ByVal EndColumn As Long, _
+    ByVal WriteValue As Variant, _
+    ByVal OverwriteFormulas As Boolean, _
+    ByVal AreaOrdinal As Long, _
+    ByRef AreaResult As DP_WriteResult)
+'
+'------------------------------------------------------------------------------
+'                           WRITE ONE RUN OF AN AREA
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes one row-major run of plain area cells as at most three rectangular
+'   blocks
+'
+' WHY THIS EXISTS
+'   A run in row-major order can start part-way through one row and end
+'   part-way through a later one. Splitting it into a head row, a block of whole
+'   rows and a tail row keeps the row-major order of the per-cell path while
+'   writing each part in one call
+'
+' INPUTS
+'   TargetArea
+'     Area the run belongs to
+'
+'   ColumnCount
+'     Number of columns in TargetArea
+'
+'   StartRow
+'     Area row of the first run cell
+'
+'   StartColumn
+'     Area column of the first run cell
+'
+'   EndRow
+'     Area row of the last run cell
+'
+'   EndColumn
+'     Area column of the last run cell
+'
+'   WriteValue
+'     Resolved value to write
+'
+'   OverwriteFormulas
+'     Formula policy passed to the per-cell fallback
+'
+'   AreaOrdinal
+'     Position of the area in the operation, used by the test fault injection
+'
+'   AreaResult
+'     Accumulating result of the calling M_WriteBack_PopulateRange
+'
+' RETURNS
+'   Nothing. The outcome is accumulated into AreaResult
+'
+' BEHAVIOR
+'   Writes, in this order and only when not empty:
+'     - the head: StartRow from StartColumn to the last column, when the run
+'       does not start at the first column and spans several rows
+'     - the body: every whole row between head and tail
+'     - the tail: EndRow from the first column to EndColumn, when the run does
+'       not end at the last column and spans several rows
+'
+'   A run inside one row is written as one block
+'
+' ERROR POLICY
+'   Not handled here. Errors reach M_WriteBack_PopulateRange
+'
+' DEPENDENCIES
+'   M_WriteBack_WriteRunBlock
+'
+' NOTES
+'   In a single-column area every run is one block
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_WriteAreaRun"
+
+    Dim BodyStartRow    As Long     'First row written as a whole row
+    Dim BodyEndRow      As Long     'Last row written as a whole row
+    Dim HasTail         As Boolean  'True when the last row is partial
+
+'------------------------------------------------------------------------------
+' WRITE A RUN INSIDE ONE ROW
+'------------------------------------------------------------------------------
+    'Write a run that starts and ends in the same row as one block
+        If StartRow = EndRow Then
+            M_WriteBack_WriteRunBlock _
+                TargetArea.Worksheet.Range( _
+                    TargetArea.Cells(StartRow, StartColumn), _
+                    TargetArea.Cells(EndRow, EndColumn)), _
+                WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult
+            Exit Sub
+        End If
+
+'------------------------------------------------------------------------------
+' WRITE THE HEAD ROW
+'------------------------------------------------------------------------------
+    'Start the body at the first row when the run starts at the first column
+        BodyStartRow = StartRow
+    'Write a partial first row on its own
+        If StartColumn > 1 Then
+            M_WriteBack_WriteRunBlock _
+                TargetArea.Worksheet.Range( _
+                    TargetArea.Cells(StartRow, StartColumn), _
+                    TargetArea.Cells(StartRow, ColumnCount)), _
+                WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult
+            BodyStartRow = StartRow + 1
+        End If
+
+'------------------------------------------------------------------------------
+' WRITE THE WHOLE ROWS
+'------------------------------------------------------------------------------
+    'Leave a partial last row for the tail
+        HasTail = (EndColumn < ColumnCount)
+        BodyEndRow = EndRow
+        If HasTail Then
+            BodyEndRow = EndRow - 1
+        End If
+    'Write the whole rows between head and tail as one block
+        If BodyEndRow >= BodyStartRow Then
+            M_WriteBack_WriteRunBlock _
+                TargetArea.Worksheet.Range( _
+                    TargetArea.Cells(BodyStartRow, 1), _
+                    TargetArea.Cells(BodyEndRow, ColumnCount)), _
+                WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult
+        End If
+
+'------------------------------------------------------------------------------
+' WRITE THE TAIL ROW
+'------------------------------------------------------------------------------
+    'Write a partial last row on its own
+        If HasTail Then
+            M_WriteBack_WriteRunBlock _
+                TargetArea.Worksheet.Range( _
+                    TargetArea.Cells(EndRow, 1), _
+                    TargetArea.Cells(EndRow, EndColumn)), _
+                WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult
+        End If
+
+End Sub
+
+Private Sub M_WriteBack_WriteRunBlock( _
+    ByVal Block As Range, _
+    ByVal WriteValue As Variant, _
+    ByVal OverwriteFormulas As Boolean, _
+    ByVal AreaOrdinal As Long, _
+    ByRef AreaResult As DP_WriteResult)
+'
+'------------------------------------------------------------------------------
+'                           WRITE ONE BLOCK OF A RUN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes one rectangular block of plain cells in one call, and falls back to
+'   the per-cell policy for that block only when the call fails
+'
+' WHY THIS EXISTS
+'   A block can still refuse a bulk write, for example when it covers part of a
+'   merged cell. The per-cell policy then records each cell exactly as the
+'   per-cell path would, without sending the rest of the area there
+'
+' INPUTS
+'   Block
+'     Rectangular block of plain cells inside one area
+'
+'   WriteValue
+'     Resolved value to write
+'
+'   OverwriteFormulas
+'     Formula policy passed to the per-cell fallback
+'
+'   AreaOrdinal
+'     Position of the area in the operation, used by the test fault injection
+'
+'   AreaResult
+'     Accumulating result of the calling M_WriteBack_PopulateRange
+'
+' RETURNS
+'   Nothing. The outcome is accumulated into AreaResult
+'
+' BEHAVIOR
+'   A one-cell block goes straight to M_WriteBack_WriteAreaCell
+'
+'   A larger block is written with M_WriteBack_TryBulkWriteRange. On success
+'   every block cell counts as written and an armed test fault is checked once.
+'   On failure each block cell goes to M_WriteBack_WriteAreaCell in row-major
+'   order
+'
+' ERROR POLICY
+'   A failed bulk write is not an error and is not counted as a failed cell.
+'   Other errors, including an armed test fault, reach
+'   M_WriteBack_PopulateRange
+'
+' DEPENDENCIES
+'   M_WriteBack_TryBulkWriteRange
+'   M_WriteBack_WriteAreaCell
+'   M_WriteBack_RaiseArmedWriteFault
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_WriteRunBlock"
+
+    Dim Cell    As Range    'Current block cell in the fallback
+
+'------------------------------------------------------------------------------
+' WRITE A SINGLE CELL
+'------------------------------------------------------------------------------
+    'Send a one-cell block through the per-cell policy
+        If Block.Cells.CountLarge = 1 Then
+            M_WriteBack_WriteAreaCell Block, WriteValue, OverwriteFormulas, _
+                AreaOrdinal, AreaResult
+            Exit Sub
+        End If
+
+'------------------------------------------------------------------------------
+' WRITE THE BLOCK IN ONE CALL
+'------------------------------------------------------------------------------
+    'Count every block cell once the bulk write has covered them
+        If M_WriteBack_TryBulkWriteRange(Block, WriteValue) Then
+            AreaResult.WrittenCount = AreaResult.WrittenCount + Block.Cells.CountLarge
+            M_WriteBack_RaiseArmedWriteFault AreaOrdinal, AreaResult.WrittenCount
+            Exit Sub
+        End If
+
+'------------------------------------------------------------------------------
+' FALL BACK TO THE PER-CELL POLICY
+'------------------------------------------------------------------------------
+    'Write the block one cell at a time
+        For Each Cell In Block.Cells
+            M_WriteBack_WriteAreaCell Cell, WriteValue, OverwriteFormulas, _
+                AreaOrdinal, AreaResult
+        Next Cell
+
+End Sub
+
+Private Sub M_WriteBack_WriteAreaCell( _
+    ByVal TargetCell As Range, _
+    ByVal WriteValue As Variant, _
+    ByVal OverwriteFormulas As Boolean, _
+    ByVal AreaOrdinal As Long, _
+    ByRef AreaResult As DP_WriteResult)
+'
+'------------------------------------------------------------------------------
+'                          WRITE ONE CELL OF AN AREA
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes one target cell through the per-cell policy and counts it when the
+'   write succeeded
+'
+' WHY THIS EXISTS
+'   The per-cell path and the run-by-run path must classify, count and expose
+'   cells to the test fault injection in exactly the same way
+'
+' INPUTS
+'   TargetCell
+'     One target cell
+'
+'   WriteValue
+'     Resolved value to write
+'
+'   OverwriteFormulas
+'     Formula policy passed to M_WriteBack_TryWriteCell
+'
+'   AreaOrdinal
+'     Position of the area in the operation, used by the test fault injection
+'
+'   AreaResult
+'     Accumulating result of the calling M_WriteBack_PopulateRange
+'
+' RETURNS
+'   Nothing. The outcome is accumulated into AreaResult
+'
+' BEHAVIOR
+'   Calls M_WriteBack_TryWriteCell, adds one to WrittenCount when it reports a
+'   write, then raises an armed test fault when its threshold is reached
+'
+' ERROR POLICY
+'   M_WriteBack_TryWriteCell records its own failures. An armed test fault
+'   raises to M_WriteBack_PopulateRange
+'
+' DEPENDENCIES
+'   M_WriteBack_TryWriteCell
+'   M_WriteBack_RaiseArmedWriteFault
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' WRITE CELL
+'------------------------------------------------------------------------------
+    'Count only the cells that actually received the value
+        If M_WriteBack_TryWriteCell(TargetCell, WriteValue, OverwriteFormulas, AreaResult) Then
+            AreaResult.WrittenCount = AreaResult.WrittenCount + 1
+        End If
+    'Raise an armed fault once the requested number of cells has been written
+        M_WriteBack_RaiseArmedWriteFault AreaOrdinal, AreaResult.WrittenCount
+
+End Sub
+
+Private Sub M_WriteBack_RaiseArmedWriteFault( _
+    ByVal AreaOrdinal As Long, _
+    ByVal WrittenInArea As Double)
+'
+'------------------------------------------------------------------------------
+'                       RAISE AN ARMED WRITE-BACK FAULT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Raises the injected test fault once the armed area has written the armed
+'   number of cells
+'
+' WHY THIS EXISTS
+'   The per-cell path and the run-by-run path must fire the same fault with the
+'   same number and message
+'
+' INPUTS
+'   AreaOrdinal
+'     Position of the area in the operation
+'
+'   WrittenInArea
+'     Cells written so far by the calling M_WriteBack_PopulateRange
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks M_WriteBack_TestFaultShouldFire and raises vbObjectError + 518 when it
+'   answers True. Does nothing otherwise
+'
+' ERROR POLICY
+'   Raises the injected fault to the caller. Disarmed in production: see
+'   M_WriteBack_Test_SetFaultInjection
+'
+' DEPENDENCIES
+'   M_WriteBack_TestFaultShouldFire
+'
+' NOTES
+'   The run-by-run path checks once per written block, so the fault can fire
+'   after more cells than the armed threshold. The threshold is a lower bound
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_RaiseArmedWriteFault"
+
+'------------------------------------------------------------------------------
+' RAISE ARMED FAULT
+'------------------------------------------------------------------------------
+    'Raise the injected fault when its threshold has been reached
+        If M_WriteBack_TestFaultShouldFire(AreaOrdinal, WrittenInArea) Then
+            Err.Raise vbObjectError + 518, PROC_NAME, _
+                "Injected write-back fault after " & _
+                VBA.CStr(WrittenInArea) & _
+                " written cells in area " & VBA.CStr(AreaOrdinal)
+        End If
 
 End Sub
 

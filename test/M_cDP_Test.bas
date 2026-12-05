@@ -1079,6 +1079,8 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         TST_DP_RunSuiteSafe "MultiAreaWriteResult"
     'Run technical-failure result-preservation checks
         TST_DP_RunSuiteSafe "WriteTechnicalFailure"
+    'Run run-by-run area write-back checks on mixed targets
+        TST_DP_RunSuiteSafe "AreaWriteBack"
     'Run original-error preservation checks across cleanup
         TST_DP_RunSuiteSafe "ErrorPreservation"
     'Run in-grid icon lifecycle checks
@@ -1442,6 +1444,9 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "WRITETECHNICALFAILURE"
                 TST_DP_RunSuite_WriteTechnicalFailure
+
+            Case "AREAWRITEBACK"
+                TST_DP_RunSuite_AreaWriteBack
 
             Case "ERRORPRESERVATION"
                 TST_DP_RunSuite_ErrorPreservation
@@ -4675,9 +4680,11 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '   The suite works in column N, away from the ranges the other write-back suites
 '   use, and restores sheet protection in both exit paths
 '
-'   N7 holds a formula so the first scenario is forced down the per-cell fallback.
-'   The bulk path writes a whole area in one assignment and would leave no
-'   position for a mid-area fault to fire
+'   N7 holds a formula so the first scenario is forced off the bulk path. The
+'   bulk path writes a whole area in one assignment and would leave no position
+'   for a mid-area fault to fire. Since #241 the fallback writes N5:N6 as one
+'   block and checks the fault after it, which stops after the same two cells
+'   as the per-cell path did
 '
 '   Injection is one-shot and the helper disarms after every scenario, so a failed
 '   assertion cannot leave a fault armed for a later suite
@@ -4728,7 +4735,7 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
         End If
     'Clear the whole working region
         mTST_DP_ScratchSheet.Range("N5:N12").ClearContents
-    'N7 holds a formula, which refuses the bulk path and forces the per-cell loop
+    'N7 holds a formula, which refuses the bulk path and forces the fallback
         mTST_DP_ScratchSheet.Range("N7").Formula = "=1+1"
     'Resolve the value every scenario writes
         WriteValue = VBA.DateSerial(2026, 9, 18)
@@ -4902,7 +4909,7 @@ SuiteExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
@@ -5019,6 +5026,397 @@ Private Function TST_DP_WriteWithFaultForTest( _
 '------------------------------------------------------------------------------
     'Never leave a fault armed for a later scenario or suite
         M_WriteBack_Test_SetFaultInjection 0
+
+End Function
+
+Private Sub TST_DP_RunSuite_AreaWriteBack()
+
+'
+'------------------------------------------------------------------------------
+'                            AREA WRITE-BACK SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Proves that the run-by-run area fill gives every target cell the outcome
+'   the per-cell path gives it, in the same order, on mixed targets
+'
+' WHY THIS EXISTS
+'   #241 stopped sending a whole area through the per-cell path when the bulk
+'   write is refused. On an unprotected sheet the plain cells are now written
+'   in blocks and only cells whose formula text starts with "=" are classified
+'   one at a time. Every count, address and fault position must stay what the
+'   per-cell path produced
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes, on scratch columns AD:AH:
+'     - a mixed single-column area with a formula and a text constant that
+'       looks like a formula
+'     - a mixed 4x3 area whose plain run splits into a head row, whole rows
+'       and a tail row
+'     - an area holding an array formula, with formulas replaced
+'     - a mixed three-area target in one call
+'     - a mixed target on a protected sheet, which keeps the per-cell path
+'     - an armed fault at two positions inside a mixed 3x3 area
+'     - a 1,000-row column with one formula row
+'
+'   Asserts counts, retained addresses and their order, the accounting
+'   invariant, the cells written and the formulas and arrays left in place
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. Disarms the fault injection,
+'   clears the scratch area and restores sheet protection on every path
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange
+'   TST_DP_WriteWithFaultForTest
+'   M_WriteBack_Test_SetFaultInjection
+'   TST_DP_AssertWriteResultBalances
+'   TST_DP_CountAreaCellsHoldingDate
+'   mTST_DP_ScratchSheet
+'
+' NOTES
+'   Each expected address order is the row-major order the per-cell path walks
+'   an area in. A regression that classified cells out of order would change
+'   which 25 addresses a long target keeps
+'
+'   The fault positions are chosen so the per-cell path and the run-by-run
+'   path stop after the same cells. The run-by-run path checks the fault once
+'   per written block, so a threshold inside a multi-cell block would fire
+'   later than on the per-cell path
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_AreaWriteBack"
+
+    Const AREA_ADDRESS      As String = "AD300:AH1400"      'Scratch area the suite writes and clears
+    Const INJECTED_ERROR    As Long = vbObjectError + 518   'Number of the injected fault
+
+    Dim Area            As Excel.Range      'Scratch area
+    Dim TargetRange     As Excel.Range      'Target of the current scenario
+    Dim WriteResult     As DP_WriteResult   'Result of the current scenario
+    Dim EmptyResult     As DP_WriteResult   'Fresh result for each scenario
+    Dim WriteValue      As Date             'Value every scenario writes
+    Dim SheetPrefix     As String           'Worksheet name and "!" for addresses
+    Dim WasProtected    As Boolean          'Sheet protection state on entry
+    Dim Raised          As Boolean          'True when a faulted write raised
+    Dim RaisedNumber    As Long             'Error number a faulted write raised
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "AreaWriteBack"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Record protection state so the suite can restore it
+        WasProtected = mTST_DP_ScratchSheet.ProtectContents
+    'Work on an unprotected sheet
+        If mTST_DP_ScratchSheet.ProtectContents Then
+            mTST_DP_ScratchSheet.Unprotect
+        End If
+    'Resolve the scratch area and start from empty cells
+        Set Area = mTST_DP_ScratchSheet.Range(AREA_ADDRESS)
+        Area.Clear
+    'Resolve the value and the address prefix every scenario uses
+        WriteValue = VBA.DateSerial(2026, 12, 5)
+        SheetPrefix = mTST_DP_ScratchSheet.Name & "!"
+
+'------------------------------------------------------------------------------
+' MIXED SINGLE-COLUMN AREA
+'------------------------------------------------------------------------------
+    'AD303 holds a formula. AD306 holds text that only looks like a formula, so
+    'the per-cell policy writes it
+        mTST_DP_ScratchSheet.Range("AD303").Formula = "=ROW()"
+        mTST_DP_ScratchSheet.Range("AD306").Value = "'=not a formula"
+        TST_DP_AssertFalse "Area setup keeps the look-alike text a constant", _
+            mTST_DP_ScratchSheet.Range("AD306").HasFormula
+    'Write the column
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AD300:AD309"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult
+    'Assert the counts and the preserved formula
+        TST_DP_AssertEqualsLong "Mixed column reports 10 attempted", _
+            10, VBA.CLng(WriteResult.AttemptedCount)
+        TST_DP_AssertEqualsLong "Mixed column reports 9 written", _
+            9, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Mixed column names the preserved formula", _
+            SheetPrefix & "AD303", WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertEqualsLong "Mixed column reports no failure", _
+            0, VBA.CLng(WriteResult.FailedCount)
+        TST_DP_AssertWriteResultBalances "Mixed column result balances", WriteResult
+        TST_DP_AssertTrue "Mixed column keeps its formula", _
+            mTST_DP_ScratchSheet.Range("AD303").HasFormula
+        TST_DP_AssertEqualsLong "Mixed column writes every other cell", _
+            9, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AD300:AD309"), _
+                WriteValue)
+
+'------------------------------------------------------------------------------
+' MIXED MULTI-COLUMN AREA
+'------------------------------------------------------------------------------
+    'Formulas in AF312 and AF315 leave the run AG312:AE315 between them, which
+    'starts part-way through row 312 and ends part-way through row 315
+        mTST_DP_ScratchSheet.Range("AF312").Formula = "=ROW()"
+        mTST_DP_ScratchSheet.Range("AF315").Formula = "=ROW()"
+    'Write the area
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AE312:AG315"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult
+    'Assert the counts and the row-major order of the preserved formulas
+        TST_DP_AssertEqualsLong "Mixed block reports 10 written", _
+            10, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Mixed block names the formulas in row-major order", _
+            SheetPrefix & "AF312, " & SheetPrefix & "AF315", _
+            WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertWriteResultBalances "Mixed block result balances", WriteResult
+        TST_DP_AssertEqualsLong "Mixed block writes head, whole rows and tail", _
+            10, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AE312:AG315"), _
+                WriteValue)
+        TST_DP_AssertTrue "Mixed block keeps both formulas", _
+            (mTST_DP_ScratchSheet.Range("AF312").HasFormula And _
+             mTST_DP_ScratchSheet.Range("AF315").HasFormula)
+
+'------------------------------------------------------------------------------
+' ARRAY FORMULA IN THE TARGET
+'------------------------------------------------------------------------------
+    'AF321:AG321 holds one array formula and AE322 a plain formula
+        mTST_DP_ScratchSheet.Range("AF321:AG321").FormulaArray = "=ROW()"
+        mTST_DP_ScratchSheet.Range("AE322").Formula = "=ROW()"
+        TST_DP_AssertTrue "Area setup creates an array formula", _
+            mTST_DP_ScratchSheet.Range("AF321").HasArray
+    'Write the area with formulas replaced
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AE320:AG322"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult, OverwriteFormulas:=True
+    'Assert the array cells failed in order and the plain formula was replaced
+        TST_DP_AssertEqualsLong "Array area reports 7 written", _
+            7, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Array area names the array cells in order", _
+            SheetPrefix & "AF321, " & SheetPrefix & "AG321", WriteResult.FailedAddresses
+        TST_DP_AssertEqualsLong "Array area preserves no formula when replacing", _
+            0, VBA.CLng(WriteResult.FormulaSkippedCount)
+        TST_DP_AssertWriteResultBalances "Array area result balances", WriteResult
+        TST_DP_AssertTrue "Array area leaves the array formula intact", _
+            mTST_DP_ScratchSheet.Range("AG321").HasArray
+        TST_DP_AssertFalse "Array area replaces the plain formula", _
+            mTST_DP_ScratchSheet.Range("AE322").HasFormula
+        TST_DP_AssertEqualsLong "Array area writes every non-array cell", _
+            7, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AE320:AG322"), _
+                WriteValue)
+
+'------------------------------------------------------------------------------
+' MIXED MULTI-AREA TARGET
+'------------------------------------------------------------------------------
+    'One mixed column, one plain block and one plain cell in a single call
+        mTST_DP_ScratchSheet.Range("AD332").Formula = "=ROW()"
+        Set TargetRange = Excel.Application.Union( _
+            mTST_DP_ScratchSheet.Range("AD330:AD334"), _
+            mTST_DP_ScratchSheet.Range("AF330:AG331"), _
+            mTST_DP_ScratchSheet.Range("AH333"))
+    'Write the three areas
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
+    'Assert the operation totals
+        TST_DP_AssertEqualsLong "Mixed multi-area target reports 3 areas", _
+            3, WriteResult.AreasCount
+        TST_DP_AssertEqualsLong "Mixed multi-area target reports 10 attempted", _
+            10, VBA.CLng(WriteResult.AttemptedCount)
+        TST_DP_AssertEqualsLong "Mixed multi-area target reports 9 written", _
+            9, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Mixed multi-area target names its formula", _
+            SheetPrefix & "AD332", WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertWriteResultBalances "Mixed multi-area result balances", WriteResult
+        TST_DP_AssertEqualsLong "Mixed multi-area target writes every plain cell", _
+            9, TST_DP_CountAreaCellsHoldingDate(TargetRange, WriteValue)
+
+'------------------------------------------------------------------------------
+' PROTECTED SHEET KEEPS THE PER-CELL PATH
+'------------------------------------------------------------------------------
+    'Unlock the column except AD342, put a formula in unlocked AD343, protect
+        mTST_DP_ScratchSheet.Range("AD340:AD344").Locked = False
+        mTST_DP_ScratchSheet.Range("AD342").Locked = True
+        mTST_DP_ScratchSheet.Range("AD343").Formula = "=ROW()"
+        mTST_DP_ScratchSheet.Protect
+    'Write the column
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AD340:AD344"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult
+    'Restore the unprotected working state before asserting
+        mTST_DP_ScratchSheet.Unprotect
+    'Assert every classification the per-cell path makes on a protected sheet
+        TST_DP_AssertEqualsLong "Protected area reports 3 written", _
+            3, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Protected area names the locked cell", _
+            SheetPrefix & "AD342", WriteResult.LockedSkippedAddresses
+        TST_DP_AssertEqualsString "Protected area names the unlocked formula", _
+            SheetPrefix & "AD343", WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertWriteResultBalances "Protected area result balances", WriteResult
+        TST_DP_AssertEqualsLong "Protected area writes the unlocked plain cells", _
+            3, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AD340:AD344"), _
+                WriteValue)
+
+'------------------------------------------------------------------------------
+' AN ARMED FAULT STOPS AFTER THE SAME CELLS AS THE PER-CELL PATH
+'------------------------------------------------------------------------------
+    'AF350 holds a formula. After one written cell the fault fires on AE350
+        mTST_DP_ScratchSheet.Range("AF350").Formula = "=ROW()"
+        WriteResult = TST_DP_WriteWithFaultForTest(mTST_DP_ScratchSheet.Range("AE350:AG352"), _
+            WriteValue, 1, 1, Raised, RaisedNumber)
+        TST_DP_AssertFalse "A fault after one area cell returns a result", Raised
+        TST_DP_AssertEqualsLong "A fault after one area cell keeps the injected error", _
+            INJECTED_ERROR, WriteResult.TechnicalFailureNumber
+        TST_DP_AssertEqualsString "A fault in the area fill names the fallback step", _
+            "Populate target cells through safe fallback", WriteResult.TechnicalFailureStep
+        TST_DP_AssertEqualsLong "A fault after one area cell reports 1 written", _
+            1, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsLong "A fault after one area cell has not reached the formula", _
+            0, VBA.CLng(WriteResult.FormulaSkippedCount)
+        TST_DP_AssertTrue "A fault after one area cell leaves AG350 unwritten", _
+            VBA.IsEmpty(mTST_DP_ScratchSheet.Range("AG350").Value2)
+    'After two written cells the fault fires on AG350, once AF350 was preserved
+        mTST_DP_ScratchSheet.Range("AE350").ClearContents
+        WriteResult = TST_DP_WriteWithFaultForTest(mTST_DP_ScratchSheet.Range("AE350:AG352"), _
+            WriteValue, 1, 2, Raised, RaisedNumber)
+        TST_DP_AssertFalse "A fault after two area cells returns a result", Raised
+        TST_DP_AssertEqualsLong "A fault after two area cells reports 2 written", _
+            2, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsLong "A fault after two area cells reports the formula", _
+            1, VBA.CLng(WriteResult.FormulaSkippedCount)
+        TST_DP_AssertTrue "A fault after two area cells leaves row 351 unwritten", _
+            VBA.IsEmpty(mTST_DP_ScratchSheet.Range("AE351").Value2)
+
+'------------------------------------------------------------------------------
+' LONG COLUMN WITH ONE FORMULA ROW
+'------------------------------------------------------------------------------
+    'One formula in the middle of a 1,000-row column
+        mTST_DP_ScratchSheet.Range("AH900").Formula = "=ROW()"
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AH400:AH1399"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult
+        TST_DP_AssertEqualsLong "Long column reports 999 written", _
+            999, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Long column names its formula", _
+            SheetPrefix & "AH900", WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertWriteResultBalances "Long column result balances", WriteResult
+        TST_DP_AssertEqualsLong "Long column writes every plain cell", _
+            999, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AH400:AH1399"), _
+                WriteValue)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Disarm the fault, clear the scratch area and restore sheet protection
+        On Error Resume Next
+        M_WriteBack_Test_SetFaultInjection 0
+        If mTST_DP_ScratchSheet.ProtectContents Then
+            mTST_DP_ScratchSheet.Unprotect
+        End If
+        If Not Area Is Nothing Then
+            Area.Clear
+            Area.Locked = True
+        End If
+        If WasProtected Then
+            mTST_DP_ScratchSheet.Protect
+        End If
+        Set TargetRange = Nothing
+        Set Area = Nothing
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "AreaWriteBack suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
+        Resume SuiteExit
+
+End Sub
+
+Private Function TST_DP_CountAreaCellsHoldingDate( _
+    ByVal TargetRange As Excel.Range, _
+    ByVal ExpectedDate As Date) As Long
+'
+'------------------------------------------------------------------------------
+'                          COUNT CELLS HOLDING A DATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Counts the cells of a range, across all its areas, that hold a given date
+'   as a constant
+'
+' WHY THIS EXISTS
+'   The area write-back scenarios check that every plain cell was written and
+'   that no formula or array cell was. One count per scenario says both
+'
+' INPUTS
+'   TargetRange
+'     Range to inspect
+'
+'   ExpectedDate
+'     Date a written cell holds
+'
+' RETURNS
+'   Number of cells without a formula whose Value2 equals ExpectedDate
+'
+' BEHAVIOR
+'   Reads each cell and counts it when it holds no formula and its Value2 is
+'   numeric and equal to the date serial
+'
+' ERROR POLICY
+'   None. Errors reach the calling suite handler
+'
+' DEPENDENCIES
+'   Excel.Range
+'
+' NOTES
+'   A formula cell is never counted, even when it evaluates to the date
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Cell            As Excel.Range      'Current cell
+    Dim CellValue       As Variant          'Value2 of the current cell
+    Dim MatchCount      As Long             'Cells holding the date
+
+'------------------------------------------------------------------------------
+' COUNT MATCHING CELLS
+'------------------------------------------------------------------------------
+    'Count the constant cells that hold the date serial
+        For Each Cell In TargetRange.Cells
+            If Not Cell.HasFormula Then
+                CellValue = Cell.Value2
+                If VBA.VarType(CellValue) = vbDouble Then
+                    If CellValue = VBA.CDbl(ExpectedDate) Then
+                        MatchCount = MatchCount + 1
+                    End If
+                End If
+            End If
+        Next Cell
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the count
+        TST_DP_CountAreaCellsHoldingDate = MatchCount
 
 End Function
 

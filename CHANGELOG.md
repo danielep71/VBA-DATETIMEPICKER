@@ -129,6 +129,18 @@ Use only the categories needed by a release.
 
 ### Changed
 
+- Writing a date to a large target that holds a few formulas no longer falls
+  back to one write per cell
+  ([#241](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/241)). On an
+  unprotected sheet each area is now filled in blocks, and only the cells
+  whose formula text starts with `=` are checked one at a time. Counts,
+  retained addresses and their order, the technical-failure result, the
+  formula and array-formula rules and the Excel calculation and screen state
+  are unchanged; protected sheets keep the per-cell path. An error raised from
+  `M_WriteBack_PopulateRange` now names the source
+  `M_DP_WriteBack.M_WriteBack_PopulateRange`. A new `AreaWriteBack` regression
+  suite covers mixed areas, a mixed multi-area target, a protected sheet, an
+  array formula and an armed fault inside an area.
 - Production source compiles without the `demo/` modules
   ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). The
   Ribbon **Demo** command reaches the demo package by name; without
