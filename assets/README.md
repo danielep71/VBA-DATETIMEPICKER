@@ -33,10 +33,12 @@ offers no API for that step.
 
 [`DP_GridIcon_64.png`](DP_GridIcon_64.png) is the reference image of the icon
 the picker places beside the selected cell. The VBA carries it as an embedded
-Base64 payload that matches this file pixel for pixel. It is not a Ribbon
-image: the Ribbon icons live in `src/ribbon/images/` and are drawn by
-`tools/build_ribbon_icons.py`
-([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238)).
+Base64 payload that matches this file pixel for pixel. The Ribbon icons in
+`src/ribbon/images/` are drawn from it by `tools/build_ribbon_icons.py`: Show
+Picker is this image, and Reset is this image with a badge
+([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238),
+[#247](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/247)). After changing it, rewrite the
+Ribbon icons with that script.
 
 Keep assets free of personal or confidential information, and update every
 reference when an asset moves.
