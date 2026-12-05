@@ -129,6 +129,18 @@ Use only the categories needed by a release.
 
 ### Changed
 
+- The demo builder `M_DEMO_BUILDER` is smaller and checked
+  ([#93](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/93)). It
+  drops 24 procedures nothing called (status bar, named inputs and validation,
+  table helpers, button feedback, Forms check boxes) and their constants;
+  `DEMO_Sheet_GetOrCreate` and `DEMO_Sheet_Reset` become private. Its colours
+  are `DEMO_COLOR_*` constants: code that used `COLOR_INPUT`,
+  `UI_COLOR_PRIMARY_BG` or `UI_COLOR_NEUTRAL_200` uses
+  `DEMO_COLOR_INPUT_FILL`, `DEMO_COLOR_BUTTON_PRIMARY_FILL` and
+  `DEMO_COLOR_BUTTON_SECONDARY_FILL`. Rebuilding a table in place now keeps its
+  headers. A new `DemoBuilder` regression suite covers the remaining helpers,
+  and `check_source` fails on a public builder member that no other component
+  uses. The demo looks the same.
 - The Ribbon icons are one set in the style of the in-grid calendar icon, 64 ×
   64: **Show Picker** is the in-grid calendar itself, **Reset** adds a blue
   badge with two circular arrows, and **Demo** is a presentation board with

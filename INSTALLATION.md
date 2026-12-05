@@ -127,8 +127,9 @@ required to compile or to test the project as it currently stands:
 > transaction through `DEMO_FastMode_Begin`, `DEMO_FastMode_End`,
 > `DEMO_FastMode_Test_ArmFault`, `DEMO_FastMode_ResolveFailure` and
 > `tDEMOFastModeState`, and checks the button grid through `DEMO_Btn_AddGrid`,
-> `DEMO_DEMOButton_NotAssigned`, `UI_COLOR_PRIMARY_BG` and
-> `UI_COLOR_NEUTRAL_200`. The harness makes no reference to `M_DP_DEMO`.
+> `DEMO_DEMOButton_NotAssigned`, `DEMO_COLOR_BUTTON_PRIMARY_FILL` and
+> `DEMO_COLOR_BUTTON_SECONDARY_FILL`. The harness makes no reference to
+> `M_DP_DEMO`.
 >
 > This is recorded as current fact, not as intended architecture. Production
 > source depending on demonstration source is a boundary problem: it was introduced in
