@@ -2357,6 +2357,31 @@
       ]
     },
     {
+      "name": "M_Caption_GetWeekday",
+      "module": "M_DP_Captions",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_Caption_GetWeekday(ByVal Index As Long, ByVal FirstDayOfWeek As Long, ByVal UseLocalNames As Boolean) As String"
+      ]
+    },
+    {
+      "name": "M_Caption_GetEnglishWeekdayShort",
+      "module": "M_DP_Captions",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_Caption_GetEnglishWeekdayShort(ByVal DayNumber As Long) As String"
+      ]
+    },
+    {
       "name": "M_Timer_EnsureHealthy",
       "module": "M_DP_Timer",
       "kind": "Sub",
@@ -2899,6 +2924,441 @@
       ],
       "signatures": [
         "Sub M_FormBridge_SetSelectedDate(ByVal SelectedDate As Date, ByVal HasSelectedDate As Boolean)"
+      ]
+    },
+    {
+      "name": "DP_DayCellState",
+      "module": "M_DP_DateGrid",
+      "kind": "Type",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Type DP_DayCellState"
+      ],
+      "members": [
+        "IsOutsideMonth As Boolean",
+        "IsToday As Boolean",
+        "IsSelected As Boolean",
+        "IsSelectable As Boolean",
+        "IsWeekend As Boolean"
+      ]
+    },
+    {
+      "name": "M_DateGrid_ValidateDisplayMonth",
+      "module": "M_DP_DateGrid",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_DateGrid_ValidateDisplayMonth(ByVal DisplayYear As Long, ByVal DisplayMonth As Long)"
+      ]
+    },
+    {
+      "name": "M_DateGrid_ShiftDisplayMonth",
+      "module": "M_DP_DateGrid",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_DateGrid_ShiftDisplayMonth(ByRef DisplayYear As Long, ByRef DisplayMonth As Long, ByVal MonthOffset As Long)"
+      ]
+    },
+    {
+      "name": "M_DateGrid_GetFirstVisibleDate",
+      "module": "M_DP_DateGrid",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_DateGrid_GetFirstVisibleDate(ByVal DisplayYear As Long, ByVal DisplayMonth As Long, ByVal FirstDayOfWeek As Long) As Date"
+      ]
+    },
+    {
+      "name": "M_DateGrid_ResolveHighlightedDate",
+      "module": "M_DP_DateGrid",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_DateGrid_ResolveHighlightedDate(ByVal HasKeyboardDate As Boolean, ByVal KeyboardDate As Date, ByVal HasSelectedDate As Boolean, ByVal SelectedDate As Date, ByRef HighlightedDate As Date) As Boolean"
+      ]
+    },
+    {
+      "name": "M_DateGrid_GetDayCellState",
+      "module": "M_DP_DateGrid",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_DateGrid_GetDayCellState(ByVal CellDate As Date, ByVal DisplayYear As Long, ByVal DisplayMonth As Long, ByVal TodayDate As Date, ByVal HasHighlightedDate As Boolean, ByVal HighlightedDate As Date) As DP_DayCellState"
+      ]
+    },
+    {
+      "name": "DP_FormKeyCommand",
+      "module": "M_DP_FormKeys",
+      "kind": "Enum",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Enum DP_FormKeyCommand"
+      ],
+      "members": [
+        "DP_FormKey_None = 0",
+        "DP_FormKey_HideSettings = 1",
+        "DP_FormKey_HidePicker = 2",
+        "DP_FormKey_Close = 3",
+        "DP_FormKey_SelectDate = 4",
+        "DP_FormKey_MoveDays = 5",
+        "DP_FormKey_MoveMonths = 6",
+        "DP_FormKey_FirstDayOfMonth = 7",
+        "DP_FormKey_LastDayOfMonth = 8",
+        "DP_FormKey_ShowMonths = 9",
+        "DP_FormKey_ShowYears = 10",
+        "DP_FormKey_Today = 11",
+        "DP_FormKey_Now = 12"
+      ]
+    },
+    {
+      "name": "M_FormKeys_Resolve",
+      "module": "M_DP_FormKeys",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_FormKeys_Resolve(ByVal KeyCode As Long, ByVal Shift As Integer, ByVal SettingsPanelVisible As Boolean, ByVal PickerPanelVisible As Boolean, ByRef Amount As Long) As DP_FormKeyCommand"
+      ]
+    },
+    {
+      "name": "DP_DOW_LABEL_WIDTH",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DOW_LABEL_WIDTH As Single = 30"
+      ]
+    },
+    {
+      "name": "DP_DOW_LABEL_HEIGHT",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DOW_LABEL_HEIGHT As Single = 16"
+      ]
+    },
+    {
+      "name": "DP_DOW_LABEL_HORIZONTAL_STEP",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DOW_LABEL_HORIZONTAL_STEP As Single = 30"
+      ]
+    },
+    {
+      "name": "DP_DAY_GRID_START_LEFT",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DAY_GRID_START_LEFT As Single = 10"
+      ]
+    },
+    {
+      "name": "DP_DAY_GRID_START_TOP",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DAY_GRID_START_TOP As Single = 60"
+      ]
+    },
+    {
+      "name": "DP_DAY_GRID_ROWS",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Const DP_DAY_GRID_ROWS As Long = 6"
+      ]
+    },
+    {
+      "name": "DP_DAY_LABELS_PER_ROW",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Const DP_DAY_LABELS_PER_ROW As Long = 7"
+      ]
+    },
+    {
+      "name": "DP_DAY_LABEL_COUNT",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Const DP_DAY_LABEL_COUNT As Long = 42"
+      ]
+    },
+    {
+      "name": "DP_DAY_LABEL_WIDTH",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DAY_LABEL_WIDTH As Single = 18"
+      ]
+    },
+    {
+      "name": "DP_DAY_LABEL_HEIGHT",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DAY_LABEL_HEIGHT As Single = 15"
+      ]
+    },
+    {
+      "name": "DP_DAY_LABEL_HORIZONTAL_STEP",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DAY_LABEL_HORIZONTAL_STEP As Single = 30"
+      ]
+    },
+    {
+      "name": "DP_DAY_LABEL_VERTICAL_STEP",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DAY_LABEL_VERTICAL_STEP As Single = 25"
+      ]
+    },
+    {
+      "name": "DP_DAY_CELL_WIDTH",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DAY_CELL_WIDTH As Single = 24"
+      ]
+    },
+    {
+      "name": "DP_DAY_CELL_HEIGHT",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_DAY_CELL_HEIGHT As Single = 22"
+      ]
+    },
+    {
+      "name": "M_FormLayout_GetCalendarGridWidth",
+      "module": "M_DP_FormLayout",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_FormLayout_GetCalendarGridWidth() As Single"
+      ]
+    },
+    {
+      "name": "M_FormLayout_GetCalendarGridBottom",
+      "module": "M_DP_FormLayout",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_FormLayout_GetCalendarGridBottom() As Single"
+      ]
+    },
+    {
+      "name": "M_FormLayout_ValidateCalendarGrid",
+      "module": "M_DP_FormLayout",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_FormLayout_ValidateCalendarGrid()"
+      ]
+    },
+    {
+      "name": "DP_SettingsPanelValues",
+      "module": "M_DP_SettingsPanel",
+      "kind": "Type",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Type DP_SettingsPanelValues"
+      ],
+      "members": [
+        "FirstDayOfWeek As Long",
+        "UseLocalNames As Boolean",
+        "ClockMode As DP_ClockMode",
+        "SizeMode As DP_SizeMode",
+        "HighlightWeekends As Boolean",
+        "AllowOutsideMonthSelection As Boolean",
+        "CloseAfterSelection As Boolean",
+        "ShowRightClick As Boolean",
+        "ShowGridIcon As Boolean",
+        "UseWinAPI As Boolean"
+      ]
+    },
+    {
+      "name": "DP_SettingsPanelChanges",
+      "module": "M_DP_SettingsPanel",
+      "kind": "Type",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Type DP_SettingsPanelChanges"
+      ],
+      "members": [
+        "FirstDayOfWeek As Boolean",
+        "UseLocalNames As Boolean",
+        "ClockMode As Boolean",
+        "SizeMode As Boolean",
+        "HighlightWeekends As Boolean",
+        "AllowOutsideMonthSelection As Boolean",
+        "CloseAfterSelection As Boolean",
+        "ShowRightClick As Boolean",
+        "ShowGridIcon As Boolean",
+        "UseWinAPI As Boolean",
+        "EnableKeyboardShortcut As Boolean"
+      ]
+    },
+    {
+      "name": "M_SettingsPanel_ResolveFirstDay",
+      "module": "M_DP_SettingsPanel",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_SettingsPanel_ResolveFirstDay(ByVal ListIndex As Long, ByVal SelectedText As String) As Long"
+      ]
+    },
+    {
+      "name": "M_SettingsPanel_Commit",
+      "module": "M_DP_SettingsPanel",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_SettingsPanel_Commit(ByRef Values As DP_SettingsPanelValues) As DP_SettingsPanelChanges"
+      ]
+    },
+    {
+      "name": "M_SettingsPanel_ApplyIntegrations",
+      "module": "M_DP_SettingsPanel",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_SettingsPanel_ApplyIntegrations(ByRef Changes As DP_SettingsPanelChanges)"
+      ]
+    },
+    {
+      "name": "M_SettingsPanel_Test_ArmSaveFault",
+      "module": "M_DP_SettingsPanel",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_SettingsPanel_Test_ArmSaveFault(ByVal ErrorNumber As Long)"
       ]
     },
     {

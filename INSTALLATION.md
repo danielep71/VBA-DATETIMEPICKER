@@ -84,14 +84,18 @@ or copied workbooks.
 | 15 | `src/modules/M_DP_Runtime.bas` | `M_DP_Runtime` | Private: runtime manager, start, stop, repair and the lifecycle cleanup |
 | 16 | `src/modules/M_DP_Picker.bas` | `M_DP_Picker` | Private: picker entry points, selection and the Today and Now commands |
 | 17 | `src/modules/M_DP_FormBridge.bas` | `M_DP_FormBridge` | Private: loaded-form lookup, initial and selected-date state, refresh and unload |
-| 18 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
-| 19 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
-| 20 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
+| 18 | `src/modules/M_DP_DateGrid.bas` | `M_DP_DateGrid` | Private: calendar-grid dates and day-cell state |
+| 19 | `src/modules/M_DP_FormKeys.bas` | `M_DP_FormKeys` | Private: form key commands |
+| 20 | `src/modules/M_DP_FormLayout.bas` | `M_DP_FormLayout` | Private: calendar-grid geometry |
+| 21 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
+| 22 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
+| 23 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
+| 24 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
 
-Import all seventeen modules. `M_DatePicker` delegates to the private `M_DP_*`
+Import all twenty-one modules. `M_DatePicker` delegates to the private `M_DP_*`
 modules, which call one another, so none of them compiles without the others.
 An upgrade from a release before `v1.3.0` replaces `M_DatePicker` and adds the
-sixteen `M_DP_*` modules; nothing else changes for host code.
+twenty `M_DP_*` modules; nothing else changes for host code.
 
 Additional source. Only the RibbonX metadata is genuinely optional; the rest is
 required to compile or to test the project as it currently stands:
@@ -105,7 +109,7 @@ required to compile or to test the project as it currently stands:
 | `demo/M_DEMO_BUILDER.bas` | Demonstration builder, **required by `M_DP_DEMO` and, independently, by the regression harness** |
 
 > [!IMPORTANT]
-> The twenty `src/` components above do not compile on their own. `M_DP_Core`
+> The twenty-four `src/` components above do not compile on their own. `M_DP_Core`
 > implements the Ribbon demo command, and that command calls
 > `DP_Demo_EnsureDemoSheet`, which lives in `demo/M_DP_DEMO.bas`. Omitting the
 > demo source leaves an unresolved reference at **Debug → Compile VBAProject**.
