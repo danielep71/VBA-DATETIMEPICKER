@@ -132,8 +132,10 @@ catch broken calls while the large modules are split (#24).
 **What is analyzed.** `tools/vba-projects.json` declares each real VBA project
 separately, never merged: `packaged-hosts` (both release packages),
 `embedded-minimum` (production source alone, the smallest compilable import in
-INSTALLATION.md) and `embedded-with-demo` (production and demo source, without
-the harness). A configuration may list `optional_macro_targets`: names it lacks
+INSTALLATION.md), `embedded-with-demo` (production and demo source, without
+the harness) and `addin-without-demo` (production source with the add-in's
+`ThisWorkbook` and Ribbon; `tools/Build-Addin.cmd -Configuration
+addin-without-demo` builds it to prove the #86 boundary in Excel). A configuration may list `optional_macro_targets`: names it lacks
 on purpose because production runs them by name and reports their absence at
 run time; only `VBA-CALL-030` is lifted for them. `embedded-minimum` lists the
 two demo macros production runs by name (#86). Every configuration is analyzed in each environment of

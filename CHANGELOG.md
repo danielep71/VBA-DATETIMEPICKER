@@ -138,7 +138,9 @@ Use only the categories needed by a release.
   An embedded install now needs only the twenty-four `src/` components.
   `check_source` fails when production code names a demo symbol, the
   `embedded-minimum` call-check configuration is production source alone, and
-  `embedded-with-demo` replaces `production-core`.
+  `embedded-with-demo` replaces `production-core`. `tools/Build-Addin.cmd
+  -Configuration addin-without-demo` builds an add-in from production source
+  alone.
 - The demo builder `M_DEMO_BUILDER` is smaller and checked
   ([#93](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/93)). It
   drops 24 procedures nothing called (status bar, named inputs and validation,
