@@ -8504,9 +8504,9 @@ End Sub
 Private Sub TST_DP_RunSuite_RibbonDemo()
 
 '
-'==============================================================================
-'                            RIBBON DEMO SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                              RIBBON DEMO SUITE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the decision the Ribbon demo command makes about showing or hiding
 '   the demo sheet
@@ -8550,11 +8550,13 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '
 ' UPDATED
 '   2026-09-17
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_RibbonDemo"
+
     Dim FreshBuild      As Boolean      'Action resolved for a sheet that did not exist
     Dim ExistingVisible As Boolean      'Action resolved for a pre-existing visible sheet
     Dim ExistingHidden  As Boolean      'Action resolved for a pre-existing hidden sheet

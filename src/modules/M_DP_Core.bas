@@ -5928,10 +5928,9 @@ End Sub
 
 Private Function DP_DemoSheet_ResolveHostWorkbook( _
     ByVal CreateWhenMissing As Boolean) As Excel.Workbook
-
 '
 '------------------------------------------------------------------------------
-'                       RESOLVE DEMO HOST WORKBOOK
+'                          RESOLVE DEMO HOST WORKBOOK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the workbook that holds, or should hold, the DatePicker demo sheet
@@ -5982,6 +5981,8 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Core.DP_DemoSheet_ResolveHostWorkbook"
+
     Dim CandidateBook   As Excel.Workbook       'Workbook scan variable
     Dim ProbeSheet      As Excel.Worksheet      'Demo sheet probe
 
@@ -6008,19 +6009,19 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
     'Return the first open workbook that already holds the demo sheet
         For Each CandidateBook In Excel.Application.Workbooks
             'Skip add-ins, which cannot hold a worksheet
-                If Not CandidateBook.IsAddin Then
-                    'Probe for the demo sheet without raising when it is absent
-                        Set ProbeSheet = Nothing
-                        On Error Resume Next
-                        Set ProbeSheet = CandidateBook.Worksheets(DP_DEMO_SHEET_NAME)
-                        Err.Clear
-                        On Error GoTo FailSafe
-                    'Return the workbook that already holds the demo sheet
-                        If Not ProbeSheet Is Nothing Then
-                            Set DP_DemoSheet_ResolveHostWorkbook = CandidateBook
-                            Exit Function
-                        End If
+            If Not CandidateBook.IsAddin Then
+                'Probe for the demo sheet without raising when it is absent
+                Set ProbeSheet = Nothing
+                On Error Resume Next
+                Set ProbeSheet = CandidateBook.Worksheets(DP_DEMO_SHEET_NAME)
+                Err.Clear
+                On Error GoTo FailSafe
+                'Return the workbook that already holds the demo sheet
+                If Not ProbeSheet Is Nothing Then
+                    Set DP_DemoSheet_ResolveHostWorkbook = CandidateBook
+                    Exit Function
                 End If
+            End If
         Next CandidateBook
 
 '------------------------------------------------------------------------------

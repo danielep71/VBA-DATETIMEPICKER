@@ -1267,7 +1267,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 
 '
 '------------------------------------------------------------------------------
-'                       BUILD EXCEL TABLE SECTION
+'                          BUILD EXCEL TABLE SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the Excel Table demo section as a real ListObject
@@ -1319,6 +1319,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the error handler
         On Error GoTo ErrorHandler
     'Use fixed sample dates so the demo renders identically on every build
         TradeDate = VBA.DateSerial(2026, 4, 14)
@@ -1392,7 +1393,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
         DemoTable.DataBodyRange.HorizontalAlignment = xlCenter
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set DemoTable = Nothing
