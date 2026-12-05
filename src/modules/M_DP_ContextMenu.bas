@@ -36,7 +36,7 @@ Option Private Module
 '   Office CommandBars object model
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ShowRightClick, M_Settings_EnsureLoaded)
-'   M_DP_Core (M_Lease_IsOwner, M_Lease_TryReclaimVanished)
+'   M_DP_Lease (M_Lease_IsOwner, M_Lease_TryReclaimVanished)
 '
 ' NOTES
 '   The entry runs the facade callback DP_Click. Its tag keeps the legacy
@@ -1366,7 +1366,7 @@ Public Function M_ContextMenu_TryRemove( _
 '   M_Lifecycle_TryRemoveContextMenu, so the module that owns this
 '   integration's state also verifies its teardown
 '
-'   Public only so the lifecycle cleanup in M_DP_Core can call it
+'   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
 ' UPDATED
 '   2026-11-21

@@ -35,7 +35,7 @@ Option Private Module
 '   Application.OnTime
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ClockMode, M_Settings_EnsureLoaded)
-'   M_DP_Core (DP_FORM_NAME, M_FormBridge_GetLoadedForm)
+'   M_DP_FormBridge (DP_FORM_NAME, M_FormBridge_GetLoadedForm)
 '   UF_DatePicker
 '
 ' NOTES
@@ -1725,7 +1725,7 @@ Public Function M_Timer_TryStop( _
 '   M_Lifecycle_TryStopTimer, so the module that owns this
 '   integration's state also verifies its teardown
 '
-'   Public only so the lifecycle cleanup in M_DP_Core can call it
+'   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
 ' UPDATED
 '   2026-11-21

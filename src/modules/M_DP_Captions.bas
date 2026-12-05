@@ -9,7 +9,8 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the month and date captions the picker displays, including the
-'   fixed-English month names used when local names are off
+'   fixed-English month names used when local names are off, and holds the
+'   title of every DatePicker message box
 '
 ' WHY THIS EXISTS
 '   Caption text is pure formatting with no state of its own. Keeping it
@@ -28,6 +29,8 @@ Option Private Module
 '       UseLocalNames argument
 '     - M_Caption_GetEnglishMonthShort and M_Caption_GetEnglishMonthFull,
 '       which never depend on the Windows locale
+'     - DP_MSGBOX_TITLE, moved here from M_DP_Core by #59 so the lifecycle
+'       modules do not depend on M_DP_Core
 '
 ' ERROR POLICY
 '   Each procedure documents its own policy
@@ -41,8 +44,13 @@ Option Private Module
 '   the module reads no shared state
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PUBLIC CONSTANTS
+'------------------------------------------------------------------------------
+    Public Const DP_MSGBOX_TITLE                   As String = "Date / Time Picker"      'Message-box title
 
 
 '

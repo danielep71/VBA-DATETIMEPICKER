@@ -83,7 +83,7 @@ Option Explicit
 '   Runtime UserForm control / label event wiring does not belong here. It is
 '   handled by cDatePickerLabelHook and UF_DatePicker
 '
-'   Right-click menu registration is owned by M_DP_Core. This class only
+'   Right-click menu registration is owned by M_DP_ContextMenu. This class only
 '   asks it to restore a missing entry from SheetBeforeRightClick (#113)
 '
 '   The manager distinguishes between:
@@ -363,7 +363,7 @@ Public Property Get Is_PickerLoaded() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS PICKER LOADED
+'                               IS PICKER LOADED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker UserForm is currently loaded in memory
@@ -400,6 +400,11 @@ Public Property Get Is_PickerLoaded() As Boolean
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "cDatePickerManager.Is_PickerLoaded"
+
+'------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
     'Return a safe default unless the loaded-state check succeeds
@@ -411,7 +416,7 @@ Public Property Get Is_PickerLoaded() As Boolean
 ' RETURN STATE
 '------------------------------------------------------------------------------
     'Return whether the DatePicker form is currently loaded
-        Is_PickerLoaded = Is_UserFormLoaded(M_DP_Core.DP_FORM_NAME)
+        Is_PickerLoaded = Is_UserFormLoaded(M_DP_FormBridge.DP_FORM_NAME)
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -426,7 +431,7 @@ Public Property Get PickerVisible() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           PICKER VISIBLE
+'                                PICKER VISIBLE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker UserForm is currently visible on screen
@@ -463,6 +468,11 @@ Public Property Get PickerVisible() As Boolean
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "cDatePickerManager.PickerVisible"
+
+'------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
     'Return a safe default unless the visible-state check succeeds
@@ -474,7 +484,7 @@ Public Property Get PickerVisible() As Boolean
 ' RETURN STATE
 '------------------------------------------------------------------------------
     'Return whether the DatePicker form is currently visible
-        PickerVisible = Is_UserFormVisible(M_DP_Core.DP_FORM_NAME)
+        PickerVisible = Is_UserFormVisible(M_DP_FormBridge.DP_FORM_NAME)
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE

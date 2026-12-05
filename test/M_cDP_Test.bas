@@ -43,6 +43,10 @@ Option Explicit
 ' DEPENDENCIES
 '   M_DatePicker
 '   M_DP_Core
+'   M_DP_Lease
+'   M_DP_Runtime
+'   M_DP_Picker
+'   M_DP_FormBridge
 '   cDatePickerManager
 '   UF_DatePicker
 '   M_DEMO_BUILDER
@@ -6839,7 +6843,7 @@ Private Function TST_DP_ReadLeaseOwnerForTest() As String
 '   Reads the lease marker directly, so the suite can assert on the workbook
 '   state rather than on the routine under test.
 '
-'   The bar name and marker tag are duplicated from M_DP_Core, where they are
+'   The bar name and marker tag are duplicated from M_DP_Lease, where they are
 '   Private. They are fixed identifiers that cannot drift without this suite
 '   failing.
 '==============================================================================
@@ -13991,7 +13995,8 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 '   None. Errors reach the caller
 '
 ' DEPENDENCIES
-'   M_Settings_EnsureLoaded and the gDP_* state of M_DP_Settings and M_DP_Core
+'   M_Settings_EnsureLoaded and the gDP_* state of M_DP_Settings and
+'   M_DP_FormBridge
 '
 ' NOTES
 '   None
@@ -14057,7 +14062,8 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 '   None. Errors reach the caller
 '
 ' DEPENDENCIES
-'   M_Settings_EnsureLoaded and the gDP_* state of M_DP_Settings and M_DP_Core
+'   M_Settings_EnsureLoaded and the gDP_* state of M_DP_Settings and
+'   M_DP_FormBridge
 '
 ' NOTES
 '   None

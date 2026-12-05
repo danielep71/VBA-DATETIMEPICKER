@@ -35,8 +35,8 @@ Option Private Module
 ' DEPENDENCIES
 '   VBA GetSetting / SaveSetting (HKCU registry)
 '   M_DatePicker (DP_ClockMode, DP_SizeMode)
-'   M_DP_Core (M_Lease_IsOwner, M_Lease_ReportSettingNotApplied,
-'     M_FormBridge_RefreshSettings)
+'   M_DP_Lease (M_Lease_IsOwner, M_Lease_ReportSettingNotApplied)
+'   M_DP_FormBridge (M_FormBridge_RefreshSettings)
 '   M_DP_Window (M_Platform_CanUseWinAPI)
 '   M_DP_Timer, M_DP_ContextMenu, M_DP_Keyboard, M_DP_GridIcon
 '

@@ -36,7 +36,8 @@ Option Private Module
 ' DEPENDENCIES
 '   Excel object model
 '   M_DatePicker (DP_WriteResult, DP_WriteAction)
-'   M_DP_Core (DP_MIN_YEAR, DP_MAX_YEAR, DP_MSGBOX_TITLE)
+'   M_DP_Core (DP_MIN_YEAR, DP_MAX_YEAR)
+'   M_DP_Captions (DP_MSGBOX_TITLE)
 '
 ' NOTES
 '   DP_WriteResult is the one structured outcome of a write-back. Later write

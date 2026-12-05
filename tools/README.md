@@ -338,14 +338,19 @@ commit built them.
 
 `tools/build_ribbon_icons.py` draws the three custom Ribbon images in
 `src/ribbon/images/` from the shapes defined in the script
-([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238)): a navy
-`1F3864` rounded tile with a white glyph, 32 × 32 RGBA.
+([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238),
+[#247](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/247)). They follow the in-grid calendar icon,
+`assets/DP_GridIcon_64.png`: white card, light grey border, blue `326EBA`
+header band and blue glyphs, 64 × 64 RGBA.
 
-| File | Button | Glyph |
+| File | Button | Image |
 |---|---|---|
-| `dp_show_picker.png` | Show Picker | calendar |
-| `dp_reset.png` | Reset | circular arrow |
-| `dp_demo.png` | Demo | screen with a play mark |
+| `dp_show_picker.png` | Show Picker | the in-grid calendar, pixel for pixel |
+| `dp_reset.png` | Reset | the calendar with a circular-arrows badge |
+| `dp_demo.png` | Demo | a presentation board with three people |
+
+Show Picker and the base of Reset are decoded from `assets/DP_GridIcon_64.png`,
+so a change to the in-grid icon reaches them when the files are rewritten.
 
 It needs only the Python standard library. To change an icon, edit its drawing
 in the script, then rewrite the files and check them:

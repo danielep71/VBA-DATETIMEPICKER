@@ -129,10 +129,12 @@ Use only the categories needed by a release.
 
 ### Changed
 
-- The Ribbon icons are redrawn as one set: a navy rounded tile with a white
-  glyph, 32 × 32, for **Show Picker** (calendar), **Reset** (circular arrow) and
-  **Demo** (screen with a play mark)
-  ([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238)). They
+- The Ribbon icons are one set in the style of the in-grid calendar icon, 64 ×
+  64: **Show Picker** is the in-grid calendar itself, **Reset** adds a blue
+  badge with two circular arrows, and **Demo** is a presentation board with
+  three people in the calendar's colours
+  ([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238),
+  [#247](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/247)). They
   replace three images of different sizes and styles, and are tracked as
   `src/ribbon/images/dp_show_picker.png`, `dp_reset.png` and `dp_demo.png`. A
   custom Ribbon that copied the old image names must copy the new files. The
@@ -171,6 +173,17 @@ Use only the categories needed by a release.
   their names and signatures in the facade. The value to write is now passed
   to the write engine as an argument, so the internal `gDP_WriteValue` global
   is gone. Behavior is unchanged.
+- The runtime, provider lease, picker and form bridge are split out of
+  `M_DP_Core` ([#59](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/59)):
+  `M_DP_Lease` owns the lease token and bar and the one admission check every
+  entry path passes; `M_DP_Runtime` owns the manager object, start, stop,
+  repair and the lifecycle cleanup; `M_DP_Picker` holds preload, show, close,
+  hide, selection, Today and Now; `M_DP_FormBridge` owns the loaded-form
+  lookup and the initial and selected-date state. Each module is the only
+  writer of its state: other modules change the date state through two
+  form-bridge setters, and the lease module no longer calls into the
+  lifecycle. `DP_MSGBOX_TITLE` moves to `M_DP_Captions`. `M_DP_Core` keeps the Ribbon callbacks, the demo-sheet
+  operations and the shared constants. Behavior is unchanged.
 
 - When the add-in builds the demo, the new workbook starts with one **Start**
   sheet that explains it, instead of Excel's empty default sheets. The sheet
@@ -204,10 +217,10 @@ Use only the categories needed by a release.
   - `M_WriteBack_Apply` and `M_Window_RemoveTitleBar` are internal. Hosts
     write through `DP_FillTableColumn`, `DP_Today` or `DP_Now`;
     `DP_WindowStyleResult` and `DP_WriteAction` stay supported.
-- **Embedded source needs twelve more modules.** Import `M_DP_Core.bas` and
-  the eleven other `M_DP_*.bas` files from `src/modules/` beside
+- **Embedded source needs sixteen more modules.** Import `M_DP_Core.bas` and
+  the fifteen other `M_DP_*.bas` files from `src/modules/` beside
   `M_DatePicker.bas` (INSTALLATION lists them in order); an upgrade replaces
-  `M_DatePicker` and adds the twelve. Host code that uses the supported API needs no change.
+  `M_DatePicker` and adds the sixteen. Host code that uses the supported API needs no change.
 - **Internal symbols are no longer visible outside the project.** The
   nineteen internal parameterless procedures, including three test seams, no
   longer appear in Alt+F8, and another VBA project that referenced the add-in
