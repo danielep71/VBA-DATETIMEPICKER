@@ -185,6 +185,12 @@ Use only the categories needed by a release.
   lifecycle. `DP_MSGBOX_TITLE` moves to `M_DP_Captions`. `M_DP_Core` keeps the Ribbon callbacks, the demo-sheet
   operations and the shared constants. Behavior is unchanged.
 
+- When the add-in builds the demo, the new workbook starts with one **Start**
+  sheet that explains it, instead of Excel's empty default sheets. The sheet
+  stays because hiding the demo sheet needs another visible sheet. The
+  **Fill Table Column** button on the demo sheet sits a few points lower, clear
+  of the table ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
+
 ### Documentation
 
 - README **Public API** lists the supported surface and the callbacks from the

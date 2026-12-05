@@ -1267,7 +1267,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 
 '
 '------------------------------------------------------------------------------
-'                       BUILD EXCEL TABLE SECTION
+'                          BUILD EXCEL TABLE SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the Excel Table demo section as a real ListObject
@@ -1303,7 +1303,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '   reporting how many cells it would affect
 '
 ' UPDATED
-'   2026-11-09
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1319,6 +1319,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the error handler
         On Error GoTo ErrorHandler
     'Use fixed sample dates so the demo renders identically on every build
         TradeDate = VBA.DateSerial(2026, 4, 14)
@@ -1370,9 +1371,10 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 ' ADD EXPLICIT FILL BUTTON
 '------------------------------------------------------------------------------
     'Give the deliberate bulk operation a visible control, so the two write
-    'scopes can be compared without leaving the sheet
+    'scopes can be compared without leaving the sheet. It sits a few points
+    'below row 29's top so it clears the table's last row
         DEMO_Btn_Add WS, "Btn_FillTableColumn", "Fill Table Column", _
-            WS.Range("H29").Left, WS.Range("H29").Top, 110, 24, _
+            WS.Range("H29").Left, WS.Range("H29").Top + 8, 110, 24, _
             "DP_Demo_FillTableColumn"
 
 '------------------------------------------------------------------------------
@@ -1392,7 +1394,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
         DemoTable.DataBodyRange.HorizontalAlignment = xlCenter
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set DemoTable = Nothing

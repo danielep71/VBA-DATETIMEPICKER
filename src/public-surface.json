@@ -3003,6 +3003,18 @@
       ]
     },
     {
+      "name": "M_DemoSheet_CreateHostWorkbook",
+      "module": "M_DP_Core",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_DemoSheet_CreateHostWorkbook() As Excel.Workbook"
+      ]
+    },
+    {
       "name": "M_DemoSheet_ResolveShowOnToggle",
       "module": "M_DP_Core",
       "kind": "Function",
