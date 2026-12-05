@@ -502,9 +502,9 @@ def analyze(files: dict[str, str], manifest: dict[str, Any], ribbon: bytes | Non
         findings.append(f"Ribbon callback has no public procedure: {name}")
     demo_targets = manifest.get("demo_targets", {})
     for name, path in sorted(demo_targets.items()):
-        text = files.get(path) if path.startswith("demo/") else None
-        if text is None or not re.search(rf"^\s*Public\s+(?:Sub|Function)\s+{re.escape(name)}\b", text,
-                                         re.M | re.I):
+        demo_text = files.get(path) if path.startswith("demo/") else None
+        if demo_text is None or not re.search(rf"^\s*Public\s+(?:Sub|Function)\s+{re.escape(name)}\b",
+                                              demo_text, re.M | re.I):
             findings.append(f"Demo target {name} is not a public procedure of a demo/ module ({path})")
         if name.casefold() in symbols:
             findings.append(f"Demo target {name} is a production symbol; remove it from demo_targets")
