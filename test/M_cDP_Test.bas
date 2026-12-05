@@ -882,7 +882,7 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
 
 '
 '==============================================================================
-'                           RUN ALL INTERNAL
+'                               RUN ALL INTERNAL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Coordinates one complete DatePicker regression run
@@ -934,7 +934,7 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME         As String = "TST_DP_RunAllInternal"    'Current procedure name
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunAllInternal" 'Current procedure name
 
     Dim SettingsSnapshot    As TRegDPSettingsSnapshot               'DatePicker state snapshot
     Dim AppSnapshot         As TRegDPApplicationSnapshot            'Excel Application state snapshot
@@ -1099,7 +1099,7 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Suppress cleanup errors so every cleanup step is attempted. Each step is
@@ -1194,7 +1194,7 @@ CleanExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FATAL HANDLER
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FatalHandler:
     'Capture the fatal error number
@@ -1215,6 +1215,7 @@ FatalHandler:
         On Error GoTo 0
     'Run shared cleanup and re-raise
         Resume CleanExit
+
 End Sub
 
 Private Sub TST_DP_ResetHarnessState()
@@ -1292,7 +1293,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
 '
 '==============================================================================
-'                           RUN SUITE SAFE
+'                                RUN SUITE SAFE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one regression suite behind an outer fail-safe boundary
@@ -1331,7 +1332,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME         As String = "TST_DP_RunSuiteSafe"  'Current procedure name
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuiteSafe" 'Current procedure name
 
     Dim ErrorNumber         As Long                             'Captured suite error number
     Dim ErrorDescription    As String                           'Captured suite error description
@@ -1479,7 +1480,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Capture the escaping error number
@@ -9972,7 +9973,7 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
 
 '
 '==============================================================================
-'                           DEMO FAST MODE SUITE
+'                             DEMO FAST MODE SUITE
 '==============================================================================
 ' PURPOSE
 '   Validates the demo builder's fast-mode entry and exit as a transaction, and
@@ -10048,46 +10049,48 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const INJECTED_ERROR As Long = vbObjectError + 2850
-    Const SPEC_ERROR    As Long = vbObjectError + 2162      'Error DEMO_Btn_AddGrid raises for a bad element
-    Const GRID_PREFIX   As String = "TST_DP_GRID_"          'Name prefix of every grid button the suite creates
-    Const GRID_MACRO    As String = "TST_DP_GridSpecMacro"  'Action named by a specification; read back, never run
-    Const PLACEHOLDER   As String = "DEMO_DEMOButton_NotAssigned" 'Action of a button created without one
+    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_DemoFastMode"
 
-    Dim State           As tDEMOFastModeState   'Record under test
-    Dim Inert           As tDEMOFastModeState   'Record that never entered fast mode
+    Const INJECTED_ERROR    As Long = vbObjectError + 2850              'Error number the injected faults report
+    Const SPEC_ERROR        As Long = vbObjectError + 2162              'Error DEMO_Btn_AddGrid raises for a bad element
+    Const GRID_PREFIX       As String = "TST_DP_GRID_"                  'Name prefix of every grid button the suite creates
+    Const GRID_MACRO        As String = "TST_DP_GridSpecMacro"          'Action named by a specification; read back, never run
+    Const PLACEHOLDER       As String = "DEMO_DEMOButton_NotAssigned"   'Action of a button created without one
 
-    Dim RunScreen       As Boolean      'Harness ScreenUpdating on entry
-    Dim RunEvents       As Boolean      'Harness EnableEvents on entry
-    Dim RunAlerts       As Boolean      'Harness DisplayAlerts on entry
-    Dim RunCalc         As XlCalculation 'Harness Calculation on entry
+    Dim State   As tDEMOFastModeState   'Record under test
+    Dim Inert   As tDEMOFastModeState   'Record that never entered fast mode
 
-    Dim AppliedAll      As Boolean      'All four properties reported as applied
-    Dim FastValues      As Boolean      'Excel actually sits at the fast-mode values
-    Dim RestoredExact   As Boolean      'Captured values came back exactly
-    Dim ReEntryRaised   As Boolean      'A second Begin on an active record raised
-    Dim RollbackClean   As Boolean      'A failed Begin left every property as found
-    Dim BeginErrNumber  As Long         'Error a failed Begin reported
-    Dim InertRaised     As Boolean      'End on an inert record raised
-    Dim SecondEndRaised As Boolean      'A second End raised
+    Dim RunScreen   As Boolean          'Harness ScreenUpdating on entry
+    Dim RunEvents   As Boolean          'Harness EnableEvents on entry
+    Dim RunAlerts   As Boolean          'Harness DisplayAlerts on entry
+    Dim RunCalc     As XlCalculation    'Harness Calculation on entry
 
-    Dim EntryFaults     As Variant      'Capture and apply boundaries swept
-    Dim ExitFaults      As Variant      'Restore boundaries swept
-    Dim FaultIndex      As Long         'Sweep index
-    Dim Swept           As tDEMOFastModeState 'Record used by the sweeps
-    Dim EntryPrimaryHeld As Boolean     'Every entry boundary raised its injected error
-    Dim EntryStateClean As Boolean      'Every entry boundary left Excel as found
-    Dim ExitCounted     As Boolean      'Every restore boundary counted one failure
-    Dim ExitOthersRan   As Boolean      'Every restore boundary restored the others
-    Dim CompoundErr     As Long         'Primary error of the compound rollback case
-    Dim ResolvedNumber  As Long         'Resolver output number
-    Dim ResolvedText    As String       'Resolver output description
-    Dim ResolverSaysFail As Boolean     'Resolver verdict
-    Dim Clean           As tDEMOFastModeState 'Record with nothing recorded
-    Dim RollbackCounted As Boolean       'A real rollback failure was counted
-    Dim RollbackNamed   As Boolean       'The rollback detail names the property
-    Dim RollbackOthersRan As Boolean     'Rollback steps after the failure still ran
-    Dim CompoundResolved As String       'Resolver text for the compound failure
+    Dim AppliedAll      As Boolean  'All four properties reported as applied
+    Dim FastValues      As Boolean  'Excel actually sits at the fast-mode values
+    Dim RestoredExact   As Boolean  'Captured values came back exactly
+    Dim ReEntryRaised   As Boolean  'A second Begin on an active record raised
+    Dim RollbackClean   As Boolean  'A failed Begin left every property as found
+    Dim BeginErrNumber  As Long     'Error a failed Begin reported
+    Dim InertRaised     As Boolean  'End on an inert record raised
+    Dim SecondEndRaised As Boolean  'A second End raised
+
+    Dim EntryFaults         As Variant              'Capture and apply boundaries swept
+    Dim ExitFaults          As Variant              'Restore boundaries swept
+    Dim FaultIndex          As Long                 'Sweep index
+    Dim Swept               As tDEMOFastModeState   'Record used by the sweeps
+    Dim EntryPrimaryHeld    As Boolean              'Every entry boundary raised its injected error
+    Dim EntryStateClean     As Boolean              'Every entry boundary left Excel as found
+    Dim ExitCounted         As Boolean              'Every restore boundary counted one failure
+    Dim ExitOthersRan       As Boolean              'Every restore boundary restored the others
+    Dim CompoundErr         As Long                 'Primary error of the compound rollback case
+    Dim ResolvedNumber      As Long                 'Resolver output number
+    Dim ResolvedText        As String               'Resolver output description
+    Dim ResolverSaysFail    As Boolean              'Resolver verdict
+    Dim Clean               As tDEMOFastModeState   'Record with nothing recorded
+    Dim RollbackCounted     As Boolean              'A real rollback failure was counted
+    Dim RollbackNamed       As Boolean              'The rollback detail names the property
+    Dim RollbackOthersRan   As Boolean              'Rollback steps after the failure still ran
+    Dim CompoundResolved    As String               'Resolver text for the compound failure
 
     Dim GridAnchor      As Excel.Range  'Scratch cell the button grid is anchored to
     Dim GridSpecs       As Variant      'Button specifications under test
@@ -10244,7 +10247,6 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
             Excel.Application.ScreenUpdating = True
         TST_DP_AssertFalse "The record is released despite the failure", _
             State.Active
-
 
 '------------------------------------------------------------------------------
 ' EVERY ENTRY BOUNDARY ROLLS BACK COMPLETELY
@@ -10507,7 +10509,7 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
             TST_DP_ShapeExists(mTST_DP_ScratchSheet, GRID_PREFIX & "E4")
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Disarm any fault and put the run's own Application state back
@@ -10532,7 +10534,7 @@ SuiteExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
