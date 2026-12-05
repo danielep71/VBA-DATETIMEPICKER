@@ -136,8 +136,9 @@ def over(base: Pixels, top: Pixels) -> Pixels:
                 line.append(base_pixel if ta == 0 else top_pixel)
                 continue
             alpha = ta + ba * (255 - ta) / 255
-            line.append(tuple(round((t * ta + b * ba * (255 - ta) / 255) / alpha)
-                              for t, b in ((tr, br), (tg, bg), (tb, bb))) + (round(alpha),))
+            red, green, blue = (round((t * ta + b * ba * (255 - ta) / 255) / alpha)
+                                for t, b in ((tr, br), (tg, bg), (tb, bb)))
+            line.append((red, green, blue, round(alpha)))
         result.append(line)
     return result
 
