@@ -869,6 +869,50 @@ Public Function TST_DP_HolidayCallbackError(ByVal CandidateDate As Date) As Vari
 
 End Function
 
+Public Function TST_DP_DemoProbeAnswersFalse() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                     TEST DEMO PROBE THAT DENIES THE DEMO
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stands in for the demo package's probe and answers False
+'
+' WHY THIS EXISTS
+'   M_DemoSheet_RequireDemoPackage accepts only a probe that runs and answers
+'   True (#86). This function lets the RibbonDemo suite prove that a probe that
+'   runs but answers anything else is read as a missing demo package
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   False
+'
+' BEHAVIOR
+'   Returns False and does nothing else
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Must remain Public so Application.Run can resolve it
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Deny that the demo package is installed
+        TST_DP_DemoProbeAnswersFalse = False
+
+End Function
+
 
 '
 '------------------------------------------------------------------------------
@@ -9324,7 +9368,9 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '   Drives M_DemoSheet_ResolveShowOnToggle across the three reachable input
 '   states and asserts the action it resolves. Then creates the workbook an
 '   add-in builds the demo into, checks it holds only the Start sheet with its
-'   note, and closes it without saving
+'   note, and closes it without saving. Last, checks the demo-package probe:
+'   silent when the demo is installed, error 541 with no workbook created when
+'   the probe is missing or answers False
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
@@ -9332,6 +9378,8 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 ' DEPENDENCIES
 '   M_DemoSheet_ResolveShowOnToggle
 '   M_DemoSheet_CreateHostWorkbook
+'   M_DemoSheet_RequireDemoPackage
+'   TST_DP_DemoProbeAnswersFalse
 '
 ' NOTES
 '   The assertions go through the same routine Ribbon_Demo calls rather than
@@ -9348,6 +9396,10 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '   callback collapses both before calling the resolver, so the resolver sees a
 '   Boolean and this suite asserts the Boolean
 '
+'   The missing-package path is proved with a probe name that does not exist,
+'   because the harness project always holds the demo modules. The real
+'   absence is checked by compiling src/ alone (#86)
+'
 ' UPDATED
 '   2026-12-05
 '------------------------------------------------------------------------------
@@ -9355,13 +9407,17 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_RibbonDemo"
+    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_RibbonDemo"
 
     Dim FreshBuild      As Boolean          'Action resolved for a sheet that did not exist
     Dim ExistingVisible As Boolean          'Action resolved for a pre-existing visible sheet
     Dim ExistingHidden  As Boolean          'Action resolved for a pre-existing hidden sheet
     Dim CallerBook      As Excel.Workbook   'Workbook active before the host workbook is created
     Dim HostBook        As Excel.Workbook   'Workbook created for the demo
+    Dim ErrNumber       As Long             'Error the demo-package check raised
+    Dim ErrSource       As String           'Source of that error
+    Dim ErrDescription  As String           'Message of that error
+    Dim WorkbookCount   As Long             'Open workbooks before a rejected check
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -9415,13 +9471,50 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
         Set CallerBook = Nothing
 
 '------------------------------------------------------------------------------
+' ASSERT THE DEMO PACKAGE CHECK
+'------------------------------------------------------------------------------
+    'The harness project holds the demo modules, so the check is silent
+        On Error Resume Next
+        M_DemoSheet_RequireDemoPackage
+        ErrNumber = Err.Number
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "The demo package check is silent when the demo is installed", _
+            0, ErrNumber
+    'A probe that cannot be run reads as a missing demo package (#86)
+        WorkbookCount = Excel.Application.Workbooks.Count
+        On Error Resume Next
+        M_DemoSheet_RequireDemoPackage "TST_DP_NoSuchDemoProbe"
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        ErrDescription = Err.Description
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A missing demo package raises its own error", _
+            vbObjectError + 541, ErrNumber
+        TST_DP_AssertEqualsString "The missing-package error names its source", _
+            "M_DP_Core.M_DemoSheet_RequireDemoPackage", ErrSource
+        TST_DP_AssertTrue "The missing-package message names the demo modules", _
+            VBA.InStr(1, ErrDescription, "demo/M_DP_DEMO.bas", vbBinaryCompare) > 0
+        TST_DP_AssertEqualsLong "A missing demo package creates no workbook", _
+            WorkbookCount, Excel.Application.Workbooks.Count
+    'A probe that runs but does not answer True also reads as missing
+        On Error Resume Next
+        M_DemoSheet_RequireDemoPackage "TST_DP_DemoProbeAnswersFalse"
+        ErrNumber = Err.Number
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A probe answering False reads as a missing demo package", _
+            vbObjectError + 541, ErrNumber
+
+'------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error

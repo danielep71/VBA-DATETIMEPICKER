@@ -32,6 +32,7 @@ Option Private Module
 '     - Ribbon_ShowPicker_Impl, Ribbon_Reset_Impl and Ribbon_Demo_Impl, with
 '       their decision and reporting helpers
 '     - the demo-sheet host resolution and hiding
+'     - the by-name dispatch to the demo package (#86)
 '     - DP_MIN_YEAR, DP_MAX_YEAR, DP_KEYBOARD_SHORTCUT_TEXT and the
 '       DP_THEME_COLOR_* constants
 '
@@ -46,7 +47,6 @@ Option Private Module
 '   M_DP_Runtime (DP_Start_Impl, DP_RepairRuntime_Impl, the last lifecycle
 '     outcome)
 '   M_DP_Picker (DP_Show_Impl)
-'   M_DP_DEMO (DP_Demo_EnsureDemoSheet, until #86)
 '
 ' NOTES
 '   Each supported or callback procedure of M_DatePicker has its implementation
@@ -58,8 +58,13 @@ Option Private Module
 '   Registry and context-menu identifiers retain VBA_DATETIMEPICKER as stable
 '   legacy names for backward compatibility
 '
+'   The demo package (demo/M_DP_DEMO.bas with demo/M_DEMO_BUILDER.bas) is
+'   reached only by name through Application.Run, so production source
+'   compiles without it (#86). When it is missing, the Ribbon demo command
+'   reports that the demo is not part of the installation
+'
 ' UPDATED
-'   2026-12-04
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -67,6 +72,8 @@ Option Private Module
 '------------------------------------------------------------------------------
     Private Const DP_DEMO_SHEET_NAME               As String = "DATE PICKER DEMO"        'Demo worksheet name
     Private Const DP_DEMO_START_SHEET_NAME         As String = "Start"                   'First sheet of a workbook created for the demo
+    Private Const DP_DEMO_PROBE_MACRO              As String = "DP_Demo_IsInstalled"     'Demo macro that answers True when the demo is installed (#86)
+    Private Const DP_DEMO_ENSURE_MACRO             As String = "DP_Demo_EnsureDemoSheet" 'Demo macro that returns or builds the demo sheet (#86)
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -485,7 +492,7 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
 '   As documented on M_DatePicker.Ribbon_Demo
 '
 ' RETURNS
-'   As documented on M_DatePicker.Ribbon_Demo
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.Ribbon_Demo
@@ -497,7 +504,8 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
 ' DEPENDENCIES
 '   IRibbonControl
 '   DP_DemoSheet_ResolveHostWorkbook
-'   DP_Demo_EnsureDemoSheet
+'   M_DemoSheet_RequireDemoPackage
+'   M_DemoSheet_EnsureFromDemoPackage
 '   DP_DEMO_SHEET_NAME
 '   M_DemoSheet_ResolveShowOnToggle
 '   DP_DemoSheet_HideVeryHidden
@@ -507,7 +515,7 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -515,17 +523,23 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
 '------------------------------------------------------------------------------
     Const PROC_NAME As String = "Ribbon_Demo"
 
-    Dim HostBook    As Excel.Workbook        'Workbook that holds the demo sheet
-    Dim DemoSheet   As Excel.Worksheet       'DatePicker demo worksheet
-    Dim ExistingSheet As Excel.Worksheet     'Demo sheet as it stood before this command
-    Dim ExistedBefore As Boolean             'True when the demo sheet already existed
-    Dim VisibleBefore As Boolean             'True when that pre-existing sheet was visible
+    Dim HostBook        As Excel.Workbook   'Workbook that holds the demo sheet
+    Dim DemoSheet       As Excel.Worksheet  'DatePicker demo worksheet
+    Dim ExistingSheet   As Excel.Worksheet  'Demo sheet as it stood before this command
+    Dim ExistedBefore   As Boolean          'True when the demo sheet already existed
+    Dim VisibleBefore   As Boolean          'True when that pre-existing sheet was visible
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' REQUIRE THE DEMO PACKAGE
+'------------------------------------------------------------------------------
+    'Stop before a host workbook is created when the demo modules are missing
+        M_DemoSheet_RequireDemoPackage
 
 '------------------------------------------------------------------------------
 ' RESOLVE HOST WORKBOOK
@@ -558,8 +572,8 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
             VisibleBefore = (ExistingSheet.Visible = xlSheetVisible)
         End If
         Set ExistingSheet = Nothing
-    'Build the demo sheet on first use, then return it
-        Set DemoSheet = DP_Demo_EnsureDemoSheet(HostBook)
+    'Build the demo sheet on first use, through the demo package, then return it
+        Set DemoSheet = M_DemoSheet_EnsureFromDemoPackage(HostBook)
 
 '------------------------------------------------------------------------------
 ' TOGGLE DEMO SHEET
@@ -913,6 +927,178 @@ ErrorHandler:
         On Error GoTo 0
     'Raise a descriptive error
         Err.Raise ErrorNumber, PROC_NAME, "Demo workbook creation failed: " & ErrorDescription
+
+End Function
+
+Public Sub M_DemoSheet_RequireDemoPackage( _
+    Optional ByVal ProbeName As String = DP_DEMO_PROBE_MACRO)
+'
+'------------------------------------------------------------------------------
+'                    REQUIRE THE DEMO PACKAGE TO BE PRESENT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Raises a clear error when the demo modules are not part of this VBA project
+'
+' WHY THIS EXISTS
+'   Production source must compile without the demo/ modules (#86), so it
+'   reaches the demo builder only by name through Application.Run. A missing
+'   macro then fails at run time with Excel's generic "Cannot run the macro"
+'   message. Asking the demo package a harmless question first turns that into
+'   one deterministic error that says what is missing
+'
+' INPUTS
+'   ProbeName
+'     Name of the demo macro that answers True when the demo is installed.
+'     Defaults to DP_DEMO_PROBE_MACRO; the regression harness passes a name
+'     that does not exist to prove the missing-package path
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs the probe through Application.Run with the workbook-qualified name.
+'   Returns when the probe ran and answered True. Raises otherwise, without
+'   creating, changing or activating anything
+'
+' ERROR POLICY
+'   Raises vbObjectError + 541 with PROC_NAME as the source when the probe
+'   cannot be run, raises, or does not answer True
+'
+' DEPENDENCIES
+'   Excel.Application.Run
+'   M_GetQualifiedMacroName
+'   DP_DEMO_PROBE_MACRO
+'
+' NOTES
+'   Any failure of the probe is read as "not installed": the probe has no
+'   other way to fail, so a failure cannot hide a real defect of the demo
+'
+'   Public only so the regression harness can call it; Option Private Module
+'   keeps it inside the project
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Core.M_DemoSheet_RequireDemoPackage"
+
+    Dim ProbeAnswer     As Variant  'Value the probe returned
+    Dim ProbeFailed     As Boolean  'True when the probe could not be run or raised
+
+'------------------------------------------------------------------------------
+' ASK THE DEMO PACKAGE
+'------------------------------------------------------------------------------
+    'Run the probe by name, so production source keeps no reference to demo code
+        On Error Resume Next
+        ProbeAnswer = Excel.Application.Run(M_GetQualifiedMacroName(ProbeName))
+        ProbeFailed = (Err.Number <> 0)
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' REJECT A MISSING PACKAGE
+'------------------------------------------------------------------------------
+    'Accept only a probe that ran and answered True
+        If Not ProbeFailed Then
+            If VBA.VarType(ProbeAnswer) = vbBoolean Then
+                If ProbeAnswer Then Exit Sub
+            End If
+        End If
+    'Say what is missing and how to add it
+        Err.Raise vbObjectError + 541, PROC_NAME, _
+            "The demo sheet is not part of this installation. Import " & _
+            "demo/M_DP_DEMO.bas and demo/M_DEMO_BUILDER.bas to use it."
+
+End Sub
+
+Private Function M_DemoSheet_EnsureFromDemoPackage( _
+    ByVal HostBook As Excel.Workbook) As Excel.Worksheet
+'
+'------------------------------------------------------------------------------
+'                ENSURE THE DEMO SHEET THROUGH THE DEMO PACKAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks the demo package to build the demo sheet when it is missing, then
+'   returns the sheet
+'
+' WHY THIS EXISTS
+'   The demo builder lives under demo/, which production source must not
+'   reference at compile time (#86). This is the one place where production
+'   code reaches it, by name
+'
+' INPUTS
+'   HostBook
+'     Workbook that holds, or will hold, the demo sheet
+'
+' RETURNS
+'   The demo worksheet of HostBook
+'
+' BEHAVIOR
+'   Runs DP_DEMO_ENSURE_MACRO through Application.Run with HostBook. That macro
+'   returns an existing demo sheet unchanged and builds a missing one. The sheet
+'   is then read back from HostBook by name
+'
+' ERROR POLICY
+'   Errors raised while the demo package builds the sheet reach the caller.
+'   Raises vbObjectError + 542 with PROC_NAME as the source when HostBook still
+'   has no demo sheet afterwards
+'
+' DEPENDENCIES
+'   Excel.Application.Run
+'   M_GetQualifiedMacroName
+'   DP_DEMO_ENSURE_MACRO
+'   DP_DEMO_SHEET_NAME
+'
+' NOTES
+'   Call M_DemoSheet_RequireDemoPackage first, so a missing package is reported
+'   as such rather than as Excel's generic macro error
+'
+'   The sheet is read back by name instead of taken from Application.Run's
+'   return value, so the contract with the demo package is the sheet name both
+'   sides already share
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Core.M_DemoSheet_EnsureFromDemoPackage"
+
+    Dim DemoSheet       As Excel.Worksheet  'Demo sheet read back from HostBook
+
+'------------------------------------------------------------------------------
+' BUILD THROUGH THE DEMO PACKAGE
+'------------------------------------------------------------------------------
+    'Ask the demo package to return or build the demo sheet in HostBook
+        Excel.Application.Run M_GetQualifiedMacroName(DP_DEMO_ENSURE_MACRO), HostBook
+
+'------------------------------------------------------------------------------
+' READ THE SHEET BACK
+'------------------------------------------------------------------------------
+    'Look the sheet up by the name both sides share
+        On Error Resume Next
+        Set DemoSheet = HostBook.Worksheets(DP_DEMO_SHEET_NAME)
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+    'Reject a build that left no demo sheet behind
+        If DemoSheet Is Nothing Then
+            Err.Raise vbObjectError + 542, PROC_NAME, _
+                "The demo package did not create the '" & DP_DEMO_SHEET_NAME & "' sheet."
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the demo sheet
+        Set M_DemoSheet_EnsureFromDemoPackage = DemoSheet
+        Set DemoSheet = Nothing
 
 End Function
 

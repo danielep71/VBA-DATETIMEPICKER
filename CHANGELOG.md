@@ -129,6 +129,18 @@ Use only the categories needed by a release.
 
 ### Changed
 
+- Production source compiles without the `demo/` modules
+  ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). The
+  Ribbon **Demo** command reaches the demo package by name; without
+  `demo/M_DP_DEMO.bas` and `demo/M_DEMO_BUILDER.bas` it reports that the demo
+  sheet is not part of the installation and creates nothing. The add-in and
+  the demo workbook still include both modules, so **Demo** works as before.
+  An embedded install now needs only the twenty-four `src/` components.
+  `check_source` fails when production code names a demo symbol, the
+  `embedded-minimum` call-check configuration is production source alone, and
+  `embedded-with-demo` replaces `production-core`. `tools/Build-Addin.cmd
+  -Configuration addin-without-demo` builds an add-in from production source
+  alone.
 - The demo builder `M_DEMO_BUILDER` is smaller and checked
   ([#93](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/93)). It
   drops 24 procedures nothing called (status bar, named inputs and validation,

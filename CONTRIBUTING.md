@@ -307,6 +307,13 @@ code under `src/addin/` is a host and calls the supported API like any other.
 To add a supported procedure, write the implementation as `<Name>_Impl` in the
 private module, add the wrapper to the facade, and classify both.
 
+Production source never names a `demo/` module or its public declarations in
+code: `tools/check_source.py` fails if it does
+([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). The Ribbon
+demo command runs the demo package by name through `Application.Run`, and the
+names it runs are listed under `demo_targets` in the manifest with the `demo/`
+module that must declare them.
+
 `Application.OnKey` is an explicit ownership exception. Excel exposes no getter
 for the predecessor binding. The DatePicker may remove only the binding it
 installed and can restore normal Excel handling, but it must never claim to

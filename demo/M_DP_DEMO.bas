@@ -27,7 +27,8 @@ Option Explicit
 '
 ' PUBLIC SURFACE
 '   - DP_Demo_CreateDemoSheet
-'   - DP_Demo_EnsureDemoSheet
+'   - DP_Demo_EnsureDemoSheet (run by name from M_DP_Core, #86)
+'   - DP_Demo_IsInstalled (run by name from M_DP_Core, #86)
 '   - DP_Demo_FillTableColumn
 '   - DP_Demo_CreateStartSheet
 '   - DP_Demo_PrepareReleaseWorkbook (release demo build, #222)
@@ -68,7 +69,7 @@ Option Explicit
 '   That is intentional: it demonstrates the UseLocalNames setting
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-05
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -451,6 +452,54 @@ ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
             "Demo sheet resolution failed: " & Err.Description
+
+End Function
+
+Public Function DP_Demo_IsInstalled() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TELL PRODUCTION THE DEMO IS INSTALLED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Answers True, so production code can tell that the demo modules are part
+'   of the VBA project
+'
+' WHY THIS EXISTS
+'   Production source reaches the demo only by name through Application.Run,
+'   so that it compiles without the demo/ modules (#86). Running this function
+'   first lets M_DP_Core.M_DemoSheet_RequireDemoPackage tell a missing demo
+'   from a demo that fails while it builds
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True
+'
+' BEHAVIOR
+'   Returns True and does nothing else
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Must stay Public, with this name and no arguments: M_DP_Core runs it by
+'   name (DP_DEMO_PROBE_MACRO), and check_source verifies that the name exists
+'   here
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Confirm that the demo package is installed
+        DP_Demo_IsInstalled = True
 
 End Function
 

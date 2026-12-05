@@ -2,6 +2,10 @@
   "schema_version": 1,
   "description": "Classification of every public declaration in production standard modules. Checked by tools/check_public_surface.py; see CONTRIBUTING.md, Public surface manifest.",
   "facade": "src/modules/M_DatePicker.bas",
+  "demo_targets": {
+    "DP_Demo_EnsureDemoSheet": "demo/M_DP_DEMO.bas",
+    "DP_Demo_IsInstalled": "demo/M_DP_DEMO.bas"
+  },
   "symbols": [
     {
       "name": "DP_FORM_NAME",
@@ -3484,6 +3488,18 @@
       ],
       "signatures": [
         "Function M_DemoSheet_ResolveShowOnToggle(ByVal ExistedBefore As Boolean, ByVal VisibleBefore As Boolean) As Boolean"
+      ]
+    },
+    {
+      "name": "M_DemoSheet_RequireDemoPackage",
+      "module": "M_DP_Core",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_DemoSheet_RequireDemoPackage(Optional ByVal ProbeName As String = DP_DEMO_PROBE_MACRO)"
       ]
     },
     {

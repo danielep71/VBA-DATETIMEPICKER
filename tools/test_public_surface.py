@@ -159,6 +159,25 @@ class PublicSurfaceTests(unittest.TestCase):
         readme = README.replace("`DP_Click`", "")
         self.assertFinding(self.run_case(manifest=manifest, readme=readme), "dispatched by name but declares no")
 
+    def test_demo_targets_need_a_demo_procedure_and_a_production_name(self) -> None:
+        demo = "demo/M_Demo.bas"
+        impl = IMPL_SOURCE + ('Private Sub Show()\n    Application.Run M_GetQualifiedMacroName("DP_Demo_Show")\n'
+                              'End Sub\n')
+        files = {IMPL: impl, demo: "Option Explicit\nPublic Sub DP_Demo_Show()\nEnd Sub\n"}
+        self.assertFinding(self.run_case(files=files),
+                           "Name dispatched by production code has no public procedure: dp_demo_show")
+        manifest = copy.deepcopy(MANIFEST)
+        manifest["demo_targets"] = {"DP_Demo_Show": demo}
+        self.assertEqual(self.run_case(files=files, manifest=manifest), [])
+        files[demo] = "Option Explicit\nPrivate Sub DP_Demo_Show()\nEnd Sub\n"
+        self.assertFinding(self.run_case(files=files, manifest=manifest),
+                           "Demo target DP_Demo_Show is not a public procedure")
+        manifest["demo_targets"] = {"DP_Demo_Gone": demo}
+        self.assertFinding(self.run_case(manifest=manifest),
+                           "Demo target DP_Demo_Gone is not named by production code")
+        manifest["demo_targets"] = {"DP_Open_Impl": demo}
+        self.assertFinding(self.run_case(manifest=manifest), "is a production symbol")
+
     def test_test_seam_must_be_internal(self) -> None:
         manifest = self.changed("M_Area_Test_Reset", classification="supported",
                                 channels=["direct-vba", "test-harness"])

@@ -52,7 +52,41 @@
       "ribbon": "src/ribbon/customUI.xml"
     },
     "embedded-minimum": {
-      "description": "Smallest compilable embedded import documented in INSTALLATION.md: production source plus both demo modules, without the regression harness.",
+      "description": "Smallest compilable embedded import documented in INSTALLATION.md: production source alone. It reaches the demo package only by name (#86).",
+      "optional_macro_targets": [
+        "DP_Demo_EnsureDemoSheet",
+        "DP_Demo_IsInstalled"
+      ],
+      "gating": true,
+      "modules": [
+        "src/modules/M_DatePicker.bas",
+        "src/modules/M_DP_Core.bas",
+        "src/modules/M_DP_Captions.bas",
+        "src/modules/M_DP_DatePolicy.bas",
+        "src/modules/M_DP_MacroNames.bas",
+        "src/modules/M_DP_Window.bas",
+        "src/modules/M_DP_Timer.bas",
+        "src/modules/M_DP_ContextMenu.bas",
+        "src/modules/M_DP_Keyboard.bas",
+        "src/modules/M_DP_GridIcon.bas",
+        "src/modules/M_DP_GridIconAsset.bas",
+        "src/modules/M_DP_Settings.bas",
+        "src/modules/M_DP_WriteBack.bas",
+        "src/modules/M_DP_Lease.bas",
+        "src/modules/M_DP_Runtime.bas",
+        "src/modules/M_DP_Picker.bas",
+        "src/modules/M_DP_FormBridge.bas",
+        "src/modules/M_DP_DateGrid.bas",
+        "src/modules/M_DP_FormKeys.bas",
+        "src/modules/M_DP_FormLayout.bas",
+        "src/modules/M_DP_SettingsPanel.bas",
+        "src/classes/cDatePickerManager.cls",
+        "src/classes/cDatePickerLabelHook.cls",
+        "src/forms/UF_DatePicker.frm"
+      ]
+    },
+    "embedded-with-demo": {
+      "description": "Production source with the two demo/ modules and without the regression harness: an embedded import that also builds the demo sheet.",
       "gating": true,
       "modules": [
         "src/modules/M_DatePicker.bas",
@@ -83,10 +117,13 @@
         "demo/M_DEMO_BUILDER.bas"
       ]
     },
-    "production-core": {
-      "description": "Production source alone. Documented as not compiling until #86 removes the dependency on demo modules; analyzed to measure that boundary, never gating.",
-      "gating": false,
-      "tracking": "#86",
+    "addin-without-demo": {
+      "description": "An add-in built from production source alone with tools/Build-Addin.cmd -Configuration addin-without-demo. It proves in Excel that src/ compiles without demo/ and that Ribbon Demo then reports the demo is not installed (#86).",
+      "gating": true,
+      "optional_macro_targets": [
+        "DP_Demo_EnsureDemoSheet",
+        "DP_Demo_IsInstalled"
+      ],
       "modules": [
         "src/modules/M_DatePicker.bas",
         "src/modules/M_DP_Core.bas",
@@ -112,7 +149,11 @@
         "src/classes/cDatePickerManager.cls",
         "src/classes/cDatePickerLabelHook.cls",
         "src/forms/UF_DatePicker.frm"
-      ]
+      ],
+      "document_modules": [
+        "src/addin/ThisWorkbook.cls"
+      ],
+      "ribbon": "src/ribbon/customUI.xml"
     }
   }
 }
