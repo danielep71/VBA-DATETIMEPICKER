@@ -184,6 +184,20 @@ Use only the categories needed by a release.
   form-bridge setters, and the lease module no longer calls into the
   lifecycle. `DP_MSGBOX_TITLE` moves to `M_DP_Captions`. `M_DP_Core` keeps the Ribbon callbacks, the demo-sheet
   operations and the shared constants. Behavior is unchanged.
+- Rules the calendar form ran in its code-behind move to four private modules
+  the regression harness calls without opening the form
+  ([#60](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/60)):
+  `M_DP_DateGrid` holds the display-month range, month shifts, the first
+  visible date, the highlighted date and each day cell's state;
+  `M_DP_FormKeys` maps a key, its modifiers and the open panels to one
+  command; `M_DP_FormLayout` holds the grid constants, the grid's width and
+  bottom and the check of those constants; `M_DP_SettingsPanel` runs the
+  Save icon's transaction, including the rollback when saving fails, and
+  refreshes the integrations. Weekday captions move to `M_DP_Captions`. The
+  form keeps its controls and runs the commands. `UF_DatePicker` shrinks from
+  14,892 to 13,812 lines and from 81 to 76 procedures. Keyboard, mouse and
+  calendar behavior is unchanged. Internal guard errors now name the module
+  that raised them.
 
 - When the add-in builds the demo, the new workbook starts with one **Start**
   sheet that explains it, instead of Excel's empty default sheets. The sheet

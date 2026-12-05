@@ -8,9 +8,9 @@ Option Private Module
 ' MODULE: M_DP_Captions
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Builds the month and date captions the picker displays, including the
-'   fixed-English month names used when local names are off, and holds the
-'   title of every DatePicker message box
+'   Builds the month, date and weekday captions the picker displays,
+'   including the fixed-English names used when local names are off, and
+'   holds the title of every DatePicker message box
 '
 ' WHY THIS EXISTS
 '   Caption text is pure formatting with no state of its own. Keeping it
@@ -29,6 +29,9 @@ Option Private Module
 '       UseLocalNames argument
 '     - M_Caption_GetEnglishMonthShort and M_Caption_GetEnglishMonthFull,
 '       which never depend on the Windows locale
+'     - M_Caption_GetWeekday and M_Caption_GetEnglishWeekdayShort, which
+'       build the calendar's weekday row, moved here from UF_DatePicker by
+'       #60
 '     - DP_MSGBOX_TITLE, moved here from M_DP_Core by #59 so the lifecycle
 '       modules do not depend on M_DP_Core
 '
@@ -44,7 +47,7 @@ Option Private Module
 '   the module reads no shared state
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -422,6 +425,166 @@ Public Function M_Caption_GetEnglishMonthFull(ByVal MonthNumber As Long) As Stri
             Case 10: M_Caption_GetEnglishMonthFull = "OCTOBER"
             Case 11: M_Caption_GetEnglishMonthFull = "NOVEMBER"
             Case 12: M_Caption_GetEnglishMonthFull = "DECEMBER"
+        End Select
+
+End Function
+
+Public Function M_Caption_GetWeekday( _
+    ByVal Index As Long, _
+    ByVal FirstDayOfWeek As Long, _
+    ByVal UseLocalNames As Boolean) As String
+'
+'------------------------------------------------------------------------------
+'                             GET WEEKDAY CAPTION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the caption of one column of the calendar's weekday row
+'
+' WHY THIS EXISTS
+'   The weekday row starts on the configured first day and shows local or
+'   fixed-English names. The form built these captions itself until #60
+'
+' INPUTS
+'   Index
+'     Column of the weekday row, 1 to 7
+'
+'   FirstDayOfWeek
+'     vbSunday or vbMonday
+'
+'   UseLocalNames
+'     True for the Windows locale's abbreviated names, False for fixed
+'     English
+'
+' RETURNS
+'   The trimmed, uppercase abbreviated weekday name
+'
+' BEHAVIOR
+'   Validates the inputs, resolves the weekday the column shows and returns
+'   its local or fixed-English abbreviation
+'
+' ERROR POLICY
+'   Raises vbObjectError + 513 for an Index outside 1 to 7 and
+'   vbObjectError + 514 for a first day other than Sunday or Monday
+'
+' DEPENDENCIES
+'   M_Caption_GetEnglishWeekdayShort
+'
+' NOTES
+'   The first-day check mirrors M_Settings_IsValidFirstDayOfWeek so the
+'   module keeps no dependency on the settings module
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_Captions.M_Caption_GetWeekday"
+    Const DAYS_PER_WEEK     As Long = 7
+
+    Dim DayNumber           As Long             'Weekday shown in the column, vbSunday to vbSaturday
+    Dim DayCaption          As String           'Caption before normalization
+
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
+    'Reject a column outside the weekday row
+        If Index < 1 Or Index > DAYS_PER_WEEK Then
+            Err.Raise vbObjectError + 513, PROC_NAME, _
+                "Index must be between 1 and " & VBA.CStr(DAYS_PER_WEEK)
+        End If
+    'Reject a first day other than Sunday or Monday
+        If FirstDayOfWeek <> vbSunday And FirstDayOfWeek <> vbMonday Then
+            Err.Raise vbObjectError + 514, PROC_NAME, _
+                "FirstDayOfWeek must be vbSunday or vbMonday"
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Resolve the weekday shown in the column
+        DayNumber = ((FirstDayOfWeek - 1 + Index - 1) Mod DAYS_PER_WEEK) + 1
+    'Use the local or the fixed-English abbreviation
+        If UseLocalNames Then
+            DayCaption = VBA.WeekdayName(DayNumber, True, vbSunday)
+        Else
+            DayCaption = M_Caption_GetEnglishWeekdayShort(DayNumber)
+        End If
+    'Return the trimmed, uppercase caption
+        M_Caption_GetWeekday = VBA.UCase$(VBA.Trim$(DayCaption))
+
+End Function
+
+Public Function M_Caption_GetEnglishWeekdayShort(ByVal DayNumber As Long) As String
+
+'
+'------------------------------------------------------------------------------
+'                      GET ENGLISH WEEKDAY SHORT CAPTION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the fixed-English abbreviated weekday caption for a VBA weekday
+'
+' WHY THIS EXISTS
+'   Fixed-English mode must not depend on the Windows locale
+'
+' INPUTS
+'   DayNumber
+'     vbSunday to vbSaturday
+'
+' RETURNS
+'   SUN, MON, TUE, WED, THU, FRI or SAT
+'
+' BEHAVIOR
+'   Validates the weekday and returns its three-letter caption
+'
+' ERROR POLICY
+'   Raises vbObjectError + 513 when DayNumber is outside vbSunday to
+'   vbSaturday
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Deliberately avoids VBA.WeekdayName, which follows the locale
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_Captions.M_Caption_GetEnglishWeekdayShort"
+
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
+    'Reject a value that is not a VBA weekday
+        If DayNumber < vbSunday Or DayNumber > vbSaturday Then
+            Err.Raise vbObjectError + 513, PROC_NAME, _
+                "DayNumber must be between vbSunday and vbSaturday"
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the fixed-English caption for the weekday
+        Select Case DayNumber
+            Case vbSunday
+                M_Caption_GetEnglishWeekdayShort = "SUN"
+            Case vbMonday
+                M_Caption_GetEnglishWeekdayShort = "MON"
+            Case vbTuesday
+                M_Caption_GetEnglishWeekdayShort = "TUE"
+            Case vbWednesday
+                M_Caption_GetEnglishWeekdayShort = "WED"
+            Case vbThursday
+                M_Caption_GetEnglishWeekdayShort = "THU"
+            Case vbFriday
+                M_Caption_GetEnglishWeekdayShort = "FRI"
+            Case Else
+                M_Caption_GetEnglishWeekdayShort = "SAT"
         End Select
 
 End Function

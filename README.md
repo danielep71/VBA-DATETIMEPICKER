@@ -178,6 +178,10 @@ src/modules/M_DP_Lease.bas
 src/modules/M_DP_Runtime.bas
 src/modules/M_DP_Picker.bas
 src/modules/M_DP_FormBridge.bas
+src/modules/M_DP_DateGrid.bas
+src/modules/M_DP_FormKeys.bas
+src/modules/M_DP_FormLayout.bas
+src/modules/M_DP_SettingsPanel.bas
 src/classes/cDatePickerManager.cls
 src/classes/cDatePickerLabelHook.cls
 src/forms/UF_DatePicker.frm      (keep UF_DatePicker.frx beside it)
@@ -1060,6 +1064,7 @@ M_Timer_Test_*        ArmScheduleFault, LastRegistration, IsUnresolved,
                       IsRunning, ExpireRegistration, Reset
 M_WriteBack_Test_SetFaultInjection
 M_Window_Test_SetFaultInjection
+M_SettingsPanel_Test_ArmSaveFault
 ```
 
 They may change or disappear without notice. Do not call them from host code.
@@ -1103,6 +1108,11 @@ modules change the initial and selected-date state only through
 `M_FormBridge_SetInitialDate` and `M_FormBridge_SetSelectedDate`. `M_DP_Core`
 keeps the Ribbon callbacks, the demo-sheet operations and the shared
 constants.
+[#60](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/60) moved the
+rules the form ran in its code-behind to `M_DP_DateGrid`, `M_DP_FormKeys`,
+`M_DP_FormLayout` and `M_DP_SettingsPanel`, and the weekday captions to
+`M_DP_Captions`. The form owns every control and runs the commands those
+modules return; none of them holds a control or a hook.
 
 ---
 
@@ -1160,6 +1170,7 @@ flowchart TD
     SERVICES[M_DP_Captions · M_DP_DatePolicy<br/>M_DP_MacroNames · M_DP_Window]
     INTEGRATIONS[M_DP_Timer · M_DP_ContextMenu · M_DP_Keyboard<br/>M_DP_GridIcon · M_DP_GridIconAsset]
     FORM[UF_DatePicker<br/>runtime UI and interaction]
+    FORMSERVICES[M_DP_DateGrid · M_DP_FormKeys<br/>M_DP_FormLayout · M_DP_SettingsPanel]
     HOOKS[cDatePickerLabelHook<br/>runtime label events]
     SETTINGS[Registry-backed settings<br/>optional namespace]
     SURFACES[Excel shared surfaces<br/>OnKey · CommandBars · Shapes · OnTime]
@@ -1181,6 +1192,9 @@ flowchart TD
     RUNTIME --> INTEGRATIONS
     FACADE --> INTEGRATIONS
     FORM --> SERVICES
+    FORM --> FORMSERVICES
+    FORMSERVICES --> STATE
+    FORMSERVICES --> INTEGRATIONS
     PICKER --> FORM
     FORM --> HOOKS
     HOOKS --> FORM
@@ -1211,6 +1225,10 @@ flowchart TD
 | `M_DP_Runtime.bas` | Private: the runtime manager, start, stop, repair and the verified lifecycle cleanup |
 | `M_DP_Picker.bas` | Private: preload, show, close and hide, calendar selection, Today and Now |
 | `M_DP_FormBridge.bas` | Private: loaded-form lookup, initial and selected-date state, form refresh and unload |
+| `M_DP_DateGrid.bas` | Private: display-month range and shifts, first visible date, highlighted date and day-cell state |
+| `M_DP_FormKeys.bas` | Private: maps a key, its modifiers and the open panels to one form command |
+| `M_DP_FormLayout.bas` | Private: calendar-grid constants, grid width and bottom, and the grid-constant check |
+| `M_DP_SettingsPanel.bas` | Private: settings-panel save: first-day choice, commit with rollback, integration refresh |
 | `cDatePickerManager.cls` | Application-level Excel events, selection refresh, workbook/worksheet lifecycle orchestration |
 | `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels |
@@ -1508,7 +1526,11 @@ VBA-DATETIMEPICKER/
 │  │  ├─ M_DP_Lease.bas     (private: provider lease)
 │  │  ├─ M_DP_Runtime.bas   (private: runtime lifecycle)
 │  │  ├─ M_DP_Picker.bas    (private: picker commands)
-│  │  └─ M_DP_FormBridge.bas (private: form bridge)
+│  │  ├─ M_DP_FormBridge.bas (private: form bridge)
+│  │  ├─ M_DP_DateGrid.bas  (private: calendar-grid dates)
+│  │  ├─ M_DP_FormKeys.bas  (private: form key commands)
+│  │  ├─ M_DP_FormLayout.bas (private: calendar-grid geometry)
+│  │  └─ M_DP_SettingsPanel.bas (private: settings-panel save)
 │  ├─ public-surface.json   (classified public surface; checked by tools/check_public_surface.py)
 │  └─ ribbon/
 │     ├─ customUI.xml
