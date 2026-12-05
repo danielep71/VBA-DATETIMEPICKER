@@ -1,4 +1,4 @@
-"""Fixtures for build_ribbon_icons.py: the tracked Ribbon icons match their drawing (#238)."""
+"""Fixtures for build_ribbon_icons.py: the tracked Ribbon icons match their drawing (#238, #247)."""
 import io
 import shutil
 import struct
@@ -11,7 +11,7 @@ from unittest import mock
 
 import build_ribbon_icons as icons
 
-NAVY = (0x1F, 0x38, 0x64, 255)
+BLUE = (0x32, 0x6E, 0xBA, 255)
 WHITE = (255, 255, 255, 255)
 CLEAR = (0, 0, 0, 0)
 
@@ -31,22 +31,39 @@ class RibbonIconTests(unittest.TestCase):
     def test_tracked_icons_match_their_drawing(self) -> None:
         self.assertEqual(icons.check(), [])
 
-    def test_every_icon_is_a_32_pixel_navy_tile_with_white_glyph(self) -> None:
+    def test_every_icon_is_64_pixels_in_the_calendar_palette(self) -> None:
         for name, draw in icons.ICONS.items():
-            pixels = icons.render(draw())
+            pixels = draw()
             with self.subTest(icon=name):
-                self.assertEqual((len(pixels), len(pixels[0])), (32, 32))
+                self.assertEqual((len(pixels), len(pixels[0])), (64, 64))
                 self.assertEqual(pixels[0][0], CLEAR)
-                self.assertEqual(pixels[16][3], NAVY)
+                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(pixels[8][32][:3], BLUE[:3], strict=True)))
                 self.assertIn(WHITE, {pixel for row in pixels for pixel in row})
 
+    def test_show_picker_is_the_in_grid_icon(self) -> None:
+        self.assertEqual(icons.ICONS["dp_show_picker"](), icons.grid_icon())
+
+    def test_reset_is_the_in_grid_icon_with_a_badge(self) -> None:
+        grid, reset = icons.grid_icon(), icons.ICONS["dp_reset"]()
+        changed = {(row, col) for row in range(64) for col in range(64) if grid[row][col] != reset[row][col]}
+        self.assertTrue(changed)
+        self.assertGreaterEqual(min(row for row, _ in changed), 28)
+        self.assertGreaterEqual(min(col for _, col in changed), 28)
+        self.assertEqual(reset[48][47], BLUE)
+        self.assertEqual(reset[40][47], WHITE)
+
+    def test_over_keeps_the_base_under_a_clear_top(self) -> None:
+        grid = icons.grid_icon()
+        clear = [[CLEAR] * 64 for _ in range(64)]
+        self.assertEqual(icons.over(grid, clear), grid)
+
     def test_png_round_trip_keeps_every_pixel(self) -> None:
-        pixels = icons.render(icons.reset())
+        pixels = icons.ICONS["dp_reset"]()
         self.assertEqual(icons.decode_png(icons.encode_png(pixels)), pixels)
 
     def test_decoder_reverses_every_row_filter(self) -> None:
         pixels = icons.render(icons.demo())
-        stride = 32 * 4
+        stride = 64 * 4
         rows = [bytes(channel for pixel in row for channel in pixel) for row in pixels]
         raw = bytearray()
         previous = bytes(stride)

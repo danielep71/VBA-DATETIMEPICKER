@@ -129,10 +129,12 @@ Use only the categories needed by a release.
 
 ### Changed
 
-- The Ribbon icons are redrawn as one set: a navy rounded tile with a white
-  glyph, 32 × 32, for **Show Picker** (calendar), **Reset** (circular arrow) and
-  **Demo** (screen with a play mark)
-  ([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238)). They
+- The Ribbon icons are one set in the style of the in-grid calendar icon, 64 ×
+  64: **Show Picker** is the in-grid calendar itself, **Reset** adds a blue
+  badge with two circular arrows, and **Demo** is a presentation board with
+  three people in the calendar's colours
+  ([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238),
+  [#247](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/247)). They
   replace three images of different sizes and styles, and are tracked as
   `src/ribbon/images/dp_show_picker.png`, `dp_reset.png` and `dp_demo.png`. A
   custom Ribbon that copied the old image names must copy the new files. The

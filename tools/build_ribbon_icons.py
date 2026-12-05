@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Draw the custom Ribbon icons from their source in this file (#238).
+"""Draw the custom Ribbon icons from their source in this file (#238, #247).
 
-Each icon is a navy 1F3864 rounded tile with a white glyph, 32 x 32 RGBA:
+The three icons are one set in the style of the in-grid calendar icon
+(assets/DP_GridIcon_64.png): white card, light grey rounded border, blue 326EBA
+header band and blue glyphs, 64 x 64 RGBA:
 
-    dp_show_picker   Show Picker   calendar
-    dp_reset         Reset         circular arrow
-    dp_demo          Demo          screen with a play mark
+    dp_show_picker   Show Picker   the in-grid calendar, pixel for pixel
+    dp_reset         Reset         the calendar with a circular-arrows badge
+    dp_demo          Demo          a presentation board with three people
 
-Shapes are defined in a 32-unit square. Every pixel is sampled on an 8 x 8 grid
-and the samples are averaged, which anti-aliases the edges. Only the Python
-standard library is used, so the output does not depend on an imaging library.
+Shapes are defined in a 32-unit square and rendered at 64 pixels. Every pixel
+is sampled on an 8 x 8 grid and the samples are averaged, which anti-aliases
+the edges. Show Picker and the Reset base are the decoded in-grid icon. Only the
+Python standard library is used, so the output does not depend on an imaging
+library.
 
 Usage:
     python tools/build_ribbon_icons.py            write src/ribbon/images/<name>.png
@@ -33,7 +37,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "src" / "ribbon" / "images"
+GRID_ICON = ROOT / "assets" / "DP_GridIcon_64.png"
 SIZE = 32
+PIXELS = 64
 SAMPLES = 8
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -41,9 +47,13 @@ Color = tuple[int, int, int, int]
 Inside = Callable[[float, float], bool]
 Pixels = list[list[Color]]
 
-NAVY: Color = (0x1F, 0x38, 0x64, 255)
+BLUE: Color = (0x32, 0x6E, 0xBA, 255)
+LIGHT_BLUE: Color = (0x7E, 0xA7, 0xDC, 255)
+DARK_BLUE: Color = (0x24, 0x52, 0x8E, 255)
+EDGE: Color = (0xAF, 0xBB, 0xC5, 255)
+GREY: Color = (0xE6, 0xE8, 0xEC, 255)
+HEAD: Color = (0xD6, 0xDE, 0xE9, 255)
 WHITE: Color = (255, 255, 255, 255)
-
 
 @dataclass(frozen=True)
 class Shape:
@@ -93,51 +103,77 @@ def ring_arc(cx: float, cy: float, radius: float, width: float, start: float, en
     return Shape(inside, (cx - radius, cy - radius, cx + radius, cy + radius), color)
 
 
-def frame(x0: float, y0: float, x1: float, y1: float, width: float, radius: float) -> list[Shape]:
-    return [rounded_rect(x0, y0, x1, y1, radius, WHITE),
-            rounded_rect(x0 + width, y0 + width, x1 - width, y1 - width, max(radius - width, 0), NAVY)]
+def circle(cx: float, cy: float, radius: float, color: Color) -> Shape:
+    return rounded_rect(cx - radius, cy - radius, cx + radius, cy + radius, radius, color)
 
 
-def rect(x0: float, y0: float, x1: float, y1: float, radius: float = 0) -> Shape:
-    return rounded_rect(x0, y0, x1, y1, radius, WHITE)
+def arrow_head(cx: float, cy: float, radius: float, width: float, angle: float, size: float,
+               color: Color) -> Shape:
+    """A triangle at angle degrees on the middle of a ring, pointing clockwise."""
+    a = math.radians(angle)
+    middle = radius - width / 2
+    px, py = cx + middle * math.cos(a), cy + middle * math.sin(a)
+    nx, ny = math.cos(a), math.sin(a)
+    tx, ty = -math.sin(a), math.cos(a)
+    half = size * 0.62
+    return polygon([(px + nx * half, py + ny * half), (px - nx * half, py - ny * half),
+                    (px + tx * size, py + ty * size)], color)
 
 
-def tile() -> Shape:
-    return rounded_rect(1, 1, 31, 31, 6, NAVY)
+def grid_icon() -> Pixels:
+    """The in-grid calendar icon the VBA embeds, decoded from its reference PNG."""
+    return decode_png(GRID_ICON.read_bytes())
 
 
-def show_picker() -> list[Shape]:
-    shapes = [tile(), *frame(8, 9, 24, 24.5, 2, 1.5), rect(8, 9, 24, 13.5, 1.5),
-              rect(11, 6.5, 13, 11), rect(19, 6.5, 21, 11)]
-    shapes += [rect(cx - 1, cy - 1, cx + 1, cy + 1) for cy in (16.75, 20.75) for cx in (12, 16, 20)]
-    return shapes
+def over(base: Pixels, top: Pixels) -> Pixels:
+    """Paint top over base with straight-alpha compositing."""
+    result: Pixels = []
+    for base_row, top_row in zip(base, top, strict=True):
+        line: list[Color] = []
+        for base_pixel, top_pixel in zip(base_row, top_row, strict=True):
+            (br, bg, bb, ba), (tr, tg, tb, ta) = base_pixel, top_pixel
+            if ta == 0 or ba == 0:
+                line.append(base_pixel if ta == 0 else top_pixel)
+                continue
+            alpha = ta + ba * (255 - ta) / 255
+            red, green, blue = (round((t * ta + b * ba * (255 - ta) / 255) / alpha)
+                                for t, b in ((tr, br), (tg, bg), (tb, bb)))
+            line.append((red, green, blue, round(alpha)))
+        result.append(line)
+    return result
 
 
-def reset() -> list[Shape]:
-    cx, cy, radius, width, gap_from, gap_to, head = 16.0, 16.0, 7.2, 2.6, 95.0, 150.0, 5.2
-    angle = math.radians(gap_to)
-    px, py = cx + radius * math.cos(angle), cy + radius * math.sin(angle)
-    tx, ty = math.sin(angle), -math.cos(angle)
-    nx, ny = math.cos(angle), math.sin(angle)
-    half = head * 0.62
-    arrow = polygon([(px + nx * half, py + ny * half), (px - nx * half, py - ny * half),
-                     (px + tx * head, py + ty * head)], WHITE)
-    return [tile(), ring_arc(cx, cy, radius, width, gap_to, gap_from + 360, WHITE), arrow]
+def reset_badge() -> list[Shape]:
+    cx, cy, radius, width, head = 23.5, 24.0, 4.9, 1.6, 2.6
+    return [circle(cx, cy, 8.7, WHITE), circle(cx, cy, 7.3, BLUE),
+            ring_arc(cx, cy, radius, width, 200, 330, WHITE), arrow_head(cx, cy, radius, width, 330, head, WHITE),
+            ring_arc(cx, cy, radius, width, 20, 150, WHITE), arrow_head(cx, cy, radius, width, 150, head, WHITE)]
+
+
+def person(x: float, color: Color) -> list[Shape]:
+    return [rounded_rect(x - 5.4, 23.9, x + 5.4, 34, 5.0, WHITE), rounded_rect(x - 4.8, 24.5, x + 4.8, 34, 4.4, color),
+            circle(x, 20.0, 3.9, WHITE), circle(x, 20.0, 3.3, EDGE), circle(x, 20.0, 2.7, HEAD)]
 
 
 def demo() -> list[Shape]:
-    return [tile(), *frame(7, 8, 25, 21.5, 2, 1.5), rect(15, 21.5, 17, 24.5), rect(11.5, 24, 20.5, 26, 1),
-            polygon([(14, 11.5), (14, 18), (19.5, 14.75)], WHITE)]
+    shapes = [rounded_rect(1.5, 1.8, 30.5, 21.0, 2.2, EDGE), rounded_rect(2.0, 2.3, 30.0, 20.5, 1.7, WHITE),
+              rounded_rect(1.5, 1.8, 30.5, 5.8, 2.2, BLUE), rounded_rect(2.0, 4.6, 30.0, 5.8, 0, WHITE)]
+    for y in (7.0, 9.4, 11.8):
+        shapes += [rounded_rect(4.3, y, 5.9, y + 1.4, 0.3, BLUE), rounded_rect(7.0, y, 14.2, y + 1.4, 0.3, GREY)]
+    cx, cy, radius, width = 22.4, 10.2, 4.3, 2.2
+    shapes += [ring_arc(cx, cy, radius, width, 270, 30, BLUE), ring_arc(cx, cy, radius, width, 30, 150, LIGHT_BLUE),
+               ring_arc(cx, cy, radius, width, 150, 270, EDGE)]
+    return shapes + person(8.0, BLUE) + person(24.0, DARK_BLUE) + person(16.0, LIGHT_BLUE)
 
 
-ICONS: dict[str, Callable[[], list[Shape]]] = {
-    "dp_show_picker": show_picker,
-    "dp_reset": reset,
-    "dp_demo": demo,
+ICONS: dict[str, Callable[[], Pixels]] = {
+    "dp_show_picker": grid_icon,
+    "dp_reset": lambda: over(grid_icon(), render(reset_badge())),
+    "dp_demo": lambda: render(demo()),
 }
 
 
-def render(shapes: list[Shape], size: int = SIZE) -> Pixels:
+def render(shapes: list[Shape], size: int = PIXELS) -> Pixels:
     """Average SAMPLES x SAMPLES samples per pixel; later shapes paint over earlier ones."""
     scale = SIZE / size
     count = SAMPLES * SAMPLES
@@ -240,7 +276,7 @@ def check(images: Path = IMAGES) -> list[str]:
         except (ValueError, zlib.error, struct.error) as error:
             findings.append(f"{path.name}: cannot be decoded ({error})")
             continue
-        expected = render(draw())
+        expected = draw()
         if tracked != expected:
             changed = sum(a != b for row_a, row_b in zip(tracked, expected, strict=False)
                           for a, b in zip(row_a, row_b, strict=False))
@@ -262,7 +298,7 @@ def main() -> int:
         return 1 if findings else 0
     args.images.mkdir(parents=True, exist_ok=True)
     for name, draw in ICONS.items():
-        (args.images / f"{name}.png").write_bytes(encode_png(render(draw())))
+        (args.images / f"{name}.png").write_bytes(encode_png(draw()))
         print(f"wrote {name}.png")
     return 0
 
