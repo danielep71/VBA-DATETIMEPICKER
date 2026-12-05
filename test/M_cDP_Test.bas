@@ -8525,13 +8525,16 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '
 ' BEHAVIOR
 '   Drives M_DemoSheet_ResolveShowOnToggle across the three reachable input
-'   states and asserts the action it resolves
+'   states and asserts the action it resolves. Then creates the workbook an
+'   add-in builds the demo into, checks it holds only the Start sheet with its
+'   note, and closes it without saving
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
 '
 ' DEPENDENCIES
 '   M_DemoSheet_ResolveShowOnToggle
+'   M_DemoSheet_CreateHostWorkbook
 '
 ' NOTES
 '   The assertions go through the same routine Ribbon_Demo calls rather than
@@ -8549,7 +8552,7 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '   Boolean and this suite asserts the Boolean
 '
 ' UPDATED
-'   2026-09-17
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -8557,9 +8560,11 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_RibbonDemo"
 
-    Dim FreshBuild      As Boolean      'Action resolved for a sheet that did not exist
-    Dim ExistingVisible As Boolean      'Action resolved for a pre-existing visible sheet
-    Dim ExistingHidden  As Boolean      'Action resolved for a pre-existing hidden sheet
+    Dim FreshBuild      As Boolean          'Action resolved for a sheet that did not exist
+    Dim ExistingVisible As Boolean          'Action resolved for a pre-existing visible sheet
+    Dim ExistingHidden  As Boolean          'Action resolved for a pre-existing hidden sheet
+    Dim CallerBook      As Excel.Workbook   'Workbook active before the host workbook is created
+    Dim HostBook        As Excel.Workbook   'Workbook created for the demo
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -8593,6 +8598,26 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
             ExistingHidden
 
 '------------------------------------------------------------------------------
+' ASSERT THE CREATED HOST WORKBOOK
+'------------------------------------------------------------------------------
+    'Remember the active workbook so the suite can return to it
+        Set CallerBook = Excel.Application.ActiveWorkbook
+    'Create the workbook an add-in would build the demo into (#248)
+        Set HostBook = M_DemoSheet_CreateHostWorkbook()
+    'It holds one sheet, Start, with the note, so no empty sheet is left over
+        TST_DP_AssertEqualsLong "A demo host workbook has exactly one worksheet", _
+            1, HostBook.Worksheets.Count
+        TST_DP_AssertEqualsString "The demo host workbook's sheet is Start", _
+            "Start", HostBook.Worksheets(1).Name
+        TST_DP_AssertTrue "The Start sheet explains the demo workbook", _
+            VBA.LenB(VBA.CStr(HostBook.Worksheets(1).Range("A3").Value)) > 0
+    'Close it without saving and return to the caller's workbook
+        HostBook.Close SaveChanges:=False
+        Set HostBook = Nothing
+        If Not CallerBook Is Nothing Then CallerBook.Activate
+        Set CallerBook = Nothing
+
+'------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Exit after the suite completes
@@ -8606,6 +8631,14 @@ SuiteFail:
         TST_DP_RecordFail "RibbonDemo suite failed", _
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
         Err.Clear
+    'Close a host workbook the suite created and return to the caller's workbook
+        On Error Resume Next
+        If Not HostBook Is Nothing Then HostBook.Close SaveChanges:=False
+        Set HostBook = Nothing
+        If Not CallerBook Is Nothing Then CallerBook.Activate
+        Set CallerBook = Nothing
+        Err.Clear
+        On Error GoTo 0
 
 End Sub
 

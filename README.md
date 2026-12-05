@@ -367,6 +367,11 @@ published there.
 
 Use this when you want the DatePicker available across workbooks and your Excel policy allows add-in installation.
 
+With the add-in, **Demo** builds the demo sheet in a new workbook unless an open
+workbook already holds it. That workbook starts with a **Start** sheet that says
+what it is; clicking **Demo** again hides the demo sheet and shows **Start**. You
+can close the workbook without saving it ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
+
 > [!CAUTION]
 > Do not mix a `v1.2.0` provider with a pre-`v1.2.0` provider and assume the new
 > ownership protection applies. Older copies do not participate in the lease

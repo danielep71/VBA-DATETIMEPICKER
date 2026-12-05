@@ -74,6 +74,7 @@ Option Private Module
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
     Private Const DP_DEMO_SHEET_NAME               As String = "DATE PICKER DEMO"        'Demo worksheet name
+    Private Const DP_DEMO_START_SHEET_NAME         As String = "Start"                   'First sheet of a workbook created for the demo
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -5926,6 +5927,123 @@ CleanExit:
 
 End Sub
 
+Public Function M_DemoSheet_CreateHostWorkbook() As Excel.Workbook
+
+'
+'------------------------------------------------------------------------------
+'                         CREATE A DEMO HOST WORKBOOK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Creates the workbook that holds the demo sheet when the component runs as
+'   an add-in: one worksheet, named Start, carrying a short note
+'
+' WHY THIS EXISTS
+'   Workbooks.Add left Excel's default sheet beside the demo sheet, empty, so it
+'   looked like a mistake. A second sheet is still needed: hiding the demo sheet
+'   requires another visible sheet in the workbook (#248)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The new workbook, active, with exactly one worksheet
+'
+' BEHAVIOR
+'   Adds a workbook from the single-worksheet template, whatever number of
+'   sheets Excel adds by default, names the sheet Start and writes the note: what
+'   the workbook is, that Ribbon Demo shows or hides the demo sheet, and that
+'   the workbook can be closed without saving
+'
+' ERROR POLICY
+'   Raises with PROC_NAME as the source. A workbook created before the failure
+'   is closed without saving
+'
+' DEPENDENCIES
+'   Excel.Application.Workbooks
+'   DP_DEMO_START_SHEET_NAME
+'   DP_MSGBOX_TITLE
+'
+' NOTES
+'   Public only so the regression harness can check the workbook it creates;
+'   Option Private Module keeps it inside the project
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_Core.M_DemoSheet_CreateHostWorkbook"
+
+    Dim NewBook             As Excel.Workbook       'Workbook created for the demo
+    Dim StartSheet          As Excel.Worksheet      'Its only worksheet
+    Dim ErrorNumber         As Long                 'Captured error number
+    Dim ErrorDescription    As String               'Captured error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route failures to the error handler
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' CREATE THE WORKBOOK
+'------------------------------------------------------------------------------
+    'Start from the single-worksheet template, whatever Excel's default sheet count
+        Set NewBook = Excel.Application.Workbooks.Add(xlWBATWorksheet)
+        Set StartSheet = NewBook.Worksheets(1)
+
+'------------------------------------------------------------------------------
+' PREPARE THE START SHEET
+'------------------------------------------------------------------------------
+    'Name the sheet so it reads as part of the demo
+        StartSheet.Name = DP_DEMO_START_SHEET_NAME
+    'Title the note
+        StartSheet.Range("A1").Value = DP_MSGBOX_TITLE & " demo"
+        StartSheet.Range("A1").Font.Bold = True
+        StartSheet.Range("A1").Font.Size = 14
+    'Explain the workbook and how to use it
+        StartSheet.Range("A3").Value = "This workbook was created by the Demo button on the " & _
+            "Date / Time Picker Ribbon to hold the DATE PICKER DEMO sheet."
+        StartSheet.Range("A4").Value = "Click Demo on the Ribbon to show or hide the demo sheet."
+        StartSheet.Range("A5").Value = "You can close this workbook without saving it."
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the prepared workbook
+        Set M_DemoSheet_CreateHostWorkbook = NewBook
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release object references
+        Set StartSheet = Nothing
+        Set NewBook = Nothing
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Suppress cleanup errors
+        On Error Resume Next
+    'Close a half-prepared workbook without saving
+        If Not NewBook Is Nothing Then NewBook.Close SaveChanges:=False
+        Set StartSheet = Nothing
+        Set NewBook = Nothing
+    'Restore normal error handling
+        On Error GoTo 0
+    'Raise a descriptive error
+        Err.Raise ErrorNumber, PROC_NAME, "Demo workbook creation failed: " & ErrorDescription
+
+End Function
+
 Private Function DP_DemoSheet_ResolveHostWorkbook( _
     ByVal CreateWhenMissing As Boolean) As Excel.Workbook
 '
@@ -5956,8 +6074,8 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
 '   Returns ThisWorkbook when the component is embedded
 '
 '   When running as an add-in, returns the first open workbook that already holds
-'   the demo sheet. Adds a new workbook when none does and CreateWhenMissing is
-'   True. Otherwise returns Nothing
+'   the demo sheet. Creates one through M_DemoSheet_CreateHostWorkbook when none
+'   does and CreateWhenMissing is True. Otherwise returns Nothing
 '
 ' ERROR POLICY
 '   Safe default. Returns Nothing rather than raising when no workbook can be
@@ -5965,6 +6083,7 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
 '
 ' DEPENDENCIES
 '   DP_DEMO_SHEET_NAME
+'   M_DemoSheet_CreateHostWorkbook
 '
 ' NOTES
 '   The add-in deliberately does not build the demo into whichever workbook
@@ -5975,7 +6094,7 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
 '   holding the demo are all distinguished here rather than left to fail later
 '
 ' UPDATED
-'   2026-08-22
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -6031,7 +6150,7 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
         If Not CreateWhenMissing Then Exit Function
 
     'Add a workbook to hold the demo rather than writing into the user's own
-        Set DP_DemoSheet_ResolveHostWorkbook = Excel.Application.Workbooks.Add
+        Set DP_DemoSheet_ResolveHostWorkbook = M_DemoSheet_CreateHostWorkbook()
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
