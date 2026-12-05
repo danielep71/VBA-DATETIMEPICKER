@@ -13224,7 +13224,6 @@ End Sub
 Public Sub UF_DP_RefreshFromExternalSelection( _
     ByVal SelectedDate As Date, _
     ByVal HasSelectedDate As Boolean)
-
 '
 '------------------------------------------------------------------------------
 '                       REFRESH FROM EXTERNAL SELECTION
@@ -13268,6 +13267,7 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
 '   UF_SettingsPanel_HoverReset
 '   UF_SettingsPanel_Hide
 '   UF_DayGrid_Populate
+'   M_FormBridge_SetSelectedDate
 '
 ' NOTES
 '   This routine does not write to Excel
@@ -13276,7 +13276,7 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
 '   that day-cell rendering does not fall back to stale global selection state
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -13324,10 +13324,10 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
     'Use the selected date when ActiveCell contains a valid date
         If HasSelectedDate Then
             'Normalize the selected date to a date-only value
-                DisplayDate = VBA.DateValue(SelectedDate)
+            DisplayDate = VBA.DateValue(SelectedDate)
         Else
             'Use the current system date when ActiveCell has no date
-                DisplayDate = VBA.Date
+            DisplayDate = VBA.Date
         End If
 
 '------------------------------------------------------------------------------
@@ -13339,23 +13339,19 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
     'Store selected state when the new ActiveCell contains a date
         If HasSelectedDate Then
             'Store the selected date as the active keyboard navigation date
-                mKeyboardDate = DisplayDate
+            mKeyboardDate = DisplayDate
             'Mark keyboard navigation date as available
-                mHasKeyboardDate = True
-            'Align the global selected-date state with the external selection
-                gDP_SelectedDate = DisplayDate
-            'Mark the global selected-date state as available
-                gDP_HasSelectedDate = True
+            mHasKeyboardDate = True
+            'Align the bridge selected-date state with the external selection
+            M_FormBridge_SetSelectedDate DisplayDate, True
         Else
 
             'Clear the keyboard navigation date
-                mKeyboardDate = 0
+            mKeyboardDate = 0
             'Mark keyboard navigation date as unavailable
-                mHasKeyboardDate = False
-            'Clear the global selected-date value
-                gDP_SelectedDate = 0
-            'Mark the global selected-date state as unavailable
-                gDP_HasSelectedDate = False
+            mHasKeyboardDate = False
+            'Clear the bridge selected-date state
+            M_FormBridge_SetSelectedDate 0, False
 
         End If
 
@@ -13386,14 +13382,14 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
     'Hide the picker panel when it exists
         If Not ExistingControl Is Nothing Then
             'Reject a name collision with a non-frame control
-                If VBA.TypeName(ExistingControl) <> "Frame" Then
-                    Err.Raise vbObjectError + 513, PROC_NAME, _
-                        "Control '" & DP_PICKER_PANEL_NAME & "' exists but is not an MSForms.Frame"
-                End If
+            If VBA.TypeName(ExistingControl) <> "Frame" Then
+                Err.Raise vbObjectError + 513, PROC_NAME, _
+                    "Control '" & DP_PICKER_PANEL_NAME & "' exists but is not an MSForms.Frame"
+            End If
             'Use the resolved picker panel
-                Set Fra_PickerPanel = ExistingControl
+            Set Fra_PickerPanel = ExistingControl
             'Hide the picker panel
-                Fra_PickerPanel.Visible = False
+            Fra_PickerPanel.Visible = False
         End If
     'Clear picker-panel mode
         mPickerPanelMode = 0

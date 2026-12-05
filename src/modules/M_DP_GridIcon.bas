@@ -37,8 +37,8 @@ Option Private Module
 '   M_DP_GridIconAsset (M_GridIcon_EnsureEmbeddedIconFile)
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ShowGridIcon, M_Settings_EnsureLoaded)
-'   M_DP_Core (DP_THEME_COLOR_HEADER, M_Lease_LocalOwnerId,
-'     M_Lease_NewOwnerId)
+'   M_DP_Core (DP_THEME_COLOR_HEADER)
+'   M_DP_Lease (M_Lease_LocalOwnerId, M_Lease_NewOwnerId)
 '
 ' NOTES
 '   The icon runs the facade callback DP_Click. The image bytes live in
@@ -430,9 +430,9 @@ Private Function M_GridIcon_SessionOwnerToken() As String
 '   Never raises outward
 '
 ' DEPENDENCIES
-'   M_Lease_LocalOwnerId (M_DP_Core)
+'   M_Lease_LocalOwnerId (M_DP_Lease)
 '   mDP_GridIconOwnerToken
-'   M_Lease_NewOwnerId (M_DP_Core)
+'   M_Lease_NewOwnerId (M_DP_Lease)
 '
 ' NOTES
 '   This is a stamping identity only. It is never consulted for admission and
@@ -440,7 +440,7 @@ Private Function M_GridIcon_SessionOwnerToken() As String
 '   live provider; nothing here should be read as ownership arbitration
 '
 '   The lease token is read through M_Lease_LocalOwnerId, so the lease state
-'   stays owned by M_DP_Core (#57)
+'   stays owned by M_DP_Lease (#57, #59)
 '
 ' UPDATED
 '   2026-11-21
@@ -2763,7 +2763,7 @@ Public Function M_GridIcon_TryPurgeAll( _
 '   M_Lifecycle_TryPurgeGridIcons, so the module that owns this
 '   integration's state also verifies its teardown
 '
-'   Public only so the lifecycle cleanup in M_DP_Core can call it
+'   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
 ' UPDATED
 '   2026-11-21

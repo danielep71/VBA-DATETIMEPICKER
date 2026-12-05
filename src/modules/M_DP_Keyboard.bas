@@ -428,7 +428,7 @@ Public Function M_KeyboardShortcut_TryRemove( _
 '   M_Lifecycle_TryRemoveKeyboardShortcut, so the module that owns this
 '   integration's state also verifies its teardown
 '
-'   Public only so the lifecycle cleanup in M_DP_Core can call it
+'   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
 ' UPDATED
 '   2026-11-21

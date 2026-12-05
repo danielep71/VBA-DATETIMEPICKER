@@ -23,10 +23,12 @@ Option Explicit
 '
 ' BEHAVIOR
 '   Every procedure delegates at once to the matching <Name>_Impl procedure,
-'   qualified with the name of the private module that holds it: M_DP_Core,
+'   qualified with the name of the private module that holds it:
+'   M_DP_Runtime for start, stop and repair, M_DP_Lease for
+'   DP_ForceReleaseProviderLease, M_DP_Picker for the picker commands,
 '   M_DP_Settings for the M_Settings_* procedures, M_DP_WriteBack for
 '   DP_FillTableColumn, M_DP_Timer for M_Timer_Tick, M_DP_GridIcon for
-'   M_GridIcon_PurgeAll
+'   M_GridIcon_PurgeAll and M_DP_Core for the Ribbon callbacks
 '
 ' ERROR POLICY
 '   Wrappers have no error handler: errors raised by the implementation reach
@@ -34,6 +36,9 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   M_DP_Core
+'   M_DP_Runtime
+'   M_DP_Lease
+'   M_DP_Picker
 '   M_DP_Settings
 '   M_DP_WriteBack
 '   M_DP_Timer
@@ -52,7 +57,7 @@ Option Explicit
 '   and no implementation logic
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1709,7 +1714,7 @@ Public Sub DP_Preload()
 
 '
 '------------------------------------------------------------------------------
-'                           PRELOAD DATEPICKER
+'                              PRELOAD DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the DatePicker UserForm once and keeps it hidden for fast later display
@@ -1743,7 +1748,7 @@ Public Sub DP_Preload()
 '   Writes diagnostics to the Immediate Window when preload fails
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Preload_Impl, which holds the implementation
+'   M_DP_Picker.DP_Preload_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine is an optimization only
@@ -1762,7 +1767,7 @@ Public Sub DP_Preload()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Preload_Impl
+        M_DP_Picker.DP_Preload_Impl
 
 End Sub
 
@@ -1770,7 +1775,7 @@ Public Sub DP_ForceReleaseProviderLease()
 
 '
 '------------------------------------------------------------------------------
-'                     FORCE RELEASE PROVIDER LEASE
+'                         FORCE RELEASE PROVIDER LEASE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes the one-provider lease regardless of who owns it, so an operator can
@@ -1800,7 +1805,7 @@ Public Sub DP_ForceReleaseProviderLease()
 '   Does not raise. A lease that is absent or already gone is not an error
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_ForceReleaseProviderLease_Impl, which holds the implementation
+'   M_DP_Lease.DP_ForceReleaseProviderLease_Impl, which holds the implementation
 '
 ' NOTES
 '   This is the one place the component deliberately breaks its own rule that a
@@ -1823,7 +1828,7 @@ Public Sub DP_ForceReleaseProviderLease()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_ForceReleaseProviderLease_Impl
+        M_DP_Lease.DP_ForceReleaseProviderLease_Impl
 
 End Sub
 
@@ -1861,7 +1866,7 @@ Public Sub DP_Start()
 '   start never releases a lease that pre-existed the call
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Start_Impl, which holds the implementation
+'   M_DP_Runtime.DP_Start_Impl, which holds the implementation
 '
 ' NOTES
 '   The pre-owned and freshly-acquired cases are deliberately asymmetric. A
@@ -1885,7 +1890,7 @@ Public Sub DP_Start()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Start_Impl
+        M_DP_Runtime.DP_Start_Impl
 
 End Sub
 
@@ -1893,7 +1898,7 @@ Public Sub DP_Show()
 
 '
 '------------------------------------------------------------------------------
-'                           SHOW DATEPICKER
+'                               SHOW DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the DatePicker UserForm modelessly using ActiveCell as the initial
@@ -1932,7 +1937,7 @@ Public Sub DP_Show()
 '   Mouse positioning is best-effort and does not prevent the picker from opening
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Show_Impl, which holds the implementation
+'   M_DP_Picker.DP_Show_Impl, which holds the implementation
 '
 ' NOTES
 '   Load UF_DatePicker is intentional
@@ -1952,7 +1957,7 @@ Public Sub DP_Show()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Show_Impl
+        M_DP_Picker.DP_Show_Impl
 
 End Sub
 
@@ -1960,7 +1965,7 @@ Public Sub DP_Click()
 
 '
 '------------------------------------------------------------------------------
-'                       DATEPICKER CLICK ENTRY POINT
+'                         DATEPICKER CLICK ENTRY POINT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Public macro callback entry point for DatePicker launch actions
@@ -1985,7 +1990,7 @@ Public Sub DP_Click()
 '   Raises a descriptive runtime error if the DatePicker cannot be opened
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Click_Impl, which holds the implementation
+'   M_DP_Picker.DP_Click_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine intentionally remains Public so Excel UI surfaces can call it
@@ -2001,7 +2006,7 @@ Public Sub DP_Click()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Click_Impl
+        M_DP_Picker.DP_Click_Impl
 
 End Sub
 
@@ -2038,7 +2043,7 @@ Public Sub DP_OpenForActiveCell()
 '   Raises a descriptive runtime error if the DatePicker cannot be opened
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_OpenForActiveCell_Impl, which holds the implementation
+'   M_DP_Picker.DP_OpenForActiveCell_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine intentionally remains Public
@@ -2057,7 +2062,7 @@ Public Sub DP_OpenForActiveCell()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_OpenForActiveCell_Impl
+        M_DP_Picker.DP_OpenForActiveCell_Impl
 
 End Sub
 
@@ -2093,7 +2098,7 @@ Public Sub DP_RepairRuntime()
 '   cleanup
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_RepairRuntime_Impl, which holds the implementation
+'   M_DP_Runtime.DP_RepairRuntime_Impl, which holds the implementation
 '
 ' NOTES
 '   Repair is the one documented exception to preserving the caller's event
@@ -2112,7 +2117,7 @@ Public Sub DP_RepairRuntime()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_RepairRuntime_Impl
+        M_DP_Runtime.DP_RepairRuntime_Impl
 
 End Sub
 
@@ -2120,7 +2125,7 @@ Public Sub DP_Close()
 
 '
 '------------------------------------------------------------------------------
-'                           CLOSE DATEPICKER
+'                               CLOSE DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Closes the DatePicker form when it is loaded and stops transient UI activity
@@ -2150,7 +2155,7 @@ Public Sub DP_Close()
 '   the user workflow
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Close_Impl, which holds the implementation
+'   M_DP_Picker.DP_Close_Impl, which holds the implementation
 '
 ' NOTES
 '   This routine intentionally avoids direct default-instance references until a
@@ -2167,7 +2172,7 @@ Public Sub DP_Close()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Close_Impl
+        M_DP_Picker.DP_Close_Impl
 
 End Sub
 
@@ -2175,7 +2180,7 @@ Public Sub DP_Hide()
 
 '
 '------------------------------------------------------------------------------
-'                           HIDE DATEPICKER
+'                               HIDE DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Hides the DatePicker form without unloading it
@@ -2199,7 +2204,7 @@ Public Sub DP_Hide()
 '   Suppresses errors because hiding should not interrupt the user workflow
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Hide_Impl, which holds the implementation
+'   M_DP_Picker.DP_Hide_Impl, which holds the implementation
 '
 ' NOTES
 '   Use DP_Hide when you want fast reuse
@@ -2214,7 +2219,7 @@ Public Sub DP_Hide()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Hide_Impl
+        M_DP_Picker.DP_Hide_Impl
 
 End Sub
 
@@ -2249,7 +2254,7 @@ Public Sub DP_Stop()
 '   Never raises outward. The outcome is reported through the observation fields
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Stop_Impl, which holds the implementation
+'   M_DP_Runtime.DP_Stop_Impl, which holds the implementation
 '
 ' NOTES
 '   Ownership is checked before anything is touched. A refused copy must not be
@@ -2281,7 +2286,7 @@ Public Sub DP_Stop()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Stop_Impl
+        M_DP_Runtime.DP_Stop_Impl
 
 End Sub
 
@@ -2289,7 +2294,7 @@ Public Sub DP_Today()
 
 '
 '------------------------------------------------------------------------------
-'                               WRITE TODAY
+'                                 WRITE TODAY
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current system date to the current Excel target
@@ -2316,7 +2321,7 @@ Public Sub DP_Today()
 '   Raises a descriptive runtime error if the Today command cannot be completed
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Today_Impl, which holds the implementation
+'   M_DP_Picker.DP_Today_Impl, which holds the implementation
 '
 ' NOTES
 '   This command always writes a date-only value
@@ -2337,7 +2342,7 @@ Public Sub DP_Today()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Today_Impl
+        M_DP_Picker.DP_Today_Impl
 
 End Sub
 
@@ -2381,7 +2386,7 @@ Public Sub DP_Now()
 '   issue
 '
 ' DEPENDENCIES
-'   M_DP_Core.DP_Now_Impl, which holds the implementation
+'   M_DP_Picker.DP_Now_Impl, which holds the implementation
 '
 ' NOTES
 '   This command writes a date-time value
@@ -2399,7 +2404,7 @@ Public Sub DP_Now()
 ' DELEGATE TO IMPLEMENTATION
 '------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
-        M_DP_Core.DP_Now_Impl
+        M_DP_Picker.DP_Now_Impl
 
 End Sub
 

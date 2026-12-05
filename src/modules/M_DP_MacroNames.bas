@@ -252,7 +252,7 @@ Public Sub M_GetQualifiedMacroName_ClearCache()
 '   The cache also self-invalidates when ThisWorkbook.Name changes, so this
 '   helper is cleanup-oriented rather than required for correctness
 '
-'   Public only so the lifecycle cleanup in M_DP_Core can call it
+'   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
 ' UPDATED
 '   2026-11-21
