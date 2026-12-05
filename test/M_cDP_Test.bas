@@ -9421,7 +9421,7 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
