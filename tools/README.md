@@ -131,9 +131,12 @@ catch broken calls while the large modules are split (#24).
 
 **What is analyzed.** `tools/vba-projects.json` declares each real VBA project
 separately, never merged: `packaged-hosts` (both release packages),
-`embedded-minimum` (the smallest compilable import in INSTALLATION.md) and
-`production-core` (production source alone; non-gating, measuring the #86
-boundary). Every configuration is analyzed in each environment of
+`embedded-minimum` (production source alone, the smallest compilable import in
+INSTALLATION.md) and `embedded-with-demo` (production and demo source, without
+the harness). A configuration may list `optional_macro_targets`: names it lacks
+on purpose because production runs them by name and reports their absence at
+run time; only `VBA-CALL-030` is lifted for them. `embedded-minimum` lists the
+two demo macros production runs by name (#86). Every configuration is analyzed in each environment of
 `check_vba_conditionals.py`, so alternative `#If` declarations are never
 combined. A finding present in only some environments is reported as
 `configuration_dependent` and never as a definite defect.

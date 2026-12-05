@@ -72,6 +72,33 @@ def unconsumed_builder_publics(builder: str, others: list[str]) -> list[str]:
             if not re.search(r"(?<![\w.])" + re.escape(name) + r"(?!\w)", code, re.I)]
 
 
+def code_without_strings(line: str) -> str:
+    """One VBA line without its comment and with every string literal emptied."""
+    return re.sub(r'"(?:[^"]|"")*"', '""', strip_vba(line))
+
+
+def demo_references_in_production(production: dict[str, str], demo: dict[str, str]) -> list[str]:
+    """Names owned by demo/ that production source uses as code (#86).
+
+    Production reaches the demo package only by name, inside string literals,
+    so a demo module name or public declaration in production code is a
+    compile-time dependency on demo/."""
+    owned: dict[str, str] = {}
+    for path, text in demo.items():
+        owned[Path(path).stem.casefold()] = Path(path).stem
+        for name in re.findall(r"^\s*Public\s+(?:Sub|Function|Const|Type|Enum|Property\s+(?:Get|Let|Set))"
+                               r"\s+(\w+)", text, re.M | re.I):
+            owned[name.casefold()] = name
+    findings = []
+    for path, text in sorted(production.items()):
+        words = {word.casefold() for line in text.splitlines()
+                 for word in re.findall(r"(?<![\w.])\w+", code_without_strings(line))}
+        for key in sorted(words & owned.keys()):
+            findings.append(f"{path}: production source names {owned[key]}, which demo/ owns; "
+                            "reach the demo package only by name (#86)")
+    return findings
+
+
 def run_check(root: Path) -> dict[str, Any]:
     tracked = tracked_files(root)
     findings = [f"Missing tracked source: {p}" for p in sorted(REQUIRED - tracked)]
@@ -109,6 +136,11 @@ def run_check(root: Path) -> dict[str, Any]:
                 texts[DEMO_BUILDER], [t for p, t in texts.items() if p != DEMO_BUILDER]):
             findings.append(f"{DEMO_BUILDER}: Public {name} has no consumer outside the "
                             "module; make it Private or remove it")
+    sources = {p: (root / p).read_bytes().decode("cp1252") for p in paths
+               if p.startswith(("src/", "demo/"))}
+    findings.extend(demo_references_in_production(
+        {p: t for p, t in sources.items() if p.startswith("src/")},
+        {p: t for p, t in sources.items() if p.startswith("demo/")}))
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:

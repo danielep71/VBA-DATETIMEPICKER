@@ -2848,6 +2848,8 @@ Public Sub Ribbon_Demo(ByVal control As IRibbonControl)
 ' BEHAVIOR
 '   If the demo sheet is currently visible, hides it using xlSheetVeryHidden
 '   If the demo sheet is currently hidden or very hidden, shows and activates it
+'   If the demo modules are not part of the VBA project, reports that the demo
+'   is not part of this installation and changes nothing
 '
 ' ERROR POLICY
 '   Catches runtime errors and reports them through Ribbon_ReportError
@@ -2867,8 +2869,11 @@ Public Sub Ribbon_Demo(ByVal control As IRibbonControl)
 '   The demo sheet is built on first use, so the button works from a session
 '   that has never opened the demo workbook
 '
+'   The demo builder is reached by name, so production source compiles without
+'   the demo/ modules (#86)
+'
 ' UPDATED
-'   2026-11-21
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------

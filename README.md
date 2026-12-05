@@ -185,12 +185,13 @@ src/modules/M_DP_SettingsPanel.bas
 src/classes/cDatePickerManager.cls
 src/classes/cDatePickerLabelHook.cls
 src/forms/UF_DatePicker.frm      (keep UF_DatePicker.frx beside it)
-demo/M_DP_DEMO.bas
-demo/M_DEMO_BUILDER.bas
 ```
 
-The two `demo/` modules are currently required for `M_DP_Core` to compile;
-see [INSTALLATION.md](INSTALLATION.md) and [#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86).
+These compile on their own. Add `demo/M_DP_DEMO.bas` and
+`demo/M_DEMO_BUILDER.bas` only if the workbook should offer the Ribbon **Demo**
+command: production code reaches them by name, and without them **Demo** says
+the demo is not installed
+([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)).
 
 If you use the Ribbon, also copy `src/ribbon/` into the package's `customUI/`
 folder unchanged: the RibbonX part, its relationship part and the three custom

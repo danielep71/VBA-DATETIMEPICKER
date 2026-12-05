@@ -37,6 +37,27 @@ class DemoBuilderSurfaceTests(unittest.TestCase):
                          [])
 
 
+class DemoBoundaryTests(unittest.TestCase):
+    DEMO = {"demo/M_DP_DEMO.bas": ("Option Explicit\n"
+                                   "Public Function DP_Demo_Ensure() As Object\nEnd Function\n"
+                                   "Public Const DEMO_COLOR As Long = 1\n"
+                                   "Private Sub DP_Demo_Helper()\nEnd Sub\n")}
+
+    def test_direct_reference_to_demo_is_reported(self) -> None:
+        production = {"src/modules/M_Core.bas": "Sub A()\n    Set S = DP_Demo_Ensure()\n"
+                                                "    C = M_DP_DEMO.DEMO_COLOR\nEnd Sub\n"}
+        findings = check_source.demo_references_in_production(production, self.DEMO)
+        self.assertEqual(len(findings), 2)
+        self.assertTrue(any("DP_Demo_Ensure" in f for f in findings))
+        self.assertTrue(any("M_DP_DEMO," in f for f in findings))
+
+    def test_names_in_strings_comments_and_private_demo_members_pass(self) -> None:
+        production = {"src/modules/M_Core.bas": (
+            "Private Const TARGET As String = \"DP_Demo_Ensure\" 'DP_Demo_Ensure by name\n"
+            "Sub A()\n    Application.Run \"M_DP_DEMO.DEMO_COLOR\"\n    DP_Demo_Helper\nEnd Sub\n")}
+        self.assertEqual(check_source.demo_references_in_production(production, self.DEMO), [])
+
+
 class ConditionalTests(unittest.TestCase):
     def test_alternative_procedure_declarations(self) -> None:
         source = ('#If VBA7 Then\nPrivate Sub Test(ByVal p As LongPtr)\n'

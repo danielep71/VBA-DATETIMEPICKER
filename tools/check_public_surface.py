@@ -19,6 +19,11 @@ Computed channels:
 - ``test-harness``: referenced by ``test/*.bas``.
 - ``demo``: referenced by ``demo/*.bas``.
 
+Production source reaches the demo package only by name (#86). The names it
+runs there are listed under ``demo_targets`` in the manifest, each with the
+``demo/`` module that must declare it as a public procedure; they are the only
+dispatched names that need no production procedure.
+
 Declared channels: ``direct-vba`` (required on, and only on, supported
 symbols) and ``operator`` (an internal helper documented for manual recovery).
 
@@ -495,7 +500,18 @@ def analyze(files: dict[str, str], manifest: dict[str, Any], ribbon: bytes | Non
             findings.append(f"{symbol.path}: public {symbol.kind} {symbol.name} is not classified in {MANIFEST}")
     for name in sorted(ribbon_names - set(symbols)):
         findings.append(f"Ribbon callback has no public procedure: {name}")
-    for name in sorted(dispatched - set(symbols)):
+    demo_targets = manifest.get("demo_targets", {})
+    for name, path in sorted(demo_targets.items()):
+        text = files.get(path) if path.startswith("demo/") else None
+        if text is None or not re.search(rf"^\s*Public\s+(?:Sub|Function)\s+{re.escape(name)}\b", text,
+                                         re.M | re.I):
+            findings.append(f"Demo target {name} is not a public procedure of a demo/ module ({path})")
+        if name.casefold() in symbols:
+            findings.append(f"Demo target {name} is a production symbol; remove it from demo_targets")
+        if not any(re.search(rf'"{re.escape(name)}"', text, re.I) for text in production.values()):
+            findings.append(f"Demo target {name} is not named by production code; remove it from {MANIFEST}")
+    demo_names = {name.casefold() for name in demo_targets}
+    for name in sorted(dispatched - set(symbols) - demo_names):
         findings.append(f"Name dispatched by production code has no public procedure: {name}")
     for label in README_BLOCKS:
         documented = readme_block(readme, label)
