@@ -72,7 +72,7 @@ Option Private Module
 '------------------------------------------------------------------------------
     'Template bands and sheet tab
     Private Const DEMO_COLOR_TITLE_FILL             As Long = 0         'Black - title band
-    Private Const DEMO_COLOR_TITLE_FONT             As Long = &HC0FF    'Amber, RGB(255, 192, 0) - title text
+    Private Const DEMO_COLOR_TITLE_FONT             As Long = &HC0FF&   'Amber, RGB(255, 192, 0) - title text
     Private Const DEMO_COLOR_ACCENT                 As Long = 6568980   'Dark blue - subtitle band and sheet tab
     Private Const DEMO_COLOR_SUBTITLE_FONT          As Long = &HFFFFFF  'White - subtitle text
 
