@@ -114,8 +114,9 @@ Option Explicit
     Private Const DEMO_TABLE_ROWS               As Long = 5                     'Sample rows appended
 
     '-------------------------------COLOURS------------------------------------
-    'The builder has no green. COLOR_INPUT is pale yellow and is kept for cells
-    'that must NOT qualify, so the two states are distinguishable at a glance
+    'The builder has no green. DEMO_COLOR_INPUT_FILL is pale yellow and is kept
+    'for cells that must NOT qualify, so the two states are distinguishable at
+    'a glance
     Private Const DEMO_COLOR_QUALIFY            As Long = 14806246              'Pale green - cell should qualify
     Private Const DEMO_COLOR_NOTES              As Long = 15921906              'Light grey - instruction block
 
@@ -1010,7 +1011,7 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
         WS.Range("D13,D14,D15,D18,D19").Interior.Color = DEMO_COLOR_QUALIFY
     'Leave the two non-qualifying cells in the builder's input colour, so the
     'positive and negative cases are distinguishable without reading the row
-        WS.Range("D16,D17").Interior.Color = COLOR_INPUT
+        WS.Range("D16,D17").Interior.Color = DEMO_COLOR_INPUT_FILL
     'Outline the section body
         DEMO_SetRangeBorder WS.Range(DEMO_SINGLE_COLUMNS & ":" & "F19")
 

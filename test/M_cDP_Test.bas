@@ -1072,6 +1072,8 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         TST_DP_RunSuiteSafe "CallbackResolution"
     'Run demo builder fast-mode transaction and button-grid checks
         TST_DP_RunSuiteSafe "DemoFastMode"
+    'Run the demo builder helper contract checks
+        TST_DP_RunSuiteSafe "DemoBuilder"
 
     'Run the application-state suite
         TST_DP_RunSuiteSafe "ApplicationState"
@@ -1449,6 +1451,10 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "DEMOFASTMODE"
                 TST_DP_RunSuite_DemoFastMode
+
+            Case "DEMOBUILDER"
+                TST_DP_RunSuite_DemoBuilder
+
             Case "APPLICATIONSTATE"
                 TST_DP_RunSuite_ApplicationState
             Case "WINDOWRECOVERY"
@@ -10018,8 +10024,8 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
 '   tDEMOFastModeState
 '   DEMO_Btn_AddGrid
 '   DEMO_DEMOButton_NotAssigned
-'   UI_COLOR_PRIMARY_BG
-'   UI_COLOR_NEUTRAL_200
+'   DEMO_COLOR_BUTTON_PRIMARY_FILL
+'   DEMO_COLOR_BUTTON_SECONDARY_FILL
 '   mTST_DP_ScratchSheet
 '
 ' NOTES
@@ -10439,16 +10445,16 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
 
     'Compare against the design tokens DEMO_Btn_Add applies for each style
         TST_DP_AssertEqualsLong "Grid button without a style option is primary", _
-            UI_COLOR_PRIMARY_BG, _
+            DEMO_COLOR_BUTTON_PRIMARY_FILL, _
             mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N1").Fill.ForeColor.RGB
         TST_DP_AssertEqualsLong "Grid button with IsPrimary False is secondary", _
-            UI_COLOR_NEUTRAL_200, _
+            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
             mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N2").Fill.ForeColor.RGB
         TST_DP_AssertEqualsLong "Grid button with an action and IsPrimary False is secondary", _
-            UI_COLOR_NEUTRAL_200, _
+            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
             mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N3").Fill.ForeColor.RGB
         TST_DP_AssertEqualsLong "Grid button with IsPrimary True is primary", _
-            UI_COLOR_PRIMARY_BG, _
+            DEMO_COLOR_BUTTON_PRIMARY_FILL, _
             mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N4").Fill.ForeColor.RGB
 
 '------------------------------------------------------------------------------
@@ -10542,6 +10548,265 @@ SuiteFail:
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
         Err.Clear
     'Restore the run's Application state regardless
+        Resume SuiteExit
+
+End Sub
+
+Private Sub TST_DP_RunSuite_DemoBuilder()
+
+'
+'==============================================================================
+'                              DEMO BUILDER SUITE
+'==============================================================================
+' PURPOSE
+'   Validates the contracts of the demo-builder helpers M_DP_DEMO composes the
+'   demo from: argument validation and error sources, band headers, input-cell
+'   formatting, table sections and shape buttons
+'
+' WHY THIS EXISTS
+'   #93 removed the builder's unused helpers, made the internal ones Private and
+'   moved every error source to "M_DEMO_BUILDER.<procedure>". Only fast mode
+'   and the button grid had regression coverage; the helpers the demo uses
+'   every time it is built had none
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls the helpers on a scratch area and asserts what they leave on the
+'   sheet, including a table section rebuilt in place and a button created
+'   twice under the same name. Rejected calls are checked for their error
+'   number and source
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. Ends fast mode, deletes the
+'   table and the button and clears the scratch area on every path
+'
+' DEPENDENCIES
+'   DEMO_Sheet_BuildTemplate
+'   DEMO_FastMode_Begin
+'   DEMO_FastMode_End
+'   DEMO_Write_BandHeader
+'   DEMO_Format_InputCell
+'   DEMO_Create_TableSection
+'   DEMO_Table_AppendRow
+'   DEMO_Btn_Add
+'   DEMO_COLOR_INPUT_FILL
+'   DEMO_COLOR_BUTTON_SECONDARY_FILL
+'   mTST_DP_ScratchSheet
+'
+' NOTES
+'   The DemoTemplate cases use arguments that are rejected before any sheet is
+'   touched, so the suite never creates or deletes a worksheet. The full
+'   template build runs on every harness start, which builds the result sheet
+'   with DEMO_Sheet_BuildTemplate
+'
+'   Like DemoFastMode, this is demo-builder coverage living in the harness, and
+'   it moves with the demo split under #35 and #62
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_DemoBuilder"
+    Const AREA_ADDRESS  As String = "AA200:AF240"                               'Scratch area the suite writes and clears
+    Const TABLE_NAME    As String = "TST_DP_BuilderTable"                       'Table the suite builds and rebuilds
+    Const BUTTON_NAME   As String = "TST_DP_BUILDER_BTN"                        'Button the suite creates twice
+    Const ACTION_MACRO  As String = "TST_DP_BuilderAction"                      'Action named for the button; read back, never run
+    Const PLACEHOLDER   As String = "DEMO_DEMOButton_NotAssigned"               'Action of a button created without one
+
+    Dim Area        As Excel.Range          'Scratch area
+    Dim Lo          As Excel.ListObject     'Table under test
+    Dim FastState   As tDEMOFastModeState   'Record for the re-entry case
+    Dim ErrNumber   As Long                 'Error a rejected call raised
+    Dim ErrSource   As String               'Source of that error
+    Dim ActionText  As String               'OnAction text read back from the button
+    Dim ItemIndex   As Long                 'Shape or table loop index
+    Dim MatchCount  As Long                 'Shapes or tables carrying the tested name
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "DemoBuilder"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Resolve the scratch area and start from empty cells
+        Set Area = mTST_DP_ScratchSheet.Range(AREA_ADDRESS)
+        Area.Clear
+
+'------------------------------------------------------------------------------
+' TEMPLATE ARGUMENTS ARE REJECTED BEFORE THE WORKBOOK IS TOUCHED
+'------------------------------------------------------------------------------
+    'A blank sheet name raises with the builder's qualified source
+        On Error Resume Next
+        Err.Clear
+        DEMO_Sheet_BuildTemplate VBA.vbNullString
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A blank template sheet name raises 2000", _
+            vbObjectError + 2000, ErrNumber
+        TST_DP_AssertEqualsString "The template error names its procedure", _
+            "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", ErrSource
+    'A frozen pane above row 2 is refused
+        On Error Resume Next
+        Err.Clear
+        DEMO_Sheet_BuildTemplate "TST_DP_NeverBuilt", IsFrozenPane:=True, FreezeAtRow:=1
+        ErrNumber = Err.Number
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A freeze row below 2 raises 2013", _
+            vbObjectError + 2013, ErrNumber
+
+'------------------------------------------------------------------------------
+' FAST-MODE RE-ENTRY NAMES ITS PROCEDURE
+'------------------------------------------------------------------------------
+    'A second Begin on an active record raises with the qualified source
+        DEMO_FastMode_Begin FastState
+        On Error Resume Next
+        Err.Clear
+        DEMO_FastMode_Begin FastState
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        Err.Clear
+        On Error GoTo SuiteFail
+        DEMO_FastMode_End FastState
+        TST_DP_AssertEqualsLong "Fast-mode re-entry raises 2801", _
+            vbObjectError + 2801, ErrNumber
+        TST_DP_AssertEqualsString "The re-entry error names its procedure", _
+            "M_DEMO_BUILDER.DEMO_FastMode_Begin", ErrSource
+
+'------------------------------------------------------------------------------
+' BAND HEADERS AND INPUT CELLS
+'------------------------------------------------------------------------------
+    'A band writes its text in the first cell and centers it without merging
+        DEMO_Write_BandHeader mTST_DP_ScratchSheet.Range("AA200:AD200"), "Band"
+        TST_DP_AssertEqualsString "The band text is in the first cell", _
+            "Band", VBA.CStr(mTST_DP_ScratchSheet.Range("AA200").Value)
+        TST_DP_AssertTrue "The other band cells stay empty", _
+            VBA.IsEmpty(mTST_DP_ScratchSheet.Range("AB200").Value)
+        TST_DP_AssertFalse "The band is not merged", _
+            mTST_DP_ScratchSheet.Range("AA200:AD200").MergeCells
+        TST_DP_AssertEqualsLong "The band is centered across the selection", _
+            xlCenterAcrossSelection, mTST_DP_ScratchSheet.Range("AA200").HorizontalAlignment
+    'A band spanning two rows is refused with the builder's qualified source
+        On Error Resume Next
+        Err.Clear
+        DEMO_Write_BandHeader mTST_DP_ScratchSheet.Range("AA202:AB203"), "Two rows"
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A two-row band raises 2042", _
+            vbObjectError + 2042, ErrNumber
+        TST_DP_AssertEqualsString "The band error names its procedure", _
+            "M_DEMO_BUILDER.DEMO_Write_BandHeader", ErrSource
+    'An input cell takes the builder's input fill
+        DEMO_Format_InputCell mTST_DP_ScratchSheet.Range("AA205")
+        TST_DP_AssertEqualsLong "An input cell takes the input fill", _
+            DEMO_COLOR_INPUT_FILL, mTST_DP_ScratchSheet.Range("AA205").Interior.Color
+
+'------------------------------------------------------------------------------
+' TABLE SECTIONS
+'------------------------------------------------------------------------------
+    'A section creates a named table with its headers and one blank row
+        Set Lo = DEMO_Create_TableSection(mTST_DP_ScratchSheet, _
+            mTST_DP_ScratchSheet.Range("AA207:AC207"), "Section", _
+            mTST_DP_ScratchSheet.Range("AA208"), VBA.Array("Alpha", "Beta", "Gamma"), _
+            TABLE_NAME)
+        TST_DP_AssertEqualsString "The table takes the requested name", TABLE_NAME, Lo.Name
+        TST_DP_AssertEqualsLong "The table has one column per header", 3, Lo.ListColumns.Count
+        TST_DP_AssertEqualsString "The table keeps the header captions", _
+            "Beta", VBA.CStr(Lo.HeaderRowRange.Cells(1, 2).Value)
+        TST_DP_AssertEqualsLong "The table starts with one blank row", 1, Lo.ListRows.Count
+    'An appended row is written left to right and cut at the column count
+        DEMO_Table_AppendRow Lo, VBA.Array(1, 2, 3, 4)
+        TST_DP_AssertEqualsLong "Appending adds one row", 2, Lo.ListRows.Count
+        TST_DP_AssertEqualsLong "The appended values fill the row", _
+            3, VBA.CLng(Lo.DataBodyRange.Cells(2, 3).Value)
+    'Rebuilding the section in place replaces the table and keeps its headers.
+    'Before #93 the old table was deleted after the headers were written, and
+    'ListObject.Delete cleared them
+        Set Lo = DEMO_Create_TableSection(mTST_DP_ScratchSheet, _
+            mTST_DP_ScratchSheet.Range("AA207:AC207"), "Section", _
+            mTST_DP_ScratchSheet.Range("AA208"), VBA.Array("Alpha", "Beta", "Gamma"), _
+            TABLE_NAME)
+        TST_DP_AssertEqualsString "A rebuilt table keeps its first header", _
+            "Alpha", VBA.CStr(Lo.HeaderRowRange.Cells(1, 1).Value)
+        TST_DP_AssertEqualsLong "A rebuilt table starts again with one blank row", _
+            1, Lo.ListRows.Count
+        MatchCount = 0
+        For ItemIndex = 1 To mTST_DP_ScratchSheet.ListObjects.Count
+            If VBA.StrComp(mTST_DP_ScratchSheet.ListObjects(ItemIndex).Name, _
+                TABLE_NAME, vbTextCompare) = 0 Then MatchCount = MatchCount + 1
+        Next ItemIndex
+        TST_DP_AssertEqualsLong "Rebuilding leaves one table with the name", 1, MatchCount
+
+'------------------------------------------------------------------------------
+' SHAPE BUTTONS
+'------------------------------------------------------------------------------
+    'A button created twice under one name replaces the first one
+        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
+            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, ACTION_MACRO
+        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
+            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, ACTION_MACRO
+        MatchCount = 0
+        For ItemIndex = 1 To mTST_DP_ScratchSheet.Shapes.Count
+            If VBA.StrComp(mTST_DP_ScratchSheet.Shapes(ItemIndex).Name, _
+                BUTTON_NAME, vbTextCompare) = 0 Then MatchCount = MatchCount + 1
+        Next ItemIndex
+        TST_DP_AssertEqualsLong "A second button with the name replaces the first", 1, MatchCount
+    'A named action is workbook-qualified; compare the part after "!" so the
+    'assertion does not depend on the host workbook's name
+        ActionText = mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).OnAction
+        TST_DP_AssertTrue "A button action is workbook-qualified", _
+            VBA.InStr(1, ActionText, "!", vbBinaryCompare) > 0
+        TST_DP_AssertEqualsString "A button keeps the action it was given", _
+            ACTION_MACRO, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
+    'A blank action falls back to the placeholder, and IsPrimary False is secondary
+        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
+            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, VBA.vbNullString, False
+        ActionText = mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).OnAction
+        TST_DP_AssertEqualsString "A blank button action gets the placeholder", _
+            PLACEHOLDER, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
+        TST_DP_AssertEqualsLong "A button with IsPrimary False is secondary", _
+            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
+            mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).Fill.ForeColor.RGB
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Leave fast mode, delete what the suite built and clear the scratch area
+        On Error Resume Next
+        DEMO_FastMode_End FastState
+        mTST_DP_ScratchSheet.ListObjects(TABLE_NAME).Delete
+        mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).Delete
+        If Not Area Is Nothing Then Area.Clear
+        Set Lo = Nothing
+        Set Area = Nothing
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "DemoBuilder suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
         Resume SuiteExit
 
 End Sub

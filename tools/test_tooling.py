@@ -15,6 +15,28 @@ import check_vba_conditionals as conditionals
 import check_vba_jumps as jumps
 
 
+class DemoBuilderSurfaceTests(unittest.TestCase):
+    BUILDER = ("Option Private Module\n"
+               "Public Const DEMO_USED As Long = 1\n"
+               "Public Const DEMO_UNUSED As Long = 2\n"
+               "Public Sub DEMO_Run()\nEnd Sub\n"
+               "Private Sub DEMO_Helper()\nEnd Sub\n")
+
+    def test_public_without_outside_consumer_is_reported(self) -> None:
+        others = ["Sub A()\n    x = DEMO_USED\n    DEMO_Run\nEnd Sub\n"]
+        self.assertEqual(check_source.unconsumed_builder_publics(self.BUILDER, others),
+                         ["DEMO_UNUSED"])
+
+    def test_comments_and_member_access_do_not_count_as_consumers(self) -> None:
+        others = ["' DEMO_USED DEMO_UNUSED DEMO_Run\nSub A()\n    x = Obj.DEMO_Run\nEnd Sub\n"]
+        self.assertEqual(check_source.unconsumed_builder_publics(self.BUILDER, others),
+                         ["DEMO_USED", "DEMO_UNUSED", "DEMO_Run"])
+
+    def test_repository_builder_has_no_unconsumed_public(self) -> None:
+        self.assertEqual(check_source.run_check(Path(__file__).resolve().parents[1])["findings"],
+                         [])
+
+
 class ConditionalTests(unittest.TestCase):
     def test_alternative_procedure_declarations(self) -> None:
         source = ('#If VBA7 Then\nPrivate Sub Test(ByVal p As LongPtr)\n'

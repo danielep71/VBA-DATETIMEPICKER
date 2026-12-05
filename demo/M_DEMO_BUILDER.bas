@@ -61,21 +61,32 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
 '------------------------------------------------------------------------------
-    Public Const COLOR_TITLE        As Long = 0           'RGB(0, 0, 0)
-    Public Const COLOR_SUBTITLE     As Long = 6568980
-    Public Const COLOR_SUBHEADER    As Long = 13145700
-    Public Const COLOR_INPUT        As Long = 13172735
-    Public Const COLOR_LABEL_BACK   As Long = 15787740
-    Public Const COLOR_LABEL_FONT   As Long = 0
+    'Colors other components read: M_DP_DEMO paints input cells, and the
+    'regression harness checks the button fills
+    Public Const DEMO_COLOR_INPUT_FILL              As Long = 13172735  'Pale yellow - editable input cell
+    Public Const DEMO_COLOR_BUTTON_PRIMARY_FILL     As Long = &H3C70F2  'Blue - primary button
+    Public Const DEMO_COLOR_BUTTON_SECONDARY_FILL   As Long = &HDCDCDC  'Light grey - secondary button
 
 '------------------------------------------------------------------------------
-' DESIGN TOKENS (COLORS)
+' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Public Const UI_COLOR_PRIMARY_BG    As Long = &H3C70F2  'Modern blue
-    Public Const UI_COLOR_PRIMARY_FG    As Long = &HFFFFFF  'White
+    'Template bands and sheet tab
+    Private Const DEMO_COLOR_TITLE_FILL             As Long = 0         'Black - title band
+    Private Const DEMO_COLOR_TITLE_FONT             As Long = &HC0FF    'Amber, RGB(255, 192, 0) - title text
+    Private Const DEMO_COLOR_ACCENT                 As Long = 6568980   'Dark blue - subtitle band and sheet tab
+    Private Const DEMO_COLOR_SUBTITLE_FONT          As Long = &HFFFFFF  'White - subtitle text
 
-    Public Const UI_COLOR_NEUTRAL_900   As Long = &H1A1A1A  'Text
-    Public Const UI_COLOR_NEUTRAL_200   As Long = &HDCDCDC  'Light gray
+    'Cells, labels and table headers
+    Private Const DEMO_COLOR_TEXT                   As Long = 0         'Black - label and output text
+    Private Const DEMO_COLOR_BORDER                 As Long = 0         'Black - cell borders
+    Private Const DEMO_COLOR_LABEL_FILL             As Long = 15787740  'Pale blue - label cell
+    Private Const DEMO_COLOR_SUBHEADER_FILL         As Long = 13145700  'Blue - table header row
+    Private Const DEMO_COLOR_SUBHEADER_FONT         As Long = &HFFFFFF  'White - table header text
+
+    'Shape buttons
+    Private Const DEMO_COLOR_BUTTON_PRIMARY_TEXT    As Long = &HFFFFFF  'White - primary button caption
+    Private Const DEMO_COLOR_BUTTON_SECONDARY_TEXT  As Long = &H1A1A1A  'Near black - secondary button caption
+    Private Const DEMO_COLOR_BUTTON_LINE            As Long = &H5A5A5A  'Grey, RGB(90, 90, 90) - button outline
 
 '------------------------------------------------------------------------------
 ' PUBLIC TYPES
@@ -192,13 +203,13 @@ Public Sub DEMO_FastMode_Begin( _
 '   was abandoned before End leave the builder permanently unusable
 '
 ' UPDATED
-'   2026-09-17
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME As String = "DEMO_FastMode_Begin"
+    Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_FastMode_Begin"
 
     Dim SavedErrNumber      As Long     'Original failure number
     Dim SavedErrDescription As String   'Original failure description
@@ -1246,7 +1257,7 @@ End Function
 '
 '------------------------------------------------------------------------------
 
-Public Function DEMO_Sheet_GetOrCreate( _
+Private Function DEMO_Sheet_GetOrCreate( _
     ByVal Wb As Workbook, _
     ByVal SheetName As String) _
     As Worksheet
@@ -1286,8 +1297,9 @@ Public Function DEMO_Sheet_GetOrCreate( _
 ' NOTES
 '   The name match is case-insensitive, like Excel sheet names
 '
+'   Private: DEMO_Sheet_BuildTemplate is its only caller
 ' UPDATED
-'   2026-04-24
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1340,7 +1352,7 @@ Public Function DEMO_Sheet_GetOrCreate( _
 
 End Function
 
-Public Sub DEMO_Sheet_Reset( _
+Private Sub DEMO_Sheet_Reset( _
     ByVal WS As Worksheet, _
     Optional ByVal DeleteShapes As Boolean = True, _
     Optional ByVal DeleteTables As Boolean = True, _
@@ -1472,8 +1484,10 @@ Public Sub DEMO_Sheet_Reset( _
 '   pages. A slow or sleeping printer can then block or prompt (#204), so
 '   DEMO_Sheet_BuildTemplate passes FALSE.
 '
+'   Private: DEMO_Sheet_BuildTemplate is its only caller. The options it
+'   leaves at their defaults are kept as a tested reset contract.
 ' UPDATED
-'   2026-11-15
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1767,9 +1781,11 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 '     window.
 '   - SeparatorColumns and HideColumnsFrom are retained in the signature only
 '     for backward compatibility.
+'   - The signature keeps two parameters per line: one per line would exceed
+'     VBA's limit of 24 line continuations in one statement.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2001,7 +2017,7 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 ' APPLY GLOBAL SHEET FORMATTING
 '------------------------------------------------------------------------------
     'Apply the standard tab color
-        WS.Tab.Color = COLOR_SUBTITLE
+        WS.Tab.Color = DEMO_COLOR_ACCENT
     'Apply base cell formatting
         With WS.Cells
             .Interior.Pattern = xlNone
@@ -2045,8 +2061,8 @@ Public Sub DEMO_Sheet_BuildTemplate( _
         DEMO_Write_BandHeader _
             TargetRange:=TitleBandRange, _
             HeaderText:=Title, _
-            FillColor:=COLOR_TITLE, _
-            FontColor:=RGB(255, 192, 0), _
+            FillColor:=DEMO_COLOR_TITLE_FILL, _
+            FontColor:=DEMO_COLOR_TITLE_FONT, _
             FontSize:=14, _
             IsBold:=True, _
             IsBorder:=True, _
@@ -2056,8 +2072,8 @@ Public Sub DEMO_Sheet_BuildTemplate( _
         DEMO_Write_BandHeader _
             TargetRange:=SubTitleBandRange, _
             HeaderText:=SubTitle, _
-            FillColor:=COLOR_SUBTITLE, _
-            FontColor:=RGB(255, 255, 255), _
+            FillColor:=DEMO_COLOR_ACCENT, _
+            FontColor:=DEMO_COLOR_SUBTITLE_FONT, _
             FontSize:=16, _
             IsBold:=True, _
             IsBorder:=True, _
@@ -2334,14 +2350,14 @@ Public Sub DEMO_Format_Labels( _
 '   Raises errors normally
 '
 ' DEPENDENCIES
-'   COLOR_LABEL_BACK, COLOR_LABEL_FONT
+'   DEMO_COLOR_LABEL_FILL, DEMO_COLOR_TEXT, DEMO_COLOR_BORDER
 '   DEMO_SetRangeBorder
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-04-24
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2355,8 +2371,8 @@ Public Sub DEMO_Format_Labels( _
 '------------------------------------------------------------------------------
     'Apply the standard label formatting
         With TargetRange
-            .Interior.Color = COLOR_LABEL_BACK
-            .Font.Color = COLOR_LABEL_FONT
+            .Interior.Color = DEMO_COLOR_LABEL_FILL
+            .Font.Color = DEMO_COLOR_TEXT
             .VerticalAlignment = xlCenter
             .HorizontalAlignment = xlLeft
             .Font.Bold = True
@@ -2366,7 +2382,7 @@ Public Sub DEMO_Format_Labels( _
 ' APPLY BORDER
 '------------------------------------------------------------------------------
     'Apply borders to the label block
-        DEMO_SetRangeBorder TargetRange, RGB(0, 0, 0), xlThin, True
+        DEMO_SetRangeBorder TargetRange, DEMO_COLOR_BORDER, xlThin, True
 
 End Sub
 
@@ -2400,14 +2416,14 @@ Public Sub DEMO_Format_InputCell( _
 '   Raises errors normally
 '
 ' DEPENDENCIES
-'   COLOR_INPUT
+'   DEMO_COLOR_INPUT_FILL, DEMO_COLOR_BORDER
 '   DEMO_SetRangeBorder
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-04-24
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2421,7 +2437,7 @@ Public Sub DEMO_Format_InputCell( _
 '------------------------------------------------------------------------------
     'Apply the standard control-input formatting
         With TargetRange
-            .Interior.Color = COLOR_INPUT
+            .Interior.Color = DEMO_COLOR_INPUT_FILL
             .VerticalAlignment = xlCenter
             .HorizontalAlignment = xlCenter
         End With
@@ -2430,7 +2446,7 @@ Public Sub DEMO_Format_InputCell( _
 ' APPLY BORDER
 '------------------------------------------------------------------------------
     'Apply borders to the input range
-        DEMO_SetRangeBorder TargetRange, RGB(0, 0, 0), xlThin, True
+        DEMO_SetRangeBorder TargetRange, DEMO_COLOR_BORDER, xlThin, True
 
 End Sub
 
@@ -2469,7 +2485,7 @@ Public Sub DEMO_Format_OutputCell( _
 '   None
 '
 ' UPDATED
-'   2026-04-24
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2484,7 +2500,7 @@ Public Sub DEMO_Format_OutputCell( _
     'Apply the standard output formatting
         With TargetRange
             .Interior.Pattern = xlNone
-            .Font.Color = RGB(0, 0, 0)
+            .Font.Color = DEMO_COLOR_TEXT
             .Font.Bold = False
             .VerticalAlignment = xlCenter
             .HorizontalAlignment = xlLeft
@@ -2494,7 +2510,7 @@ Public Sub DEMO_Format_OutputCell( _
 ' APPLY BORDER
 '------------------------------------------------------------------------------
     'Apply borders to the output range
-        DEMO_SetRangeBorder TargetRange, RGB(0, 0, 0), xlThin, True
+        DEMO_SetRangeBorder TargetRange, DEMO_COLOR_BORDER, xlThin, True
 
 End Sub
 
@@ -2637,7 +2653,7 @@ Public Sub DEMO_Write_BandHeader( _
 '------------------------------------------------------------------------------
     'Apply the border when requested
         If IsBorder Then
-            DEMO_SetRangeBorder TargetRange, RGB(0, 0, 0), xlThin, False
+            DEMO_SetRangeBorder TargetRange, DEMO_COLOR_BORDER, xlThin, False
         End If
 
 End Sub
@@ -2811,11 +2827,11 @@ Public Function DEMO_Create_TableSection( _
 '
 ' BEHAVIOR
 '   - Validates the requested worksheet, ranges, headers, and table name
+'   - Deletes an existing same-workbook table with the same name when present
 '   - Writes the section header
 '   - Writes the header captions across one row
 '   - Formats the header row
 '   - Seeds one blank data row
-'   - Replaces an existing same-workbook table with the same name when present
 '   - Creates the ListObject immediately
 '
 ' ERROR POLICY
@@ -2823,13 +2839,19 @@ Public Function DEMO_Create_TableSection( _
 '
 ' DEPENDENCIES
 '   - DEMO_Write_BandHeader
+'   - DEMO_Table_DeleteWorkbookTableIfExists
+'   - DEMO_COLOR_SUBHEADER_FILL, DEMO_COLOR_SUBHEADER_FONT
 '
 ' NOTES
 '   Headers must be supplied as a one-dimensional array with at least one
 '   element.
 '
+'   The existing table is deleted before anything is written (#93). Deleting
+'   it afterwards cleared the headers just written when a section was rebuilt
+'   in the same place, and Excel then named the columns Column1, Column2...
+'
 ' UPDATED
-'   2026-04-24
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2923,6 +2945,14 @@ Public Function DEMO_Create_TableSection( _
         HeaderMatrix = DEMO_BuildRowMatrixFromVector(Headers, HeaderCount)
 
 '------------------------------------------------------------------------------
+' DELETE EXISTING SAME-WORKBOOK TABLE
+'------------------------------------------------------------------------------
+    'Delete an existing same-workbook table with the requested name first:
+    'ListObject.Delete also clears the table's cells, so deleting it after the
+    'headers are written would erase them when the table is rebuilt in place
+        DEMO_Table_DeleteWorkbookTableIfExists WS.Parent, TableName
+
+'------------------------------------------------------------------------------
 ' WRITE SECTION HEADER
 '------------------------------------------------------------------------------
     'Write the section title band
@@ -2942,9 +2972,9 @@ Public Function DEMO_Create_TableSection( _
 '------------------------------------------------------------------------------
     'Apply the standard table-header formatting
         With HeaderRange
-            .Interior.Color = COLOR_SUBHEADER
+            .Interior.Color = DEMO_COLOR_SUBHEADER_FILL
             .Font.Bold = True
-            .Font.Color = vbWhite
+            .Font.Color = DEMO_COLOR_SUBHEADER_FONT
             .HorizontalAlignment = xlCenter
             .VerticalAlignment = xlCenter
         End With
@@ -2957,12 +2987,6 @@ Public Function DEMO_Create_TableSection( _
 
     'Define the 2-row source range for table creation
         Set TableRange = HeaderRange.Resize(2, HeaderCount)
-
-'------------------------------------------------------------------------------
-' DELETE EXISTING SAME-WORKBOOK TABLE
-'------------------------------------------------------------------------------
-    'Delete an existing same-workbook table with the requested name when present
-        DEMO_Table_DeleteWorkbookTableIfExists WS.Parent, TableName
 
 '------------------------------------------------------------------------------
 ' CREATE TABLE
@@ -3044,9 +3068,9 @@ Public Sub DEMO_Btn_Add( _
 '     the button has no action yet.
 '
 '   IsPrimary (optional)
-'     True (default) styles the button as primary (UI_COLOR_PRIMARY_BG fill,
-'     UI_COLOR_PRIMARY_FG caption); False styles it as secondary
-'     (UI_COLOR_NEUTRAL_200 fill, UI_COLOR_NEUTRAL_900 caption).
+'     True (default) styles the button as primary
+'     (DEMO_COLOR_BUTTON_PRIMARY_FILL / _TEXT); False styles it as secondary
+'     (DEMO_COLOR_BUTTON_SECONDARY_FILL / _TEXT).
 '
 ' RETURNS
 '   Nothing
@@ -3062,15 +3086,14 @@ Public Sub DEMO_Btn_Add( _
 '   Raises errors normally. Deleting a missing same-name shape is suppressed
 '
 ' DEPENDENCIES
-'   UI_COLOR_PRIMARY_BG, UI_COLOR_PRIMARY_FG
-'   UI_COLOR_NEUTRAL_200, UI_COLOR_NEUTRAL_900
+'   DEMO_COLOR_BUTTON_* constants
 '   DEMO_BuildOnActionText
 '
 ' NOTES
 '   A blank ShapeName gets a generated "UI_BTN_<caption>_<timer>" name
 '
 ' UPDATED
-'   2026-11-09
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3130,13 +3153,14 @@ Public Sub DEMO_Btn_Add( _
 '------------------------------------------------------------------------------
     'Apply button styling and visible caption text
         With Shp
-            .Fill.ForeColor.RGB = VBA.IIf(IsPrimary, UI_COLOR_PRIMARY_BG, UI_COLOR_NEUTRAL_200)
+            .Fill.ForeColor.RGB = _
+                VBA.IIf(IsPrimary, DEMO_COLOR_BUTTON_PRIMARY_FILL, DEMO_COLOR_BUTTON_SECONDARY_FILL)
             .Line.Visible = msoFalse
-            .Line.ForeColor.RGB = RGB(90, 90, 90)
+            .Line.ForeColor.RGB = DEMO_COLOR_BUTTON_LINE
             .TextFrame2.TextRange.Text = CaptionText
             .TextFrame2.TextRange.Font.Size = 10
             .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = _
-                VBA.IIf(IsPrimary, UI_COLOR_PRIMARY_FG, UI_COLOR_NEUTRAL_900)
+                VBA.IIf(IsPrimary, DEMO_COLOR_BUTTON_PRIMARY_TEXT, DEMO_COLOR_BUTTON_SECONDARY_TEXT)
             .TextFrame2.TextRange.Font.Bold = msoTrue
             .TextFrame2.VerticalAnchor = msoAnchorMiddle
             .TextFrame2.TextRange.ParagraphFormat.Alignment = msoAlignCenter

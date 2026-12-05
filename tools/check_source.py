@@ -60,6 +60,18 @@ def ribbon_callbacks(data: bytes) -> list[str]:
     return [value for _element, _attribute, value in ribbon_callback_attributes(data)]
 
 
+DEMO_BUILDER = "demo/M_DEMO_BUILDER.bas"
+
+
+def unconsumed_builder_publics(builder: str, others: list[str]) -> list[str]:
+    """Public declarations of the demo builder that no other VBA component uses (#93)."""
+    declared = re.findall(r"^\s*Public\s+(?:Sub|Function|Const|Type|Enum)\s+(\w+)",
+                          builder, re.M | re.I)
+    code = "\n".join(strip_vba(line) for text in others for line in text.splitlines())
+    return [name for name in declared
+            if not re.search(r"(?<![\w.])" + re.escape(name) + r"(?!\w)", code, re.I)]
+
+
 def run_check(root: Path) -> dict[str, Any]:
     tracked = tracked_files(root)
     findings = [f"Missing tracked source: {p}" for p in sorted(REQUIRED - tracked)]
@@ -91,6 +103,12 @@ def run_check(root: Path) -> dict[str, Any]:
                     findings.append(f"{path}: missing or unsafe form resource {filename}")
                 elif (root / companion).stat().st_size <= int(offset, 16):
                     findings.append(f"{path}: resource offset is outside {filename}")
+    if DEMO_BUILDER in tracked:
+        texts = {p: (root / p).read_bytes().decode("cp1252") for p in paths}
+        for name in unconsumed_builder_publics(
+                texts[DEMO_BUILDER], [t for p, t in texts.items() if p != DEMO_BUILDER]):
+            findings.append(f"{DEMO_BUILDER}: Public {name} has no consumer outside the "
+                            "module; make it Private or remove it")
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:
