@@ -485,7 +485,7 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
 '   As documented on M_DatePicker.Ribbon_Demo
 '
 ' RETURNS
-'   As documented on M_DatePicker.Ribbon_Demo
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.Ribbon_Demo
@@ -515,11 +515,11 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
 '------------------------------------------------------------------------------
     Const PROC_NAME As String = "Ribbon_Demo"
 
-    Dim HostBook    As Excel.Workbook        'Workbook that holds the demo sheet
-    Dim DemoSheet   As Excel.Worksheet       'DatePicker demo worksheet
-    Dim ExistingSheet As Excel.Worksheet     'Demo sheet as it stood before this command
-    Dim ExistedBefore As Boolean             'True when the demo sheet already existed
-    Dim VisibleBefore As Boolean             'True when that pre-existing sheet was visible
+    Dim HostBook        As Excel.Workbook   'Workbook that holds the demo sheet
+    Dim DemoSheet       As Excel.Worksheet  'DatePicker demo worksheet
+    Dim ExistingSheet   As Excel.Worksheet  'Demo sheet as it stood before this command
+    Dim ExistedBefore   As Boolean          'True when the demo sheet already existed
+    Dim VisibleBefore   As Boolean          'True when that pre-existing sheet was visible
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
