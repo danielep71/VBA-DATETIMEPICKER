@@ -117,8 +117,8 @@ It stops at the first failure and runs, in order:
    locally, with its output kept (section 5);
 3. both source runs, `tools/Certify-Excel.ps1` standard and `-WithUISmoke`
    (section 6);
-4. the add-in and demo builds with the release file names, without the Ribbon
-   questions (`-NoRibbonCheck`; section 7);
+4. the add-in and demo builds with the release file names; they ask nothing
+   and check each reopened package by automation (section 7, step 9);
 5. both packs inside each package, `Certify-Excel.ps1 -Package` (section 7,
    step 10);
 6. the user manual PDF that the **User manual PDF** workflow rendered for this
@@ -348,7 +348,16 @@ For each artifact:
    of it.
 9. Reopen the packaged artifact and verify the shipped Ribbon itself: expected
    group/controls are present, all intended custom images render, and each
-   enabled Ribbon action dispatches correctly.
+   enabled Ribbon action dispatches correctly. `tools/Build-Addin.cmd` and
+   `Build-Demo.cmd` check this by automation, without asking
+   ([#257](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/257)): every
+   callback of `customUI.xml` is a public procedure of the package; Show
+   Picker's `DP_Show` runs and loads the picker, and `DP_Close` unloads it; the
+   demo workbook opens on its Start sheet, its demo sheet can be shown, and its
+   **Fill Table Column** button runs a procedure of the package. Whether Excel
+   renders the icons cannot be read by automation: steps 4 and 5 check the image
+   parts and relationships, and the build evidence says the rendering was not
+   observed. `-RibbonCheck` adds the operator's visual check.
 10. Run both `TST_DP_RunAll` and `TST_DP_RunAll_WithUISmoke` on each package.
     Record expected and actual run/suite totals, failures and cleanup failures.
     The harness writes the suites dispatched and completed to `K9:K10` of

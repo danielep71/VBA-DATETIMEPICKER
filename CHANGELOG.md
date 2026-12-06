@@ -129,6 +129,22 @@ Use only the categories needed by a release.
 
 ### Changed
 
+- `tools/Build-Addin.cmd` and `tools/Build-Demo.cmd` run unattended
+  ([#257](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/257)). They
+  no longer ask the Ribbon questions or wait for a key. The reopened package is
+  checked by automation instead, and each check is recorded under
+  `package_checks` in `summary.json` and in `build.txt`:
+  - every Ribbon callback of `customUI.xml` is a public procedure of the
+    package;
+  - `DP_Show` runs and loads the picker, and `DP_Close` unloads it;
+  - for the demo workbook, it opens on its Start sheet, its demo sheet can be
+    shown, and its **Fill Table Column** button runs a procedure of the
+    package.
+
+  Icon rendering is not observed by automation, and the evidence says so.
+  `-RibbonCheck` asks the old questions. `-NoRibbonCheck` is removed:
+  `tools/Release.ps1` now runs the automated checks in its builds. A compile
+  that does not complete fails the build with its reason instead of asking.
 - The private modules no longer depend on each other in a cycle
   ([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)). The
   shared constants (year range, keyboard shortcut text, theme colors, form
