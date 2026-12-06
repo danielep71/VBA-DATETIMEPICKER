@@ -24,8 +24,8 @@ Option Private Module
 '
 ' BEHAVIOR
 '   Provides:
-'     - platform predicates: M_Platform_CanUseWinAPI and
-'       M_Platform_ShouldUseWinAPI
+'     - the platform policy M_Platform_ShouldUseWinAPI, which combines the
+'       M_DP_Shared.M_Platform_CanUseWinAPI capability with the setting
 '     - borderless styling as one transaction: M_Window_RemoveTitleBar
 '     - native drag, handle lookup and positioning near the mouse
 '     - the test-only window-style fault seam
@@ -38,6 +38,7 @@ Option Private Module
 '   user32 and kernel32 on Windows
 '   M_DatePicker (DP_WindowStyleResult)
 '   M_DP_Settings (gDP_UseWinAPI)
+'   M_DP_Shared (M_Platform_CanUseWinAPI)
 '
 ' NOTES
 '   Every Declare is Private, so no other module calls the API directly. The
@@ -51,7 +52,7 @@ Option Private Module
 '   of the macro dialog
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -236,57 +237,6 @@ Option Private Module
 '
 '------------------------------------------------------------------------------
 '
-
-Public Function M_Platform_CanUseWinAPI() As Boolean
-
-'
-'------------------------------------------------------------------------------
-'                           PLATFORM CAN USE WINAPI
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns whether the current platform can use Windows API calls
-'
-' WHY THIS EXISTS
-'   Settings normalization and platform-safe startup logic need to know whether
-'   WinAPI calls are technically available before applying user configuration
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   True when the project is running on Windows
-'   False when the project is running on Mac
-'
-' BEHAVIOR
-'   Uses conditional compilation to return a platform-safe Boolean without
-'   calling any native API
-'
-' ERROR POLICY
-'   Does not raise errors directly
-'
-' DEPENDENCIES
-'   VBA conditional compilation constant Mac
-'
-' NOTES
-'   This routine answers platform capability only
-'
-'   It deliberately does not inspect gDP_UseWinAPI
-'
-'   Runtime policy belongs in M_Platform_ShouldUseWinAPI
-'
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
-
-#If Mac Then
-    'Return False when running on Mac
-        M_Platform_CanUseWinAPI = False
-#Else
-    'Return True when running on Windows
-        M_Platform_CanUseWinAPI = True
-#End If
-
-End Function
 
 Public Function M_Platform_ShouldUseWinAPI() As Boolean
 

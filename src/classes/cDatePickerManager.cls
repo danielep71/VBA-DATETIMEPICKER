@@ -401,7 +401,7 @@ Public Property Get Is_PickerLoaded() As Boolean
 '   while checking loaded state
 '
 ' UPDATED
-'   2026-05-03
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -421,13 +421,19 @@ Public Property Get Is_PickerLoaded() As Boolean
 ' RETURN STATE
 '------------------------------------------------------------------------------
     'Return whether the DatePicker form is currently loaded
-        Is_PickerLoaded = Is_UserFormLoaded(M_DP_FormBridge.DP_FORM_NAME)
+        Is_PickerLoaded = Is_UserFormLoaded(M_DP_Shared.DP_FORM_NAME)
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Property
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 SafeExit:
-    'Clear any suppressed property error
+    'Clear the suppressed property error and keep the safe default
         Err.Clear
 
 End Property
@@ -469,7 +475,7 @@ Public Property Get PickerVisible() As Boolean
 '   while checking visible state
 '
 ' UPDATED
-'   2026-05-03
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -489,13 +495,19 @@ Public Property Get PickerVisible() As Boolean
 ' RETURN STATE
 '------------------------------------------------------------------------------
     'Return whether the DatePicker form is currently visible
-        PickerVisible = Is_UserFormVisible(M_DP_FormBridge.DP_FORM_NAME)
+        PickerVisible = Is_UserFormVisible(M_DP_Shared.DP_FORM_NAME)
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Property
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 SafeExit:
-    'Clear any suppressed property error
+    'Clear the suppressed property error and keep the safe default
         Err.Clear
 
 End Property

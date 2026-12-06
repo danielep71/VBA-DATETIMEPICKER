@@ -34,7 +34,7 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   Application.Run
-'   M_DP_Core (DP_MIN_YEAR, DP_MAX_YEAR)
+'   M_DP_Shared (DP_MIN_YEAR, DP_MAX_YEAR)
 '   M_DP_Settings (gDP_AllowOutsideMonthSelection, gDP_HolidayCallbackName)
 '
 ' NOTES

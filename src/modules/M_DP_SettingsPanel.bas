@@ -39,8 +39,9 @@ Option Private Module
 '   Each procedure documents its own policy
 '
 ' DEPENDENCIES
-'   M_DP_Settings (gDP_* settings state, M_Settings_Save,
-'   M_Settings_IsValidFirstDayOfWeek, M_Settings_ResolveKeyboardShortcutOnSave)
+'   M_DP_Settings (gDP_* settings state, read only; M_Settings_Store*,
+'   M_Settings_Save, M_Settings_IsValidFirstDayOfWeek,
+'   M_Settings_ResolveKeyboardShortcutOnSave)
 '   M_DP_ContextMenu (M_ContextMenu_Update)
 '   M_DP_Keyboard (M_KeyboardShortcut_Update)
 '   M_DP_GridIcon (M_GridIcon_Hide)
@@ -48,6 +49,9 @@ Option Private Module
 '   M_DatePicker (DP_ClockMode, DP_SizeMode)
 '
 ' NOTES
+'   The settings globals are read here and written only through the
+'   M_Settings_Store* procedures of M_DP_Settings, their single owner (#24)
+'
 '   Option Private Module keeps these helpers out of other VBA projects and
 '   out of the macro dialog. The form still owns its controls: it builds a
 '   DP_SettingsPanelValues from them and acts on the returned changes
@@ -56,7 +60,7 @@ Option Private Module
 '   next commit fail after the state changed and before it is persisted
 '
 ' UPDATED
-'   2026-12-05
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -207,14 +211,18 @@ Public Function M_SettingsPanel_Commit( _
 '   M_Settings_IsValidFirstDayOfWeek
 '   M_Settings_ResolveKeyboardShortcutOnSave
 '   M_Settings_Save
-'   gDP_* settings state
+'   M_Settings_Store* (one per setting the panel changes)
+'   gDP_* settings state, read only
 '
 ' NOTES
 '   Integrations are refreshed separately by M_SettingsPanel_ApplyIntegrations
 '   so a caller can commit without touching Excel's menus, keys or timer
 '
+'   The new values and the rollback go through M_Settings_Store*, so
+'   M_DP_Settings stays the only writer of the settings state (#24)
+'
 ' UPDATED
-'   2026-12-05
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -298,17 +306,17 @@ Public Function M_SettingsPanel_Commit( _
 ' STORE NEW SETTINGS
 '------------------------------------------------------------------------------
     'Store every new value
-        gDP_FirstDayOfWeek = Values.FirstDayOfWeek
-        gDP_UseLocalNames = Values.UseLocalNames
-        gDP_ClockMode = Values.ClockMode
-        gDP_SizeMode = Values.SizeMode
-        gDP_HighlightWeekends = Values.HighlightWeekends
-        gDP_AllowOutsideMonthSelection = Values.AllowOutsideMonthSelection
-        gDP_CloseAfterSelection = Values.CloseAfterSelection
-        gDP_ShowRightClick = Values.ShowRightClick
-        gDP_ShowGridIcon = Values.ShowGridIcon
-        gDP_UseWinAPI = Values.UseWinAPI
-        gDP_EnableKeyboardShortcut = NewEnableKeyboard
+        M_Settings_StoreFirstDayOfWeek Values.FirstDayOfWeek
+        M_Settings_StoreUseLocalNames Values.UseLocalNames
+        M_Settings_StoreClockMode Values.ClockMode
+        M_Settings_StoreSizeMode Values.SizeMode
+        M_Settings_StoreHighlightWeekends Values.HighlightWeekends
+        M_Settings_StoreAllowOutsideMonthSelection Values.AllowOutsideMonthSelection
+        M_Settings_StoreCloseAfterSelection Values.CloseAfterSelection
+        M_Settings_StoreShowRightClick Values.ShowRightClick
+        M_Settings_StoreShowGridIcon Values.ShowGridIcon
+        M_Settings_StoreUseWinAPI Values.UseWinAPI
+        M_Settings_StoreEnableKeyboardShortcut NewEnableKeyboard
     'Remember that a failure from here on must restore the captured state
         StateChanged = True
 
@@ -344,22 +352,24 @@ ErrorHandler:
         ErrorNumber = Err.Number
     'Capture the error description
         ErrorDescription = Err.Description
+    'Suppress rollback errors so the original error is raised
+        On Error Resume Next
     'Restore the captured settings when the state was changed
         If StateChanged Then
-            On Error Resume Next
-            gDP_FirstDayOfWeek = OldFirstDay
-            gDP_UseLocalNames = OldUseLocalNames
-            gDP_ClockMode = OldClockMode
-            gDP_SizeMode = OldSizeMode
-            gDP_HighlightWeekends = OldHighlight
-            gDP_AllowOutsideMonthSelection = OldAllowOutside
-            gDP_CloseAfterSelection = OldCloseAfter
-            gDP_ShowRightClick = OldShowRightClick
-            gDP_ShowGridIcon = OldShowGridIcon
-            gDP_UseWinAPI = OldUseWinAPI
-            gDP_EnableKeyboardShortcut = OldEnableKeyboard
-            On Error GoTo 0
+            M_Settings_StoreFirstDayOfWeek OldFirstDay
+            M_Settings_StoreUseLocalNames OldUseLocalNames
+            M_Settings_StoreClockMode OldClockMode
+            M_Settings_StoreSizeMode OldSizeMode
+            M_Settings_StoreHighlightWeekends OldHighlight
+            M_Settings_StoreAllowOutsideMonthSelection OldAllowOutside
+            M_Settings_StoreCloseAfterSelection OldCloseAfter
+            M_Settings_StoreShowRightClick OldShowRightClick
+            M_Settings_StoreShowGridIcon OldShowGridIcon
+            M_Settings_StoreUseWinAPI OldUseWinAPI
+            M_Settings_StoreEnableKeyboardShortcut OldEnableKeyboard
         End If
+    'Restore normal error handling
+        On Error GoTo 0
     'Raise the original error with this procedure as the source
         Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
 

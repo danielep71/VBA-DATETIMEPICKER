@@ -9,7 +9,7 @@
   "symbols": [
     {
       "name": "DP_FORM_NAME",
-      "module": "M_DP_FormBridge",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [
@@ -21,7 +21,7 @@
     },
     {
       "name": "DP_MIN_YEAR",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [
@@ -33,7 +33,7 @@
     },
     {
       "name": "DP_MAX_YEAR",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [
@@ -163,7 +163,7 @@
     },
     {
       "name": "DP_KEYBOARD_SHORTCUT_TEXT",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -183,7 +183,7 @@
     },
     {
       "name": "DP_THEME_COLOR_HEADER",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [
@@ -195,7 +195,7 @@
     },
     {
       "name": "DP_THEME_COLOR_HEADER_FORE",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -205,7 +205,7 @@
     },
     {
       "name": "DP_THEME_COLOR_FORM_BACK",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -215,7 +215,7 @@
     },
     {
       "name": "DP_THEME_COLOR_TEXT",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -225,7 +225,7 @@
     },
     {
       "name": "DP_THEME_COLOR_TEXT_MUTED",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -235,7 +235,7 @@
     },
     {
       "name": "DP_THEME_COLOR_BORDER_LIGHT",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -245,7 +245,7 @@
     },
     {
       "name": "DP_THEME_COLOR_HOVER",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -255,7 +255,7 @@
     },
     {
       "name": "DP_THEME_COLOR_FOOTER",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -265,7 +265,7 @@
     },
     {
       "name": "DP_THEME_COLOR_SELECTED_BACK",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -275,7 +275,7 @@
     },
     {
       "name": "DP_THEME_COLOR_SELECTED_FORE",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -285,7 +285,7 @@
     },
     {
       "name": "DP_THEME_COLOR_TODAY_BACK",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -295,7 +295,7 @@
     },
     {
       "name": "DP_THEME_COLOR_HOLIDAY_FORE",
-      "module": "M_DP_Core",
+      "module": "M_DP_Shared",
       "kind": "Const",
       "classification": "internal",
       "channels": [],
@@ -434,7 +434,8 @@
       ],
       "signatures": [
         "gDP_ShowRightClick As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_ShowGridIcon",
@@ -447,7 +448,8 @@
       ],
       "signatures": [
         "gDP_ShowGridIcon As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_GridIconShape",
@@ -472,7 +474,8 @@
       ],
       "signatures": [
         "gDP_FirstDayOfWeek As Long"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_UseLocalNames",
@@ -485,7 +488,8 @@
       ],
       "signatures": [
         "gDP_UseLocalNames As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_ClockMode",
@@ -498,7 +502,8 @@
       ],
       "signatures": [
         "gDP_ClockMode As DP_ClockMode"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_SizeMode",
@@ -511,7 +516,8 @@
       ],
       "signatures": [
         "gDP_SizeMode As DP_SizeMode"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_HighlightWeekends",
@@ -524,7 +530,8 @@
       ],
       "signatures": [
         "gDP_HighlightWeekends As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_AllowOutsideMonthSelection",
@@ -537,7 +544,8 @@
       ],
       "signatures": [
         "gDP_AllowOutsideMonthSelection As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_CloseAfterSelection",
@@ -550,7 +558,8 @@
       ],
       "signatures": [
         "gDP_CloseAfterSelection As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_UseWinAPI",
@@ -563,7 +572,8 @@
       ],
       "signatures": [
         "gDP_UseWinAPI As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_EnableKeyboardShortcut",
@@ -576,7 +586,8 @@
       ],
       "signatures": [
         "gDP_EnableKeyboardShortcut As Boolean"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_HolidayCallbackName",
@@ -589,7 +600,8 @@
       ],
       "signatures": [
         "gDP_HolidayCallbackName As String"
-      ]
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
     {
       "name": "gDP_InitialDate",
@@ -737,6 +749,186 @@
       ]
     },
     {
+      "name": "M_Settings_StoreFirstDayOfWeek",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreFirstDayOfWeek(ByVal FirstDayOfWeek As Long)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreUseLocalNames",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreUseLocalNames(ByVal UseLocalNames As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreClockMode",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreClockMode(ByVal ClockMode As DP_ClockMode)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreSizeMode",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreSizeMode(ByVal SizeMode As DP_SizeMode)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreHighlightWeekends",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreHighlightWeekends(ByVal HighlightWeekends As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreAllowOutsideMonthSelection",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreAllowOutsideMonthSelection(ByVal AllowOutsideMonthSelection As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreCloseAfterSelection",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreCloseAfterSelection(ByVal CloseAfterSelection As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreShowRightClick",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreShowRightClick(ByVal ShowRightClick As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreShowGridIcon",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreShowGridIcon(ByVal ShowGridIcon As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreUseWinAPI",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreUseWinAPI(ByVal UseWinAPI As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreEnableKeyboardShortcut",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreHolidayCallbackName",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreHolidayCallbackName(ByVal HolidayCallbackName As String)"
+      ]
+    },
+    {
+      "name": "M_Settings_IsValidClockMode",
+      "module": "M_DP_Settings",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Settings_IsValidClockMode(ByVal ClockMode As Long) As Boolean"
+      ]
+    },
+    {
+      "name": "M_Settings_IsValidSizeMode",
+      "module": "M_DP_Settings",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Settings_IsValidSizeMode(ByVal SizeMode As Long) As Boolean"
+      ]
+    },
+    {
+      "name": "M_Settings_TryParseFirstDayOfWeek",
+      "module": "M_DP_Settings",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Settings_TryParseFirstDayOfWeek(ByVal RawValue As String, ByRef ParsedValue As Long) As Boolean"
+      ]
+    },
+    {
       "name": "M_Settings_SetFirstDayOfWeek",
       "module": "M_DatePicker",
       "kind": "Sub",
@@ -751,7 +943,7 @@
     },
     {
       "name": "M_Settings_SetFirstDayOfWeek_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -777,7 +969,7 @@
     },
     {
       "name": "M_Settings_SetFirstDayOfWeekText_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -803,7 +995,7 @@
     },
     {
       "name": "M_Settings_SetUseLocalNames_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -842,7 +1034,7 @@
     },
     {
       "name": "M_Settings_SetEnableKeyboardShortcut_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -868,7 +1060,7 @@
     },
     {
       "name": "M_Settings_SetUseWinAPI_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -894,7 +1086,7 @@
     },
     {
       "name": "M_Settings_SetAllowOutsideMonthSelection_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -920,7 +1112,7 @@
     },
     {
       "name": "M_Settings_SetHighlightWeekends_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -946,7 +1138,7 @@
     },
     {
       "name": "M_Settings_SetCloseAfterSelection_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -972,7 +1164,7 @@
     },
     {
       "name": "M_Settings_SetClockMode_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -998,7 +1190,7 @@
     },
     {
       "name": "M_Settings_SetSizeMode_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -1024,7 +1216,7 @@
     },
     {
       "name": "M_Settings_SetHolidayCallback_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -1050,7 +1242,7 @@
     },
     {
       "name": "M_Settings_SetShowRightClick_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -1076,7 +1268,7 @@
     },
     {
       "name": "M_Settings_SetShowGridIcon_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [
@@ -2108,7 +2300,7 @@
     },
     {
       "name": "M_FormBridge_GetLoadedForm",
-      "module": "M_DP_FormBridge",
+      "module": "M_DP_Shared",
       "kind": "Function",
       "classification": "internal",
       "channels": [
@@ -2549,7 +2741,7 @@
     },
     {
       "name": "M_Platform_CanUseWinAPI",
-      "module": "M_DP_Window",
+      "module": "M_DP_Shared",
       "kind": "Function",
       "classification": "internal",
       "channels": [
@@ -3392,7 +3584,7 @@
     },
     {
       "name": "M_Settings_UseLocalNames_Impl",
-      "module": "M_DP_Settings",
+      "module": "M_DP_SettingsApply",
       "kind": "Sub",
       "classification": "internal",
       "channels": [

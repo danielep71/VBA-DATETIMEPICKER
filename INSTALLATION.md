@@ -68,36 +68,39 @@ or copied workbooks.
 | Order | Repository source | VBE component | Responsibility |
 |---:|---|---|---|
 | 1 | `src/modules/M_DatePicker.bas` | `M_DatePicker` | Stable facade: supported enums and types, supported API, and Excel callbacks |
-| 2 | `src/modules/M_DP_Core.bas` | `M_DP_Core` | Private implementation (`Option Private Module`): Ribbon callbacks, demo-sheet operations and shared constants |
-| 3 | `src/modules/M_DP_Captions.bas` | `M_DP_Captions` | Private: month and date captions |
-| 4 | `src/modules/M_DP_DatePolicy.bas` | `M_DP_DatePolicy` | Private: date selectability and the optional holiday callback |
-| 5 | `src/modules/M_DP_MacroNames.bas` | `M_DP_MacroNames` | Private: workbook-qualified callback names |
-| 6 | `src/modules/M_DP_Window.bas` | `M_DP_Window` | Private: Windows API declarations and native window operations |
-| 7 | `src/modules/M_DP_Timer.bas` | `M_DP_Timer` | Private: live footer clock |
-| 8 | `src/modules/M_DP_ContextMenu.bas` | `M_DP_ContextMenu` | Private: right-click menu entry |
-| 9 | `src/modules/M_DP_Keyboard.bas` | `M_DP_Keyboard` | Private: Ctrl+Shift+D shortcut |
-| 10 | `src/modules/M_DP_GridIcon.bas` | `M_DP_GridIcon` | Private: in-grid icon shape and placement |
-| 11 | `src/modules/M_DP_GridIconAsset.bas` | `M_DP_GridIconAsset` | Private: embedded grid-icon image |
-| 12 | `src/modules/M_DP_Settings.bas` | `M_DP_Settings` | Private: settings, defaults and registry persistence |
-| 13 | `src/modules/M_DP_WriteBack.bas` | `M_DP_WriteBack` | Private: write-back engine |
-| 14 | `src/modules/M_DP_Lease.bas` | `M_DP_Lease` | Private: single-provider runtime lease and entry-point admission |
-| 15 | `src/modules/M_DP_Runtime.bas` | `M_DP_Runtime` | Private: runtime manager, start, stop, repair and the lifecycle cleanup |
-| 16 | `src/modules/M_DP_Picker.bas` | `M_DP_Picker` | Private: picker entry points, selection and the Today and Now commands |
-| 17 | `src/modules/M_DP_FormBridge.bas` | `M_DP_FormBridge` | Private: loaded-form lookup, initial and selected-date state, refresh and unload |
-| 18 | `src/modules/M_DP_DateGrid.bas` | `M_DP_DateGrid` | Private: calendar-grid dates and day-cell state |
-| 19 | `src/modules/M_DP_FormKeys.bas` | `M_DP_FormKeys` | Private: form key commands |
-| 20 | `src/modules/M_DP_FormLayout.bas` | `M_DP_FormLayout` | Private: calendar-grid geometry |
-| 21 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
-| 22 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
-| 23 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
-| 24 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
+| 2 | `src/modules/M_DP_Core.bas` | `M_DP_Core` | Private implementation (`Option Private Module`): Ribbon callbacks and demo-sheet operations |
+| 3 | `src/modules/M_DP_Shared.bas` | `M_DP_Shared` | Private: shared constants (year range, shortcut text, theme colors, form name), the WinAPI availability check and the loaded-form lookup |
+| 4 | `src/modules/M_DP_Captions.bas` | `M_DP_Captions` | Private: month and date captions |
+| 5 | `src/modules/M_DP_DatePolicy.bas` | `M_DP_DatePolicy` | Private: date selectability and the optional holiday callback |
+| 6 | `src/modules/M_DP_MacroNames.bas` | `M_DP_MacroNames` | Private: workbook-qualified callback names |
+| 7 | `src/modules/M_DP_Window.bas` | `M_DP_Window` | Private: Windows API declarations and native window operations |
+| 8 | `src/modules/M_DP_Timer.bas` | `M_DP_Timer` | Private: live footer clock |
+| 9 | `src/modules/M_DP_ContextMenu.bas` | `M_DP_ContextMenu` | Private: right-click menu entry |
+| 10 | `src/modules/M_DP_Keyboard.bas` | `M_DP_Keyboard` | Private: Ctrl+Shift+D shortcut |
+| 11 | `src/modules/M_DP_GridIcon.bas` | `M_DP_GridIcon` | Private: in-grid icon shape and placement |
+| 12 | `src/modules/M_DP_GridIconAsset.bas` | `M_DP_GridIconAsset` | Private: embedded grid-icon image |
+| 13 | `src/modules/M_DP_Settings.bas` | `M_DP_Settings` | Private: settings state, defaults, registry persistence and validation |
+| 14 | `src/modules/M_DP_SettingsApply.bas` | `M_DP_SettingsApply` | Private: setting setters that store, persist and refresh the integrations |
+| 15 | `src/modules/M_DP_WriteBack.bas` | `M_DP_WriteBack` | Private: write-back engine |
+| 16 | `src/modules/M_DP_Lease.bas` | `M_DP_Lease` | Private: single-provider runtime lease and entry-point admission |
+| 17 | `src/modules/M_DP_Runtime.bas` | `M_DP_Runtime` | Private: runtime manager, start, stop, repair and the lifecycle cleanup |
+| 18 | `src/modules/M_DP_Picker.bas` | `M_DP_Picker` | Private: picker entry points, selection and the Today and Now commands |
+| 19 | `src/modules/M_DP_FormBridge.bas` | `M_DP_FormBridge` | Private: initial and selected-date state, refresh and unload |
+| 20 | `src/modules/M_DP_DateGrid.bas` | `M_DP_DateGrid` | Private: calendar-grid dates and day-cell state |
+| 21 | `src/modules/M_DP_FormKeys.bas` | `M_DP_FormKeys` | Private: form key commands |
+| 22 | `src/modules/M_DP_FormLayout.bas` | `M_DP_FormLayout` | Private: calendar-grid geometry |
+| 23 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
+| 24 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
+| 25 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
+| 26 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
 
-Import all twenty-one modules. `M_DatePicker` delegates to the private `M_DP_*`
-modules, which call one another, so none of them compiles without the others.
+Import all twenty-three modules. `M_DatePicker` delegates to the private `M_DP_*`
+modules, which call one another without cycles, so none of them compiles
+without the others.
 An upgrade from a release before `v1.3.0` replaces `M_DatePicker` and adds the
-twenty `M_DP_*` modules; nothing else changes for host code.
+twenty-two `M_DP_*` modules; nothing else changes for host code.
 
-Additional source. None of it is needed to compile the twenty-four `src/`
+Additional source. None of it is needed to compile the twenty-six `src/`
 components above:
 
 | Source | Purpose |
@@ -109,7 +112,7 @@ components above:
 | `demo/M_DEMO_BUILDER.bas` | Demonstration builder, **required by `M_DP_DEMO` and, independently, by the regression harness** |
 
 > [!IMPORTANT]
-> The twenty-four `src/` components above compile on their own. The Ribbon
+> The twenty-six `src/` components above compile on their own. The Ribbon
 > **Demo** command reaches the demo package only by name, through
 > `Application.Run` on `DP_Demo_IsInstalled` and `DP_Demo_EnsureDemoSheet`
 > ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). Without

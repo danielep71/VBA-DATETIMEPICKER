@@ -307,6 +307,19 @@ code under `src/addin/` is a host and calls the supported API like any other.
 To add a supported procedure, write the implementation as `<Name>_Impl` in the
 private module, add the wrapper to the facade, and classify both.
 
+The private standard modules form an acyclic dependency graph
+([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)). A module
+that needs a constant or helper every layer uses puts it in the leaf module
+`M_DP_Shared`; a procedure that must coordinate several modules lives in an
+orchestration module above them, as the setting setters do in
+`M_DP_SettingsApply`, rather than adding a call back down the graph. A private
+module names only the facade's enums, enum members and types. A public module
+variable is written only by the module that declares it; other components call
+one of its procedures, as the settings panel calls `M_Settings_Store*`. Forms,
+classes and `ThisWorkbook` are the UI and event layer and stay outside the
+graph. `tools/check_module_deps.py` fails on a cycle, a facade call from a
+private module, or a foreign write.
+
 Production source never names a `demo/` module or its public declarations in
 code: `tools/check_source.py` fails if it does
 ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). The Ribbon
