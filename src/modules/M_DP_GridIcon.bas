@@ -2720,7 +2720,6 @@ End Function
 Public Function M_GridIcon_TryPurgeAll( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '               PURGE OWNED GRID ICONS FROM EVERY OPEN WORKBOOK
@@ -2769,79 +2768,123 @@ Public Function M_GridIcon_TryPurgeAll( _
 '   2026-11-21
 '------------------------------------------------------------------------------
 
-    Dim CurWorkbook As Excel.Workbook
-    Dim LocalErrNumber As Long
-    Dim LocalErrDescription As String
-    Dim OverallSuccess As Boolean
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TryPurgeAll"
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
-    OverallSuccess = True
+    Dim CurWorkbook         As Excel.Workbook   'Open workbook being purged
+    Dim LocalErrNumber      As Long             'Failure number of the current step
+    Dim LocalErrDescription As String           'Failure description of the current step
+    Dim OverallSuccess      As Boolean          'False once any step has failed
 
-    For Each CurWorkbook In Excel.Application.Workbooks
-        LocalErrNumber = 0
-        LocalErrDescription = VBA.vbNullString
-        If Not M_GridIcon_TryDeleteOwnedNameAcrossWorkbook( _
-            CurWorkbook, DP_GRID_ICON_NAME, LocalErrNumber, LocalErrDescription) Then
-            If OverallSuccess Then
-                ErrorNumber = LocalErrNumber
-                ErrorDescription = LocalErrDescription
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route unexpected failures to the handler
+        On Error GoTo ErrorHandler
+    'Start with no failure recorded
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
+        OverallSuccess = True
+
+'------------------------------------------------------------------------------
+' PURGE EVERY OPEN WORKBOOK
+'------------------------------------------------------------------------------
+    'Delete both grid-icon names from each workbook, keeping the first failure
+        For Each CurWorkbook In Excel.Application.Workbooks
+            'Delete the owned canonical icons
+            LocalErrNumber = 0
+            LocalErrDescription = VBA.vbNullString
+            If Not M_GridIcon_TryDeleteOwnedNameAcrossWorkbook( _
+                CurWorkbook, DP_GRID_ICON_NAME, LocalErrNumber, LocalErrDescription) Then
+                If OverallSuccess Then
+                    ErrorNumber = LocalErrNumber
+                    ErrorDescription = LocalErrDescription
+                End If
+                OverallSuccess = False
             End If
-            OverallSuccess = False
-        End If
-
-        LocalErrNumber = 0
-        LocalErrDescription = VBA.vbNullString
-        If Not M_GridIcon_TryDeleteOwnedNameAcrossWorkbook( _
-            CurWorkbook, DP_GRID_ICON_NAME & DP_GRID_ICON_PENDING_SUFFIX, _
-            LocalErrNumber, LocalErrDescription) Then
-            If OverallSuccess Then
-                ErrorNumber = LocalErrNumber
-                ErrorDescription = LocalErrDescription
+            'Delete the owned pending icons
+            LocalErrNumber = 0
+            LocalErrDescription = VBA.vbNullString
+            If Not M_GridIcon_TryDeleteOwnedNameAcrossWorkbook( _
+                CurWorkbook, DP_GRID_ICON_NAME & DP_GRID_ICON_PENDING_SUFFIX, _
+                LocalErrNumber, LocalErrDescription) Then
+                If OverallSuccess Then
+                    ErrorNumber = LocalErrNumber
+                    ErrorDescription = LocalErrDescription
+                End If
+                OverallSuccess = False
             End If
-            OverallSuccess = False
-        End If
-    Next CurWorkbook
+        Next CurWorkbook
 
-    If M_GridIcon_TrackedShapeIsLive() Then
-        On Error Resume Next
-        Err.Clear
-        gDP_GridIconShape.Delete
-        LocalErrNumber = Err.Number
-        LocalErrDescription = Err.Description
-        Err.Clear
-        On Error GoTo Failed
-        If LocalErrNumber <> 0 Then
-            If OverallSuccess Then
-                ErrorNumber = LocalErrNumber
-                ErrorDescription = LocalErrDescription
-            End If
-            OverallSuccess = False
-        End If
-    End If
-
-    If Not M_GridIcon_TrackedShapeIsLive() Then Set gDP_GridIconShape = Nothing
-    M_GridIcon_ClearRefusalKey
-    M_GridIcon_ClearLastTarget
-
-    If OverallSuccess Then
+'------------------------------------------------------------------------------
+' DELETE THE TRACKED ICON
+'------------------------------------------------------------------------------
+    'Delete the tracked icon when it is still live, keeping the first failure
         If M_GridIcon_TrackedShapeIsLive() Then
-            OverallSuccess = False
-            ErrorNumber = vbObjectError + 2714
-            ErrorDescription = "A tracked DatePicker grid icon remained live after purge"
+            On Error Resume Next
+            Err.Clear
+            gDP_GridIconShape.Delete
+            LocalErrNumber = Err.Number
+            LocalErrDescription = Err.Description
+            Err.Clear
+            On Error GoTo ErrorHandler
+            If LocalErrNumber <> 0 Then
+                If OverallSuccess Then
+                    ErrorNumber = LocalErrNumber
+                    ErrorDescription = LocalErrDescription
+                End If
+                OverallSuccess = False
+            End If
         End If
-    End If
 
-    M_GridIcon_TryPurgeAll = OverallSuccess
-    Set CurWorkbook = Nothing
-    Exit Function
+'------------------------------------------------------------------------------
+' CLEAR TRACKED STATE
+'------------------------------------------------------------------------------
+    'Release the tracked reference once the icon is gone
+        If Not M_GridIcon_TrackedShapeIsLive() Then Set gDP_GridIconShape = Nothing
+    'Forget the refusal and the last target
+        M_GridIcon_ClearRefusalKey
+        M_GridIcon_ClearLastTarget
 
-Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Set CurWorkbook = Nothing
-    Err.Clear
-    M_GridIcon_TryPurgeAll = False
+'------------------------------------------------------------------------------
+' VERIFY THE TRACKED ICON IS GONE
+'------------------------------------------------------------------------------
+    'Report a tracked icon that survived an otherwise clean purge
+        If OverallSuccess Then
+            If M_GridIcon_TrackedShapeIsLive() Then
+                OverallSuccess = False
+                ErrorNumber = vbObjectError + 2714
+                ErrorDescription = "A tracked DatePicker grid icon remained live after purge"
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the overall outcome
+        M_GridIcon_TryPurgeAll = OverallSuccess
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the workbook reference
+        Set CurWorkbook = Nothing
+    'Exit before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Record the unexpected failure
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Release the workbook reference
+        Set CurWorkbook = Nothing
+    'Clear the error and report failure
+        Err.Clear
+        M_GridIcon_TryPurgeAll = False
 
 End Function

@@ -1051,7 +1051,6 @@ End Sub
 Public Sub Clear_AllDatePickerUI( _
     Optional ByVal ClosePicker As Boolean = True, _
     Optional ByVal PurgeGridIcons As Boolean = False)
-
 '
 '------------------------------------------------------------------------------
 '                           CLEAR ALL DATEPICKER UI
@@ -1589,10 +1588,9 @@ End Function
 Private Sub Clear_UI_IfIdle( _
     Optional ByVal ClosePicker As Boolean = True, _
     Optional ByVal PurgeGridIcons As Boolean = False)
-
 '
 '------------------------------------------------------------------------------
-'                           CLEAR UI IF IDLE
+'                               CLEAR UI IF IDLE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears transient DatePicker UI only when no guarded refresh or teardown work
@@ -1677,7 +1675,7 @@ Private Sub Clear_UI_IfIdle( _
         Exit Sub
 
 '------------------------------------------------------------------------------
-' CLEAN FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 CleanFail:
     'Write cleanup diagnostics without interrupting Excel event flow
@@ -1686,7 +1684,6 @@ CleanFail:
             " | PurgeGridIcons=" & VBA.CStr(PurgeGridIcons) & _
             " | Error=" & VBA.CStr(Err.Number) & _
             " | " & Err.Description
-
     'Clear the suppressed cleanup error
         Err.Clear
 
