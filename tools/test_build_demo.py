@@ -150,6 +150,9 @@ class DemoBuildTests(unittest.TestCase):
         assert button is not None
         self.assertIn(f'$fillButtonName = "{button.group(1)}"', self.code)
         self.assertRegex(self.demo, rf"(?m)^Public Sub {button.group(2)}\(\)")
+        # Excel reports the button's macro in this workbook as [0]!Macro after
+        # reopening (seen on the first unattended demo build, #257).
+        self.assertIn('$target.Workbook -eq "[0]"', self.code)
 
     def test_icon_rendering_is_stated_as_not_observed(self) -> None:
         self.assertIn('"Not observed. check-ribbon-resources.py and the injection verifier check the image parts and "',

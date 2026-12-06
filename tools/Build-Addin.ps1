@@ -938,7 +938,10 @@ try {
             Set-PackageCheck "demo_sheet_shown" ($active -eq $demoSheetName) "The active sheet after showing '$demoSheetName' is '$active'"
             $action = [string]$demoSheet.Shapes.Item($fillButtonName).OnAction
             $target = Get-MacroTarget -OnAction $action
-            $ownBook = ([string]::IsNullOrEmpty($target.Workbook) -or
+            # Excel reports a macro of the same workbook with no workbook, with
+            # the workbook's name, or as [0]!Macro (its own entry in the
+            # workbook's link table).
+            $ownBook = ([string]::IsNullOrEmpty($target.Workbook) -or $target.Workbook -eq "[0]" -or
                 [string]::Equals($target.Workbook, [string]$addin.Name, [System.StringComparison]::OrdinalIgnoreCase))
             $bound = ($ownBook -and -not [string]::IsNullOrEmpty($target.Macro) -and $procedures.Contains($target.Macro))
             Set-PackageCheck "fill_button_macro" $bound $(if ($bound) { "$fillButtonName runs $action" } else {
