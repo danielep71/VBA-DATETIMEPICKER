@@ -301,6 +301,16 @@ Use only the categories needed by a release.
   **Fill Table Column** button on the demo sheet sits a few points lower, clear
   of the table ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
 
+### Fixed
+
+- Dependabot targets the active release branch, `release/v1.3.0`, again
+  ([#261](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/261)). Both
+  ecosystems still named `release/v1.2.3`, which was deleted after that
+  release, so no dependency update had been proposed since 2026-11-09. A tool
+  test now fails when a `target-branch` differs from the release branch
+  CONTRIBUTING names as current. The change takes effect once integrated into
+  `main`, where GitHub reads the file.
+
 ### Documentation
 
 - README **Public API** lists the supported surface and the callbacks from the

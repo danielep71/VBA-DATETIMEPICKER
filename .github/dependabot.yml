@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     # Follow the active release branch; see CONTRIBUTING.md, "Release branches".
-    target-branch: "release/v1.2.3"
+    target-branch: "release/v1.3.0"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -24,7 +24,7 @@ updates:
   - package-ecosystem: "pip"
     directory: "/tools"
     # Follow the active release branch; see CONTRIBUTING.md, "Release branches".
-    target-branch: "release/v1.2.3"
+    target-branch: "release/v1.3.0"
     schedule:
       interval: "weekly"
       day: "monday"
