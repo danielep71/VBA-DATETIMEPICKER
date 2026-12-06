@@ -31,9 +31,12 @@ MODULES = "src/modules/"
 PRODUCTION = ("src/modules/", "src/classes/", "src/forms/", "src/addin/")
 SUFFIXES = (".bas", ".cls", ".frm")
 
+# A standard-module Sub, Function, Property, Declare, Enum or Type without a
+# visibility keyword is Public in VBA; a module-level Const without one is Private.
 DECLARATION = re.compile(
-    r"^\s*(?:Public|Global)\s+(?:(?:Declare\s+(?:PtrSafe\s+)?)?(Sub|Function)"
-    r"|(Property)\s+(?:Get|Let|Set)|(Const|Enum|Type))\s+(\w+)", re.I)
+    r"^\s*(?:(?:(?:Public|Global)\s+)?(?:Static\s+)?"
+    r"(?:(?:Declare\s+(?:PtrSafe\s+)?)?(?P<proc>Sub|Function)|(?P<prop>Property)\s+(?:Get|Let|Set)"
+    r"|(?P<block>Enum|Type))|(?:Public|Global)\s+(?P<const>Const))\s+(?P<name>\w+)", re.I)
 VARIABLE = re.compile(r"^\s*(?:Public|Global)\s+(?!Sub\b|Function\b|Property\b|Const\b|Enum\b"
                       r"|Type\b|Declare\b|Event\b)(?:WithEvents\s+)?(\w+)", re.I)
 LOCAL = re.compile(r"\b(?:Dim|Static|Const|ByVal|ByRef|Optional|ParamArray|Private)\s+"
@@ -70,6 +73,11 @@ def component_name(path: str) -> str:
     return Path(path).stem
 
 
+def declaration_kind(match: re.Match[str]) -> str:
+    return next(value for value in (match["proc"], match["prop"], match["block"], match["const"])
+                if value).capitalize()
+
+
 def declarations(lines: list[str]) -> tuple[dict[str, str], set[str]]:
     """Public declarations by name (value: kind) and the public module-level variables."""
     found: dict[str, str] = {}
@@ -81,7 +89,7 @@ def declarations(lines: list[str]) -> tuple[dict[str, str], set[str]]:
                     r"(?:Sub|Function|Property)\s", line, re.I):
             match = DECLARATION.match(line)
             if match:
-                found[match.group(4).casefold()] = (match.group(1) or match.group(2)).capitalize()
+                found[match["name"].casefold()] = declaration_kind(match)
             depth += 1
             continue
         if re.match(r"^\s*End\s+(?:Sub|Function|Property)\b", line, re.I):
@@ -99,8 +107,8 @@ def declarations(lines: list[str]) -> tuple[dict[str, str], set[str]]:
             continue
         match = DECLARATION.match(line)
         if match:
-            kind = (match.group(1) or match.group(2) or match.group(3)).capitalize()
-            found[match.group(4).casefold()] = kind
+            kind = declaration_kind(match)
+            found[match["name"].casefold()] = kind
             if kind == "Enum":
                 in_enum = True
             continue

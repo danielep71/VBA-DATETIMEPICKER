@@ -174,6 +174,20 @@ End Sub
         writes = [f for f in report["findings"] if "writes gDP_Value" in f]
         self.assertEqual([f.split(":")[1] for f in writes], ["6", "8", "10", "11", "12"])
 
+    def test_implicitly_public_procedures_and_enums_are_indexed(self) -> None:
+        report = analyze(
+            M_A=module("M_A", "Sub M_A_Open()\n    M_B_Run\nEnd Sub\n"
+                              "Enum DP_Kind\n    DP_Kind_One = 1 'One\nEnd Enum\n"),
+            M_B=module("M_B", "Sub M_B_Run()\n    M_A_Open\nEnd Sub\n"),
+            M_C=module("M_C", "Public Function M_C_Get() As Long\n    M_C_Get = DP_Kind_One\n"
+                              "End Function\n"
+                              "Private Function M_C_Limit() As Long\n    Const Local As Long = 1\n"
+                              "    M_C_Limit = Local\nEnd Function\n"))
+        cycle = [f for f in report["findings"] if f.startswith("Module dependency cycle")]
+        self.assertEqual(len(cycle), 1)
+        self.assertIn("M_A, M_B", cycle[0])
+        self.assertEqual(report["dependencies"]["M_C"], ["M_A"])
+
     def test_forms_and_classes_are_checked_for_writes_but_not_graphed(self) -> None:
         form = ('VERSION 5.00\r\nBegin {C62A69F0} UF_X\r\nEnd\r\nAttribute VB_Name = "UF_X"\r\n'
                 "Option Explicit\r\nPrivate Sub UserForm_Click()\r\n    gDP_Value = 1\r\n"
