@@ -18,7 +18,8 @@ first failure:
     (.github/scripts/check-ribbon-resources.py), run here;
  3. the source runs: tools/Certify-Excel.ps1, standard and -WithUISmoke;
  4. the add-in and demo builds: tools/Build-Addin.ps1 and -Demo, with the
-    release file names, with -NoRibbonCheck: nothing is asked;
+    release file names: nothing is asked, and each reopened package is
+    checked by automation (#257);
  5. both package runs: tools/Certify-Excel.ps1 -Package on each package;
  6. the user manual PDF: the artifact the User manual PDF workflow
     (.github/workflows/user-manual.yml) rendered for this commit on its push
@@ -485,10 +486,10 @@ try {
     # ------------------------------------------------------------------------
     if (-not (Skip-Step 4 "4. Add-in and demo builds")) {
         $step = Start-Step "4. Add-in and demo builds"
-        if ((Invoke-ToolScript "Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen", "-NoRibbonCheck")) -ne 0) {
+        if ((Invoke-ToolScript "Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen")) -ne 0) {
             Stop-Release $step "The add-in build failed; see $($folders.addin_build)."
         }
-        if ((Invoke-ToolScript "Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen", "-NoRibbonCheck")) -ne 0) {
+        if ((Invoke-ToolScript "Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen")) -ne 0) {
             Stop-Release $step "The demo build failed; see $($folders.demo_build)."
         }
         Complete-Step $step "$addinName $(Get-Sha256 $addinPath), $demoName $(Get-Sha256 $demoPath)"

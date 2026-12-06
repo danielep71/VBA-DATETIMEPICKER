@@ -40,22 +40,38 @@ For the commit checked out in this repository:
 10. opens the package in a fresh Excel instance, with
     Application.AutomationSecurity set to Low for that instance only so that
     its macros run without a Security Notice (not saved; the Trust Center is
-    unchanged), and asks you three questions about the Ribbon: the Show Picker
-    icon, the Reset and Demo icons, and whether Show Picker opens the picker.
-    With -Demo it asks two more: whether the workbook opens on its Start sheet,
+    unchanged), and checks it without asking anything (#257):
+    - every Ribbon callback named in the package's customUI/customUI.xml is a
+      public procedure of the package's VBA project;
+    - the package's macros run: DP_Show, the procedure behind Show Picker,
+      runs;
+    - DP_Show loads the picker form and DP_Close unloads it, as
+      M_FormBridge_GetLoadedForm reports (it never loads the form itself);
+    - with -Demo: the workbook opened on its Start sheet, the demo sheet can
+      be shown by name, and its Fill Table Column button runs a public
+      procedure of this package.
+    Whether Excel renders the Ribbon icons cannot be read by automation:
+    check-ribbon-resources.py (step 3) and the injection verifier (step 8)
+    check the image parts and relationships, and the evidence says the
+    rendering was not observed. -RibbonCheck adds the operator questions:
+    the Show Picker icon, the Reset and Demo icons, whether Show Picker opens
+    the picker and, with -Demo, whether the workbook opens on its Start sheet
     and whether Demo shows the demo sheet with a working Fill Table Column
-    button. -NoRibbonCheck asks nothing (tools\Release.ps1 passes it: its
-    package runs exercise each package). It closes without saving and checks
-    that the package hash has not changed. Each Excel instance is closed with
-    tools\ExcelCleanup.psm1: every close step is tried even when an earlier one
-    fails, and each failure is recorded;
-11. writes summary.json and build.txt, and opens the folder.
+    button. It closes without saving and checks that the package hash has not
+    changed. Each Excel instance is closed with tools\ExcelCleanup.psm1: every
+    close step is tried even when an earlier one fails, and each failure is
+    recorded;
+11. writes summary.json and build.txt, and opens the folder (not with
+    -NoOpen).
 
-The exit code is 0 only when every step passed, every answer was yes (or the
-check was skipped with -NoRibbonCheck),
-the package hash was unchanged after reopening, Excel accepted every close
-request, and the working tree was clean. Everything else exits 1, and the
-evidence says why.
+Nothing reads the console unless -RibbonCheck is given. If Debug > Compile
+VBAProject is still enabled after ten seconds, the build fails with that
+reason instead of asking.
+
+The exit code is 0 only when every step passed, every automated package check
+passed, every answer was yes (when -RibbonCheck asked), the package hash was
+unchanged after reopening, Excel accepted every close request, and the working
+tree was clean. Everything else exits 1, and the evidence says why.
 
 This automates the package build and the Ribbon check of RELEASING.md
 section 7, for the add-in and, with -Demo, for the demo workbook. It does not
@@ -77,6 +93,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Addin.ps1 
 
 .EXAMPLE
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Addin.ps1 -Demo -PackageName DATETIMEPICKER-demo-v1.2.3.xlsm
+
+.EXAMPLE
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Addin.ps1 -RibbonCheck
 #>
 [CmdletBinding()]
 param(
@@ -93,7 +112,7 @@ param(
     [switch]$Demo,
     [switch]$AllowDirty,
     [switch]$NoOpen,
-    [switch]$NoRibbonCheck
+    [switch]$RibbonCheck
 )
 
 Set-StrictMode -Version Latest
@@ -112,9 +131,18 @@ $xlSheetVeryHidden = 2
 $msoAutomationSecurityLow = 1
 $demoSheetName = "DATE PICKER DEMO"
 $startSheetName = "Start"
+$fillButtonName = "Btn_FillTableColumn"
+$pickerFormName = "UF_DatePicker"
 $kind = $(if ($Demo) { "demo" } else { "addin" })
 $extension = $(if ($Demo) { ".xlsm" } else { ".xlam" })
+$vbextStdModule = 1
 $vbextDocument = 100
+$compileWaitSeconds = 10
+# The automated checks of the reopened package, in the order they run.
+$expectedChecks = @("ribbon_callbacks", "macros_run", "picker_opens", "picker_closes")
+if ($Demo) {
+    $expectedChecks += @("opens_on_start", "demo_sheet_shown", "fill_button_macro")
+}
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $script:sessionLog = $null
 $script:cleanupFailures = New-Object System.Collections.Generic.List[string]
@@ -239,6 +267,122 @@ function Read-YesNo {
         }
         if ($answer -match '^\s*[nN]') {
             return $false
+        }
+    }
+}
+
+function Get-RibbonCallbacks {
+    # The callback names of the package's own customUI part, as injected:
+    # every attribute named on..., get... or loadImage.
+    param([string]$Package)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $text = $null
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($Package)
+    try {
+        $entry = $archive.GetEntry("customUI/customUI.xml")
+        if ($null -eq $entry) {
+            throw "The package has no customUI/customUI.xml part."
+        }
+        $reader = New-Object System.IO.StreamReader($entry.Open())
+        try {
+            $text = $reader.ReadToEnd()
+        }
+        finally {
+            $reader.Dispose()
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
+    $settings = New-Object System.Xml.XmlReaderSettings
+    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $settings.XmlResolver = $null
+    $document = New-Object System.Xml.XmlDocument
+    $xmlReader = [System.Xml.XmlReader]::Create((New-Object System.IO.StringReader($text)), $settings)
+    try {
+        $document.Load($xmlReader)
+    }
+    finally {
+        $xmlReader.Dispose()
+    }
+    $callbacks = @()
+    foreach ($attribute in $document.SelectNodes("//@*")) {
+        $name = [string]$attribute.LocalName
+        if ($name.StartsWith("on") -or $name.StartsWith("get") -or $name -eq "loadImage") {
+            $callbacks += [string]$attribute.Value
+        }
+    }
+    return @($callbacks | Sort-Object -Unique)
+}
+
+function Get-PublicProcedures {
+    # The Sub and Function names of the workbook's standard modules that other
+    # code can run: Public ones, and those without a visibility keyword.
+    param([object]$Workbook)
+    $names = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($component in $Workbook.VBProject.VBComponents) {
+        if ([int]$component.Type -ne $script:vbextStdModule) {
+            continue
+        }
+        $module = $component.CodeModule
+        if ($module.CountOfLines -eq 0) {
+            continue
+        }
+        $code = [string]$module.Lines(1, $module.CountOfLines)
+        foreach ($match in [regex]::Matches($code, '(?im)^[ \t]*(?:Public[ \t]+)?(?:Static[ \t]+)?(?:Sub|Function)[ \t]+(\w+)')) {
+            [void]$names.Add($match.Groups[1].Value)
+        }
+    }
+    return , $names
+}
+
+function Get-MacroTarget {
+    # Splits Shape.OnAction text ('Book.xlsm'!Module.Macro, Book.xlsm!Macro or
+    # Macro) into the workbook it names, if any, and the procedure name.
+    param([string]$OnAction)
+    $book = ""
+    $macro = $OnAction.Trim()
+    $bang = $macro.LastIndexOf("!")
+    if ($bang -ge 0) {
+        $book = $macro.Substring(0, $bang)
+        $macro = $macro.Substring($bang + 1)
+        if ($book.Length -ge 2 -and $book.StartsWith("'") -and $book.EndsWith("'")) {
+            $book = $book.Substring(1, $book.Length - 2).Replace("''", "'")
+        }
+    }
+    $dot = $macro.LastIndexOf(".")
+    if ($dot -ge 0) {
+        $macro = $macro.Substring($dot + 1)
+    }
+    return [pscustomobject]@{ Workbook = $book; Macro = $macro }
+}
+
+function Test-PickerLoaded {
+    # M_FormBridge_GetLoadedForm returns the loaded picker form or Nothing,
+    # and never loads the form itself. The reference is dropped here and
+    # released when Close-ExcelInstance closes the instance.
+    param([object]$Excel, [string]$Qualified)
+    $form = $Excel.Run($Qualified + "M_FormBridge_GetLoadedForm", $script:pickerFormName)
+    $loaded = ($null -ne $form)
+    $form = $null
+    return $loaded
+}
+
+function Set-PackageCheck {
+    param([string]$Name, [bool]$Passed, [string]$Detail)
+    $status = $(if ($Passed) { "PASS" } else { "FAIL" })
+    $script:summary.package_checks.checks[$Name] = [ordered]@{ status = $status; detail = $Detail }
+    Write-Session ("Package check {0}: {1} - {2}" -f $Name, $status, $Detail)
+}
+
+function Set-FirstMissingCheck {
+    # Records a failure against the first of the named checks that has no
+    # result yet: the step that stopped.
+    param([string[]]$Names, [string]$Detail)
+    foreach ($name in $Names) {
+        if (-not $script:summary.package_checks.checks.Contains($name)) {
+            Set-PackageCheck $name $false $Detail
+            return
         }
     }
 }
@@ -407,8 +551,15 @@ $summary = [ordered]@{
     metadata           = [ordered]@{ status = "NOT_RUN"; output = @() }
     package            = [ordered]@{ file = $PackageName; bytes = $null; sha256 = $null; sha256_after_reopen = $null }
     package_inspection = [ordered]@{ status = "NOT_RUN"; exit_code = $null }
+    package_checks     = [ordered]@{
+        status         = "NOT_RUN"
+        icon_rendering = $(if ($RibbonCheck) { "Asked of the operator (-RibbonCheck); see ribbon_check" } else {
+                "Not observed. check-ribbon-resources.py and the injection verifier check the image parts and " +
+                "relationships; -RibbonCheck asks the operator to look at the icons" })
+        checks         = [ordered]@{}
+    }
     ribbon_check       = [ordered]@{
-        status            = "NOT_RUN"
+        status            = $(if ($RibbonCheck) { "NOT_RUN" } else { "NOT_ASKED" })
         show_picker_icon  = $null
         menu_icons        = $null
         show_picker_opens = $null
@@ -548,21 +699,19 @@ try {
         $compile.Execute()
     }
     $compiled = $false
-    for ($attempt = 0; $attempt -lt 10 -and -not $compiled; $attempt++) {
+    for ($attempt = 0; $attempt -lt (2 * $compileWaitSeconds) -and -not $compiled; $attempt++) {
         Start-Sleep -Milliseconds 500
         $compiled = -not $vbe.CommandBars.FindControl(1, $compileControlId).Enabled
     }
     $compileDetail = "Debug > Compile VBAProject completed with no error"
     if (-not $compiled) {
-        Write-Host ""
-        Write-Host "Debug > Compile VBAProject still looks enabled. In the VBE window, choose"
-        Write-Host "Debug > Compile VBAProject yourself. Answer Y if it completes with no error and"
-        Write-Host "the command is then greyed out; answer N if it reports a compile error."
-        if (-not (Read-YesNo "Compiled with no error?")) {
-            $summary.compile = [ordered]@{ status = "FAIL"; detail = "Debug > Compile VBAProject reported an error, as the operator saw" }
-            throw "The project does not compile; see the VBE."
-        }
-        $compileDetail = "Debug > Compile VBAProject completed with no error, as the operator saw in the VBE"
+        # Nothing is asked (#257): a compile error, or a VBE that never greyed
+        # the command out, fails the build with its reason.
+        $compileDetail = ("Debug > Compile VBAProject was still enabled after $compileWaitSeconds seconds: " +
+                          "the project has a compile error, or the VBE did not report the result")
+        $summary.compile = [ordered]@{ status = "FAIL"; detail = $compileDetail }
+        throw ("$compileDetail. Import the same source by hand and choose Debug > Compile VBAProject " +
+               "to see the error.")
     }
     $summary.compile = [ordered]@{ status = "PASS"; detail = $compileDetail }
     Write-Session $compileDetail
@@ -677,10 +826,17 @@ try {
     }
     Write-Session "Package inspection (advisory): $($summary.package_inspection.status), exit code $($inspection.Code); see package-inspection.md"
 
+    # The callbacks are read from the package itself, before Excel opens it.
+    $callbacks = @(Get-RibbonCallbacks -Package $packagePath)
+    Write-Session "Ribbon callbacks in customUI.xml: $($callbacks -join ', ')"
+
     # ------------------------------------------------------------------------
-    # Reopen the package and check the Ribbon
+    # Reopen the package and check it
     # ------------------------------------------------------------------------
-    $summary.ribbon_check.status = "STARTED"
+    $summary.package_checks.status = "STARTED"
+    if ($RibbonCheck) {
+        $summary.ribbon_check.status = "STARTED"
+    }
     $excel = New-Object -ComObject Excel.Application
     $excel.Visible = $true
     # The package's macros must run for the Ribbon and Workbook_Open. The
@@ -696,6 +852,9 @@ try {
             "AutomationSecurity=$([int]$excel.AutomationSecurity); Excel asks before running the package's macros" })
     Write-Session "Package macros: $($summary.host.package_macros)"
     $addin = $excel.Workbooks.Open($packagePath, 0, $true)
+    # The sheet the demo workbook opened on, read before anything else runs.
+    # An add-in shows no sheet.
+    $openedOn = $(if ($Demo) { [string]$addin.ActiveSheet.Name } else { "" })
     $blank = $null
     if (-not $Demo) {
         $blank = $excel.Workbooks.Add()
@@ -706,13 +865,11 @@ try {
     catch {
     }
     Write-Session "Reopened $PackageName read-only in a new Excel instance$(if ($null -ne $blank) { ', with a blank workbook' } else { '' })"
-    if ($NoRibbonCheck) {
-        # tools/Release.ps1 asks nothing: the package runs open each package
-        # and run the harness in it, and the hash is still checked below.
-        $summary.ribbon_check.status = "SKIPPED"
-        Write-Session "Ribbon check skipped (-NoRibbonCheck)"
-    }
-    else {
+    $qualifiedPackage = "'" + ([string]$addin.Name).Replace("'", "''") + "'!"
+
+    # -RibbonCheck asks first, while the package is as it opened: the
+    # automated checks below show the demo sheet.
+    if ($RibbonCheck) {
         Write-Host ""
         Write-Host "Switch to the new Excel window and open its Home tab."
         $summary.ribbon_check.show_picker_icon = Read-YesNo "1. The 'Date / Time Picker' group shows a large 'Show Picker' button with its calendar-grid icon?"
@@ -729,6 +886,74 @@ try {
                        $(if ($Demo) { "; opens on Start=" + $summary.ribbon_check.opens_on_start +
                                "; demo sheet works=" + $summary.ribbon_check.demo_sheet_works } else { "" }))
     }
+
+    # Every Ribbon callback must be a procedure the package can run.
+    $procedures = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    try {
+        $procedures = Get-PublicProcedures -Workbook $addin
+        $missing = @($callbacks | Where-Object { -not $procedures.Contains($_) })
+        if ($callbacks.Count -eq 0) {
+            Set-PackageCheck "ribbon_callbacks" $false "customUI.xml names no callback"
+        }
+        elseif ($missing.Count -gt 0) {
+            Set-PackageCheck "ribbon_callbacks" $false ("Not a public procedure of the package: " + ($missing -join ", "))
+        }
+        else {
+            Set-PackageCheck "ribbon_callbacks" $true ("$($callbacks.Count) callbacks are public procedures: " + ($callbacks -join ", "))
+        }
+    }
+    catch {
+        Set-PackageCheck "ribbon_callbacks" $false ("Stopped: " + $_.Exception.Message)
+    }
+
+    # Show Picker runs DP_Show. The supported API opens the picker and closes
+    # it again; the form is looked up in between without loading it.
+    try {
+        [void]$excel.Run($qualifiedPackage + "DP_Show")
+        Set-PackageCheck "macros_run" $true "DP_Show ran in the package"
+        $opened = Test-PickerLoaded -Excel $excel -Qualified $qualifiedPackage
+        Set-PackageCheck "picker_opens" $opened $(if ($opened) { "$pickerFormName is loaded after DP_Show" } else {
+                "$pickerFormName is not loaded after DP_Show" })
+        [void]$excel.Run($qualifiedPackage + "DP_Close")
+        $closed = -not (Test-PickerLoaded -Excel $excel -Qualified $qualifiedPackage)
+        Set-PackageCheck "picker_closes" $closed $(if ($closed) { "$pickerFormName is unloaded after DP_Close" } else {
+                "$pickerFormName is still loaded after DP_Close" })
+    }
+    catch {
+        Set-FirstMissingCheck @("macros_run", "picker_opens", "picker_closes") ("Stopped: " + $_.Exception.Message)
+    }
+
+    if ($Demo) {
+        Set-PackageCheck "opens_on_start" ($openedOn -eq $startSheetName) "The workbook opened on the '$openedOn' sheet"
+        # Demo on the Ribbon shows this very hidden sheet; here it is shown by
+        # name, and its Fill Table Column button must run a procedure of this
+        # package.
+        $demoSheet = $null
+        try {
+            $addin.Activate()
+            $demoSheet = $addin.Worksheets.Item($demoSheetName)
+            $demoSheet.Visible = -1
+            $demoSheet.Activate()
+            $active = [string]$addin.ActiveSheet.Name
+            Set-PackageCheck "demo_sheet_shown" ($active -eq $demoSheetName) "The active sheet after showing '$demoSheetName' is '$active'"
+            $action = [string]$demoSheet.Shapes.Item($fillButtonName).OnAction
+            $target = Get-MacroTarget -OnAction $action
+            # Excel reports a macro of the same workbook with no workbook, with
+            # the workbook's name, or as [0]!Macro (its own entry in the
+            # workbook's link table).
+            $ownBook = ([string]::IsNullOrEmpty($target.Workbook) -or $target.Workbook -eq "[0]" -or
+                [string]::Equals($target.Workbook, [string]$addin.Name, [System.StringComparison]::OrdinalIgnoreCase))
+            $bound = ($ownBook -and -not [string]::IsNullOrEmpty($target.Macro) -and $procedures.Contains($target.Macro))
+            Set-PackageCheck "fill_button_macro" $bound $(if ($bound) { "$fillButtonName runs $action" } else {
+                    "$fillButtonName runs '$action', which is not a public procedure of this package" })
+        }
+        catch {
+            Set-FirstMissingCheck @("demo_sheet_shown", "fill_button_macro") ("Stopped: " + $_.Exception.Message)
+        }
+        $demoSheet = $null
+    }
+
+    $procedures = $null
     Close-Excel -Excel $excel -Workbooks @($blank, $addin) -Label "Check"
     $excel = $null
     $summary.package.sha256_after_reopen = (Get-FileHash -Algorithm SHA256 -LiteralPath $packagePath).Hash.ToLowerInvariant()
@@ -770,7 +995,25 @@ if ($Demo -and $summary.demo_content.status -ne "PASS") { $summary.reasons += "D
 if ($summary.save.status -ne "PASS") { $summary.reasons += "Save as ${extension}: $($summary.save.status)" }
 if ($summary.ribbon_injection.status -ne "PASS") { $summary.reasons += "Ribbon injection: $($summary.ribbon_injection.status)" }
 if ($summary.metadata.status -ne "PASS") { $summary.reasons += "Metadata removal: $($summary.metadata.status)" }
-if ($summary.ribbon_check.status -eq "SKIPPED") {
+$recorded = @($expectedChecks | Where-Object { $summary.package_checks.checks.Contains($_) })
+$passed = @($recorded | Where-Object { $summary.package_checks.checks[$_].status -eq "PASS" })
+$summary.package_checks.status = $(if ($passed.Count -eq $expectedChecks.Count) { "PASS" }
+    elseif ($recorded.Count -eq 0) { $summary.package_checks.status } else { "FAIL" })
+if ($recorded.Count -eq 0) {
+    # The build stopped before the package was reopened.
+    $summary.reasons += "Package checks: $($summary.package_checks.status)"
+}
+else {
+    foreach ($name in $expectedChecks) {
+        if (-not $summary.package_checks.checks.Contains($name)) {
+            $summary.reasons += "Package check ${name}: NOT_RUN"
+        }
+        elseif ($summary.package_checks.checks[$name].status -ne "PASS") {
+            $summary.reasons += "Package check ${name}: $($summary.package_checks.checks[$name].detail)"
+        }
+    }
+}
+if ($summary.ribbon_check.status -eq "NOT_ASKED") {
 }
 elseif ($summary.ribbon_check.status -ne "ANSWERED") {
     $summary.reasons += "Ribbon check: $($summary.ribbon_check.status)"
@@ -790,7 +1033,7 @@ if ($summary.reasons.Count -eq 0) {
 }
 $summary.finished_at = Get-Timestamp
 [System.IO.File]::WriteAllText((Join-Path $BundleDir "summary.json"),
-    ($summary | ConvertTo-Json -Depth 6), $utf8NoBom)
+    ($summary | ConvertTo-Json -Depth 7), $utf8NoBom)
 
 function Format-Answer {
     param([object]$Value)
@@ -799,8 +1042,19 @@ function Format-Answer {
     return "no"
 }
 
+$checkLines = @()
+foreach ($name in $expectedChecks) {
+    if ($summary.package_checks.checks.Contains($name)) {
+        $check = $summary.package_checks.checks[$name]
+        $checkLines += ("  {0,-20} {1} - {2}" -f $name, $check.status, $check.detail)
+    }
+    else {
+        $checkLines += ("  {0,-20} NOT_RUN" -f $name)
+    }
+}
+
 $report = @(
-    $(if ($Demo) { "Demo workbook build and Ribbon check" } else { "Add-in build and Ribbon check" }),
+    $(if ($Demo) { "Demo workbook build and package check" } else { "Add-in build and package check" }),
     "",
     "Result:          $($summary.result)",
     "Candidate:       $sha ($branch)",
@@ -828,7 +1082,10 @@ $report = @(
     "After reopening: $($summary.package.sha256_after_reopen)",
     "Inspection:      $($summary.package_inspection.status) (advisory, exit code $($summary.package_inspection.exit_code))",
     "",
-    "Ribbon check, as the operator saw it$(if ($summary.ribbon_check.status -eq 'SKIPPED') { ' (skipped, -NoRibbonCheck)' } else { '' }):",
+    "Package checks, automated on the reopened package: $($summary.package_checks.status)") + $checkLines + @(
+    "Icon rendering:  $($summary.package_checks.icon_rendering)",
+    "",
+    "Ribbon check, as the operator saw it$(if ($summary.ribbon_check.status -eq 'NOT_ASKED') { ' (not asked; -RibbonCheck asks)' } else { '' }):",
     "  Show Picker shows its icon:        $(Format-Answer $summary.ribbon_check.show_picker_icon)",
     "  Reset and Demo show their icons:   $(Format-Answer $summary.ribbon_check.menu_icons)",
     "  Show Picker opens the picker:      $(Format-Answer $summary.ribbon_check.show_picker_opens)",

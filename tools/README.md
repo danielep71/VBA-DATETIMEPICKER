@@ -395,8 +395,10 @@ disagree. Never edit the PNG files by hand.
 ## Build the add-in and check its Ribbon (Windows)
 
 `tools/Build-Addin.cmd` (double click) or `tools/Build-Addin.ps1` builds the
-add-in package of the checked-out commit with its Ribbon, reopens it in Excel,
-and asks you to confirm that the Ribbon renders (RELEASING §7). It needs:
+add-in package of the checked-out commit with its Ribbon, reopens it in Excel
+and checks it by automation (RELEASING §7). It asks nothing and does not wait
+for a key, so it runs unattended
+([#257](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/257)). It needs:
 - Windows, desktop Excel, Git, and Python 3.11 or later on the `PATH`
   (`python`, or the `py` launcher);
 - **Trust access to the VBA project object model** already turned on. The tool
@@ -426,7 +428,10 @@ The run:
    the code after the export header is copied in. Its `Workbook_Open` hides the
    demo sheet and starts and preloads the picker; `Workbook_BeforeClose` stops
    it; and `Workbook_BeforePrint` closes the picker and purges grid icons;
-5. compiles with **Debug → Compile VBAProject** and saves an `.xlam`;
+5. compiles with **Debug → Compile VBAProject** and saves an `.xlam`. If the
+   command is still enabled after ten seconds (a compile error, or a VBE that
+   did not report the result), the build fails with that reason; nothing is
+   asked;
 6. injects `src/ribbon/` with `tools/build_ribbon_package.py`. That tool:
    - copies the parts into `customUI/` byte for byte;
    - adds the Office 2007 extensibility relationship to `_rels/.rels`, and a
@@ -440,27 +445,43 @@ The run:
 9. opens the package read-only in a fresh Excel instance with a blank workbook,
    with that instance's `Application.AutomationSecurity` set to Low so that the
    package's macros run without a **Security Notice** (not saved; the Trust
-   Center settings stay as they are), and asks three questions:
-   - Does Show Picker show its icon?
-   - Do Reset and Demo show theirs?
-   - Does Show Picker open the picker?
+   Center settings stay as they are), and checks it by automation:
+   - every Ribbon callback named in the package's `customUI/customUI.xml` is
+     a public procedure of the package's VBA project;
+   - the package's macros run: `DP_Show`, the procedure behind Show Picker,
+     runs;
+   - `DP_Show` loads the picker form and `DP_Close` unloads it, as
+     `M_FormBridge_GetLoadedForm` reports (it never loads the form itself);
 10. closes without saving and checks that the package hash is unchanged.
+
+Whether Excel renders the Ribbon icons cannot be read by automation. Step 2
+and the injection verifier of step 6 check the image parts and relationships,
+and the evidence says the rendering was not observed. `-RibbonCheck` asks the
+operator, before the automated checks, the questions the build used to ask:
+
+- Does Show Picker show its icon?
+- Do Reset and Demo show theirs?
+- Does Show Picker open the picker?
+
+`Build-Addin.cmd` and `Build-Demo.cmd` wait for a key at the end only with
+`-RibbonCheck`.
 
 The evidence folder, `DATETIMEPICKER-addin-<sha12>-<yyyyMMdd-HHmmss>` next to
 the checkout (or `-BundleDir`), holds:
 
 | File | Content |
 | --- | --- |
-| `build.txt` | Verdict, commit, host, package hash and the Ribbon answers |
-| `summary.json` | The same, machine-readable, with the reasons for a FAIL |
+| `build.txt` | Verdict, commit, host, package hash, each automated package check and, with `-RibbonCheck`, the Ribbon answers |
+| `summary.json` | The same, machine-readable, with the reasons for a FAIL; the checks are under `package_checks` |
 | `DATETIMEPICKER-build-<sha12>.xlam` | The package (`-PackageName` sets another name) |
 | `ribbon-injection.json` | Each injected part with its size and SHA-256, and the root relationship |
 | `package-metadata.json` | The metadata found and removed, and the parts removed or edited |
 | `package-inspection.json`, `.md` | The advisory package inspection |
 | `session.log` | Each step with its time |
 
-The exit code is 0 only when every step passes, all three answers are yes, the
-hash is unchanged after reopening, Excel accepts every close request (see
+The exit code is 0 only when every step and every automated package check
+passes, every answer is yes (with `-RibbonCheck`), the hash is unchanged after
+reopening, Excel accepts every close request (see
 [Closing Excel](#closing-excel)), and the tree was clean. The tool does not run
 the regression pack on the package; `tools/Certify-Excel.cmd -Package` does
 (RELEASING §7 step 10).
@@ -481,7 +502,10 @@ Ribbon as the add-in. The differences:
   demo sheet, in that order;
 - it saves an `.xlsm` (`DATETIMEPICKER-demo-build-<sha12>.xlsm`, or
   `-PackageName`) into `DATETIMEPICKER-demo-<sha12>-<yyyyMMdd-HHmmss>`;
-- after reopening it, with no blank workbook, it asks two more questions:
+- after reopening it, with no blank workbook, it checks three more things by
+  automation: the workbook opened on its Start sheet; the demo sheet can be
+  shown by name; and its **Fill Table Column** button runs a public procedure
+  of this package. `-RibbonCheck` adds two questions:
   - Does the workbook open on its Start sheet?
   - Does **Demo** show the demo sheet with a working **Fill Table Column**
     button?
@@ -746,7 +770,8 @@ by the system admin") cannot print the manual locally.
 `-Title` and `-EvidenceIssue` are asked for when missing; `-Refs` takes issue
 numbers separated by commas. Each step runs the existing tool in its own
 PowerShell process in the same console, and its exit code decides. Nothing is
-asked but the tag: the builds run with `-NoRibbonCheck`, the PDF is checked
+asked but the tag: the builds ask nothing and run their automated package
+checks, the PDF is checked
 against the commit, and the six manual checks are recorded as NOT RUN,
 accepted by the Git `user.name`. Excel ending by itself while a run closes is
 logged, not counted as a cleanup failure, when the call reports that Excel has

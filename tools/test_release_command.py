@@ -82,10 +82,8 @@ class ReleaseScriptTests(unittest.TestCase):
         for needle in (
             '"Certify-Excel.ps1" @("-BundleDir", $folders.source_standard, "-NoOpen")',
             '"Certify-Excel.ps1" @("-WithUISmoke", "-BundleDir", $folders.source_ui_smoke, "-NoOpen")',
-            '"Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen", '
-            '"-NoRibbonCheck")',
-            '"Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen", '
-            '"-NoRibbonCheck")',
+            '"Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen")',
+            '"Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen")',
             '"Certify-Excel.ps1" @("-Package", $addinPath, "-BundleDir", $folders.addin_run, "-NoOpen")',
             '"Certify-Excel.ps1" @("-Package", $demoPath, "-BundleDir", $folders.demo_run, "-NoOpen")',
             '$addinName = "DATETIMEPICKER.$tag.xlam"',
@@ -94,6 +92,11 @@ class ReleaseScriptTests(unittest.TestCase):
         ):
             with self.subTest(step=needle):
                 self.assertIn(needle, self.code)
+
+    def test_builds_run_the_automated_package_checks(self) -> None:
+        # The builds ask nothing by default (#257); a release must not skip
+        # their automated checks of the reopened package.
+        self.assertNotIn("RibbonCheck", self.code)
 
     def test_child_scripts_share_the_console_and_decide_by_exit_code(self) -> None:
         self.assertIn('Start-Process -FilePath "powershell.exe" -ArgumentList $quoted -NoNewWindow -Wait -PassThru',
