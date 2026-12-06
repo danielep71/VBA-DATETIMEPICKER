@@ -129,6 +129,25 @@ Use only the categories needed by a release.
 
 ### Changed
 
+- The private modules no longer depend on each other in a cycle
+  ([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)). The
+  shared constants (year range, keyboard shortcut text, theme colors, form
+  name) and the two helpers every layer needs (`M_Platform_CanUseWinAPI`,
+  `M_FormBridge_GetLoadedForm`) move to a new leaf module, `M_DP_Shared`. The
+  setting setters (`M_Settings_Set*_Impl` and `M_Settings_UseLocalNames_Impl`)
+  move to a new module, `M_DP_SettingsApply`, which stores, persists and then
+  refreshes the integrations; `M_DP_Settings` keeps the state, defaults,
+  persistence, getters and validation and no longer calls any integration.
+  The settings globals are written only by `M_DP_Settings`, through new
+  `M_Settings_Store*` procedures; the in-form settings panel uses them for its
+  save and its rollback. Supported names, signatures, defaults and error
+  sources are unchanged. Forms, classes and the add-in's `ThisWorkbook` stay
+  the UI and event layer, which calls the modules and is called back. A new
+  `check_module_deps` static gate fails on a dependency cycle between the
+  private standard modules, on a private module that calls a facade
+  procedure, and on a public module variable written outside its module;
+  `tools/check.py` now runs thirteen gates, and the release command expects
+  thirteen.
 - Writing a date to a large target that holds a few formulas no longer falls
   back to one write per cell
   ([#241](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/241)). On an
@@ -158,7 +177,7 @@ Use only the categories needed by a release.
   `demo/M_DP_DEMO.bas` and `demo/M_DEMO_BUILDER.bas` it reports that the demo
   sheet is not part of the installation and creates nothing. The add-in and
   the demo workbook still include both modules, so **Demo** works as before.
-  An embedded install now needs only the twenty-four `src/` components.
+  An embedded install now needs only the twenty-six `src/` components.
   `check_source` fails when production code names a demo symbol, the
   `embedded-minimum` call-check configuration is production source alone, and
   `embedded-with-demo` replaces `production-core`. `tools/Build-Addin.cmd
@@ -278,10 +297,12 @@ Use only the categories needed by a release.
   - `M_WriteBack_Apply` and `M_Window_RemoveTitleBar` are internal. Hosts
     write through `DP_FillTableColumn`, `DP_Today` or `DP_Now`;
     `DP_WindowStyleResult` and `DP_WriteAction` stay supported.
-- **Embedded source needs sixteen more modules.** Import `M_DP_Core.bas` and
-  the fifteen other `M_DP_*.bas` files from `src/modules/` beside
+- **Embedded source needs twenty-two more modules.** Import `M_DP_Core.bas`
+  and the twenty-one other `M_DP_*.bas` files from `src/modules/` beside
   `M_DatePicker.bas` (INSTALLATION lists them in order); an upgrade replaces
-  `M_DatePicker` and adds the sixteen. Host code that uses the supported API needs no change.
+  `M_DatePicker` and adds the twenty-two. `M_DP_Shared` and
+  `M_DP_SettingsApply` are new in this release
+  ([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)). Host code that uses the supported API needs no change.
 - **Internal symbols are no longer visible outside the project.** The
   nineteen internal parameterless procedures, including three test seams, no
   longer appear in Alt+F8, and another VBA project that referenced the add-in

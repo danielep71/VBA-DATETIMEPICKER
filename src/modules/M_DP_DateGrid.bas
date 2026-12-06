@@ -41,7 +41,7 @@ Option Private Module
 '   descriptive runtime errors with the procedure as the source
 '
 ' DEPENDENCIES
-'   M_DP_Core (DP_MIN_YEAR, DP_MAX_YEAR)
+'   M_DP_Shared (DP_MIN_YEAR, DP_MAX_YEAR)
 '   M_DP_DatePolicy (M_DatePolicy_CanSelectDate)
 '   M_DP_Settings (M_Settings_IsValidFirstDayOfWeek)
 '

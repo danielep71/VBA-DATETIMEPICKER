@@ -163,6 +163,7 @@ Import:
 ```text
 src/modules/M_DatePicker.bas
 src/modules/M_DP_Core.bas
+src/modules/M_DP_Shared.bas
 src/modules/M_DP_Captions.bas
 src/modules/M_DP_DatePolicy.bas
 src/modules/M_DP_MacroNames.bas
@@ -173,6 +174,7 @@ src/modules/M_DP_Keyboard.bas
 src/modules/M_DP_GridIcon.bas
 src/modules/M_DP_GridIconAsset.bas
 src/modules/M_DP_Settings.bas
+src/modules/M_DP_SettingsApply.bas
 src/modules/M_DP_WriteBack.bas
 src/modules/M_DP_Lease.bas
 src/modules/M_DP_Runtime.bas
@@ -1087,8 +1089,8 @@ the supported commands such as `DP_Start`, `DP_Show` and `DP_Today`, and the two
 by-name callbacks `DP_Click` and `M_Timer_Tick`, which Excel needs in a
 non-private module.
 
-`M_DP_Core` is transitional: [#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)
-splits it into private responsibility modules without changing the facade.
+[#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24) split the
+former `M_DP_Core` into private responsibility modules without changing the facade.
 [#56](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/56) moved the first
 four out: `M_DP_Captions`, `M_DP_DatePolicy`, `M_DP_MacroNames` and
 `M_DP_Window`, which owns every production Windows API declaration.
@@ -1114,6 +1116,27 @@ rules the form ran in its code-behind to `M_DP_DateGrid`, `M_DP_FormKeys`,
 `M_DP_FormLayout` and `M_DP_SettingsPanel`, and the weekday captions to
 `M_DP_Captions`. The form owns every control and runs the commands those
 modules return; none of them holds a control or a hook.
+[#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24) then removed
+the dependency cycles between the private modules. The shared constants and the
+two lookups every layer needs moved to the leaf module `M_DP_Shared`, and the
+setting setters moved to `M_DP_SettingsApply`, which stores, persists and
+refreshes the integrations. `M_DP_Settings` owns the settings state and is the
+only module that writes it, through `M_Settings_Store*`; it calls no
+integration. `M_DP_Core` keeps the Ribbon callbacks and the demo-sheet
+operations.
+
+### Module dependency rules
+
+- The private standard modules form an acyclic graph: no module reaches itself
+  through the modules it names.
+- A private module names only the facade's enums, enum members and types, never
+  a facade procedure.
+- A public module variable is written only by the module that declares it;
+  other components read it and change it through that module's procedures.
+- Forms, classes and the add-in's `ThisWorkbook` are the UI and event layer:
+  they call the modules and are called back, so they stay outside the graph.
+
+`tools/check_module_deps.py` enforces these rules.
 
 ---
 
@@ -1167,7 +1190,8 @@ flowchart TD
     CORE[M_DP_Core<br/>Ribbon callbacks and demo sheet]
     RUNTIME[M_DP_Runtime · M_DP_Lease<br/>runtime lifecycle and provider lease]
     PICKER[M_DP_Picker · M_DP_FormBridge<br/>picker commands and form bridge]
-    STATE[M_DP_Settings · M_DP_WriteBack<br/>settings and write engine]
+    STATE[M_DP_Settings · M_DP_SettingsApply · M_DP_WriteBack<br/>settings, setters and write engine]
+    SHARED[M_DP_Shared<br/>shared constants and lookups]
     SERVICES[M_DP_Captions · M_DP_DatePolicy<br/>M_DP_MacroNames · M_DP_Window]
     INTEGRATIONS[M_DP_Timer · M_DP_ContextMenu · M_DP_Keyboard<br/>M_DP_GridIcon · M_DP_GridIconAsset]
     FORM[UF_DatePicker<br/>runtime UI and interaction]
@@ -1203,6 +1227,10 @@ flowchart TD
     INTEGRATIONS --> SURFACES
     RUNTIME --> LEASE
     SERVICES --> WINAPI
+    STATE --> INTEGRATIONS
+    STATE --> SHARED
+    SERVICES --> SHARED
+    INTEGRATIONS --> SHARED
 ```
 
 ## Component responsibilities
@@ -1210,7 +1238,8 @@ flowchart TD
 | Component | Responsibility |
 |---|---|
 | `M_DatePicker.bas` | Stable facade: supported enums and types, supported API wrappers, Ribbon and other Excel callbacks |
-| `M_DP_Core.bas` | Private implementation: Ribbon callbacks, demo-sheet operations and shared constants |
+| `M_DP_Core.bas` | Private implementation: Ribbon callbacks and demo-sheet operations |
+| `M_DP_Shared.bas` | Private leaf module: year range, shortcut text, theme colors and form name, the WinAPI availability check and the loaded-form lookup |
 | `M_DP_Captions.bas` | Private: month and date captions, fixed-English month names |
 | `M_DP_DatePolicy.bas` | Private: date selectability and the optional holiday callback |
 | `M_DP_MacroNames.bas` | Private: workbook-qualified callback names and their cache |
@@ -1220,12 +1249,13 @@ flowchart TD
 | `M_DP_Keyboard.bas` | Private: the Ctrl+Shift+D shortcut through `Application.OnKey` |
 | `M_DP_GridIcon.bas` | Private: the in-grid icon shape, its placement and ownership |
 | `M_DP_GridIconAsset.bas` | Private: the embedded icon image and its temporary file |
-| `M_DP_Settings.bas` | Private: setting defaults, persistence namespace, registry load and save, parsing and validation |
+| `M_DP_Settings.bas` | Private: settings state and its only writer (`M_Settings_Store*`), defaults, persistence namespace, registry load and save, parsing and validation |
+| `M_DP_SettingsApply.bas` | Private: the setting setters: validate, store, persist, then refresh the form and the integrations |
 | `M_DP_WriteBack.bas` | Private: write-back engine: target resolution, table-column fill, range population and outcome accounting |
 | `M_DP_Lease.bas` | Private: the single-provider runtime lease, entry-point admission and refusal reports |
 | `M_DP_Runtime.bas` | Private: the runtime manager, start, stop, repair and the verified lifecycle cleanup |
 | `M_DP_Picker.bas` | Private: preload, show, close and hide, calendar selection, Today and Now |
-| `M_DP_FormBridge.bas` | Private: loaded-form lookup, initial and selected-date state, form refresh and unload |
+| `M_DP_FormBridge.bas` | Private: initial and selected-date state, form refresh and unload |
 | `M_DP_DateGrid.bas` | Private: display-month range and shifts, first visible date, highlighted date and day-cell state |
 | `M_DP_FormKeys.bas` | Private: maps a key, its modifiers and the open panels to one form command |
 | `M_DP_FormLayout.bas` | Private: calendar-grid constants, grid width and bottom, and the grid-constant check |
@@ -1513,6 +1543,7 @@ VBA-DATETIMEPICKER/
 │  ├─ modules/
 │  │  ├─ M_DatePicker.bas   (stable facade)
 │  │  ├─ M_DP_Core.bas      (private: Ribbon and demo sheet)
+│  │  ├─ M_DP_Shared.bas    (private: shared constants and lookups)
 │  │  ├─ M_DP_Captions.bas  (private: captions)
 │  │  ├─ M_DP_DatePolicy.bas (private: selectability and holidays)
 │  │  ├─ M_DP_MacroNames.bas (private: qualified callback names)
@@ -1522,7 +1553,8 @@ VBA-DATETIMEPICKER/
 │  │  ├─ M_DP_Keyboard.bas  (private: keyboard shortcut)
 │  │  ├─ M_DP_GridIcon.bas  (private: in-grid icon)
 │  │  ├─ M_DP_GridIconAsset.bas (private: embedded icon image)
-│  │  ├─ M_DP_Settings.bas  (private: settings)
+│  │  ├─ M_DP_Settings.bas  (private: settings state)
+│  │  ├─ M_DP_SettingsApply.bas (private: setting setters)
 │  │  ├─ M_DP_WriteBack.bas (private: write engine)
 │  │  ├─ M_DP_Lease.bas     (private: provider lease)
 │  │  ├─ M_DP_Runtime.bas   (private: runtime lifecycle)

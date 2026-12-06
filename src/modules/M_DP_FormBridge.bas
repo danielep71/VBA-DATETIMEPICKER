@@ -8,8 +8,8 @@ Option Private Module
 ' MODULE: M_DP_FormBridge
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Bridges the picker and the loaded UF_DatePicker form: form lookup, the
-'   initial and selected-date state, refresh and unload
+'   Bridges the picker and the loaded UF_DatePicker form: the initial and
+'   selected-date state, refresh and unload
 '
 ' WHY THIS EXISTS
 '   The form reads its initial date and the current selection from shared
@@ -25,7 +25,6 @@ Option Private Module
 '
 ' BEHAVIOR
 '   Provides:
-'     - M_FormBridge_GetLoadedForm, the loaded-form lookup
 '     - M_FormBridge_ConsumeInitialDate, read once by the form on load
 '     - M_FormBridge_SetInitialDate and M_FormBridge_SetSelectedDate, the only
 '       production writers of the initial and selected-date state
@@ -38,7 +37,7 @@ Option Private Module
 '   Each procedure documents its own policy
 '
 ' DEPENDENCIES
-'   VBA.UserForms
+'   M_DP_Shared (DP_FORM_NAME, M_FormBridge_GetLoadedForm)
 '   M_DP_Timer (M_Timer_ApplyClockMode, M_Timer_Stop)
 '   M_DP_Window (M_Window_MoveFormToMouse)
 '   UF_DatePicker
@@ -52,13 +51,8 @@ Option Private Module
 '   harness can arrange it; other modules write it only through the setters
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-06
 '------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
-    Public Const DP_FORM_NAME                      As String = "UF_DatePicker"           'DatePicker UserForm name
 
 '------------------------------------------------------------------------------
 ' PUBLIC STATE
@@ -239,150 +233,6 @@ Public Sub M_FormBridge_SetSelectedDate( _
         gDP_HasSelectedDate = HasSelectedDate
 
 End Sub
-
-Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Object
-
-'
-'------------------------------------------------------------------------------
-'                         FORM BRIDGE GET LOADED FORM
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns an already-loaded UserForm instance by class name or runtime name
-'
-' WHY THIS EXISTS
-'   Direct references to a UserForm default instance can instantiate it
-'
-'   This helper scans only the currently loaded VBA.UserForms collection so the
-'   lookup does not create a new default UserForm instance as a side effect
-'
-' INPUTS
-'   UserFormName
-'     UserForm class name or runtime name to locate
-'
-' RETURNS
-'   Matching loaded UserForm object
-'
-'   Nothing when no matching form is currently loaded
-'
-' BEHAVIOR
-'   Trims the requested form name
-'   Returns Nothing when the requested form name is blank
-'   Scans only currently loaded UserForms
-'   Compares both TypeName and the runtime Name property case-insensitively
-'   Prefers a visible matching instance
-'   Falls back to the first hidden matching instance when no visible match exists
-'
-' ERROR POLICY
-'   Safe-default lookup
-'   Returns Nothing on error
-'   Suppresses metadata-read errors while inspecting each loaded form
-'
-' DEPENDENCIES
-'   VBA.UserForms
-'   VBA.TypeName
-'
-' NOTES
-'   TypeName is preferred because the runtime Name property can theoretically be
-'   changed
-'
-'   The runtime Name property is still checked as a practical fallback for
-'   callers that identify a form by its current instance name
-'
-'   Public only so M_DP_Timer can reach the loaded picker; Option Private
-'   Module keeps it inside the project (#57)
-'
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME            As String = "M_DP_FormBridge.M_FormBridge_GetLoadedForm"
-
-    Dim LoadedForm             As Object       'Loaded UserForm instance
-    Dim HiddenMatch            As Object       'First hidden matching UserForm
-    Dim NormalizedFormName     As String       'Trimmed requested form name
-    Dim FormTypeName           As String       'Loaded form class name
-    Dim FormRuntimeName        As String       'Loaded form runtime name
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Set the safe default
-        Set M_FormBridge_GetLoadedForm = Nothing
-    'Enable safe-default lookup handling
-        On Error GoTo ErrorHandler
-    'Normalize the requested form name
-        NormalizedFormName = VBA.Trim$(UserFormName)
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUT
-'------------------------------------------------------------------------------
-    'Exit when no form name was supplied
-        If VBA.Len(NormalizedFormName) = 0 Then GoTo ExitProcedure
-
-'------------------------------------------------------------------------------
-' SCAN LOADED FORMS
-'------------------------------------------------------------------------------
-    'Loop through loaded UserForms without instantiating default instances
-        For Each LoadedForm In VBA.UserForms
-            'Reset current metadata
-            FormTypeName = vbNullString
-            'Reset current metadata
-            FormRuntimeName = vbNullString
-            'Suppress metadata-read errors for unusual transient form states
-            On Error Resume Next
-            'Capture the loaded form class name
-            FormTypeName = VBA.TypeName(LoadedForm)
-            'Capture the loaded form runtime name
-            FormRuntimeName = VBA.CStr(LoadedForm.Name)
-            'Clear any suppressed metadata-read error
-            Err.Clear
-            'Restore safe-default lookup handling
-            On Error GoTo ErrorHandler
-            'Check whether this loaded form matches the requested name
-            If VBA.StrComp(FormTypeName, NormalizedFormName, vbTextCompare) = 0 Or _
-               VBA.StrComp(FormRuntimeName, NormalizedFormName, vbTextCompare) = 0 Then
-                'Return immediately when a visible match is found
-                If VBA.CBool(LoadedForm.Visible) Then
-                    Set M_FormBridge_GetLoadedForm = LoadedForm
-                    GoTo ExitProcedure
-                End If
-                'Keep the first hidden match as a fallback
-                If HiddenMatch Is Nothing Then
-                    Set HiddenMatch = LoadedForm
-                End If
-            End If
-        Next LoadedForm
-
-'------------------------------------------------------------------------------
-' RETURN HIDDEN FALLBACK
-'------------------------------------------------------------------------------
-    'Return the first hidden match when no visible match was found
-        If Not HiddenMatch Is Nothing Then
-            Set M_FormBridge_GetLoadedForm = HiddenMatch
-        End If
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-ExitProcedure:
-    'Restore normal error handling
-        On Error GoTo 0
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-ErrorHandler:
-    'Return the safe default
-        Set M_FormBridge_GetLoadedForm = Nothing
-    'Restore normal error handling
-        On Error GoTo 0
-
-End Function
 
 Public Function M_FormBridge_TryReuseLoadedPickerFromActiveCell( _
     ByVal OffsetXPx As Long, _

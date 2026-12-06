@@ -13,11 +13,13 @@ from check_vba_conditionals import strip_vba
 
 REQUIRED = {
     "src/modules/M_DatePicker.bas", "src/modules/M_DP_Core.bas",
+    "src/modules/M_DP_Shared.bas",
     "src/modules/M_DP_Captions.bas", "src/modules/M_DP_DatePolicy.bas",
     "src/modules/M_DP_MacroNames.bas", "src/modules/M_DP_Window.bas",
     "src/modules/M_DP_Timer.bas", "src/modules/M_DP_ContextMenu.bas",
     "src/modules/M_DP_Keyboard.bas", "src/modules/M_DP_GridIcon.bas",
     "src/modules/M_DP_GridIconAsset.bas", "src/modules/M_DP_Settings.bas",
+    "src/modules/M_DP_SettingsApply.bas",
     "src/modules/M_DP_WriteBack.bas",
     "src/modules/M_DP_Lease.bas",
     "src/modules/M_DP_Runtime.bas",

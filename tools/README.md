@@ -48,6 +48,27 @@ Dependabot proposes updates to the lock weekly. Suppressions must be
 line-scoped (`# type: ignore[code]`, `# noqa: CODE`) with a reason; there are
 none today.
 
+## Module dependencies
+
+```sh
+python tools/check_module_deps.py --root .
+```
+
+A `check.py` gate ([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)).
+It reads the tracked production components, strips comments and string
+contents, and fails when:
+
+- the private standard modules under `src/modules/` have a dependency cycle (a
+  module depends on another when it names one of its public declarations; the
+  facade named in `src/public-surface.json` is left out of the graph);
+- a private module names a facade procedure instead of its `_Impl`;
+- a production component writes a public variable that another standard
+  module declares.
+
+Forms, classes and `src/addin/ThisWorkbook.cls` are the UI and event layer:
+their writes are checked, but they are not part of the graph. The JSON report
+lists each module's dependencies.
+
 ## Public surface
 
 ```sh

@@ -39,7 +39,7 @@ Option Private Module
 '   M_DP_GridIconAsset (M_GridIcon_EnsureEmbeddedIconFile)
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ShowGridIcon, M_Settings_EnsureLoaded)
-'   M_DP_Core (DP_THEME_COLOR_HEADER)
+'   M_DP_Shared (DP_THEME_COLOR_HEADER)
 '   M_DP_Lease (M_Lease_LocalOwnerId, M_Lease_NewOwnerId)
 '
 ' NOTES

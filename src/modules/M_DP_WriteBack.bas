@@ -36,7 +36,7 @@ Option Private Module
 ' DEPENDENCIES
 '   Excel object model
 '   M_DatePicker (DP_WriteResult, DP_WriteAction)
-'   M_DP_Core (DP_MIN_YEAR, DP_MAX_YEAR)
+'   M_DP_Shared (DP_MIN_YEAR, DP_MAX_YEAR)
 '   M_DP_Captions (DP_MSGBOX_TITLE)
 '
 ' NOTES

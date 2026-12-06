@@ -8,8 +8,7 @@ Option Private Module
 ' MODULE: M_DP_Core
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Holds the Ribbon callbacks, the demo-sheet operations and the constants
-'   several DatePicker modules share
+'   Holds the Ribbon callbacks and the demo-sheet operations
 '
 ' WHY THIS EXISTS
 '   Option Private Module keeps the implementation out of the Alt+F8 macro
@@ -33,8 +32,6 @@ Option Private Module
 '       their decision and reporting helpers
 '     - the demo-sheet host resolution and hiding
 '     - the by-name dispatch to the demo package (#86)
-'     - DP_MIN_YEAR, DP_MAX_YEAR, DP_KEYBOARD_SHORTCUT_TEXT and the
-'       DP_THEME_COLOR_* constants
 '
 ' ERROR POLICY
 '   Public routines raise descriptive runtime errors unless explicitly documented
@@ -63,8 +60,12 @@ Option Private Module
 '   compiles without it (#86). When it is missing, the Ribbon demo command
 '   reports that the demo is not part of the installation
 '
+'   The constants several modules share moved to M_DP_Shared, because this
+'   module calls the runtime and the picker and a module they depend on
+'   cannot also hold their constants without a dependency cycle (#24)
+'
 ' UPDATED
-'   2026-12-05
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -74,30 +75,6 @@ Option Private Module
     Private Const DP_DEMO_START_SHEET_NAME         As String = "Start"                   'First sheet of a workbook created for the demo
     Private Const DP_DEMO_PROBE_MACRO              As String = "DP_Demo_IsInstalled"     'Demo macro that answers True when the demo is installed (#86)
     Private Const DP_DEMO_ENSURE_MACRO             As String = "DP_Demo_EnsureDemoSheet" 'Demo macro that returns or builds the demo sheet (#86)
-
-'------------------------------------------------------------------------------
-' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
-    Public Const DP_MIN_YEAR                       As Long = 100                         'Minimum supported DatePicker year
-    Public Const DP_MAX_YEAR                       As Long = 9999                        'Maximum supported DatePicker year
-
-    Public Const DP_KEYBOARD_SHORTCUT_TEXT         As String = "Ctrl + Shift + D"        'Displayed keyboard shortcut
-
-'------------------------------------------------------------------------------
-' PUBLIC THEME CONSTANTS
-'------------------------------------------------------------------------------
-    Public Const DP_THEME_COLOR_HEADER             As Long = 9985057                     'Header background
-    Public Const DP_THEME_COLOR_HEADER_FORE        As Long = vbWhite                     'Header foreground
-    Public Const DP_THEME_COLOR_FORM_BACK          As Long = vbWhite                     'Form background
-    Public Const DP_THEME_COLOR_TEXT               As Long = vbButtonText                'Primary text
-    Public Const DP_THEME_COLOR_TEXT_MUTED         As Long = &H808080                    'Muted text
-    Public Const DP_THEME_COLOR_BORDER_LIGHT       As Long = &HE6E6E6                    'Light border
-    Public Const DP_THEME_COLOR_HOVER              As Long = &HF2F2F2                    'Hover background
-    Public Const DP_THEME_COLOR_FOOTER             As Long = &HF7F7F7                    'Footer background
-    Public Const DP_THEME_COLOR_SELECTED_BACK      As Long = 9985057                     'Selected background
-    Public Const DP_THEME_COLOR_SELECTED_FORE      As Long = vbWhite                     'Selected foreground
-    Public Const DP_THEME_COLOR_TODAY_BACK         As Long = &HF2F7FC                    'Today background
-    Public Const DP_THEME_COLOR_HOLIDAY_FORE       As Long = &H8080FF                    'Holiday foreground
 
 
 '
