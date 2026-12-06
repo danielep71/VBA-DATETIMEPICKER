@@ -141,6 +141,17 @@ Use only the categories needed by a release.
   `M_DP_WriteBack.M_WriteBack_PopulateRange`. A new `AreaWriteBack` regression
   suite covers mixed areas, a mixed multi-area target, a protected sheet, an
   array formula and an armed fault inside an area.
+- Leaving a workbook now purges the DatePicker grid icons of that workbook
+  only, instead of every open workbook
+  ([#242](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/242)). The
+  tracked icon is still released wherever it lives, and saving, printing and
+  closing still purge every open workbook. Each worksheet is now read once,
+  matching the canonical and the pending icon name in the same pass, and only
+  shapes that carry a DatePicker owner marker are deleted, as before. The
+  unused helper `M_GridIcon_DeleteNamedShapeAcrossWorkbook` is removed. A new
+  `WorkbookSwitchPurge` regression suite covers the purge scope, the pending
+  name, duplicate owned icons on one sheet, foreign shapes under both names
+  and the tracked-icon release.
 - Production source compiles without the `demo/` modules
   ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). The
   Ribbon **Demo** command reaches the demo package by name; without

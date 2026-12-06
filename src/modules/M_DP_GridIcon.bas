@@ -28,6 +28,8 @@ Option Private Module
 '     - ownership markers and the refusal of foreign shapes
 '     - M_GridIcon_PurgeAll_Impl and M_GridIcon_TryPurgeAll, which delete
 '       every owned icon in every open workbook
+'     - M_GridIcon_TryPurgeWorkbook, which deletes the owned icons of one
+'       workbook when it is deactivated (#242)
 '
 ' ERROR POLICY
 '   Each procedure documents its own policy
@@ -2478,124 +2480,6 @@ Public Sub M_GridIcon_PurgeAll_Impl()
 
 End Sub
 
-Private Sub M_GridIcon_DeleteNamedShapeAcrossWorkbook( _
-    ByVal TargetWorkbook As Workbook, _
-    ByVal TargetShapeName As String)
-
-'
-'------------------------------------------------------------------------------
-'                    DELETE NAMED SHAPE ACROSS WORKBOOK
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Deletes proven DatePicker-owned in-grid icon shapes from every worksheet in a
-'   target workbook
-'
-' WHY THIS EXISTS
-'   DatePicker in-grid icons are transient worksheet shapes
-'
-'   During workbook activation, add-in reload, VBA reset, or interrupted UI
-'   flows, a stale icon may remain on a worksheet even when the tracked shape
-'   reference has already been lost
-'
-'   This helper provides the workbook-level cleanup pass used by the broader
-'   grid-icon purge routine
-'
-' INPUTS
-'   TargetWorkbook
-'     Workbook to scan
-'
-'   TargetShapeName
-'     Name of the worksheet shape to delete
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Suppresses cleanup errors
-'   Exits when no workbook is supplied
-'   Exits when the target shape name is blank
-'   Loops through every worksheet in the workbook
-'   Resolves the same-named shape without modifying it
-'   Deletes it only when DatePicker ownership is proven
-'   Restores normal error handling before exit
-'
-' ERROR POLICY
-'   Best-effort cleanup
-'   Suppresses workbook, worksheet, protection, and shape-deletion errors
-'   Does not raise custom errors
-'
-' DEPENDENCIES
-'   Excel Workbook / Worksheet / Shape object model
-'
-' NOTES
-'   The shape name selects candidates; it never proves ownership. Every
-'   candidate is routed through M_GridIcon_IsOwnedShape before deletion, and a
-'   shape whose ownership cannot be proven is left completely untouched
-'
-'   Before #53 this routine deleted by name alone, so an unrelated shape in an
-'   unrelated workbook was destroyed silently under the suppression below
-'
-'   This routine intentionally does not trim TargetShapeName
-'   Keep this helper aligned with M_GridIcon_PurgeAll
-'
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Dim CurWorksheet           As Worksheet    'Worksheet being scanned
-    Dim CurShape               As Excel.Shape  'Same-named shape found on the worksheet
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Suppress cleanup errors
-        On Error Resume Next
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Exit when no workbook is supplied
-        If TargetWorkbook Is Nothing Then GoTo ExitProcedure
-    'Exit when the target shape name is blank
-        If LenB(TargetShapeName) = 0 Then GoTo ExitProcedure
-
-
-'------------------------------------------------------------------------------
-' DELETE NAMED SHAPES
-'------------------------------------------------------------------------------
-    'Loop through all worksheets in the target workbook
-        For Each CurWorksheet In TargetWorkbook.Worksheets
-            'Resolve the same-named shape without touching it
-                Set CurShape = Nothing
-                Set CurShape = CurWorksheet.Shapes(TargetShapeName)
-                Err.Clear
-            'Delete it only when DatePicker ownership is proven. An unrelated
-            'shape that merely shares the name is never deleted
-                If Not CurShape Is Nothing Then
-                    If M_GridIcon_IsOwnedShape(CurShape) Then
-                        CurShape.Delete
-                        Err.Clear
-                    End If
-                End If
-        Next CurWorksheet
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-ExitProcedure:
-    'Release local object references
-        Set CurShape = Nothing
-        Set CurWorksheet = Nothing
-    'Clear any suppressed cleanup error
-        Err.Clear
-    'Restore normal error handling
-        On Error GoTo 0
-
-End Sub
-
 '
 '------------------------------------------------------------------------------
 '
@@ -2604,116 +2488,355 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Function M_GridIcon_TryDeleteOwnedNameAcrossWorkbook( _
+Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
     ByVal TargetWorkbook As Excel.Workbook, _
-    ByVal TargetShapeName As String, _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'               DELETE OWNED SHAPES OF ONE NAME IN ONE WORKBOOK
+'                   DELETE OWNED GRID ICONS IN ONE WORKBOOK
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Deletes every proven DatePicker-owned shape of a given name from one workbook
+'   Deletes every proven DatePicker-owned grid icon, canonical and pending, from
+'   every worksheet of one workbook
 '
 ' WHY THIS EXISTS
 '   #53 established that the shape name selects candidates and never proves
-'   ownership. Teardown needs the same rule, so every candidate goes through the
-'   ownership predicate instead of being deleted by name
+'   ownership, so every candidate goes through the ownership predicate instead
+'   of being deleted by name
+'
+'   The purge used to walk every shape twice, once per name. One walk that
+'   matches both names reads each shape once. See #242
 '
 ' INPUTS
 '   TargetWorkbook
 '     Workbook to clean; a missing workbook is a no-op success
 '
-'   TargetShapeName
-'     Canonical or pending grid-icon name; a blank name is a no-op success
+'   ErrorNumber
+'     Receives the number of the first deletion failure observed
 '
-'   ErrorNumber, ErrorDescription
-'     Receive the first deletion failure observed
+'   ErrorDescription
+'     Receives the description of the first deletion failure observed
 '
 ' RETURNS
-'   True when every owned shape of that name was deleted
+'   True when every owned icon of either name was deleted
 '
 ' BEHAVIOR
-'   Walks each worksheet backwards through the Shapes collection and, for each
-'   name match, deletes only when M_GridIcon_IsOwnedShape proves ownership
+'   Walks each worksheet backwards through its Shapes collection, reads each
+'   shape name once and, for a shape named DP_GRID_ICON_NAME or its pending
+'   name, deletes it only when M_GridIcon_IsOwnedShape proves ownership
 '
 ' ERROR POLICY
 '   Never raises outward. A deletion that fails is recorded and the walk
-'   continues
+'   continues. An unexpected failure ends the walk and returns False
 '
 ' DEPENDENCIES
 '   M_GridIcon_IsOwnedShape
+'   DP_GRID_ICON_NAME
+'   DP_GRID_ICON_PENDING_SUFFIX
 '
 ' NOTES
 '   The index walk runs backwards because deleting a shape renumbers the
-'   collection. A forward walk would skip the shape after each deletion
+'   collection. A forward walk would skip the shape after each deletion. It
+'   also deletes every duplicate of a name, which Shapes(Name) would not reach
 '
 '   A shape whose ownership cannot be proven is left completely untouched, which
-'   is the #53 contract: an unrelated user shape sharing the name survives
-'   teardown
+'   is the #53 contract: an unrelated user shape sharing either name survives
 '
-'   Moved from M_DP_Core by #57, where it was named
-'   M_Lifecycle_TryDeleteOwnedShapeNameAcrossWorkbook, so the module that
-'   owns this integration's state also verifies its teardown
+'   Replaces M_GridIcon_TryDeleteOwnedNameAcrossWorkbook, which handled one
+'   name per walk
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-06
 '------------------------------------------------------------------------------
 
-    Dim CurWorksheet As Excel.Worksheet
-    Dim CurShape As Excel.Shape
-    Dim ShapeIndex As Long
-    Dim ShapeName As String
-    Dim DeleteErrNumber As Long
-    Dim DeleteErrDescription As String
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TryDeleteOwnedIconsInWorkbook"
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
-    M_GridIcon_TryDeleteOwnedNameAcrossWorkbook = True
+    Dim CurWorksheet            As Excel.Worksheet  'Worksheet being walked
+    Dim CurShape                As Excel.Shape      'Shape at the current index
+    Dim ShapeIndex              As Long             'Current index, walked backwards
+    Dim ShapeName               As String           'Name of the current shape
+    Dim PendingName             As String           'Name an icon holds while created
+    Dim DeleteErrNumber         As Long             'Failure number of one deletion
+    Dim DeleteErrDescription    As String           'Failure description of one deletion
 
-    If TargetWorkbook Is Nothing Then Exit Function
-    If VBA.LenB(TargetShapeName) = 0 Then Exit Function
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route unexpected failures to the handler
+        On Error GoTo ErrorHandler
+    'Start with no failure recorded
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
+        M_GridIcon_TryDeleteOwnedIconsInWorkbook = True
+    'Resolve the pending name once
+        PendingName = DP_GRID_ICON_NAME & DP_GRID_ICON_PENDING_SUFFIX
 
-    For Each CurWorksheet In TargetWorkbook.Worksheets
-        For ShapeIndex = CurWorksheet.Shapes.Count To 1 Step -1
-            Set CurShape = CurWorksheet.Shapes(ShapeIndex)
-            ShapeName = VBA.CStr(CurShape.Name)
-            If VBA.StrComp(ShapeName, TargetShapeName, vbBinaryCompare) = 0 Then
-                If M_GridIcon_IsOwnedShape(CurShape) Then
-                    On Error Resume Next
-                    Err.Clear
-                    CurShape.Delete
-                    DeleteErrNumber = Err.Number
-                    DeleteErrDescription = Err.Description
-                    Err.Clear
-                    On Error GoTo Failed
-                    If DeleteErrNumber <> 0 Then
-                        If M_GridIcon_TryDeleteOwnedNameAcrossWorkbook Then
-                            ErrorNumber = DeleteErrNumber
-                            ErrorDescription = DeleteErrDescription
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
+    'Treat a missing workbook as nothing to clean
+        If TargetWorkbook Is Nothing Then Exit Function
+
+'------------------------------------------------------------------------------
+' DELETE OWNED ICONS
+'------------------------------------------------------------------------------
+    'Walk every worksheet once, backwards through its shapes
+        For Each CurWorksheet In TargetWorkbook.Worksheets
+            For ShapeIndex = CurWorksheet.Shapes.Count To 1 Step -1
+                'Read the shape and its name once
+                Set CurShape = CurWorksheet.Shapes(ShapeIndex)
+                ShapeName = VBA.CStr(CurShape.Name)
+                'Delete a shape of either icon name only when it is proven owned
+                If VBA.StrComp(ShapeName, DP_GRID_ICON_NAME, vbBinaryCompare) = 0 Or _
+                    VBA.StrComp(ShapeName, PendingName, vbBinaryCompare) = 0 Then
+                    If M_GridIcon_IsOwnedShape(CurShape) Then
+                        On Error Resume Next
+                        Err.Clear
+                        CurShape.Delete
+                        DeleteErrNumber = Err.Number
+                        DeleteErrDescription = Err.Description
+                        Err.Clear
+                        On Error GoTo ErrorHandler
+                        'Keep the first failure and continue the walk
+                        If DeleteErrNumber <> 0 Then
+                            If M_GridIcon_TryDeleteOwnedIconsInWorkbook Then
+                                ErrorNumber = DeleteErrNumber
+                                ErrorDescription = DeleteErrDescription
+                            End If
+                            M_GridIcon_TryDeleteOwnedIconsInWorkbook = False
                         End If
-                        M_GridIcon_TryDeleteOwnedNameAcrossWorkbook = False
                     End If
                 End If
+                Set CurShape = Nothing
+            Next ShapeIndex
+        Next CurWorksheet
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release object references
+        Set CurShape = Nothing
+        Set CurWorksheet = Nothing
+    'Exit before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Record the unexpected failure unless a deletion failure came first
+        If M_GridIcon_TryDeleteOwnedIconsInWorkbook Then
+            ErrorNumber = Err.Number
+            ErrorDescription = Err.Description
+        End If
+    'Release object references
+        Set CurShape = Nothing
+        Set CurWorksheet = Nothing
+    'Clear the error and report failure
+        Err.Clear
+        M_GridIcon_TryDeleteOwnedIconsInWorkbook = False
+
+End Function
+
+Private Function M_GridIcon_TryReleaseTrackedIcon( _
+    ByRef ErrorNumber As Long, _
+    ByRef ErrorDescription As String) As Boolean
+'
+'------------------------------------------------------------------------------
+'                           RELEASE THE TRACKED ICON
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Deletes the tracked grid icon when it is still live and clears the tracked
+'   icon state
+'
+' WHY THIS EXISTS
+'   Both purges, of every open workbook and of one workbook, must end with no
+'   live tracked icon and no remembered target. One routine keeps them equal
+'
+' INPUTS
+'   ErrorNumber
+'     Receives the number of the failure observed
+'
+'   ErrorDescription
+'     Receives the description of the failure observed
+'
+' RETURNS
+'   True when no tracked icon remains live
+'
+' BEHAVIOR
+'   Deletes gDP_GridIconShape when it is live, releases the reference once the
+'   icon is gone, clears the refusal key and the last target, and reports a
+'   tracked icon that is still live as vbObjectError + 2714
+'
+' ERROR POLICY
+'   Never raises outward. A failed deletion is returned as the failure; a
+'   surviving icon without a deletion failure is returned as 2714
+'
+' DEPENDENCIES
+'   M_GridIcon_TrackedShapeIsLive
+'   M_GridIcon_ClearRefusalKey
+'   M_GridIcon_ClearLastTarget
+'   gDP_GridIconShape
+'
+' NOTES
+'   The tracked icon is deleted wherever it lives, which is cheap because it is
+'   a held reference and not a scan
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TryReleaseTrackedIcon"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Suppress deletion failures and record them instead
+        On Error Resume Next
+    'Start with no failure recorded
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
+        M_GridIcon_TryReleaseTrackedIcon = True
+
+'------------------------------------------------------------------------------
+' DELETE THE TRACKED ICON
+'------------------------------------------------------------------------------
+    'Delete the tracked icon when it is still live
+        If M_GridIcon_TrackedShapeIsLive() Then
+            Err.Clear
+            gDP_GridIconShape.Delete
+            If Err.Number <> 0 Then
+                ErrorNumber = Err.Number
+                ErrorDescription = Err.Description
+                M_GridIcon_TryReleaseTrackedIcon = False
             End If
-            Set CurShape = Nothing
-        Next ShapeIndex
-    Next CurWorksheet
+            Err.Clear
+        End If
 
-    Set CurShape = Nothing
-    Set CurWorksheet = Nothing
-    Exit Function
+'------------------------------------------------------------------------------
+' CLEAR TRACKED STATE
+'------------------------------------------------------------------------------
+    'Release the tracked reference once the icon is gone
+        If Not M_GridIcon_TrackedShapeIsLive() Then Set gDP_GridIconShape = Nothing
+    'Forget the refusal and the last target
+        M_GridIcon_ClearRefusalKey
+        M_GridIcon_ClearLastTarget
 
-Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Set CurShape = Nothing
-    Set CurWorksheet = Nothing
-    Err.Clear
-    M_GridIcon_TryDeleteOwnedNameAcrossWorkbook = False
+'------------------------------------------------------------------------------
+' VERIFY THE TRACKED ICON IS GONE
+'------------------------------------------------------------------------------
+    'Report a tracked icon that survived without a deletion failure
+        If M_GridIcon_TryReleaseTrackedIcon Then
+            If M_GridIcon_TrackedShapeIsLive() Then
+                ErrorNumber = vbObjectError + 2714
+                ErrorDescription = "A tracked DatePicker grid icon remained live after purge"
+                M_GridIcon_TryReleaseTrackedIcon = False
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Clear any suppressed error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Function
+
+Public Function M_GridIcon_TryPurgeWorkbook( _
+    ByVal TargetWorkbook As Excel.Workbook, _
+    ByRef ErrorNumber As Long, _
+    ByRef ErrorDescription As String) As Boolean
+'
+'------------------------------------------------------------------------------
+'                   PURGE OWNED GRID ICONS FROM ONE WORKBOOK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Removes every owned grid icon, canonical and pending, from one workbook and
+'   releases the tracked icon
+'
+' WHY THIS EXISTS
+'   Leaving a workbook used to purge every open workbook, so each workbook
+'   switch cost time proportional to all shapes open in Excel. The workbook
+'   being left is the only one whose icons need to go. See #242
+'
+' INPUTS
+'   TargetWorkbook
+'     Workbook to clean; a missing workbook is a no-op for the scan
+'
+'   ErrorNumber
+'     Receives the number of the first failure observed
+'
+'   ErrorDescription
+'     Receives the description of the first failure observed
+'
+' RETURNS
+'   True only when the workbook was purged and the tracked icon released
+'   without a failure
+'
+' BEHAVIOR
+'   Deletes the owned icons of TargetWorkbook, then releases the tracked icon
+'   wherever it lives. The first failure is kept and both steps always run
+'
+' ERROR POLICY
+'   Never raises outward
+'
+' DEPENDENCIES
+'   M_GridIcon_TryDeleteOwnedIconsInWorkbook
+'   M_GridIcon_TryReleaseTrackedIcon
+'
+' NOTES
+'   Other open workbooks are not scanned. An owned icon left in one of them
+'   stays until that workbook is saved, printed or closed, which purges every
+'   open workbook, or until the icon is reused on its sheet
+'
+'   Public only so cDatePickerManager can call it on workbook deactivation
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TryPurgeWorkbook"
+
+    Dim LocalErrNumber      As Long         'Failure number of the release step
+    Dim LocalErrDescription As String       'Failure description of the release step
+    Dim OverallSuccess      As Boolean      'False once any step has failed
+
+'------------------------------------------------------------------------------
+' DELETE OWNED ICONS
+'------------------------------------------------------------------------------
+    'Delete the owned icons of the target workbook
+        OverallSuccess = M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
+            TargetWorkbook, ErrorNumber, ErrorDescription)
+
+'------------------------------------------------------------------------------
+' RELEASE THE TRACKED ICON
+'------------------------------------------------------------------------------
+    'Release the tracked icon, keeping the first failure
+        If Not M_GridIcon_TryReleaseTrackedIcon(LocalErrNumber, LocalErrDescription) Then
+            If OverallSuccess Then
+                ErrorNumber = LocalErrNumber
+                ErrorDescription = LocalErrDescription
+            End If
+            OverallSuccess = False
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the overall outcome
+        M_GridIcon_TryPurgeWorkbook = OverallSuccess
 
 End Function
 
@@ -2740,16 +2863,16 @@ Public Function M_GridIcon_TryPurgeAll( _
 '   True only when every workbook was purged without a failure
 '
 ' BEHAVIOR
-'   Walks every open workbook and deletes both grid-icon names through the
-'   ownership-gated helper, keeping the first failure and continuing
+'   Walks every open workbook once, deleting the owned icons of both names in
+'   one pass per worksheet, then releases the tracked icon. Keeps the first
+'   failure and continues
 '
 ' ERROR POLICY
 '   Never raises outward
 '
 ' DEPENDENCIES
-'   M_GridIcon_TryDeleteOwnedNameAcrossWorkbook
-'   DP_GRID_ICON_NAME
-'   DP_GRID_ICON_PENDING_SUFFIX
+'   M_GridIcon_TryDeleteOwnedIconsInWorkbook
+'   M_GridIcon_TryReleaseTrackedIcon
 '
 ' NOTES
 '   Continuing past the first failure is deliberate. A workbook that refuses
@@ -2762,10 +2885,13 @@ Public Function M_GridIcon_TryPurgeAll( _
 '   M_Lifecycle_TryPurgeGridIcons, so the module that owns this
 '   integration's state also verifies its teardown
 '
+'   Each shape is read once. Before #242 every worksheet was walked once per
+'   name
+'
 '   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2791,25 +2917,10 @@ Public Function M_GridIcon_TryPurgeAll( _
 '------------------------------------------------------------------------------
 ' PURGE EVERY OPEN WORKBOOK
 '------------------------------------------------------------------------------
-    'Delete both grid-icon names from each workbook, keeping the first failure
+    'Delete the owned icons of each workbook in one walk, keeping the first failure
         For Each CurWorkbook In Excel.Application.Workbooks
-            'Delete the owned canonical icons
-            LocalErrNumber = 0
-            LocalErrDescription = VBA.vbNullString
-            If Not M_GridIcon_TryDeleteOwnedNameAcrossWorkbook( _
-                CurWorkbook, DP_GRID_ICON_NAME, LocalErrNumber, LocalErrDescription) Then
-                If OverallSuccess Then
-                    ErrorNumber = LocalErrNumber
-                    ErrorDescription = LocalErrDescription
-                End If
-                OverallSuccess = False
-            End If
-            'Delete the owned pending icons
-            LocalErrNumber = 0
-            LocalErrDescription = VBA.vbNullString
-            If Not M_GridIcon_TryDeleteOwnedNameAcrossWorkbook( _
-                CurWorkbook, DP_GRID_ICON_NAME & DP_GRID_ICON_PENDING_SUFFIX, _
-                LocalErrNumber, LocalErrDescription) Then
+            If Not M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
+                CurWorkbook, LocalErrNumber, LocalErrDescription) Then
                 If OverallSuccess Then
                     ErrorNumber = LocalErrNumber
                     ErrorDescription = LocalErrDescription
@@ -2819,45 +2930,15 @@ Public Function M_GridIcon_TryPurgeAll( _
         Next CurWorkbook
 
 '------------------------------------------------------------------------------
-' DELETE THE TRACKED ICON
+' RELEASE THE TRACKED ICON
 '------------------------------------------------------------------------------
-    'Delete the tracked icon when it is still live, keeping the first failure
-        If M_GridIcon_TrackedShapeIsLive() Then
-            On Error Resume Next
-            Err.Clear
-            gDP_GridIconShape.Delete
-            LocalErrNumber = Err.Number
-            LocalErrDescription = Err.Description
-            Err.Clear
-            On Error GoTo ErrorHandler
-            If LocalErrNumber <> 0 Then
-                If OverallSuccess Then
-                    ErrorNumber = LocalErrNumber
-                    ErrorDescription = LocalErrDescription
-                End If
-                OverallSuccess = False
+    'Release the tracked icon, keeping the first failure
+        If Not M_GridIcon_TryReleaseTrackedIcon(LocalErrNumber, LocalErrDescription) Then
+            If OverallSuccess Then
+                ErrorNumber = LocalErrNumber
+                ErrorDescription = LocalErrDescription
             End If
-        End If
-
-'------------------------------------------------------------------------------
-' CLEAR TRACKED STATE
-'------------------------------------------------------------------------------
-    'Release the tracked reference once the icon is gone
-        If Not M_GridIcon_TrackedShapeIsLive() Then Set gDP_GridIconShape = Nothing
-    'Forget the refusal and the last target
-        M_GridIcon_ClearRefusalKey
-        M_GridIcon_ClearLastTarget
-
-'------------------------------------------------------------------------------
-' VERIFY THE TRACKED ICON IS GONE
-'------------------------------------------------------------------------------
-    'Report a tracked icon that survived an otherwise clean purge
-        If OverallSuccess Then
-            If M_GridIcon_TrackedShapeIsLive() Then
-                OverallSuccess = False
-                ErrorNumber = vbObjectError + 2714
-                ErrorDescription = "A tracked DatePicker grid icon remained live after purge"
-            End If
+            OverallSuccess = False
         End If
 
 '------------------------------------------------------------------------------
