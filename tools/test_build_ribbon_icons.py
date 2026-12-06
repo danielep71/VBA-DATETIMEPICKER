@@ -52,20 +52,17 @@ class RibbonIconTests(unittest.TestCase):
         self.assertEqual(reset[48][47], BLUE)
         self.assertEqual(reset[40][47], WHITE)
 
-    def test_today_and_now_are_the_in_grid_icon_with_their_own_badge(self) -> None:
-        grid = icons.grid_icon()
-        reset, today, now = (icons.ICONS[name]() for name in ("dp_reset", "dp_today", "dp_now"))
-        for name, pixels in (("dp_today", today), ("dp_now", now)):
-            with self.subTest(icon=name):
-                changed = {(row, col) for row in range(64) for col in range(64) if grid[row][col] != pixels[row][col]}
-                self.assertGreaterEqual(min(row for row, _ in changed), 28)
-                self.assertGreaterEqual(min(col for _, col in changed), 28)
-                self.assertNotEqual(pixels, reset)
-        self.assertNotEqual(today, now)
-        self.assertEqual(today[48][47], WHITE)
-        self.assertEqual(today[48][41], BLUE)
-        self.assertEqual(now[44][47], WHITE)
-        self.assertEqual(now[52][43], BLUE)
+    def test_today_is_a_calendar_page_with_a_day_number(self) -> None:
+        today = icons.ICONS["dp_today"]()
+        self.assertNotEqual(today, icons.grid_icon())
+        self.assertEqual(today[40][37], BLUE)
+        self.assertEqual(today[40][12], WHITE)
+
+    def test_now_is_a_stopwatch_above_a_now_label(self) -> None:
+        now = icons.ICONS["dp_now"]()
+        self.assertEqual(now[53][8], BLUE)
+        self.assertEqual(now[53][15], WHITE)
+        self.assertEqual(now[25][32], (0x24, 0x52, 0x8E, 255))
 
     def test_over_keeps_the_base_under_a_clear_top(self) -> None:
         grid = icons.grid_icon()
