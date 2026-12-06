@@ -108,8 +108,13 @@ def declarations(lines: list[str]) -> tuple[dict[str, str], set[str]]:
     return found, variables
 
 
+PROCEDURE_START = re.compile(r"^\s*(?:(?:Public|Private|Friend|Global|Static)\s+)*"
+                             r"(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+\w+", re.I)
+PROCEDURE_END = re.compile(r"^\s*End\s+(?:Sub|Function|Property)\b", re.I)
+
+
 def local_names(lines: list[str]) -> set[str]:
-    """Names a component declares for itself: locals, parameters and private members."""
+    """Names the given lines declare for themselves: locals, parameters and private members."""
     names: set[str] = set()
     for line in lines:
         names.update(name.casefold() for name in LOCAL.findall(line))
@@ -122,6 +127,32 @@ def local_names(lines: list[str]) -> set[str]:
                 r"(?:^|,)\s*(?:Optional\s+)?(?:ByVal\s+|ByRef\s+)?(?:ParamArray\s+)?(\w+)",
                 signature.group(1), re.I))
     return names
+
+
+def scoped_names(lines: list[str]) -> list[set[str]]:
+    """For each line, the names declared in its scope: the module level plus its procedure.
+
+    A parameter, Dim, Static or Const inside a procedure shadows a name only in
+    that procedure; a module-level Private or Dim declaration shadows it in the
+    whole component."""
+    spans: list[tuple[int, int]] = []
+    start: int | None = None
+    for index, line in enumerate(lines):
+        if start is None and PROCEDURE_START.match(line):
+            start = index
+        elif start is not None and PROCEDURE_END.match(line):
+            spans.append((start, index))
+            start = None
+    if start is not None:
+        spans.append((start, len(lines) - 1))
+    inside = {index for first, last in spans for index in range(first, last + 1)}
+    module_level = local_names([line for index, line in enumerate(lines) if index not in inside])
+    scopes = [module_level] * len(lines)
+    for first, last in spans:
+        procedure = module_level | local_names(lines[first:last + 1])
+        for index in range(first, last + 1):
+            scopes[index] = procedure
+    return scopes
 
 
 def cycles(graph: dict[str, set[str]]) -> list[list[str]]:
@@ -179,8 +210,10 @@ def analyze(files: dict[str, str], facade: str) -> dict[str, Any]:
     for path in modules:
         if path == facade:
             continue
-        own = local_names(lines[path]) | set(declarations(lines[path])[0])
+        declared = set(declarations(lines[path])[0])
+        scopes = scoped_names(lines[path])
         for number, line in enumerate(lines[path], start=1):
+            own = declared | scopes[number - 1]
             for qualifier, token in TOKEN.findall(line):
                 key = token.casefold()
                 if qualifier:
@@ -212,8 +245,9 @@ def analyze(files: dict[str, str], facade: str) -> dict[str, Any]:
         findings.append("Module dependency cycle: " + ", ".join(component) + "; edges: " + "; ".join(links))
     for path in sorted(files):
         own = set(declarations(lines[path])[0]) if path in modules else set()
-        locals_ = local_names(lines[path])
+        scopes = scoped_names(lines[path])
         for number, line in enumerate(lines[path], start=1):
+            locals_ = scopes[number - 1]
             for qualifier, token in STATEMENT_START.findall(line):
                 key = token.casefold()
                 owner = variables.get(key)

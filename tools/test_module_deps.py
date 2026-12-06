@@ -108,6 +108,36 @@ End Sub
 """))
         self.assertEqual(report["status"], "pass", report["findings"])
 
+    def test_a_local_shadows_only_inside_its_own_procedure(self) -> None:
+        report = analyze(M_A=module("M_A", """
+Public Sub Mutate()
+    gDP_Value = 42
+End Sub
+Private Sub Unrelated(ByVal gDP_Value As Long)
+    gDP_Value = 1
+End Sub
+Private Sub Other()
+    Dim DP_LIMIT As Long
+    DP_LIMIT = 2
+End Sub
+Private Function Uses() As Long
+    Uses = DP_LIMIT
+End Function
+"""))
+        writes = [f for f in report["findings"] if "writes gDP_Value" in f]
+        self.assertEqual([f.split(":")[1] for f in writes], ["6"])
+        self.assertEqual(report["dependencies"]["M_A"], ["M_Leaf"])
+
+    def test_a_module_level_private_shadows_the_whole_component(self) -> None:
+        report = analyze(M_A=module("M_A", """
+    Private gDP_Value As Long 'Own copy
+Public Sub Mutate()
+    gDP_Value = 42
+End Sub
+"""))
+        self.assertEqual(report["status"], "pass", report["findings"])
+        self.assertEqual(report["dependencies"]["M_A"], [])
+
     def test_forms_and_classes_are_checked_for_writes_but_not_graphed(self) -> None:
         form = ('VERSION 5.00\r\nBegin {C62A69F0} UF_X\r\nEnd\r\nAttribute VB_Name = "UF_X"\r\n'
                 "Option Explicit\r\nPrivate Sub UserForm_Click()\r\n    gDP_Value = 1\r\n"
