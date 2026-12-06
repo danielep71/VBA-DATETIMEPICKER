@@ -12,6 +12,18 @@
 
             <menu id="mnuDateTimePicker"
                   itemSize="large">
+              <button id="BtnMenu_Today"
+                      label="Insert Today"
+                      image="dp_today"
+                      onAction="Ribbon_Today"/>
+
+              <button id="BtnMenu_Now"
+                      label="Insert Now"
+                      image="dp_now"
+                      onAction="Ribbon_Now"/>
+
+              <menuSeparator id="SepMenu_Insert"/>
+
               <button id="BtnMenu_Reset"
                       label="Reset"
                       image="dp_reset"

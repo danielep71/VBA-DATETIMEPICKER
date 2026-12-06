@@ -52,6 +52,18 @@ class RibbonIconTests(unittest.TestCase):
         self.assertEqual(reset[48][47], BLUE)
         self.assertEqual(reset[40][47], WHITE)
 
+    def test_today_is_a_calendar_page_with_a_day_number(self) -> None:
+        today = icons.ICONS["dp_today"]()
+        self.assertNotEqual(today, icons.grid_icon())
+        self.assertEqual(today[40][37], BLUE)
+        self.assertEqual(today[40][12], WHITE)
+
+    def test_now_is_a_stopwatch_above_a_now_label(self) -> None:
+        now = icons.ICONS["dp_now"]()
+        self.assertEqual(now[53][8], BLUE)
+        self.assertEqual(now[53][15], WHITE)
+        self.assertEqual(now[25][32], (0x24, 0x52, 0x8E, 255))
+
     def test_over_keeps_the_base_under_a_clear_top(self) -> None:
         grid = icons.grid_icon()
         clear = [[CLEAR] * 64 for _ in range(64)]

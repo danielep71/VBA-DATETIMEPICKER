@@ -10362,7 +10362,7 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
 
 '
 '==============================================================================
-'                         CALLBACK RESOLUTION SUITE
+'                          CALLBACK RESOLUTION SUITE
 '==============================================================================
 ' PURPOSE
 '   Proves Excel resolves every callback name registered with it to the
@@ -10389,6 +10389,9 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
 '     - DP_Click, DP_OpenForActiveCell and Ribbon_ShowPicker under a foreign
 '       lease, where each one refuses at the admission boundary
 '     - Ribbon_Reset under a foreign lease, where its repair refuses
+'     - Ribbon_Today and Ribbon_Now on a General and a Text cell selected
+'       together, compared with DP_Today and DP_Now run the same way on twin
+'       cells (#256)
 '     - M_Timer_Tick while the timer is stopped with a registration left
 '       outstanding, which the tick drains without rescheduling
 '     - Ribbon_Demo twice, toggling an existing demo sheet and back, then
@@ -10404,7 +10407,9 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
 '   M_Lease_TryAcquire, M_Lease_Test_ClearOwnerToken, M_Lease_IsOwner
 '   M_Lifecycle_Test_Reset, M_Lifecycle_Test_LastOperation
 '   M_Timer_* test seams
-'   TST_DP_RunCallbackForTest
+'   M_FormBridge_SetSelectedDate, gDP_SelectedDate, gDP_HasSelectedDate
+'   TST_DP_RunCallbackForTest, TST_DP_InsertValuesMatch
+'   TST_DP_ActivateWorksheetForTest, mTST_DP_ScratchSheet
 '
 ' NOTES
 '   Ribbon_Demo builds the demo sheet when it is missing, which adds workbook
@@ -10416,13 +10421,18 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
 '   The Ribbon callbacks never dereference their IRibbonControl argument, so
 '   Nothing stands in for the Excel-supplied control
 '
+'   Insert Today / Insert Now are driven only where the write succeeds. A
+'   refused write reports through a modal message box, as DP_Today and DP_Now
+'   do, which an unattended run cannot dismiss; those paths are checked by hand
+'
 ' UPDATED
-'   2026-11-21
+'   2026-12-06
 '==============================================================================
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_CallbackResolution"
     Const DEMO_SHEET_NAME   As String = "DATE PICKER DEMO"  'Matches M_DP_Core
 
     Dim EventsBefore        As Boolean          'Application.EnableEvents on entry
@@ -10451,6 +10461,17 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
     Dim ActiveBefore        As Object           'Active sheet on entry
     Dim DemoTouched         As Boolean          'True once Ribbon_Demo has run
     Dim ManagerBefore       As Boolean          'True when a runtime manager existed on entry
+    Dim InsertCallbacks     As Variant          'Insert callbacks driven against their macros
+    Dim InsertMacros        As Variant          'Macro each Insert callback must match
+    Dim InsertIndex         As Long             'Current Insert callback
+    Dim InsertName          As String           'Current Insert callback name
+    Dim MacroName           As String           'Macro the current callback must match
+    Dim RibbonCells         As Excel.Range      'Cells the Insert callback writes
+    Dim MacroCells          As Excel.Range      'Twin cells the macro writes
+    Dim CellIndex           As Long             'Current cell of the twin ranges
+    Dim SelectedBefore      As Date             'Picker selected date on entry
+    Dim HadSelectedBefore   As Boolean          'Picker selected-date availability on entry
+    Dim InsertTouched       As Boolean          'True once an Insert write has run
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -10520,6 +10541,60 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
     'The remaining callbacks do not depend on the lease
         TST_DP_ForceClearLeaseForTest
         TST_DP_AssertTrue "Callback setup reclaims the lease", M_Lease_TryAcquire()
+
+'------------------------------------------------------------------------------
+' RIBBON INSERT TODAY AND INSERT NOW WRITE WHAT THEIR MACROS WRITE
+'------------------------------------------------------------------------------
+    'Record the picker selected date, which a successful write replaces
+        SelectedBefore = gDP_SelectedDate
+        HadSelectedBefore = gDP_HasSelectedDate
+        InsertTouched = True
+    'Use twin General and Text cells, which offer no in-grid icon or right-click
+    'entry, selected together so the write covers a multi-cell selection
+        TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
+        Set RibbonCells = mTST_DP_ScratchSheet.Range("AJ5:AJ6")
+        Set MacroCells = mTST_DP_ScratchSheet.Range("AK5:AK6")
+        InsertCallbacks = VBA.Array("Ribbon_Today", "Ribbon_Now")
+        InsertMacros = VBA.Array("DP_Today", "DP_Now")
+        For InsertIndex = LBound(InsertCallbacks) To UBound(InsertCallbacks)
+            InsertName = VBA.CStr(InsertCallbacks(InsertIndex))
+            MacroName = VBA.CStr(InsertMacros(InsertIndex))
+            'Start both ranges blank, one General and one Text cell each
+            RibbonCells.Clear
+            MacroCells.Clear
+            RibbonCells.Cells(1).NumberFormat = "General"
+            MacroCells.Cells(1).NumberFormat = "General"
+            RibbonCells.Cells(2).NumberFormat = "@"
+            MacroCells.Cells(2).NumberFormat = "@"
+            'Write through the Ribbon callback, then through the macro
+            RibbonCells.Select
+            RunError = TST_DP_RunCallbackForTest(InsertName, True)
+            TST_DP_AssertEqualsString InsertName & " resolves through Application.Run", _
+                VBA.vbNullString, RunError
+            MacroCells.Select
+            RunError = TST_DP_RunCallbackForTest(MacroName, False)
+            TST_DP_AssertEqualsString MacroName & " resolves through Application.Run", _
+                VBA.vbNullString, RunError
+            'Each cell holds what the macro wrote, in the format it left
+            For CellIndex = 1 To RibbonCells.Cells.Count
+                TST_DP_AssertFalse InsertName & " writes selected cell " & VBA.CStr(CellIndex), _
+                    VBA.IsEmpty(RibbonCells.Cells(CellIndex).Value2)
+                TST_DP_AssertTrue InsertName & " writes what " & MacroName & _
+                    " writes in cell " & VBA.CStr(CellIndex), _
+                    TST_DP_InsertValuesMatch(RibbonCells.Cells(CellIndex).Value2, _
+                        MacroCells.Cells(CellIndex).Value2)
+                TST_DP_AssertEqualsString InsertName & " leaves the format " & MacroName & _
+                    " leaves in cell " & VBA.CStr(CellIndex), _
+                    VBA.CStr(MacroCells.Cells(CellIndex).NumberFormat), _
+                    VBA.CStr(RibbonCells.Cells(CellIndex).NumberFormat)
+            Next CellIndex
+        Next InsertIndex
+    'Insert Today writes the bare date into a General cell
+        RibbonCells.Clear
+        RibbonCells.Cells(1).Select
+        RunError = TST_DP_RunCallbackForTest("Ribbon_Today", True)
+        TST_DP_AssertEqualsString "Ribbon_Today writes today's serial date into a General cell", _
+            VBA.CStr(VBA.CDbl(VBA.Date)), VBA.CStr(RibbonCells.Cells(1).Value2)
 
 '------------------------------------------------------------------------------
 ' TIMER TICK DRAINS AN OUTSTANDING REGISTRATION
@@ -10612,7 +10687,7 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
             ((DemoSheet.Visible = xlSheetVisible) = (VisibilityBefore = xlSheetVisible))
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Never let restoration raise back into the suite handler
@@ -10622,6 +10697,11 @@ SuiteExit:
             DemoSheet.Visible = VisibilityBefore
             ActiveBefore.Parent.Activate
             ActiveBefore.Activate
+        End If
+    'Clear the Insert cells and put back the picker selected date
+        If InsertTouched Then
+            mTST_DP_ScratchSheet.Range("AJ5:AK6").Clear
+            M_FormBridge_SetSelectedDate SelectedBefore, HadSelectedBefore
         End If
     'Cancel a registration a failure left armed, and disarm the timer seams
         If TimerArmed Then TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
@@ -10640,6 +10720,8 @@ SuiteExit:
         Excel.Application.EnableEvents = EventsBefore
     'Release object references
         Set ActiveBefore = Nothing
+        Set MacroCells = Nothing
+        Set RibbonCells = Nothing
         Set OtherSheet = Nothing
         Set DemoSheet = Nothing
         Set CandidateBook = Nothing
@@ -10652,7 +10734,7 @@ SuiteExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
@@ -10741,6 +10823,88 @@ Private Function TST_DP_RunCallbackForTest( _
     'Clear the captured error and restore normal error handling
         Err.Clear
         On Error GoTo 0
+
+End Function
+
+Private Function TST_DP_InsertValuesMatch( _
+    ByVal RibbonValue As Variant, _
+    ByVal MacroValue As Variant) As Boolean
+'
+'==============================================================================
+'                             INSERT VALUES MATCH
+'==============================================================================
+' PURPOSE
+'   Reports whether two cell values written by Insert Today / Insert Now and by
+'   the macro they mirror are the same write
+'
+' WHY THIS EXISTS
+'   The Ribbon callback and the macro run one after the other, so a date-time
+'   written by each differs by the time between the two calls. The comparison
+'   needs a tolerance for that and nothing else (#256)
+'
+' INPUTS
+'   RibbonValue
+'     Value2 of a cell the Ribbon callback wrote
+'
+'   MacroValue
+'     Value2 of the twin cell the macro wrote
+'
+' RETURNS
+'   True when both values have the same type and, as dates, lie within one
+'   minute of each other; False otherwise
+'
+' BEHAVIOR
+'   Compares the value types first. Numbers are compared as serial dates;
+'   strings are compared as text and, when both read as dates, as dates
+'
+' ERROR POLICY
+'   None. A value that cannot be compared returns False
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   One minute is far more than two consecutive writes take and far less than
+'   any date difference the write-back could introduce
+'
+' UPDATED
+'   2026-12-06
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_InsertValuesMatch"
+    Const TOLERANCE     As Double = 1# / 1440#  'One minute as a serial date
+
+'------------------------------------------------------------------------------
+' COMPARE TYPES
+'------------------------------------------------------------------------------
+    'Set the safe default result
+        TST_DP_InsertValuesMatch = False
+    'Values of different types are different writes
+        If VBA.VarType(RibbonValue) <> VBA.VarType(MacroValue) Then Exit Function
+
+'------------------------------------------------------------------------------
+' COMPARE VALUES
+'------------------------------------------------------------------------------
+    'Compare by value type
+        Select Case VBA.VarType(MacroValue)
+            Case vbDouble
+                'Compare serial dates within the tolerance
+                TST_DP_InsertValuesMatch = (VBA.Abs(RibbonValue - MacroValue) <= TOLERANCE)
+            Case vbString
+                'Identical text matches; otherwise compare it as dates
+                If VBA.StrComp(RibbonValue, MacroValue, vbBinaryCompare) = 0 Then
+                    TST_DP_InsertValuesMatch = True
+                ElseIf VBA.IsDate(RibbonValue) And VBA.IsDate(MacroValue) Then
+                    TST_DP_InsertValuesMatch = _
+                        (VBA.Abs(VBA.CDate(RibbonValue) - VBA.CDate(MacroValue)) <= TOLERANCE)
+                End If
+            Case Else
+                'Any other type matches only when equal
+                TST_DP_InsertValuesMatch = (RibbonValue = MacroValue)
+        End Select
 
 End Function
 

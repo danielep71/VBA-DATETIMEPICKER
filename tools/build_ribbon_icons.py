@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Draw the custom Ribbon icons from their source in this file (#238, #247).
 
-The three icons are one set in the style of the in-grid calendar icon
+The five icons are one set in the style of the in-grid calendar icon
 (assets/DP_GridIcon_64.png): white card, light grey rounded border, blue 326EBA
 header band and blue glyphs, 64 x 64 RGBA:
 
     dp_show_picker   Show Picker   the in-grid calendar, pixel for pixel
     dp_reset         Reset         the calendar with a circular-arrows badge
     dp_demo          Demo          a presentation board with three people
+    dp_today         Insert Today  a tear-off calendar page with a large day number (#256)
+    dp_now           Insert Now    a stopwatch above a label that reads NOW (#256)
 
 Shapes are defined in a 32-unit square and rendered at 64 pixels. Every pixel
 is sampled on an 8 x 8 grid and the samples are averaged, which anti-aliases
@@ -103,6 +105,28 @@ def ring_arc(cx: float, cy: float, radius: float, width: float, start: float, en
     return Shape(inside, (cx - radius, cy - radius, cx + radius, cy + radius), color)
 
 
+def ring(cx: float, cy: float, radius: float, width: float, color: Color) -> Shape:
+    """A closed band from radius - width to radius."""
+
+    def inside(x: float, y: float) -> bool:
+        return radius - width <= math.hypot(x - cx, y - cy) <= radius
+
+    return Shape(inside, (cx - radius, cy - radius, cx + radius, cy + radius), color)
+
+
+def stroke(x0: float, y0: float, x1: float, y1: float, width: float, color: Color) -> Shape:
+    """A line from (x0, y0) to (x1, y1), width units wide, with round ends."""
+    dx, dy = x1 - x0, y1 - y0
+    length = dx * dx + dy * dy
+    half = width / 2
+
+    def inside(x: float, y: float) -> bool:
+        share = max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / length)) if length else 0.0
+        return math.hypot(x - (x0 + share * dx), y - (y0 + share * dy)) <= half
+
+    return Shape(inside, (min(x0, x1) - half, min(y0, y1) - half, max(x0, x1) + half, max(y0, y1) + half), color)
+
+
 def circle(cx: float, cy: float, radius: float, color: Color) -> Shape:
     return rounded_rect(cx - radius, cy - radius, cx + radius, cy + radius, radius, color)
 
@@ -143,11 +167,50 @@ def over(base: Pixels, top: Pixels) -> Pixels:
     return result
 
 
+BADGE_X, BADGE_Y = 23.5, 24.0
+
+
+def badge_disc() -> list[Shape]:
+    """The white-edged blue disc in the lower right corner that every badge sits on."""
+    return [circle(BADGE_X, BADGE_Y, 8.7, WHITE), circle(BADGE_X, BADGE_Y, 7.3, BLUE)]
+
+
 def reset_badge() -> list[Shape]:
-    cx, cy, radius, width, head = 23.5, 24.0, 4.9, 1.6, 2.6
-    return [circle(cx, cy, 8.7, WHITE), circle(cx, cy, 7.3, BLUE),
-            ring_arc(cx, cy, radius, width, 200, 330, WHITE), arrow_head(cx, cy, radius, width, 330, head, WHITE),
-            ring_arc(cx, cy, radius, width, 20, 150, WHITE), arrow_head(cx, cy, radius, width, 150, head, WHITE)]
+    cx, cy, radius, width, head = BADGE_X, BADGE_Y, 4.9, 1.6, 2.6
+    return badge_disc() + [
+        ring_arc(cx, cy, radius, width, 200, 330, WHITE), arrow_head(cx, cy, radius, width, 330, head, WHITE),
+        ring_arc(cx, cy, radius, width, 20, 150, WHITE), arrow_head(cx, cy, radius, width, 150, head, WHITE)]
+
+
+def today_page() -> list[Shape]:
+    """A tear-off calendar page: binder rings, a blue header band and a large day number."""
+    shapes = [rounded_rect(3.0, 4.0, 29.0, 30.5, 3.0, EDGE), rounded_rect(3.6, 4.6, 28.4, 29.9, 2.5, WHITE),
+              rounded_rect(3.0, 4.0, 29.0, 11.5, 3.0, BLUE), rounded_rect(3.0, 8.0, 29.0, 11.5, 0, BLUE)]
+    for x in (10.2, 21.8):
+        shapes += [rounded_rect(x - 1.5, 1.5, x + 1.5, 7.5, 1.5, WHITE),
+                   rounded_rect(x - 0.9, 2.1, x + 0.9, 6.9, 0.9, EDGE)]
+    # The number 9: a round head, a stem on its right and a hook to the lower left
+    return shapes + [ring(15.6, 17.9, 4.6, 2.5, BLUE), stroke(18.95, 18.0, 18.95, 23.0, 2.5, BLUE),
+                     ring_arc(14.6, 22.6, 5.6, 2.5, 0, 125, BLUE)]
+
+
+def now_watch() -> list[Shape]:
+    """A stopwatch above a blue label that reads NOW."""
+    cx, cy = 16.0, 12.6
+    shapes = [rounded_rect(14.0, 1.0, 18.0, 3.4, 0.9, BLUE), rounded_rect(15.1, 2.8, 16.9, 4.4, 0, BLUE),
+              stroke(23.2, 5.0, 24.6, 3.6, 1.8, BLUE), circle(cx, cy, 9.4, BLUE), circle(cx, cy, 7.2, WHITE)]
+    for x0, y0, x1, y1 in ((cx, cy - 6.3, cx, cy - 5.0), (cx + 6.3, cy, cx + 5.0, cy),
+                           (cx, cy + 6.3, cx, cy + 5.0), (cx - 6.3, cy, cx - 5.0, cy)):
+        shapes.append(stroke(x0, y0, x1, y1, 1.0, LIGHT_BLUE))
+    shapes += [stroke(cx, cy, cx + 2.6, cy - 4.4, 1.5, DARK_BLUE), circle(cx, cy, 1.3, DARK_BLUE)]
+    top, bottom, width = 25.2, 28.4, 1.5
+    letters = [stroke(7.85, top, 7.85, bottom, width, WHITE), stroke(10.35, top, 10.35, bottom, width, WHITE),
+               stroke(7.85, top, 10.35, bottom, width, WHITE),
+               rounded_rect(12.7, top - 0.75, 17.3, bottom + 0.75, 2.3, WHITE),
+               rounded_rect(14.2, top + 0.75, 15.8, bottom - 0.75, 0.8, BLUE)]
+    points = [(19.65, top), (20.9, bottom), (21.9, 26.0), (22.9, bottom), (24.15, top)]
+    letters += [stroke(ax, ay, bx, by, width, WHITE) for (ax, ay), (bx, by) in zip(points, points[1:], strict=False)]
+    return shapes + [rounded_rect(2.0, 23.0, 30.0, 30.6, 2.6, BLUE)] + letters
 
 
 def person(x: float, color: Color) -> list[Shape]:
@@ -170,6 +233,8 @@ ICONS: dict[str, Callable[[], Pixels]] = {
     "dp_show_picker": grid_icon,
     "dp_reset": lambda: over(grid_icon(), render(reset_badge())),
     "dp_demo": lambda: render(demo()),
+    "dp_today": lambda: render(today_page()),
+    "dp_now": lambda: render(now_watch()),
 }
 
 

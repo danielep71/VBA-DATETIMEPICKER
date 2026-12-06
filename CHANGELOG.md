@@ -99,6 +99,20 @@ Use only the categories needed by a release.
 
 ### Added
 
+- The menu under the Ribbon **Show Picker** button has **Insert Today** and
+  **Insert Now** above **Reset** and **Demo**, separated from them
+  ([#256](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/256)). They
+  write what `DP_Today` and `DP_Now` write, on the same targets, without
+  opening the picker, so a General or Text cell or a new column, which shows
+  no in-grid icon or right-click entry, gets the current date or date-time in
+  one click. The new callbacks `Ribbon_Today` and `Ribbon_Now` are classified
+  as `callback`; existing callback names and signatures are unchanged. The
+  two icons, `dp_today.png` and `dp_now.png`, are drawn by
+  `tools/build_ribbon_icons.py`. The `CallbackResolution` suite runs both
+  callbacks through `Application.Run` on a General and a Text cell selected
+  together and compares each cell with `DP_Today` / `DP_Now`;
+  `Build-Addin.ps1 -RibbonCheck` asks about the menu icons and whether the two
+  items write.
 - `src/public-surface.json` classifies every public declaration in the
   production standard modules once, as `supported` (46), `callback` (6) or
   `internal` (168 after the facade split below), with its signature and

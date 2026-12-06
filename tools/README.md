@@ -362,7 +362,7 @@ commit built them.
 
 ## Draw the Ribbon icons
 
-`tools/build_ribbon_icons.py` draws the three custom Ribbon images in
+`tools/build_ribbon_icons.py` draws the five custom Ribbon images in
 `src/ribbon/images/` from the shapes defined in the script
 ([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238),
 [#247](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/247)). They follow the in-grid calendar icon,
@@ -374,6 +374,8 @@ header band and blue glyphs, 64 × 64 RGBA.
 | `dp_show_picker.png` | Show Picker | the in-grid calendar, pixel for pixel |
 | `dp_reset.png` | Reset | the calendar with a circular-arrows badge |
 | `dp_demo.png` | Demo | a presentation board with three people |
+| `dp_today.png` | Insert Today | a tear-off calendar page with a large day number |
+| `dp_now.png` | Insert Now | a stopwatch above a label that reads NOW |
 
 Show Picker and the base of Reset are decoded from `assets/DP_GridIcon_64.png`,
 so a change to the in-grid icon reaches them when the files are rewritten.
@@ -460,8 +462,11 @@ and the evidence says the rendering was not observed. `-RibbonCheck` asks the
 operator, before the automated checks, the questions the build used to ask:
 
 - Does Show Picker show its icon?
-- Do Reset and Demo show theirs?
+- Do Insert Today, Insert Now, Reset and Demo show theirs, with a separator
+  after Insert Now?
 - Does Show Picker open the picker?
+- Do Insert Today and Insert Now write today's date and the current date and
+  time into an empty cell?
 
 `Build-Addin.cmd` and `Build-Demo.cmd` wait for a key at the end only with
 `-RibbonCheck`.

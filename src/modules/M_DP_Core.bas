@@ -28,8 +28,9 @@ Option Private Module
 '
 ' BEHAVIOR
 '   Provides:
-'     - Ribbon_ShowPicker_Impl, Ribbon_Reset_Impl and Ribbon_Demo_Impl, with
-'       their decision and reporting helpers
+'     - Ribbon_ShowPicker_Impl, Ribbon_Today_Impl, Ribbon_Now_Impl,
+'       Ribbon_Reset_Impl and Ribbon_Demo_Impl, with their decision and
+'       reporting helpers
 '     - the demo-sheet host resolution and hiding
 '     - the by-name dispatch to the demo package (#86)
 '
@@ -43,7 +44,7 @@ Option Private Module
 '   M_DP_Lease (M_Lease_IsOwner, M_Lease_ReadOwner)
 '   M_DP_Runtime (DP_Start_Impl, DP_RepairRuntime_Impl, the last lifecycle
 '     outcome)
-'   M_DP_Picker (DP_Show_Impl)
+'   M_DP_Picker (DP_Show_Impl, DP_Today_Impl, DP_Now_Impl)
 '
 ' NOTES
 '   Each supported or callback procedure of M_DatePicker has its implementation
@@ -139,6 +140,148 @@ Public Sub Ribbon_ShowPicker_Impl(ByVal control As IRibbonControl)
 '------------------------------------------------------------------------------
     'Open or refresh the Date / Time Picker
         DP_Show_Impl
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Report the Ribbon callback failure
+        Ribbon_ReportError PROC_NAME, Err.Number, Err.Description
+
+End Sub
+
+Public Sub Ribbon_Today_Impl(ByVal control As IRibbonControl)
+
+'
+'------------------------------------------------------------------------------
+'                             RIBBON INSERT TODAY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Implements the supported entry point M_DatePicker.Ribbon_Today
+'
+' WHY THIS EXISTS
+'   The facade keeps the supported name and signature; the implementation
+'   lives in this private module so internal code never calls the facade
+'
+' INPUTS
+'   As documented on M_DatePicker.Ribbon_Today
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs DP_Today_Impl, the implementation behind DP_Today, so Insert Today writes
+'   exactly what DP_Today writes. No write-back logic of its own (#256)
+'
+' ERROR POLICY
+'   As documented on M_DatePicker.Ribbon_Today. PROC_NAME keeps the supported
+'   name, so the error source a caller sees is unchanged
+'
+' DEPENDENCIES
+'   IRibbonControl
+'   DP_Today_Impl
+'   Ribbon_ReportError
+'
+' NOTES
+'   Internal code calls this procedure, never the facade wrapper
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "Ribbon_Today"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' WRITE TODAY
+'------------------------------------------------------------------------------
+    'Write today's date to the current Excel target
+        DP_Today_Impl
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Report the Ribbon callback failure
+        Ribbon_ReportError PROC_NAME, Err.Number, Err.Description
+
+End Sub
+
+Public Sub Ribbon_Now_Impl(ByVal control As IRibbonControl)
+
+'
+'------------------------------------------------------------------------------
+'                              RIBBON INSERT NOW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Implements the supported entry point M_DatePicker.Ribbon_Now
+'
+' WHY THIS EXISTS
+'   The facade keeps the supported name and signature; the implementation
+'   lives in this private module so internal code never calls the facade
+'
+' INPUTS
+'   As documented on M_DatePicker.Ribbon_Now
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs DP_Now_Impl, the implementation behind DP_Now, so Insert Now writes
+'   exactly what DP_Now writes. No write-back logic of its own (#256)
+'
+' ERROR POLICY
+'   As documented on M_DatePicker.Ribbon_Now. PROC_NAME keeps the supported
+'   name, so the error source a caller sees is unchanged
+'
+' DEPENDENCIES
+'   IRibbonControl
+'   DP_Now_Impl
+'   Ribbon_ReportError
+'
+' NOTES
+'   Internal code calls this procedure, never the facade wrapper
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "Ribbon_Now"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' WRITE NOW
+'------------------------------------------------------------------------------
+    'Write the current date and time to the current Excel target
+        DP_Now_Impl
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE

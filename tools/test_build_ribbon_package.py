@@ -63,9 +63,11 @@ class InjectionTests(unittest.TestCase):
                 ("images/dp_show_picker.png", "customUI/images/dp_show_picker.png"),
                 ("images/dp_reset.png", "customUI/images/dp_reset.png"),
                 ("images/dp_demo.png", "customUI/images/dp_demo.png"),
+                ("images/dp_today.png", "customUI/images/dp_today.png"),
+                ("images/dp_now.png", "customUI/images/dp_now.png"),
             ):
                 self.assertEqual(archive.read(part), (RIBBON_ROOT / source).read_bytes(), part)
-        self.assertEqual(len(report["parts"]), 5)
+        self.assertEqual(len(report["parts"]), 7)
         self.assertEqual(builder.verify(package, RIBBON_ROOT), [])
 
     def test_root_relationship_is_added_and_other_entries_are_unchanged(self) -> None:

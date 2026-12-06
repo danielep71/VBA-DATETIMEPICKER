@@ -3128,7 +3128,8 @@
       "kind": "Sub",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Sub M_FormBridge_SetSelectedDate(ByVal SelectedDate As Date, ByVal HasSelectedDate As Boolean)"
@@ -3620,6 +3621,56 @@
         "Sub Ribbon_ShowPicker_Impl(ByVal control As IRibbonControl)"
       ],
       "note": "Implementation of the facade procedure Ribbon_ShowPicker; internal code calls it instead of the facade wrapper."
+    },
+    {
+      "name": "Ribbon_Today",
+      "module": "M_DatePicker",
+      "kind": "Sub",
+      "classification": "callback",
+      "channels": [
+        "ribbon-onaction"
+      ],
+      "signatures": [
+        "Sub Ribbon_Today(ByVal control As IRibbonControl)"
+      ]
+    },
+    {
+      "name": "Ribbon_Today_Impl",
+      "module": "M_DP_Core",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub Ribbon_Today_Impl(ByVal control As IRibbonControl)"
+      ],
+      "note": "Implementation of the facade procedure Ribbon_Today; internal code calls it instead of the facade wrapper."
+    },
+    {
+      "name": "Ribbon_Now",
+      "module": "M_DatePicker",
+      "kind": "Sub",
+      "classification": "callback",
+      "channels": [
+        "ribbon-onaction"
+      ],
+      "signatures": [
+        "Sub Ribbon_Now(ByVal control As IRibbonControl)"
+      ]
+    },
+    {
+      "name": "Ribbon_Now_Impl",
+      "module": "M_DP_Core",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub Ribbon_Now_Impl(ByVal control As IRibbonControl)"
+      ],
+      "note": "Implementation of the facade procedure Ribbon_Now; internal code calls it instead of the facade wrapper."
     },
     {
       "name": "Ribbon_Reset",
