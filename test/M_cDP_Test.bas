@@ -10362,7 +10362,7 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
 
 '
 '==============================================================================
-'                         CALLBACK RESOLUTION SUITE
+'                          CALLBACK RESOLUTION SUITE
 '==============================================================================
 ' PURPOSE
 '   Proves Excel resolves every callback name registered with it to the
@@ -10423,6 +10423,7 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_CallbackResolution"
     Const DEMO_SHEET_NAME   As String = "DATE PICKER DEMO"  'Matches M_DP_Core
 
     Dim EventsBefore        As Boolean          'Application.EnableEvents on entry
@@ -10612,7 +10613,7 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
             ((DemoSheet.Visible = xlSheetVisible) = (VisibilityBefore = xlSheetVisible))
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Never let restoration raise back into the suite handler
@@ -10652,7 +10653,7 @@ SuiteExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
