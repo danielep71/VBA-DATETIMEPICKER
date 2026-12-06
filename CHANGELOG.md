@@ -303,6 +303,12 @@ Use only the categories needed by a release.
 
 ### Fixed
 
+- `tools/Release.ps1` expects the thirteen static gates that `tools/check.py`
+  runs since `check_module_deps` was added
+  ([#264](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/264)). It
+  still required exactly twelve, so a real release stopped at step 2 on every
+  clean CI report. A tool test now ties the number to the gate list of
+  `tools/check_release.py`.
 - Dependabot targets the active release branch, `release/v1.3.0`, again
   ([#261](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/261)). Both
   ecosystems still named `release/v1.2.3`, which was deleted after that
