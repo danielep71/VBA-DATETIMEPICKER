@@ -12,7 +12,24 @@ from _gatelib import parse_report_args, run_gate, tracked_files
 from check_vba_conditionals import strip_vba
 
 REQUIRED = {
-    "src/modules/M_DatePicker.bas", "src/classes/cDatePickerManager.cls",
+    "src/modules/M_DatePicker.bas", "src/modules/M_DP_Core.bas",
+    "src/modules/M_DP_Shared.bas",
+    "src/modules/M_DP_Captions.bas", "src/modules/M_DP_DatePolicy.bas",
+    "src/modules/M_DP_MacroNames.bas", "src/modules/M_DP_Window.bas",
+    "src/modules/M_DP_Timer.bas", "src/modules/M_DP_ContextMenu.bas",
+    "src/modules/M_DP_Keyboard.bas", "src/modules/M_DP_GridIcon.bas",
+    "src/modules/M_DP_GridIconAsset.bas", "src/modules/M_DP_Settings.bas",
+    "src/modules/M_DP_SettingsApply.bas",
+    "src/modules/M_DP_WriteBack.bas",
+    "src/modules/M_DP_Lease.bas",
+    "src/modules/M_DP_Runtime.bas",
+    "src/modules/M_DP_Picker.bas",
+    "src/modules/M_DP_FormBridge.bas",
+    "src/modules/M_DP_DateGrid.bas",
+    "src/modules/M_DP_FormKeys.bas",
+    "src/modules/M_DP_FormLayout.bas",
+    "src/modules/M_DP_SettingsPanel.bas",
+    "src/classes/cDatePickerManager.cls",
     "src/classes/cDatePickerLabelHook.cls", "src/forms/UF_DatePicker.frm",
     "src/forms/UF_DatePicker.frx", "src/ribbon/customUI.xml",
     "test/M_cDP_Test.bas", "demo/M_DEMO_BUILDER.bas", "demo/M_DP_DEMO.bas",
@@ -43,6 +60,45 @@ def ribbon_callback_attributes(data: bytes) -> list[tuple[str, str, str]]:
 def ribbon_callbacks(data: bytes) -> list[str]:
     """Callback names referenced by Ribbon XML, in document order."""
     return [value for _element, _attribute, value in ribbon_callback_attributes(data)]
+
+
+DEMO_BUILDER = "demo/M_DEMO_BUILDER.bas"
+
+
+def unconsumed_builder_publics(builder: str, others: list[str]) -> list[str]:
+    """Public declarations of the demo builder that no other VBA component uses (#93)."""
+    declared = re.findall(r"^\s*Public\s+(?:Sub|Function|Const|Type|Enum)\s+(\w+)",
+                          builder, re.M | re.I)
+    code = "\n".join(strip_vba(line) for text in others for line in text.splitlines())
+    return [name for name in declared
+            if not re.search(r"(?<![\w.])" + re.escape(name) + r"(?!\w)", code, re.I)]
+
+
+def code_without_strings(line: str) -> str:
+    """One VBA line without its comment and with every string literal emptied."""
+    return re.sub(r'"(?:[^"]|"")*"', '""', strip_vba(line))
+
+
+def demo_references_in_production(production: dict[str, str], demo: dict[str, str]) -> list[str]:
+    """Names owned by demo/ that production source uses as code (#86).
+
+    Production reaches the demo package only by name, inside string literals,
+    so a demo module name or public declaration in production code is a
+    compile-time dependency on demo/."""
+    owned: dict[str, str] = {}
+    for path, text in demo.items():
+        owned[Path(path).stem.casefold()] = Path(path).stem
+        for name in re.findall(r"^\s*Public\s+(?:Sub|Function|Const|Type|Enum|Property\s+(?:Get|Let|Set))"
+                               r"\s+(\w+)", text, re.M | re.I):
+            owned[name.casefold()] = name
+    findings = []
+    for path, text in sorted(production.items()):
+        words = {word.casefold() for line in text.splitlines()
+                 for word in re.findall(r"(?<![\w.])\w+", code_without_strings(line))}
+        for key in sorted(words & owned.keys()):
+            findings.append(f"{path}: production source names {owned[key]}, which demo/ owns; "
+                            "reach the demo package only by name (#86)")
+    return findings
 
 
 def run_check(root: Path) -> dict[str, Any]:
@@ -76,6 +132,17 @@ def run_check(root: Path) -> dict[str, Any]:
                     findings.append(f"{path}: missing or unsafe form resource {filename}")
                 elif (root / companion).stat().st_size <= int(offset, 16):
                     findings.append(f"{path}: resource offset is outside {filename}")
+    if DEMO_BUILDER in tracked:
+        texts = {p: (root / p).read_bytes().decode("cp1252") for p in paths}
+        for name in unconsumed_builder_publics(
+                texts[DEMO_BUILDER], [t for p, t in texts.items() if p != DEMO_BUILDER]):
+            findings.append(f"{DEMO_BUILDER}: Public {name} has no consumer outside the "
+                            "module; make it Private or remove it")
+    sources = {p: (root / p).read_bytes().decode("cp1252") for p in paths
+               if p.startswith(("src/", "demo/"))}
+    findings.extend(demo_references_in_production(
+        {p: t for p, t in sources.items() if p.startswith("src/")},
+        {p: t for p, t in sources.items() if p.startswith("demo/")}))
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:

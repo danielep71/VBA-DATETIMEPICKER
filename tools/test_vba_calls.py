@@ -292,6 +292,20 @@ class DynamicTests(unittest.TestCase):
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_optional_macro_target_is_lifted_only_for_listed_names(self) -> None:
+        body = ('Public Sub DP_Run()\n    Application.Run M_Qualify("DP_Demo_Build")\n'
+                '    Application.Run M_Qualify("DP_Gone")\nEnd Sub\n'
+                'Public Function M_Qualify(ByVal N As String) As String\nEnd Function\n')
+        files = {"a.bas": mod("M_A", body)}
+        manifest = {"project_name_patterns": PATTERNS, "macro_name_functions": ["M_Qualify"],
+                    "configurations": {"fixture": {"modules": ["a.bas"],
+                                                   "optional_macro_targets": ["DP_Demo_Build"]}}}
+        report = calls.analyze_project(files, manifest, None, None)
+        targets = [f["target"] for f in report["configurations"]["fixture"]["findings"]]
+        self.assertEqual(set(targets), {"DP_Gone"})
+        statuses = {e["target"]: e["status"] for e in report["configurations"]["fixture"]["entry_points"]}
+        self.assertEqual(statuses["DP_Demo_Build"], "optional-absent")
+
     def test_alternative_declarations_are_not_duplicates(self) -> None:
         report = analyze({"a.bas": mod("M_A", "#If VBA7 Then\nPublic Sub DP_X(ByVal p As LongPtr)\n#Else\n"
                                               "Public Sub DP_X(ByVal p As Long)\n#End If\nEnd Sub\n"

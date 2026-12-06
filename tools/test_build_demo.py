@@ -13,8 +13,11 @@ import assemble_release
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "tools" / "Build-Addin.ps1"
 DEMO = ROOT / "demo" / "M_DP_DEMO.bas"
-RUNTIME = ROOT / "src" / "modules" / "M_DatePicker.bas"
+RUNTIME = ROOT / "src" / "modules" / "M_DP_Core.bas"
+SHARED = ROOT / "src" / "modules" / "M_DP_Shared.bas"
+FACADE = ROOT / "src" / "modules" / "M_DatePicker.bas"
 LAUNCHER = ROOT / "tools" / "Build-Demo.cmd"
+LAUNCHERS = (LAUNCHER, ROOT / "tools" / "Build-Addin.cmd")
 
 
 def code_lines(text: str) -> list[str]:
@@ -91,13 +94,94 @@ class DemoBuildTests(unittest.TestCase):
             self.assertIn(f"if ($Demo -and -not $summary.ribbon_check.{field})", verdict)
         self.assertIn('if ($Demo -and $summary.demo_content.status -ne "PASS")', verdict)
 
-    def test_no_ribbon_check_asks_nothing_and_still_checks_the_hash(self) -> None:
-        skip = self.code.index("if ($NoRibbonCheck) {")
-        self.assertLess(skip, self.code.index('Read-YesNo "1. The'))
-        self.assertIn('$summary.ribbon_check.status = "SKIPPED"', self.code)
+    def test_insert_items_are_asked_and_count_against_the_verdict(self) -> None:
+        # #256: the menu holds Insert Today and Insert Now above Reset and Demo.
         verdict = self.code[self.code.index("Add-CleanupResult -Summary $summary"):]
-        self.assertIn('if ($summary.ribbon_check.status -eq "SKIPPED") {', verdict)
+        self.assertIn("$summary.ribbon_check.insert_writes = Read-YesNo", self.code)
+        self.assertIn("'Insert Today' and 'Insert Now', then a separator", self.code)
+        self.assertIn("if (-not $summary.ribbon_check.insert_writes)", verdict)
+        self.assertIn("Insert Today and Insert Now write: $(Format-Answer $summary.ribbon_check.insert_writes)",
+                      self.code)
+
+    def test_nothing_is_read_from_the_console_without_ribbon_check(self) -> None:
+        # #257: the questions run only under -RibbonCheck, and the compile
+        # fallback fails instead of asking.
+        ask = self.code.index("    if ($RibbonCheck) {\n        Write-Host")
+        end = self.code.index('        $summary.ribbon_check.status = "ANSWERED"', ask)
+        definition = self.code.index("function Read-YesNo {")
+        calls = [m.start() for m in re.finditer(r"Read-YesNo ", self.code) if m.start() != definition + 9]
+        self.assertEqual(len(calls), 6)
+        for call in calls:
+            self.assertTrue(ask < call < end, "Read-YesNo outside the -RibbonCheck block")
+        self.assertEqual(self.code.count("Read-Host"), 1)
+        self.assertIn("[switch]$RibbonCheck", self.code)
+        self.assertNotIn("NoRibbonCheck", self.code)
+        self.assertIn('status            = $(if ($RibbonCheck) { "NOT_RUN" } else { "NOT_ASKED" })', self.code)
+        verdict = self.code[self.code.index("Add-CleanupResult -Summary $summary"):]
+        self.assertIn('if ($summary.ribbon_check.status -eq "NOT_ASKED") {', verdict)
         self.assertIn("$summary.package.sha256_after_reopen -ne $summary.package.sha256", verdict)
+
+    def test_compile_fallback_fails_with_its_reason(self) -> None:
+        compile_step = self.code[self.code.index("$compileDetail = \"Debug > Compile VBAProject completed"):
+                                 self.code.index('$summary.compile = [ordered]@{ status = "PASS"')]
+        self.assertIn('$summary.compile = [ordered]@{ status = "FAIL"; detail = $compileDetail }', compile_step)
+        self.assertIn("throw (", compile_step)
+        self.assertNotIn("Read-YesNo", compile_step)
+
+    def test_package_checks_count_against_the_verdict(self) -> None:
+        expected = ["ribbon_callbacks", "macros_run", "picker_opens", "picker_closes"]
+        demo = ["opens_on_start", "demo_sheet_shown", "fill_button_macro"]
+        self.assertIn("$expectedChecks = @(" + ", ".join(f'"{n}"' for n in expected) + ")", self.code)
+        self.assertIn("$expectedChecks += @(" + ", ".join(f'"{n}"' for n in demo) + ")", self.code)
+        for name in expected + demo:
+            with self.subTest(check=name):
+                self.assertRegex(self.code, rf'Set-PackageCheck "{name}" |"{name}"[,)]')
+        verdict = self.code[self.code.index("Add-CleanupResult -Summary $summary"):]
+        self.assertIn('$summary.reasons += "Package check ${name}: NOT_RUN"', verdict)
+        self.assertIn('$summary.package_checks.checks[$name].status -ne "PASS"', verdict)
+        self.assertLess(self.code.index("$callbacks = @(Get-RibbonCallbacks -Package $packagePath)"),
+                        self.code.index("$addin = $excel.Workbooks.Open($packagePath, 0, $true)"))
+
+    def test_package_checks_name_existing_vba(self) -> None:
+        facade = FACADE.read_text(encoding="cp1252")
+        shared = SHARED.read_text(encoding="cp1252")
+        for name in ("DP_Show", "DP_Close"):
+            self.assertRegex(facade, rf"(?m)^Public Sub {name}\(\)")
+            self.assertIn(f'$excel.Run($qualifiedPackage + "{name}")', self.code)
+        self.assertRegex(shared, r"(?m)^Public Function M_FormBridge_GetLoadedForm\(ByVal UserFormName As String\)")
+        self.assertIn('$Excel.Run($Qualified + "M_FormBridge_GetLoadedForm", $script:pickerFormName)', self.code)
+        form = re.search(r'Public Const DP_FORM_NAME\s+As String = "([^"]+)"', shared)
+        assert form is not None
+        self.assertIn(f'$pickerFormName = "{form.group(1)}"', self.code)
+        # The last argument of the DEMO_Btn_Add call is the macro the button runs.
+        button = re.search(r'DEMO_Btn_Add WS, "(Btn_FillTableColumn)", "Fill Table Column", _\n'
+                           r'.*?, _\n\s*"(\w+)"\n', self.demo)
+        assert button is not None
+        self.assertIn(f'$fillButtonName = "{button.group(1)}"', self.code)
+        self.assertRegex(self.demo, rf"(?m)^Public Sub {button.group(2)}\(\)")
+        # Excel reports the button's macro in this workbook as [0]!Macro after
+        # reopening (seen on the first unattended demo build, #257).
+        self.assertIn('$target.Workbook -eq "[0]"', self.code)
+
+    def test_icon_rendering_is_stated_as_not_observed(self) -> None:
+        self.assertIn('"Not observed. check-ribbon-resources.py and the injection verifier check the image parts and "',
+                      self.code)
+        self.assertIn('"Icon rendering:  $($summary.package_checks.icon_rendering)"', self.code)
+
+    def test_launchers_pause_only_with_ribbon_check(self) -> None:
+        for launcher in LAUNCHERS:
+            with self.subTest(launcher=launcher.name):
+                text = launcher.read_text(encoding="ascii")
+                self.assertIn('for %%A in (%*) do if /i "%%~A"=="-RibbonCheck" set "PAUSE_AT_END=1"', text)
+                guarded = False
+                for line in text.splitlines():
+                    stripped = line.strip()
+                    if stripped == "if defined PAUSE_AT_END (":
+                        guarded = True
+                    elif stripped == ")" and guarded:
+                        guarded = False
+                    elif "pause" in stripped.split():
+                        self.assertTrue(guarded or stripped.startswith("if defined PAUSE_AT_END "), line)
 
     def test_summary_names_the_kind(self) -> None:
         self.assertIn('$kind = $(if ($Demo) { "demo" } else { "addin" })', self.code)

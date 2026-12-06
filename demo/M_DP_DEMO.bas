@@ -27,7 +27,8 @@ Option Explicit
 '
 ' PUBLIC SURFACE
 '   - DP_Demo_CreateDemoSheet
-'   - DP_Demo_EnsureDemoSheet
+'   - DP_Demo_EnsureDemoSheet (run by name from M_DP_Core, #86)
+'   - DP_Demo_IsInstalled (run by name from M_DP_Core, #86)
 '   - DP_Demo_FillTableColumn
 '   - DP_Demo_CreateStartSheet
 '   - DP_Demo_PrepareReleaseWorkbook (release demo build, #222)
@@ -68,7 +69,7 @@ Option Explicit
 '   That is intentional: it demonstrates the UseLocalNames setting
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-05
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -114,8 +115,9 @@ Option Explicit
     Private Const DEMO_TABLE_ROWS               As Long = 5                     'Sample rows appended
 
     '-------------------------------COLOURS------------------------------------
-    'The builder has no green. COLOR_INPUT is pale yellow and is kept for cells
-    'that must NOT qualify, so the two states are distinguishable at a glance
+    'The builder has no green. DEMO_COLOR_INPUT_FILL is pale yellow and is kept
+    'for cells that must NOT qualify, so the two states are distinguishable at
+    'a glance
     Private Const DEMO_COLOR_QUALIFY            As Long = 14806246              'Pale green - cell should qualify
     Private Const DEMO_COLOR_NOTES              As Long = 15921906              'Light grey - instruction block
 
@@ -450,6 +452,54 @@ ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
             "Demo sheet resolution failed: " & Err.Description
+
+End Function
+
+Public Function DP_Demo_IsInstalled() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TELL PRODUCTION THE DEMO IS INSTALLED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Answers True, so production code can tell that the demo modules are part
+'   of the VBA project
+'
+' WHY THIS EXISTS
+'   Production source reaches the demo only by name through Application.Run,
+'   so that it compiles without the demo/ modules (#86). Running this function
+'   first lets M_DP_Core.M_DemoSheet_RequireDemoPackage tell a missing demo
+'   from a demo that fails while it builds
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True
+'
+' BEHAVIOR
+'   Returns True and does nothing else
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Must stay Public, with this name and no arguments: M_DP_Core runs it by
+'   name (DP_DEMO_PROBE_MACRO), and check_source verifies that the name exists
+'   here
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Confirm that the demo package is installed
+        DP_Demo_IsInstalled = True
 
 End Function
 
@@ -889,7 +939,7 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 
 '
 '------------------------------------------------------------------------------
-'                       BUILD SINGLE-CELL SECTION
+'                          BUILD SINGLE-CELL SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the basic single-cell scenario section
@@ -1010,7 +1060,7 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
         WS.Range("D13,D14,D15,D18,D19").Interior.Color = DEMO_COLOR_QUALIFY
     'Leave the two non-qualifying cells in the builder's input colour, so the
     'positive and negative cases are distinguishable without reading the row
-        WS.Range("D16,D17").Interior.Color = COLOR_INPUT
+        WS.Range("D16,D17").Interior.Color = DEMO_COLOR_INPUT_FILL
     'Outline the section body
         DEMO_SetRangeBorder WS.Range(DEMO_SINGLE_COLUMNS & ":" & "F19")
 
@@ -1267,7 +1317,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 
 '
 '------------------------------------------------------------------------------
-'                       BUILD EXCEL TABLE SECTION
+'                          BUILD EXCEL TABLE SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the Excel Table demo section as a real ListObject
@@ -1303,7 +1353,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '   reporting how many cells it would affect
 '
 ' UPDATED
-'   2026-11-09
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1319,6 +1369,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the error handler
         On Error GoTo ErrorHandler
     'Use fixed sample dates so the demo renders identically on every build
         TradeDate = VBA.DateSerial(2026, 4, 14)
@@ -1370,9 +1421,10 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 ' ADD EXPLICIT FILL BUTTON
 '------------------------------------------------------------------------------
     'Give the deliberate bulk operation a visible control, so the two write
-    'scopes can be compared without leaving the sheet
+    'scopes can be compared without leaving the sheet. It sits a few points
+    'below row 29's top so it clears the table's last row
         DEMO_Btn_Add WS, "Btn_FillTableColumn", "Fill Table Column", _
-            WS.Range("H29").Left, WS.Range("H29").Top, 110, 24, _
+            WS.Range("H29").Left, WS.Range("H29").Top + 8, 110, 24, _
             "DP_Demo_FillTableColumn"
 
 '------------------------------------------------------------------------------
@@ -1392,7 +1444,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
         DemoTable.DataBodyRange.HorizontalAlignment = xlCenter
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set DemoTable = Nothing

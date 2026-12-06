@@ -1307,6 +1307,11 @@ def check_ribbon_callbacks(run: dict[str, Any], callbacks: list[str], ribbon: st
             run["findings"].append(item)
 
 
+def macro_basename(target: str | None) -> str:
+    """Procedure part of a macro target, casefolded: no workbook prefix, quotes or module."""
+    return (target or "").rsplit("!", 1)[-1].strip("'").split(".")[-1].casefold()
+
+
 def analyze_project(files: dict[str, str], manifest: dict[str, Any], tracked: set[str] | None = None,
                     ribbon_files: dict[str, bytes] | None = None) -> dict[str, Any]:
     patterns = manifest.get("project_name_patterns", [])
@@ -1337,6 +1342,17 @@ def analyze_project(files: dict[str, str], manifest: dict[str, Any], tracked: se
             for run in runs:
                 check_ribbon_callbacks(run, callbacks, ribbon)
         findings = merge_environments(runs)
+        # A configuration may lack a macro on purpose: production source reaches the demo package
+        # only by name and reports its absence at run time (#86). Only VBA-CALL-030 is lifted, and
+        # only for the names the configuration lists.
+        optional = {n.casefold() for n in config.get("optional_macro_targets", [])}
+        if optional:
+            findings = [f for f in findings if not (f["code"] == "VBA-CALL-030"
+                                                    and macro_basename(f["target"]) in optional)]
+            for run in runs:
+                for entry in run["entry_points"]:
+                    if entry["status"] == "missing" and macro_basename(entry["target"]) in optional:
+                        entry["status"] = "optional-absent"
         for path in missing:
             findings.append(finding("VBA-CALL-091", None, None, None, path,
                                     f"{path} is missing from configuration {name}.", path=path))

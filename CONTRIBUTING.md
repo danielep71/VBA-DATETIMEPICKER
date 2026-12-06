@@ -133,7 +133,7 @@ release work only through an integration pull request.
 ### Release branches and pull-request types
 
 Work for the next release collects on `release/vX.Y.Z` (currently
-`release/v1.2.3`); `main` receives it only through an integration pull request.
+`release/v1.3.0`); `main` receives it only through an integration pull request.
 Four kinds of pull request follow from that:
 
 | Pull request | From → into | Issue reference | Merge method |
@@ -270,6 +270,62 @@ macro entry points. Alt+F8 and assigned controls require a parameterless public
 `Application.Run`, CommandBars and Shape callbacks each have their own signature
 and name-resolution contracts. A signature change must state which channels
 remain supported and add coverage for them.
+
+### Public surface manifest
+
+[`src/public-surface.json`](src/public-surface.json) classifies every public
+declaration in a production standard module exactly once:
+
+- `supported`: consumer contract covered by Semantic Versioning;
+- `callback`: public only because RibbonX, `OnAction`, `OnKey` or `OnTime`
+  resolves it by name;
+- `internal`: implementation surface, including test seams and maintenance
+  helpers documented for manual recovery.
+
+A pull request that adds, removes or changes a public declaration updates the
+manifest in the same change; `tools/check_public_surface.py` fails otherwise.
+Changing a `supported` entry is a compatibility decision: state the release
+impact and record it in `CHANGELOG.md`. Keep new helpers `Private` unless
+another component genuinely needs them, and never classify a `*_Test_*` seam as
+anything but `internal`.
+
+`M_DatePicker` is the non-private facade: supported declarations, the public
+types and enums they use, and callbacks live there. Every other production
+standard module must start with `Option Private Module`, which keeps its public
+procedures out of other projects and out of the macro dialog. An internal
+parameterless `Sub` in a non-private module is reachable from Alt+F8; the
+manifest records the issue that hides it in `pending`.
+
+The facade holds nothing else: no `Declare`, constant, variable, private
+member or logic. Each wrapper is one statement that calls `<Name>_Impl` in a
+private module, qualified with the module name, for example
+`M_DP_Core.DP_Show_Impl`. Calls flow one way, from the facade to the private
+modules: internal code (other modules, the form and the classes) calls the
+`_Impl` procedure, never the wrapper. Callback names registered with Excel
+are strings that name the facade procedure. The add-in's own `ThisWorkbook`
+code under `src/addin/` is a host and calls the supported API like any other.
+To add a supported procedure, write the implementation as `<Name>_Impl` in the
+private module, add the wrapper to the facade, and classify both.
+
+The private standard modules form an acyclic dependency graph
+([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)). A module
+that needs a constant or helper every layer uses puts it in the leaf module
+`M_DP_Shared`; a procedure that must coordinate several modules lives in an
+orchestration module above them, as the setting setters do in
+`M_DP_SettingsApply`, rather than adding a call back down the graph. A private
+module names only the facade's enums, enum members and types. A public module
+variable is written only by the module that declares it; other components call
+one of its procedures, as the settings panel calls `M_Settings_Store*`. Forms,
+classes and `ThisWorkbook` are the UI and event layer and stay outside the
+graph. `tools/check_module_deps.py` fails on a cycle, a facade call from a
+private module, or a foreign write.
+
+Production source never names a `demo/` module or its public declarations in
+code: `tools/check_source.py` fails if it does
+([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). The Ribbon
+demo command runs the demo package by name through `Application.Run`, and the
+names it runs are listed under `demo_targets` in the manifest with the `demo/`
+module that must declare them.
 
 `Application.OnKey` is an explicit ownership exception. Excel exposes no getter
 for the predecessor binding. The DatePicker may remove only the binding it

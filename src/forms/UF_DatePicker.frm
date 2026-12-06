@@ -70,13 +70,13 @@ Attribute VB_Exposed = False
 '   cDatePickerLabelHook
 '
 '   M_Settings_EnsureLoaded
-'   M_Settings_Save
 '   M_Settings_IsValidFirstDayOfWeek
 '
 '   M_FormBridge_ConsumeInitialDate
 '
 '   M_Caption_GetMonth
 '   M_Caption_GetDate
+'   M_Caption_GetWeekday
 '
 '   M_Platform_ShouldUseWinAPI
 '   M_Window_RemoveTitleBar
@@ -85,9 +85,21 @@ Attribute VB_Exposed = False
 '   M_Timer_ApplyClockMode
 '   M_Timer_Stop
 '
-'   M_ContextMenu_Update
-'   M_KeyboardShortcut_Update
-'   M_GridIcon_Remove
+'   M_FormKeys_Resolve
+'
+'   M_DateGrid_ValidateDisplayMonth
+'   M_DateGrid_ShiftDisplayMonth
+'   M_DateGrid_GetFirstVisibleDate
+'   M_DateGrid_ResolveHighlightedDate
+'   M_DateGrid_GetDayCellState
+'
+'   M_FormLayout_GetCalendarGridWidth
+'   M_FormLayout_GetCalendarGridBottom
+'   DP_DOW_* and DP_DAY_* grid constants (M_DP_FormLayout)
+'
+'   M_SettingsPanel_ResolveFirstDay
+'   M_SettingsPanel_Commit
+'   M_SettingsPanel_ApplyIntegrations
 '
 '   M_DatePolicy_CanSelectDate
 '   M_Picker_SelectDate
@@ -105,7 +117,6 @@ Attribute VB_Exposed = False
 '   gDP_ShowRightClick
 '   gDP_ShowGridIcon
 '   gDP_UseWinAPI
-'   gDP_EnableKeyboardShortcut
 '   gDP_HasSelectedDate
 '   gDP_SelectedDate
 '
@@ -132,12 +143,19 @@ Attribute VB_Exposed = False
 '   accessible through the header settings icon
 '
 '   Developer-owned layout constants are intentionally not validated in normal
-'   runtime paths. Use dedicated debug / regression routines for layout checks
+'   runtime paths. The regression harness checks the grid constants through
+'   M_FormLayout_ValidateCalendarGrid
+'
+'   Rules that need no control live in standard modules the harness can call
+'   without opening the form: key commands (M_DP_FormKeys), display-period and
+'   day-cell state (M_DP_DateGrid), grid geometry (M_DP_FormLayout), weekday
+'   captions (M_DP_Captions) and the settings save (M_DP_SettingsPanel). The
+'   form reads its controls, runs the command and owns every control (#60)
 '
 '   This is UserForm code-behind. Paste it into UF_DatePicker
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 Option Explicit
@@ -164,9 +182,6 @@ Option Explicit
     Private Const DP_FORM_MOUSE_OFFSET_XPX              As Long = 10                     'Mouse-position X offset in pixels
     Private Const DP_FORM_MOUSE_OFFSET_YPX              As Long = 0                      'Mouse-position Y offset in pixels
     Private Const DP_FORM_CENTER_ON_MOUSE               As Boolean = False               'True to center form on mouse
-
-    '-----------------------------KEYBOARD-------------------------------------
-    Private Const DP_KEY_CTRL_MASK                      As Integer = 2                   'Ctrl key mask
 
     '-------------------------------HEADER-------------------------------------
     Private Const DP_HEADER_TOP                         As Single = 0                    'Header banner top
@@ -206,26 +221,8 @@ Option Explicit
     Private Const DP_HEADER_SETTINGS_ICON_CODEPOINT     As Long = &HE713                 'Segoe MDL2 settings glyph
     Private Const DP_HEADER_SETTINGS_ICON_TOOLTIP       As String = "Settings"           'Compact settings tooltip
 
-    '-----------------------------DAY OF WEEK----------------------------------
-    Private Const DP_DOW_LABEL_WIDTH                    As Single = 30                   'Weekday label width
-    Private Const DP_DOW_LABEL_HEIGHT                   As Single = 16                   'Weekday label height
-    Private Const DP_DOW_LABEL_HORIZONTAL_STEP          As Single = 30                   'Weekday label horizontal step
-
     '--------------------------------DAYS--------------------------------------
-    Private Const DP_DAY_GRID_START_LEFT                As Single = 10                   'Calendar grid left
-    Private Const DP_DAY_GRID_START_TOP                 As Single = 60                   'Calendar grid first-row top
-    Private Const DP_DAY_GRID_ROWS                      As Long = 6                      'Calendar grid rows
-    Private Const DP_DAY_LABELS_PER_ROW                 As Long = 7                      'Calendar grid columns
-    Private Const DP_DAY_LABEL_COUNT                    As Long = 42                     'Calendar grid cell count
-
-    Private Const DP_DAY_LABEL_WIDTH                    As Single = 18                   'Day text label width
-    Private Const DP_DAY_LABEL_HEIGHT                   As Single = 15                   'Day text label height
-    Private Const DP_DAY_LABEL_HORIZONTAL_STEP          As Single = 30                   'Day text label horizontal step
-    Private Const DP_DAY_LABEL_VERTICAL_STEP            As Single = 25                   'Day text label vertical step
-
-    Private Const DP_DAY_CELL_WIDTH                     As Single = 24                   'Day background cell width
-    Private Const DP_DAY_CELL_HEIGHT                    As Single = 22                   'Day background cell height
-
+    'Grid geometry (DP_DOW_* and DP_DAY_* sizes) lives in M_DP_FormLayout
     Private Const DP_DAY_NORMAL_BACK_COLOR              As Long = vbWhite                'Normal day background
     Private Const DP_DAY_NORMAL_FORE_COLOR              As Long = vbButtonText           'Normal day foreground
     Private Const DP_DAY_CURRENT_MONTH_FORE_COLOR       As Long = vbButtonText           'Current-month day foreground
@@ -292,7 +289,7 @@ Option Explicit
     Private Const DP_FOOTER_HALO_HEIGHT                 As Single = DP_FOOTER_GROUP_HEIGHT 'Footer halo height
     Private Const DP_FOOTER_HALO_BACK_COLOR             As Long = DP_HEADER_HOVER_BACK_COLOR 'Footer halo background
     Private Const DP_FOOTER_HOVER_FORE_COLOR            As Long = vbWhite                'Footer hover foreground
-    
+
     '-----------------------------FOOTER ICONS---------------------------------
     Private Const DP_FOOTER_ICON_FONT_NAME              As String = "Segoe MDL2 Assets"  'Footer icon font
     Private Const DP_FOOTER_ICON_FORE_COLOR             As Long = &H808000               'Footer icon foreground
@@ -474,7 +471,7 @@ Option Explicit
     Private mHoveredPickerItemIndex                     As Long                         'Currently hovered picker item index
     Private mHoveredFooterActionName                    As String                       'Currently hovered footer action
     Private mHoveredSettingsPanelLabelName              As String                       'Currently hovered settings-panel label name
-    
+
     Private mDayCellIndexMap                            As Object                       'Scripting.Dictionary: LabelName -> DayIndex
 
     '-----------------------------CONTROL CACHE--------------------------------
@@ -829,10 +826,9 @@ End Sub
 Private Sub UserForm_KeyDown( _
     ByVal KeyCode As MSForms.ReturnInteger, _
     ByVal Shift As Integer)
-
 '
 '------------------------------------------------------------------------------
-'                           USERFORM KEY DOWN
+'                              USERFORM KEY DOWN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles DatePicker keyboard navigation and shortcuts
@@ -852,9 +848,9 @@ Private Sub UserForm_KeyDown( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Supports arrow-key navigation, month/year navigation, first/last day of
-'   displayed month, keyboard date selection, Today, Now, month/year picker
-'   access, and controlled closing through Esc
+'   Reads which overlay panel is visible, asks M_FormKeys_Resolve for the
+'   command the key runs and runs it. A handled key is consumed; a key that
+'   resolves to no command is left to Excel
 '
 '   When an overlay panel is visible, Esc hides the overlay first instead of
 '   closing the full DatePicker form
@@ -863,59 +859,44 @@ Private Sub UserForm_KeyDown( _
 '   Raises a descriptive runtime error if keyboard routing fails
 '
 ' DEPENDENCIES
+'   M_FormKeys_Resolve
 '   UF_KeyboardDate_MoveDays
 '   UF_KeyboardDate_MoveMonths
 '   UF_KeyboardDate_Set
 '   M_DatePolicy_CanSelectDate
 '   M_Picker_SelectDate
-'   DP_Today
-'   DP_Now
-'   DP_Close
+'   DP_Today_Impl
+'   DP_Now_Impl
+'   DP_Close_Impl
 '   UF_PickerPanel_ShowMonths
 '   UF_PickerPanel_ShowYears
 '
 ' NOTES
-'   Letter shortcuts are ignored when Ctrl or Alt is pressed, so the form does
-'   not accidentally steal broader Excel or add-in shortcuts
-'
-'   If your runtime settings or picker frame names differ, update the local
-'   SETTINGS_PANEL_NAME and PICKER_PANEL_NAME constants
+'   The keyboard map, including which modifiers block which keys, lives in
+'   M_DP_FormKeys (#60). This handler only reads the panels and runs the
+'   command
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UserForm_KeyDown"
-    
-    Const SETTINGS_PANEL_NAME   As String = "Fra_Settings"              'Settings panel frame name
-    Const PICKER_PANEL_NAME     As String = "Fra_PickerPanel"           'Month/year picker panel frame name
-    Const MSFORMS_ALT_MASK      As Integer = 4                          'MSForms Alt modifier mask
 
-    Dim CtrlIsPressed           As Boolean                              'True when Ctrl modifier is pressed
-    Dim AltIsPressed            As Boolean                              'True when Alt modifier is pressed
-    
-    Dim LetterShortcutAllowed   As Boolean                              'True when letter shortcuts may be routed
-    Dim ActionHandled           As Boolean                              'True when the pressed key was handled
-    
-    Dim SettingsPanel           As MSForms.control                      'Settings panel control reference
-    Dim PickerPanel             As MSForms.control                      'Picker panel control reference
-    Dim SettingsPanelVisible    As Boolean                              'True when settings panel is visible
-    Dim PickerPanelVisible      As Boolean                              'True when picker panel is visible
+    Dim SettingsPanel           As MSForms.control      'Settings panel control reference
+    Dim PickerPanel             As MSForms.control      'Picker panel control reference
+    Dim SettingsPanelVisible    As Boolean              'True when settings panel is visible
+    Dim PickerPanelVisible      As Boolean              'True when picker panel is visible
+    Dim Command                 As DP_FormKeyCommand    'Command the key runs
+    Dim Amount                  As Long                 'Days or months the command moves
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
-    'Resolve Ctrl key state
-        CtrlIsPressed = ((Shift And DP_KEY_CTRL_MASK) <> 0)
-    'Resolve Alt key state
-        AltIsPressed = ((Shift And MSFORMS_ALT_MASK) <> 0)
-    'Allow letter shortcuts only when Ctrl and Alt are not pressed
-        LetterShortcutAllowed = Not CtrlIsPressed And Not AltIsPressed
 
 '------------------------------------------------------------------------------
 ' RESOLVE OVERLAY PANELS
@@ -923,13 +904,13 @@ Private Sub UserForm_KeyDown( _
     'Suppress missing-control errors while probing optional runtime panels
         On Error Resume Next
     'Resolve the settings panel reference
-        Set SettingsPanel = Me.Controls(SETTINGS_PANEL_NAME)
+        Set SettingsPanel = Me.Controls(DP_SETTINGS_PANEL_NAME)
     'Resolve the settings panel visibility state
         If Not SettingsPanel Is Nothing Then
             SettingsPanelVisible = CBool(SettingsPanel.Visible)
         End If
     'Resolve the picker panel reference
-        Set PickerPanel = Me.Controls(PICKER_PANEL_NAME)
+        Set PickerPanel = Me.Controls(DP_PICKER_PANEL_NAME)
     'Resolve the picker panel visibility state
         If Not PickerPanel Is Nothing Then
             PickerPanelVisible = CBool(PickerPanel.Visible)
@@ -940,173 +921,64 @@ Private Sub UserForm_KeyDown( _
         On Error GoTo ErrorHandler
 
 '------------------------------------------------------------------------------
-' ROUTE SETTINGS PANEL KEYS
+' RESOLVE COMMAND
 '------------------------------------------------------------------------------
-    'Let the settings panel own keyboard behavior while visible
-        If SettingsPanelVisible Then
-            'Route settings-panel keys
-                Select Case KeyCode
-                    Case vbKeyEscape
-                        'Hide the settings panel and mark the key as handled
-                            SettingsPanel.Visible = False: ActionHandled = True
-                End Select
-            'Consume the key when it was handled
-                If ActionHandled Then KeyCode = 0
-            'Exit because normal calendar shortcuts should not fire over settings
+    'Translate the key into a command
+        Command = M_FormKeys_Resolve( _
+            KeyCode.Value, Shift, SettingsPanelVisible, PickerPanelVisible, Amount)
+    'Leave an unhandled key to Excel
+        If Command = DP_FormKey_None Then Exit Sub
+
+'------------------------------------------------------------------------------
+' RUN COMMAND
+'------------------------------------------------------------------------------
+    'Run the command
+        Select Case Command
+            Case DP_FormKey_HideSettings
+                SettingsPanel.Visible = False
+            Case DP_FormKey_HidePicker
+                PickerPanel.Visible = False
+            Case DP_FormKey_Close
+                DP_Close_Impl
+            Case DP_FormKey_SelectDate
+                If mHasKeyboardDate Then
+                    If M_DatePolicy_CanSelectDate(mKeyboardDate, mDisplayYear, mDisplayMonth) Then
+                        M_Picker_SelectDate mKeyboardDate
+                    End If
+                End If
+            Case DP_FormKey_MoveDays
+                UF_KeyboardDate_MoveDays Amount
+            Case DP_FormKey_MoveMonths
+                UF_KeyboardDate_MoveMonths Amount
+            Case DP_FormKey_FirstDayOfMonth
+                UF_KeyboardDate_Set VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
+            Case DP_FormKey_LastDayOfMonth
+                UF_KeyboardDate_Set VBA.DateSerial(mDisplayYear, mDisplayMonth + 1, 0)
+            Case DP_FormKey_ShowMonths
+                UF_PickerPanel_ShowMonths
+            Case DP_FormKey_ShowYears
+                UF_PickerPanel_ShowYears
+            Case DP_FormKey_Today
+                DP_Today_Impl
+            Case DP_FormKey_Now
+                DP_Now_Impl
+            Case Else
                 Exit Sub
-        End If
-
-'------------------------------------------------------------------------------
-' ROUTE PICKER PANEL KEYS
-'------------------------------------------------------------------------------
-    'Let the month/year picker panel own keyboard behavior while visible
-        If PickerPanelVisible Then
-            'Route picker-panel keys
-                Select Case KeyCode
-                    Case vbKeyEscape
-                        'Hide the picker panel and mark the key as handled
-                            PickerPanel.Visible = False: ActionHandled = True
-                End Select
-            'Consume the key when it was handled
-                If ActionHandled Then KeyCode = 0
-            'Exit because normal calendar shortcuts should not fire over the picker panel
-                Exit Sub
-        End If
-
-'------------------------------------------------------------------------------
-' ROUTE CALENDAR KEYS
-'------------------------------------------------------------------------------
-    'Route the pressed key
-        Select Case KeyCode
-        
-            Case vbKeyEscape
-                'Close the DatePicker
-                    DP_Close
-                    ActionHandled = True
-
-            Case vbKeyReturn, vbKeySpace
-                'Select the keyboard-highlighted date when available and selectable
-                    If mHasKeyboardDate Then
-                        If M_DatePolicy_CanSelectDate(mKeyboardDate, mDisplayYear, mDisplayMonth) Then
-                            M_Picker_SelectDate mKeyboardDate
-                        End If
-                    End If
-                'Mark the key as handled
-                    ActionHandled = True
-
-            Case vbKeyLeft
-                'Move one day backward when Alt is not pressed
-                    If Not AltIsPressed Then
-                        UF_KeyboardDate_MoveDays -1
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyRight
-                'Move one day forward when Alt is not pressed
-                    If Not AltIsPressed Then
-                        UF_KeyboardDate_MoveDays 1
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyUp
-                'Move one week backward when Alt is not pressed
-                    If Not AltIsPressed Then
-                        UF_KeyboardDate_MoveDays -7
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyDown
-                'Move one week forward when Alt is not pressed
-                    If Not AltIsPressed Then
-                        UF_KeyboardDate_MoveDays 7
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyPageUp
-                'Move one year or one month backward when Alt is not pressed
-                    If Not AltIsPressed Then
-                        If CtrlIsPressed Then
-                            UF_KeyboardDate_MoveMonths -12
-                        Else
-                            UF_KeyboardDate_MoveMonths -1
-                        End If
-
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyPageDown
-                'Move one year or one month forward when Alt is not pressed
-                    If Not AltIsPressed Then
-                        If CtrlIsPressed Then
-                            UF_KeyboardDate_MoveMonths 12
-                        Else
-                            UF_KeyboardDate_MoveMonths 1
-                        End If
-
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyHome
-                'Move to the first day of the displayed month when Alt is not pressed
-                    If Not AltIsPressed Then
-                        UF_KeyboardDate_Set VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyEnd
-                'Move to the last day of the displayed month when Alt is not pressed
-                    If Not AltIsPressed Then
-                        UF_KeyboardDate_Set VBA.DateSerial(mDisplayYear, mDisplayMonth + 1, 0)
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyM
-                'Show the month picker panel when no conflicting modifier is pressed
-                    If LetterShortcutAllowed Then
-                        UF_PickerPanel_ShowMonths
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyY
-                'Show the year picker panel when no conflicting modifier is pressed
-                    If LetterShortcutAllowed Then
-                        UF_PickerPanel_ShowYears
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyT
-                'Write today without time when no conflicting modifier is pressed
-                    If LetterShortcutAllowed Then
-                        DP_Today
-                        ActionHandled = True
-                    End If
-
-            Case vbKeyN
-                'Write today with the current system time when no conflicting modifier is pressed
-                    If LetterShortcutAllowed Then
-                        DP_Now
-                        ActionHandled = True
-                    End If
-
         End Select
-
-'------------------------------------------------------------------------------
-' CONSUME HANDLED KEY
-'------------------------------------------------------------------------------
-    'Consume the key only when this routine handled it
-        If ActionHandled Then KeyCode = 0
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
-    'Exit before the error handler
+    'Consume the handled key
+        KeyCode = 0
+    'Exit after the command ran
         Exit Sub
 
 '------------------------------------------------------------------------------
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 ErrorHandler:
-    'Raise a descriptive error to the caller
+    'Raise a descriptive keyboard routing error
         Err.Raise Err.Number, PROC_NAME, Err.Description
 
 End Sub
@@ -1673,10 +1545,9 @@ End Sub
 
 Private Sub UF_DisplayPeriod_Initialize( _
     Optional ByVal InitialDate As Date = 0)
-
 '
 '------------------------------------------------------------------------------
-'                           INITIALIZE DISPLAY PERIOD
+'                          INITIALIZE DISPLAY PERIOD
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Initializes the DatePicker displayed month and year
@@ -1705,27 +1576,22 @@ Private Sub UF_DisplayPeriod_Initialize( _
 ' DEPENDENCIES
 '   VBA.Date
 '   VBA.DateValue
-'   DP_MIN_YEAR
-'   DP_MAX_YEAR
+'   M_DateGrid_ValidateDisplayMonth
 '
 ' NOTES
 '   A zero date is treated as no explicit initial date
 '
-'   January 100 and December 9999 are rejected because the fixed calendar grid
-'   cannot render the required adjacent-month dates outside the VBA Date
-'   supported range
+'   M_DateGrid_ValidateDisplayMonth rejects January 100 and December 9999,
+'   whose grids would need dates outside the VBA Date range (#60)
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_DisplayPeriod_Initialize"
-    
-    Const VBA_DATE_MIN_YEAR     As Long = 100           'Minimum year supported by VBA Date
-    Const VBA_DATE_MAX_YEAR     As Long = 9999          'Maximum year supported by VBA Date
 
     Dim EffectiveDate           As Date                 'Resolved initial display date
     Dim EffectiveYear           As Long                 'Resolved display year
@@ -1754,24 +1620,8 @@ Private Sub UF_DisplayPeriod_Initialize( _
 '------------------------------------------------------------------------------
 ' VALIDATE DISPLAY PERIOD
 '------------------------------------------------------------------------------
-    'Reject years outside the supported display range
-        If EffectiveYear < DP_MIN_YEAR Or EffectiveYear > DP_MAX_YEAR Then
-            Err.Raise vbObjectError + 513, PROC_NAME, _
-                "InitialDate year must be between " & VBA.CStr(DP_MIN_YEAR) & _
-                " and " & VBA.CStr(DP_MAX_YEAR)
-        End If
-    'Reject the lower VBA Date rendering boundary
-        If EffectiveYear = VBA_DATE_MIN_YEAR And EffectiveMonth = 1 Then
-            Err.Raise vbObjectError + 514, PROC_NAME, _
-                "January " & VBA.CStr(VBA_DATE_MIN_YEAR) & _
-                " cannot render a complete DatePicker grid"
-        End If
-    'Reject the upper VBA Date rendering boundary
-        If EffectiveYear = VBA_DATE_MAX_YEAR And EffectiveMonth = 12 Then
-            Err.Raise vbObjectError + 515, PROC_NAME, _
-                "December " & VBA.CStr(VBA_DATE_MAX_YEAR) & _
-                " cannot render a complete DatePicker grid"
-        End If
+    'Reject a month the calendar grid cannot display
+        M_DateGrid_ValidateDisplayMonth EffectiveYear, EffectiveMonth
 
 '------------------------------------------------------------------------------
 ' STORE DISPLAY PERIOD
@@ -2110,7 +1960,7 @@ Private Sub UF_KeyboardDate_Set(ByVal NewKeyboardDate As Date)
 
 '
 '------------------------------------------------------------------------------
-'                           SET KEYBOARD DATE
+'                              SET KEYBOARD DATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets the keyboard-selected DatePicker date and refreshes the minimum
@@ -2152,16 +2002,13 @@ Private Sub UF_KeyboardDate_Set(ByVal NewKeyboardDate As Date)
 '   supported range
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_KeyboardDate_Set"
-    
-    Const VBA_DATE_MIN_YEAR     As Long = 100               'Minimum year supported by VBA Date
-    Const VBA_DATE_MAX_YEAR     As Long = 9999              'Maximum year supported by VBA Date
 
     Dim ExistingControl         As MSForms.control          'Control resolved by picker-panel name
     Dim Fra_PickerPanel         As MSForms.Frame            'Reusable picker panel
@@ -2211,24 +2058,8 @@ Private Sub UF_KeyboardDate_Set(ByVal NewKeyboardDate As Date)
     'Track the current handler step
         HandlerStep = "Validate new keyboard date"
 
-    'Reject years outside the supported DatePicker range
-        If NewDisplayYear < DP_MIN_YEAR Or NewDisplayYear > DP_MAX_YEAR Then
-            Err.Raise vbObjectError + 513, PROC_NAME, _
-                "NewKeyboardDate year must be between " & VBA.CStr(DP_MIN_YEAR) & _
-                " and " & VBA.CStr(DP_MAX_YEAR)
-        End If
-    'Reject the lower VBA Date rendering boundary
-        If NewDisplayYear = VBA_DATE_MIN_YEAR And NewDisplayMonth = 1 Then
-            Err.Raise vbObjectError + 514, PROC_NAME, _
-                "January " & VBA.CStr(VBA_DATE_MIN_YEAR) & _
-                " cannot render a complete DatePicker grid"
-        End If
-    'Reject the upper VBA Date rendering boundary
-        If NewDisplayYear = VBA_DATE_MAX_YEAR And NewDisplayMonth = 12 Then
-            Err.Raise vbObjectError + 515, PROC_NAME, _
-                "December " & VBA.CStr(VBA_DATE_MAX_YEAR) & _
-                " cannot render a complete DatePicker grid"
-        End If
+    'Reject a month the calendar grid cannot display
+        M_DateGrid_ValidateDisplayMonth NewDisplayYear, NewDisplayMonth
 
 '------------------------------------------------------------------------------
 ' RESOLVE REFRESH STRATEGY
@@ -2241,9 +2072,9 @@ Private Sub UF_KeyboardDate_Set(ByVal NewKeyboardDate As Date)
             NeedsFullRefresh = True
         Else
             'Resolve whether the keyboard date moved outside the displayed month
-                NeedsFullRefresh = _
-                    (NewDisplayYear <> mDisplayYear Or _
-                     NewDisplayMonth <> mDisplayMonth)
+            NeedsFullRefresh = _
+                (NewDisplayYear <> mDisplayYear Or _
+                 NewDisplayMonth <> mDisplayMonth)
         End If
 
 '------------------------------------------------------------------------------
@@ -2292,15 +2123,15 @@ Private Sub UF_KeyboardDate_Set(ByVal NewKeyboardDate As Date)
     'Apply a full grid refresh when the new keyboard date changes displayed month
         If NeedsFullRefresh Then
             'Track the current handler step
-                HandlerStep = "Apply full grid refresh"
+            HandlerStep = "Apply full grid refresh"
             'Store the displayed year
-                mDisplayYear = NewDisplayYear
+            mDisplayYear = NewDisplayYear
             'Store the displayed month
-                mDisplayMonth = NewDisplayMonth
+            mDisplayMonth = NewDisplayMonth
             'Refresh the full calendar grid
-                UF_DayGrid_Populate mDisplayYear, mDisplayMonth
+            UF_DayGrid_Populate mDisplayYear, mDisplayMonth
             'Exit after full refresh
-                Exit Sub
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -2407,7 +2238,7 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_PickerPanel_HandleAction"
-    
+
     Const PICKER_ITEM_PREFIX    As String = "PICKER_ITEM_"          'Picker item action prefix
     Const DAY_PICKED_PREFIX     As String = "DAY_PICKED_"           'Day label click action prefix
     Const PICKER_MODE_NONE      As Long = 0                         'No picker-panel mode
@@ -2499,7 +2330,7 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
                 'Track the current handler step
                     HandlerStep = "Write now"
                 'Write today with the current system time
-                    DP_Now
+                    DP_Now_Impl
                 'Exit after routing the action
                     Exit Sub
 
@@ -2507,7 +2338,7 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
                 'Track the current handler step
                     HandlerStep = "Write today"
                 'Write today without time
-                    DP_Today
+                    DP_Today_Impl
                 'Exit after routing the action
                     Exit Sub
 
@@ -2563,7 +2394,7 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
                 'Track the current handler step
                     HandlerStep = "Close picker"
                 'Close the DatePicker
-                    DP_Close
+                    DP_Close_Impl
                 'Exit after routing the action
                     Exit Sub
 
@@ -2644,7 +2475,7 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve picker panel"
-    
+
     'Suppress lookup errors while resolving the picker panel
         On Error Resume Next
     'Retrieve the existing picker panel control
@@ -3493,7 +3324,7 @@ Private Sub UF_Header_MoveMonth(ByVal MonthOffset As Long)
 
 '
 '------------------------------------------------------------------------------
-'                           MOVE HEADER MONTH
+'                              MOVE HEADER MONTH
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Moves the displayed DatePicker month backward or forward
@@ -3523,6 +3354,7 @@ Private Sub UF_Header_MoveMonth(ByVal MonthOffset As Long)
 '   rendered, or if the day grid cannot be refreshed
 '
 ' DEPENDENCIES
+'   M_DateGrid_ShiftDisplayMonth
 '   UF_PickerPanel_HoverReset
 '   UF_DayCell_HoverReset
 '   UF_Header_HoverReset
@@ -3532,28 +3364,21 @@ Private Sub UF_Header_MoveMonth(ByVal MonthOffset As Long)
 '   UF_DayGrid_Populate
 '
 ' NOTES
-'   DateAdd is used so month transitions across year boundaries are handled by
-'   VBA date arithmetic
-'
-'   January 100 and December 9999 are rejected because the fixed calendar grid
-'   cannot render the required adjacent-month dates outside the VBA Date
-'   supported range
+'   M_DateGrid_ShiftDisplayMonth crosses year boundaries and rejects a
+'   current or new month the grid cannot display, including January 100 and
+'   December 9999 (#60)
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_Header_MoveMonth"
-    
-    Const VBA_DATE_MIN_YEAR     As Long = 100               'Minimum year supported by VBA Date
-    Const VBA_DATE_MAX_YEAR     As Long = 9999              'Maximum year supported by VBA Date
 
     Dim ExistingControl         As MSForms.control          'Control resolved by picker-panel name
     Dim Fra_PickerPanel         As MSForms.Frame            'Reusable picker panel
-    Dim NewDisplayDate          As Date                     'New first day of displayed month
     Dim NewDisplayYear          As Long                     'New displayed year
     Dim NewDisplayMonth         As Long                     'New displayed month
     Dim HandlerStep             As String                   'Current handler step for diagnostics
@@ -3578,70 +3403,16 @@ Private Sub UF_Header_MoveMonth(ByVal MonthOffset As Long)
         End If
 
 '------------------------------------------------------------------------------
-' VALIDATE CURRENT DISPLAY PERIOD
-'------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Validate current display period"
-
-    'Reject invalid current display year
-        If mDisplayYear < DP_MIN_YEAR Or mDisplayYear > DP_MAX_YEAR Then
-            Err.Raise vbObjectError + 514, PROC_NAME, _
-                "mDisplayYear must be between " & VBA.CStr(DP_MIN_YEAR) & _
-                " and " & VBA.CStr(DP_MAX_YEAR)
-        End If
-    'Reject invalid current display month
-        If mDisplayMonth < 1 Or mDisplayMonth > 12 Then
-            Err.Raise vbObjectError + 515, PROC_NAME, "mDisplayMonth must be between 1 and 12"
-        End If
-    'Reject movement before the lower supported DatePicker boundary
-        If mDisplayYear = DP_MIN_YEAR And mDisplayMonth = 1 And MonthOffset < 0 Then
-            Err.Raise vbObjectError + 516, PROC_NAME, _
-                "Displayed month cannot move before January " & VBA.CStr(DP_MIN_YEAR)
-        End If
-    'Reject movement after the upper supported DatePicker boundary
-        If mDisplayYear = DP_MAX_YEAR And mDisplayMonth = 12 And MonthOffset > 0 Then
-            Err.Raise vbObjectError + 517, PROC_NAME, _
-                "Displayed month cannot move after December " & VBA.CStr(DP_MAX_YEAR)
-        End If
-
-'------------------------------------------------------------------------------
 ' RESOLVE NEW DISPLAY PERIOD
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve new display period"
 
-    'Resolve the new display date
-        NewDisplayDate = VBA.DateAdd("m", MonthOffset, _
-            VBA.DateSerial(mDisplayYear, mDisplayMonth, 1))
-    'Resolve the new display year
-        NewDisplayYear = VBA.Year(NewDisplayDate)
-    'Resolve the new display month
-        NewDisplayMonth = VBA.Month(NewDisplayDate)
-
-'------------------------------------------------------------------------------
-' VALIDATE NEW DISPLAY PERIOD
-'------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Validate new display period"
-
-    'Reject display years outside the supported DatePicker range
-        If NewDisplayYear < DP_MIN_YEAR Or NewDisplayYear > DP_MAX_YEAR Then
-            Err.Raise vbObjectError + 518, PROC_NAME, _
-                "New display year must be between " & VBA.CStr(DP_MIN_YEAR) & _
-                " and " & VBA.CStr(DP_MAX_YEAR)
-        End If
-    'Reject the lower VBA Date rendering boundary
-        If NewDisplayYear = VBA_DATE_MIN_YEAR And NewDisplayMonth = 1 Then
-            Err.Raise vbObjectError + 519, PROC_NAME, _
-                "January " & VBA.CStr(VBA_DATE_MIN_YEAR) & _
-                " cannot render a complete DatePicker grid"
-        End If
-    'Reject the upper VBA Date rendering boundary
-        If NewDisplayYear = VBA_DATE_MAX_YEAR And NewDisplayMonth = 12 Then
-            Err.Raise vbObjectError + 520, PROC_NAME, _
-                "December " & VBA.CStr(VBA_DATE_MAX_YEAR) & _
-                " cannot render a complete DatePicker grid"
-        End If
+    'Start from the displayed month
+        NewDisplayYear = mDisplayYear
+        NewDisplayMonth = mDisplayMonth
+    'Move it, rejecting a current or new month the grid cannot display
+        M_DateGrid_ShiftDisplayMonth NewDisplayYear, NewDisplayMonth, MonthOffset
 
 '------------------------------------------------------------------------------
 ' STORE DISPLAY STATE
@@ -3741,7 +3512,7 @@ Private Sub UF_Header_MoveYear(ByVal YearOffset As Long)
 
 '
 '------------------------------------------------------------------------------
-'                           MOVE HEADER YEAR
+'                               MOVE HEADER YEAR
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles header year-arrow navigation
@@ -3770,6 +3541,7 @@ Private Sub UF_Header_MoveYear(ByVal YearOffset As Long)
 '   rendered, or if the panel / grid cannot be refreshed
 '
 ' DEPENDENCIES
+'   M_DateGrid_ShiftDisplayMonth
 '   UF_PickerPanel_HoverReset
 '   UF_DayCell_HoverReset
 '   UF_Header_HoverReset
@@ -3782,28 +3554,25 @@ Private Sub UF_Header_MoveYear(ByVal YearOffset As Long)
 ' NOTES
 '   The year panel start is clamped to the valid 12-year display range
 '
-'   January 100 and December 9999 are rejected because the fixed calendar grid
-'   cannot render the required adjacent-month dates outside the VBA Date
-'   supported range
+'   M_DateGrid_ShiftDisplayMonth rejects a current or new month the grid
+'   cannot display, including January 100 and December 9999 (#60)
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_Header_MoveYear"
-    
-    Const VBA_DATE_MIN_YEAR     As Long = 100               'Minimum year supported by VBA Date
-    Const VBA_DATE_MAX_YEAR     As Long = 9999              'Maximum year supported by VBA Date
     Const PICKER_MODE_NONE      As Long = 0                 'No picker-panel mode
     Const PICKER_MODE_YEARS     As Long = 2                 'Year picker-panel mode
 
     Dim ExistingControl         As MSForms.control          'Control resolved by picker-panel name
     Dim Fra_PickerPanel         As MSForms.Frame            'Reusable picker panel
-    
+
     Dim NewDisplayYear          As Long                     'New displayed year
+    Dim NewDisplayMonth         As Long                     'Displayed month, unchanged by the move
     Dim NewYearPanelStart       As Long                     'New first year shown in panel
     Dim HandlerStep             As String                   'Current handler step for diagnostics
 
@@ -3844,12 +3613,12 @@ Private Sub UF_Header_MoveYear(ByVal YearOffset As Long)
     'Use the picker panel when it exists and is a frame
         If Not ExistingControl Is Nothing Then
             'Reject a name collision with a non-frame control
-                If VBA.TypeName(ExistingControl) <> "Frame" Then
-                    Err.Raise vbObjectError + 514, PROC_NAME, _
-                        "Control '" & DP_PICKER_PANEL_NAME & "' exists but is not an MSForms.Frame"
-                End If
+            If VBA.TypeName(ExistingControl) <> "Frame" Then
+                Err.Raise vbObjectError + 514, PROC_NAME, _
+                    "Control '" & DP_PICKER_PANEL_NAME & "' exists but is not an MSForms.Frame"
+            End If
             'Store the picker panel reference
-                Set Fra_PickerPanel = ExistingControl
+            Set Fra_PickerPanel = ExistingControl
         End If
 
 '------------------------------------------------------------------------------
@@ -3863,47 +3632,30 @@ Private Sub UF_Header_MoveYear(ByVal YearOffset As Long)
             If Fra_PickerPanel.Visible Then
                 If mPickerPanelMode = PICKER_MODE_YEARS Then
                     'Track the current handler step
-                        HandlerStep = "Scroll year picker panel"
+                    HandlerStep = "Scroll year picker panel"
                     'Clear active picker hover before repopulating the year panel
-                        UF_PickerPanel_HoverReset
+                    UF_PickerPanel_HoverReset
                     'Calculate the new first visible year
-                        NewYearPanelStart = mYearPanelStart + _
-                            (YearOffset * DP_PICKER_ITEM_COUNT)
+                    NewYearPanelStart = mYearPanelStart + _
+                        (YearOffset * DP_PICKER_ITEM_COUNT)
                     'Clamp the first visible year to the lower supported range
-                        If NewYearPanelStart < DP_MIN_YEAR Then
-                            NewYearPanelStart = DP_MIN_YEAR
-                        End If
+                    If NewYearPanelStart < DP_MIN_YEAR Then
+                        NewYearPanelStart = DP_MIN_YEAR
+                    End If
                     'Clamp the first visible year to the upper supported range
-                        If NewYearPanelStart > DP_YEAR_PANEL_MAX_START Then
-                            NewYearPanelStart = DP_YEAR_PANEL_MAX_START
-                        End If
+                    If NewYearPanelStart > DP_YEAR_PANEL_MAX_START Then
+                        NewYearPanelStart = DP_YEAR_PANEL_MAX_START
+                    End If
                     'Exit if the year-panel range did not change
-                        If NewYearPanelStart = mYearPanelStart Then Exit Sub
+                    If NewYearPanelStart = mYearPanelStart Then Exit Sub
                     'Store the new first visible year
-                        mYearPanelStart = NewYearPanelStart
+                    mYearPanelStart = NewYearPanelStart
                     'Refresh the year picker panel
-                        UF_PickerPanel_PopulateYears
+                    UF_PickerPanel_PopulateYears
                     'Exit after scrolling the panel
-                        Exit Sub
+                    Exit Sub
                 End If
             End If
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE CURRENT DISPLAY PERIOD
-'------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Validate current display period"
-
-    'Reject invalid current displayed year
-        If mDisplayYear < DP_MIN_YEAR Or mDisplayYear > DP_MAX_YEAR Then
-            Err.Raise vbObjectError + 515, PROC_NAME, _
-                "mDisplayYear must be between " & VBA.CStr(DP_MIN_YEAR) & _
-                " and " & VBA.CStr(DP_MAX_YEAR)
-        End If
-    'Reject invalid current displayed month
-        If mDisplayMonth < 1 Or mDisplayMonth > 12 Then
-            Err.Raise vbObjectError + 516, PROC_NAME, "mDisplayMonth must be between 1 and 12"
         End If
 
 '------------------------------------------------------------------------------
@@ -3912,33 +3664,11 @@ Private Sub UF_Header_MoveYear(ByVal YearOffset As Long)
     'Track the current handler step
         HandlerStep = "Resolve new display year"
 
-    'Resolve the new displayed year
-        NewDisplayYear = mDisplayYear + YearOffset
-    'Reject years outside the supported DatePicker range
-        If NewDisplayYear < DP_MIN_YEAR Or NewDisplayYear > DP_MAX_YEAR Then
-            Err.Raise vbObjectError + 517, PROC_NAME, _
-                "Displayed year must remain between " & VBA.CStr(DP_MIN_YEAR) & _
-                " and " & VBA.CStr(DP_MAX_YEAR)
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE NEW DISPLAY PERIOD
-'------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Validate new display period"
-
-    'Reject the lower VBA Date rendering boundary
-        If NewDisplayYear = VBA_DATE_MIN_YEAR And mDisplayMonth = 1 Then
-            Err.Raise vbObjectError + 518, PROC_NAME, _
-                "January " & VBA.CStr(VBA_DATE_MIN_YEAR) & _
-                " cannot render a complete DatePicker grid"
-        End If
-    'Reject the upper VBA Date rendering boundary
-        If NewDisplayYear = VBA_DATE_MAX_YEAR And mDisplayMonth = 12 Then
-            Err.Raise vbObjectError + 519, PROC_NAME, _
-                "December " & VBA.CStr(VBA_DATE_MAX_YEAR) & _
-                " cannot render a complete DatePicker grid"
-        End If
+    'Start from the displayed month
+        NewDisplayYear = mDisplayYear
+        NewDisplayMonth = mDisplayMonth
+    'Move it by twelve months, rejecting a current or new month the grid cannot display
+        M_DateGrid_ShiftDisplayMonth NewDisplayYear, NewDisplayMonth, YearOffset * 12
 
 '------------------------------------------------------------------------------
 ' STORE DISPLAY STATE
@@ -4081,7 +3811,7 @@ Public Sub UF_Header_HoverApply(ByVal LabelName As String)
     Dim RawLabelName            As String               'Trimmed label name supplied by caller
     Dim NormalizedLabelName     As String               'Uppercase label name used for routing
     Dim TargetLabelName         As String               'Canonical target label name
-    
+
     Dim ExistingControl         As MSForms.control      'Control resolved by name
     Dim Lbl_Header              As MSForms.Label        'Hovered header label
 
@@ -4336,7 +4066,7 @@ Public Sub UF_WeekdayRow_Build()
 
 '
 '------------------------------------------------------------------------------
-'                       CREATE DAY OF WEEK LABELS ROW
+'                        CREATE DAY OF WEEK LABELS ROW
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and formats the day-of-week header labels displayed above the
@@ -4363,7 +4093,7 @@ Public Sub UF_WeekdayRow_Build()
 '   weekday label cannot be created or formatted
 '
 ' DEPENDENCIES
-'   UF_WeekdayCaption_Get
+'   M_Caption_GetWeekday
 '   M_Settings_IsValidFirstDayOfWeek
 '   UF_Ensure_Label
 '   gDP_FirstDayOfWeek
@@ -4375,11 +4105,14 @@ Public Sub UF_WeekdayRow_Build()
 '   It is Public so external refresh routines can update the weekday header when
 '   settings are changed while the form is already loaded
 '
-'   Developer-owned layout constants are intentionally not validated here. They
-'   should be checked by a dedicated debug or regression routine
+'   Developer-owned layout constants are intentionally not validated here. The
+'   regression harness checks them through M_FormLayout_ValidateCalendarGrid
+'
+'   The captions come from M_Caption_GetWeekday, which the harness checks
+'   without the form (#60)
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4441,33 +4174,33 @@ Public Sub UF_WeekdayRow_Build()
     'Loop through the weekday header labels
         For Index = 1 To DP_DAY_LABELS_PER_ROW
             'Build the runtime control name
-                ControlName = "Lbl_DayOfWeek" & CStr(Index)
+            ControlName = "Lbl_DayOfWeek" & CStr(Index)
             'Resolve the weekday caption
-                DayCaption = UF_WeekdayCaption_Get(Index, gDP_FirstDayOfWeek, gDP_UseLocalNames)
+            DayCaption = M_Caption_GetWeekday(Index, gDP_FirstDayOfWeek, gDP_UseLocalNames)
             'Create or retrieve the weekday label
-                Set Lbl_DayOfWeek = UF_Ensure_Label(ControlName)
+            Set Lbl_DayOfWeek = UF_Ensure_Label(ControlName)
             'Apply layout and visual properties
-                With Lbl_DayOfWeek
-                    .Caption = vbNullString
-                    .Left = HeaderLeft + DP_DOW_LABEL_HORIZONTAL_STEP * (Index - 1)
-                    .Top = HeaderTop
-                    .Width = DP_DOW_LABEL_WIDTH
-                    .Height = DP_DOW_LABEL_HEIGHT
-                    .BackStyle = fmBackStyleTransparent
-                    .ForeColor = DP_HEADER_FORE_COLOR
-                    .BorderStyle = fmBorderStyleNone
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .TextAlign = fmTextAlignCenter
-                    .WordWrap = False
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_DayOfWeek
+                .Caption = vbNullString
+                .Left = HeaderLeft + DP_DOW_LABEL_HORIZONTAL_STEP * (Index - 1)
+                .Top = HeaderTop
+                .Width = DP_DOW_LABEL_WIDTH
+                .Height = DP_DOW_LABEL_HEIGHT
+                .BackStyle = fmBackStyleTransparent
+                .ForeColor = DP_HEADER_FORE_COLOR
+                .BorderStyle = fmBorderStyleNone
+                .SpecialEffect = fmSpecialEffectFlat
+                .TextAlign = fmTextAlignCenter
+                .WordWrap = False
+                .Enabled = True
+                .Visible = True
+            End With
             'Assign the clean font to the weekday label
-                Set Lbl_DayOfWeek.Font = WeekdayFont
+            Set Lbl_DayOfWeek.Font = WeekdayFont
             'Apply the weekday caption after the clean font has been assigned
-                Lbl_DayOfWeek.Caption = DayCaption
+            Lbl_DayOfWeek.Caption = DayCaption
             'Move the weekday label to the front
-                Lbl_DayOfWeek.ZOrder 0
+            Lbl_DayOfWeek.ZOrder 0
         Next Index
 
 '------------------------------------------------------------------------------
@@ -4484,227 +4217,6 @@ ErrorHandler:
         Err.Raise Err.Number, PROC_NAME, "Weekday row creation failed: " & Err.Description
 
 End Sub
-
-Private Function UF_WeekdayCaption_Get( _
-    ByVal Index As Long, _
-    ByVal FirstDayOfWeek As Long, _
-    ByVal UseLocalDayNames As Boolean) As String
-
-'
-'------------------------------------------------------------------------------
-'                           GET DAY OF WEEK CAPTION
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns the weekday caption for a given weekday label index
-'
-' WHY THIS EXISTS
-'   The DatePicker supports both locale-dependent weekday captions and fixed
-'   English weekday captions while allowing Sunday or Monday starts
-'
-' INPUTS
-'   Index
-'     One-based display index from 1 to 7
-'
-'   FirstDayOfWeek
-'     First day displayed in the header row
-'
-'   UseLocalDayNames
-'     True to use local weekday names through WeekdayName
-'
-' RETURNS
-'   Uppercase weekday caption
-'
-' BEHAVIOR
-'   Converts the display index into the corresponding absolute VBA weekday
-'   number, resolves either the local or fixed-English caption, trims it, and
-'   returns it in uppercase
-'
-' ERROR POLICY
-'   Raises a descriptive runtime error if Index or FirstDayOfWeek is invalid
-'
-' DEPENDENCIES
-'   M_Settings_IsValidFirstDayOfWeek
-'   UF_WeekdayCaption_GetFixedEnglish
-'   VBA.WeekdayName
-'
-' NOTES
-'   Local captions depend on the user's Windows or Office language environment
-'
-'   The function intentionally supports only the DatePicker first-day policy:
-'   vbSunday and vbMonday
-'
-' UPDATED
-'   2026-05-02
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME         As String = "UF_DatePicker.UF_WeekdayCaption_Get"
-
-    Dim DayNumber           As Long     'Resolved absolute VBA weekday number
-    Dim DayCaption          As String   'Resolved weekday caption
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Enable controlled error handling
-        On Error GoTo ErrorHandler
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Reject invalid display index
-        If Index < 1 Or Index > DP_DAY_LABELS_PER_ROW Then
-            Err.Raise vbObjectError + 513, PROC_NAME, _
-                "Index must be between 1 and " & CStr(DP_DAY_LABELS_PER_ROW)
-        End If
-    'Reject unsupported first-day settings
-        If Not M_Settings_IsValidFirstDayOfWeek(FirstDayOfWeek) Then
-            Err.Raise vbObjectError + 514, PROC_NAME, _
-                "FirstDayOfWeek must be vbSunday or vbMonday"
-        End If
-
-'------------------------------------------------------------------------------
-' RESOLVE DISPLAY DAY
-'------------------------------------------------------------------------------
-    'Resolve the absolute VBA weekday number for the requested display index
-        DayNumber = ((FirstDayOfWeek - 1 + Index - 1) Mod DP_DAY_LABELS_PER_ROW) + 1
-
-'------------------------------------------------------------------------------
-' GET CAPTION
-'------------------------------------------------------------------------------
-    'Get the requested weekday caption
-        If UseLocalDayNames Then
-            DayCaption = VBA.WeekdayName(DayNumber, True, vbSunday)
-        Else
-            DayCaption = UF_WeekdayCaption_GetFixedEnglish(DayNumber)
-        End If
-
-'------------------------------------------------------------------------------
-' RETURN CAPTION
-'------------------------------------------------------------------------------
-    'Return the normalized caption
-        UF_WeekdayCaption_Get = VBA.UCase$(VBA.Trim$(DayCaption))
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-ErrorHandler:
-    'Raise a descriptive error to the caller
-        Err.Raise Err.Number, PROC_NAME, "Weekday caption resolution failed: " & Err.Description
-
-End Function
-
-Private Function UF_WeekdayCaption_GetFixedEnglish(ByVal DayNumber As Long) As String
-
-'
-'------------------------------------------------------------------------------
-'                   GET FIXED ENGLISH DAY OF WEEK CAPTION
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns the fixed English weekday caption for a VBA weekday number
-'
-' WHY THIS EXISTS
-'   The DatePicker can operate in local-independent mode, where weekday captions
-'   should not depend on Windows, Office, or regional language settings
-'
-' INPUTS
-'   DayNumber
-'     VBA weekday number from vbSunday to vbSaturday
-'
-' RETURNS
-'   Fixed three-letter English weekday caption
-'
-' BEHAVIOR
-'   Maps the supplied VBA weekday number to a fixed English caption:
-'     - SUN
-'     - MON
-'     - TUE
-'     - WED
-'     - THU
-'     - FRI
-'     - SAT
-'
-' ERROR POLICY
-'   Raises a descriptive runtime error if DayNumber is outside vbSunday to
-'   vbSaturday
-'
-' DEPENDENCIES
-'   VBA weekday constants
-'
-' NOTES
-'   Returned captions are intentionally fixed in English
-'
-'   This function is used when local-dependent weekday names are disabled
-'
-' UPDATED
-'   2026-05-02
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "UF_DatePicker.UF_WeekdayCaption_GetFixedEnglish"
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Enable controlled error handling
-        On Error GoTo ErrorHandler
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Reject invalid day numbers
-        If DayNumber < vbSunday Or DayNumber > vbSaturday Then
-            Err.Raise vbObjectError + 513, PROC_NAME, _
-                "DayNumber must be between vbSunday and vbSaturday"
-        End If
-
-'------------------------------------------------------------------------------
-' RETURN CAPTION
-'------------------------------------------------------------------------------
-    'Return the fixed English caption
-        Select Case DayNumber
-
-            Case vbSunday
-                UF_WeekdayCaption_GetFixedEnglish = "SUN"
-            Case vbMonday
-                UF_WeekdayCaption_GetFixedEnglish = "MON"
-            Case vbTuesday
-                UF_WeekdayCaption_GetFixedEnglish = "TUE"
-            Case vbWednesday
-                UF_WeekdayCaption_GetFixedEnglish = "WED"
-            Case vbThursday
-                UF_WeekdayCaption_GetFixedEnglish = "THU"
-            Case vbFriday
-                UF_WeekdayCaption_GetFixedEnglish = "FRI"
-            Case vbSaturday
-                UF_WeekdayCaption_GetFixedEnglish = "SAT"
-
-        End Select
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-ErrorHandler:
-    'Raise a descriptive error to the caller
-        Err.Raise Err.Number, PROC_NAME, "Fixed English weekday caption resolution failed: " & Err.Description
-
-End Function
 
 '
 '------------------------------------------------------------------------------
@@ -4801,7 +4313,7 @@ Private Sub UF_DayGrid_Build()
         mHoveredDayCellIndex = 0
     'Build the day-cell label-name to index map once
         UF_DayGrid_BuildIndexMap
-        
+
 '------------------------------------------------------------------------------
 ' CREATE / FORMAT DAY CELLS
 '------------------------------------------------------------------------------
@@ -4811,12 +4323,12 @@ Private Sub UF_DayGrid_Build()
                 RowIndex = (Index - 1) \ DP_DAY_LABELS_PER_ROW
             'Calculate the zero-based column index
                 ColIndex = (Index - 1) Mod DP_DAY_LABELS_PER_ROW
-            
+
             'Calculate the day text label left position
                 TextLeft = DP_DAY_GRID_START_LEFT + DP_DAY_LABEL_HORIZONTAL_STEP * ColIndex
             'Calculate the day text label top position
                 TextTop = DP_DAY_GRID_START_TOP + DP_DAY_LABEL_VERTICAL_STEP * RowIndex
-            
+
             'Center the larger background cell horizontally around the text label
                 CellLeft = TextLeft - ((DP_DAY_CELL_WIDTH - DP_DAY_LABEL_WIDTH) / 2)
             'Center the larger background cell vertically around the text label
@@ -5156,7 +4668,7 @@ Private Sub UF_DayGrid_EnsureFonts()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_DayGrid_EnsureFonts"
-    
+
     Dim ErrorNumber         As Long         'Original runtime error number
     Dim ErrorDescription    As String       'Original runtime error description
 
@@ -5240,7 +4752,6 @@ End Sub
 Public Sub UF_DayGrid_Populate( _
     Optional ByVal DisplayYear As Long = 0, _
     Optional ByVal DisplayMonth As Long = 0)
-
 '
 '------------------------------------------------------------------------------
 '                           POPULATE DAY LABELS GRID
@@ -5277,7 +4788,8 @@ Public Sub UF_DayGrid_Populate( _
 ' DEPENDENCIES
 '   UF_DayGrid_EnsureCache
 '   UF_DayGrid_EnsureFonts
-'   M_Settings_IsValidFirstDayOfWeek
+'   M_DateGrid_ResolveHighlightedDate
+'   M_DateGrid_GetFirstVisibleDate
 '   M_Caption_GetMonth
 '   UF_DayCell_ApplyDateStateByIndex
 '
@@ -5286,33 +4798,31 @@ Public Sub UF_DayGrid_Populate( _
 '   still enforcing deterministic normal and weekend font states
 '
 '   Developer-owned grid layout constants are intentionally not validated here.
-'   They should be checked by a dedicated debug or regression routine
+'   The regression harness checks them through M_FormLayout_ValidateCalendarGrid
+'
+'   The display-period guard and the first visible date come from
+'   M_DP_DateGrid, which raises with its own source and numbers (#60)
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_DayGrid_Populate"
-    Const VBA_DATE_MIN_YEAR     As Long = 100           'Minimum year supported by VBA Date
-    Const VBA_DATE_MAX_YEAR     As Long = 9999          'Maximum year supported by VBA Date
 
     Dim EffectiveYear           As Long                 'Validated display year
     Dim EffectiveMonth          As Long                 'Validated display month
-    Dim EffectiveFirstDay       As VbDayOfWeek          'Validated first day of week
-    Dim StartOfMonth            As Date                 'First day of display month
     Dim TrackingDate            As Date                 'Current date written to the grid
-    Dim StartOfMonthDay         As Long                 'Weekday index of first month day
     Dim LabelIndex              As Long                 'Sequential day-cell index
-    
+
     Dim CellDateOnly            As Date                 'Date-only value for the current grid cell
     Dim TodayDateOnly           As Date                 'Current system date without time
     Dim SelectedVisualDateOnly  As Date                 'Date-only selected visual date
     Dim HasSelectedVisualDate   As Boolean              'True when selected visual date exists
     Dim HighlightWeekends       As Boolean              'Cached weekend-highlight setting
-    
+
     Dim Lbl_Day                 As MSForms.Label        'Day text label control
     Dim Lbl_DayBg               As MSForms.Label        'Day background label control
 
@@ -5325,7 +4835,7 @@ Public Sub UF_DayGrid_Populate( _
         UF_DayGrid_EnsureCache
     'Ensure cached day-grid fonts are available
         UF_DayGrid_EnsureFonts
-       
+
 '------------------------------------------------------------------------------
 ' CACHE RENDER SETTINGS
 '------------------------------------------------------------------------------
@@ -5333,20 +4843,11 @@ Public Sub UF_DayGrid_Populate( _
         TodayDateOnly = VBA.Date
     'Cache the weekend-highlight setting for the full grid refresh
         HighlightWeekends = gDP_HighlightWeekends
-    'Use the keyboard date as the selected visual date when available
-        If mHasKeyboardDate Then
-            SelectedVisualDateOnly = VBA.DateSerial( _
-                VBA.Year(mKeyboardDate), _
-                VBA.Month(mKeyboardDate), _
-                VBA.Day(mKeyboardDate))
-            HasSelectedVisualDate = True
-        ElseIf gDP_HasSelectedDate Then
-            SelectedVisualDateOnly = VBA.DateSerial( _
-                VBA.Year(gDP_SelectedDate), _
-                VBA.Month(gDP_SelectedDate), _
-                VBA.Day(gDP_SelectedDate))
-            HasSelectedVisualDate = True
-        End If
+    'Highlight the keyboard date, or the selected date when there is none
+        HasSelectedVisualDate = M_DateGrid_ResolveHighlightedDate( _
+            mHasKeyboardDate, mKeyboardDate, _
+            gDP_HasSelectedDate, gDP_SelectedDate, _
+            SelectedVisualDateOnly)
 
 '------------------------------------------------------------------------------
 ' RESOLVE DISPLAY PERIOD
@@ -5365,39 +4866,11 @@ Public Sub UF_DayGrid_Populate( _
         End If
 
 '------------------------------------------------------------------------------
-' VALIDATE DISPLAY PERIOD
+' RESOLVE FIRST VISIBLE DATE
 '------------------------------------------------------------------------------
-    'Reject invalid display years
-        If EffectiveYear < DP_MIN_YEAR Or EffectiveYear > DP_MAX_YEAR Then
-            Err.Raise vbObjectError + 513, PROC_NAME, _
-                "DisplayYear must be between " & VBA.CStr(DP_MIN_YEAR) & " and " & VBA.CStr(DP_MAX_YEAR)
-        End If
-    'Reject invalid display months
-        If EffectiveMonth < 1 Or EffectiveMonth > 12 Then
-            Err.Raise vbObjectError + 514, PROC_NAME, _
-                "DisplayMonth must be between 1 and 12"
-        End If
-    'Reject display periods that cannot render a complete leading grid
-        If EffectiveYear = VBA_DATE_MIN_YEAR And EffectiveMonth = 1 Then
-            Err.Raise vbObjectError + 515, PROC_NAME, _
-                "January " & VBA.CStr(VBA_DATE_MIN_YEAR) & " cannot render a complete DatePicker grid"
-        End If
-    'Reject display periods that cannot render a complete trailing grid
-        If EffectiveYear = VBA_DATE_MAX_YEAR And EffectiveMonth = 12 Then
-            Err.Raise vbObjectError + 516, PROC_NAME, _
-                "December " & VBA.CStr(VBA_DATE_MAX_YEAR) & " cannot render a complete DatePicker grid"
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE SETTINGS
-'------------------------------------------------------------------------------
-    'Reject unsupported first-day settings
-        If Not M_Settings_IsValidFirstDayOfWeek(gDP_FirstDayOfWeek) Then
-            Err.Raise vbObjectError + 517, PROC_NAME, _
-                "gDP_FirstDayOfWeek must be vbSunday or vbMonday"
-        End If
-    'Store the validated first-day setting
-        EffectiveFirstDay = gDP_FirstDayOfWeek
+    'Resolve the top-left date, rejecting an unrenderable month or first day
+        TrackingDate = M_DateGrid_GetFirstVisibleDate( _
+            EffectiveYear, EffectiveMonth, gDP_FirstDayOfWeek)
 
 '------------------------------------------------------------------------------
 ' STORE DISPLAY STATE
@@ -5406,16 +4879,6 @@ Public Sub UF_DayGrid_Populate( _
         mDisplayYear = EffectiveYear
     'Store the currently displayed month
         mDisplayMonth = EffectiveMonth
-
-'------------------------------------------------------------------------------
-' INITIALIZE CALENDAR DATES
-'------------------------------------------------------------------------------
-    'Compute the first day of the displayed month
-        StartOfMonth = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
-    'Resolve the weekday position of the first day of the displayed month
-        StartOfMonthDay = VBA.Weekday(StartOfMonth, EffectiveFirstDay)
-    'Back up to the first visible date in the calendar grid
-        TrackingDate = VBA.DateAdd("d", -StartOfMonthDay + 1, StartOfMonth)
 
 '------------------------------------------------------------------------------
 ' REFRESH HEADER CAPTIONS
@@ -5432,40 +4895,40 @@ Public Sub UF_DayGrid_Populate( _
     'Loop through the visible calendar cells
         For LabelIndex = 1 To DP_DAY_LABEL_COUNT
             'Resolve the date-only value represented by this cell
-                CellDateOnly = TrackingDate
+            CellDateOnly = TrackingDate
             'Cache the date represented by this day cell
-                mDayCellDates(LabelIndex) = CellDateOnly
+            mDayCellDates(LabelIndex) = CellDateOnly
             'Mark the cached day-cell date as available
-                mDayCellHasDate(LabelIndex) = True
+            mDayCellHasDate(LabelIndex) = True
             'Retrieve the cached day text label
-                Set Lbl_Day = mDayTextLabels(LabelIndex)
+            Set Lbl_Day = mDayTextLabels(LabelIndex)
             'Retrieve the cached day background label
-                Set Lbl_DayBg = mDayBackLabels(LabelIndex)
+            Set Lbl_DayBg = mDayBackLabels(LabelIndex)
             'Reject missing cached day text label
-                If Lbl_Day Is Nothing Then
-                    Err.Raise vbObjectError + 518, PROC_NAME, _
-                        "Cached day text label is missing for index " & VBA.CStr(LabelIndex)
-                End If
+            If Lbl_Day Is Nothing Then
+                Err.Raise vbObjectError + 518, PROC_NAME, _
+                    "Cached day text label is missing for index " & VBA.CStr(LabelIndex)
+            End If
             'Reject missing cached day background label
-                If Lbl_DayBg Is Nothing Then
-                    Err.Raise vbObjectError + 519, PROC_NAME, _
-                        "Cached day background label is missing for index " & VBA.CStr(LabelIndex)
-                End If
+            If Lbl_DayBg Is Nothing Then
+                Err.Raise vbObjectError + 519, PROC_NAME, _
+                    "Cached day background label is missing for index " & VBA.CStr(LabelIndex)
+            End If
             'Apply date-driven visual state using already-resolved labels
-                UF_DayCell_ApplyDateStateFast _
-                    CellDateOnly, _
-                    Lbl_Day, _
-                    Lbl_DayBg, _
-                    mDisplayYear, _
-                    mDisplayMonth, _
-                    TodayDateOnly, _
-                    HasSelectedVisualDate, _
-                    SelectedVisualDateOnly, _
-                    HighlightWeekends, _
-                    mDayFontNormal, _
-                    mDayFontWeekend
+            UF_DayCell_ApplyDateStateFast _
+                CellDateOnly, _
+                Lbl_Day, _
+                Lbl_DayBg, _
+                mDisplayYear, _
+                mDisplayMonth, _
+                TodayDateOnly, _
+                HasSelectedVisualDate, _
+                SelectedVisualDateOnly, _
+                HighlightWeekends, _
+                mDayFontNormal, _
+                mDayFontWeekend
             'Advance to the next visible date
-                TrackingDate = TrackingDate + 1
+            TrackingDate = TrackingDate + 1
         Next LabelIndex
 
 '------------------------------------------------------------------------------
@@ -5488,8 +4951,6 @@ ErrorHandler:
         Err.Raise Err.Number, PROC_NAME, "Day grid population failed: " & Err.Description
 
 End Sub
-
-
 
 Private Sub UF_DayGrid_ClearCache()
 
@@ -5557,7 +5018,7 @@ Private Sub UF_DayGrid_ClearCache()
         Next Index
     'Release the day-cell index map
         Set mDayCellIndexMap = Nothing
-        
+
 '------------------------------------------------------------------------------
 ' EXIT
 '------------------------------------------------------------------------------
@@ -5578,10 +5039,9 @@ End Sub
 Private Sub UF_DayCell_ApplyDateStateByIndex( _
     ByVal DayIndex As Long, _
     ByVal CellDate As Date)
-
 '
 '------------------------------------------------------------------------------
-'                       APPLY DAY CELL DATE STATE BY INDEX
+'                      APPLY DAY CELL DATE STATE BY INDEX
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies date-driven visual state to one paired DatePicker day cell by index
@@ -5613,6 +5073,7 @@ Private Sub UF_DayCell_ApplyDateStateByIndex( _
 ' DEPENDENCIES
 '   UF_DayGrid_EnsureCache
 '   UF_DayGrid_EnsureFonts
+'   M_DateGrid_ResolveHighlightedDate
 '   UF_DayCell_ApplyDateStateFast
 '   mDayTextLabels
 '   mDayBackLabels
@@ -5622,7 +5083,7 @@ Private Sub UF_DayCell_ApplyDateStateByIndex( _
 '   targeted refresh paths
 '
 ' UPDATED
-'   2026-05-17
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5712,20 +5173,11 @@ Private Sub UF_DayCell_ApplyDateStateByIndex( _
 '------------------------------------------------------------------------------
 ' RESOLVE SELECTED VISUAL DATE
 '------------------------------------------------------------------------------
-    'Use the keyboard date as the selected visual date when available
-        If mHasKeyboardDate Then
-            SelectedVisualDateOnly = VBA.DateSerial( _
-                VBA.Year(mKeyboardDate), _
-                VBA.Month(mKeyboardDate), _
-                VBA.Day(mKeyboardDate))
-            HasSelectedVisualDate = True
-        ElseIf gDP_HasSelectedDate Then
-            SelectedVisualDateOnly = VBA.DateSerial( _
-                VBA.Year(gDP_SelectedDate), _
-                VBA.Month(gDP_SelectedDate), _
-                VBA.Day(gDP_SelectedDate))
-            HasSelectedVisualDate = True
-        End If
+    'Highlight the keyboard date, or the selected date when there is none
+        HasSelectedVisualDate = M_DateGrid_ResolveHighlightedDate( _
+            mHasKeyboardDate, mKeyboardDate, _
+            gDP_HasSelectedDate, gDP_SelectedDate, _
+            SelectedVisualDateOnly)
 
 '------------------------------------------------------------------------------
 ' APPLY FAST STATE
@@ -5758,7 +5210,6 @@ ErrorHandler:
         Err.Raise Err.Number, PROC_NAME, "Day-cell state application failed: " & Err.Description
 
 End Sub
-
 
 Private Sub UF_DayCell_RefreshVisibleDate(ByVal TargetDate As Date)
 
@@ -5809,7 +5260,7 @@ Private Sub UF_DayCell_RefreshVisibleDate(ByVal TargetDate As Date)
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_DayCell_RefreshVisibleDate"
-    
+
     Dim Index               As Long         'Day-cell index
     Dim TargetDateOnly      As Date         'Target date without time
     Dim CellDateOnly        As Date         'Cached cell date without time
@@ -5858,7 +5309,7 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
 
 '
 '------------------------------------------------------------------------------
-'                           APPLY DAY LABEL HOVER
+'                            APPLY DAY LABEL HOVER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies hover formatting to one paired DatePicker day cell
@@ -5889,7 +5340,8 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
 '   UF_DayCell_GetIndexFromLabelName
 '   UF_DayCell_HoverReset
 '   UF_DayGrid_EnsureCache
-'   M_DatePolicy_CanSelectDate
+'   M_DateGrid_ResolveHighlightedDate
+'   M_DateGrid_GetDayCellState
 '   mDayTextLabels
 '   mDayBackLabels
 '   mDayCellDates
@@ -5902,7 +5354,7 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
 '   built and should not be repeated during high-frequency hover handling
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5911,12 +5363,11 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
     Const PROC_NAME             As String = "UF_DatePicker.UF_DayCell_HoverApply"
 
     Dim DayIndex                As Long                 'Resolved day-cell index
-    Dim LabelDate               As Date                 'Date represented by the label
     Dim LabelDateOnly           As Date                 'Date-only value represented by the label
     Dim HasLabelDate            As Boolean              'True when cached date state is available
-    Dim IsSelected              As Boolean              'True when the day cell is selected
-    Dim IsOutsideMonth          As Boolean              'True when the day cell belongs to an adjacent month
-    Dim IsSelectable            As Boolean              'True when the represented date can be selected
+    Dim HighlightedDate         As Date                 'Keyboard or selected date
+    Dim HasHighlightedDate      As Boolean              'True when a date is highlighted
+    Dim CellState               As DP_DayCellState      'Date state of the hovered cell
     Dim CacheRefreshRequired    As Boolean              'True when cached labels must be rebuilt
     Dim Lbl_Text                As MSForms.Label        'Day text label
     Dim Lbl_Bg                  As MSForms.Label        'Day background label
@@ -5984,11 +5435,11 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
     'Rebuild missing cached references only when needed
         If CacheRefreshRequired Then
             'Ensure cached day-label references are available
-                UF_DayGrid_EnsureCache
+            UF_DayGrid_EnsureCache
             'Retrieve the cached day text label after cache refresh
-                Set Lbl_Text = mDayTextLabels(DayIndex)
+            Set Lbl_Text = mDayTextLabels(DayIndex)
             'Retrieve the cached day background label after cache refresh
-                Set Lbl_Bg = mDayBackLabels(DayIndex)
+            Set Lbl_Bg = mDayBackLabels(DayIndex)
         End If
 
 '------------------------------------------------------------------------------
@@ -6010,33 +5461,32 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
 '------------------------------------------------------------------------------
     'Resolve the label date from the cached day-cell date
         If mDayCellHasDate(DayIndex) Then
-            LabelDate = mDayCellDates(DayIndex)
-            LabelDateOnly = VBA.DateValue(LabelDate)
+            LabelDateOnly = VBA.DateValue(mDayCellDates(DayIndex))
             HasLabelDate = True
         End If
     'Exit when the day cell has not yet been populated with a date
         If Not HasLabelDate Then Exit Sub
-    'Resolve whether the represented date can be selected
-        IsSelectable = M_DatePolicy_CanSelectDate(LabelDateOnly, mDisplayYear, mDisplayMonth)
+    'Resolve the keyboard date, or the selected date when there is none
+        HasHighlightedDate = M_DateGrid_ResolveHighlightedDate( _
+            mHasKeyboardDate, mKeyboardDate, _
+            gDP_HasSelectedDate, gDP_SelectedDate, _
+            HighlightedDate)
+    'Resolve the selectable, selected and outside-month flags
+        CellState = M_DateGrid_GetDayCellState( _
+            LabelDateOnly, _
+            mDisplayYear, _
+            mDisplayMonth, _
+            VBA.Date, _
+            HasHighlightedDate, _
+            HighlightedDate)
     'Exit when the represented date is not selectable
-        If Not IsSelectable Then Exit Sub
-    'Resolve whether the hovered day cell is the selected date
-        If mHasKeyboardDate Then
-            IsSelected = (LabelDateOnly = VBA.DateValue(mKeyboardDate))
-        ElseIf gDP_HasSelectedDate Then
-            IsSelected = (LabelDateOnly = VBA.DateValue(gDP_SelectedDate))
-        Else
-            IsSelected = False
-        End If
-    'Resolve whether the hovered day cell belongs to an adjacent month
-        IsOutsideMonth = _
-            (VBA.Year(LabelDateOnly) <> mDisplayYear Or VBA.Month(LabelDateOnly) <> mDisplayMonth)
+        If Not CellState.IsSelectable Then Exit Sub
 
 '------------------------------------------------------------------------------
 ' APPLY SELECTED HOVER STATE
 '------------------------------------------------------------------------------
     'Preserve selected-date colors when hovering the selected day cell
-        If IsSelected Then
+        If CellState.IsSelected Then
             With Lbl_Bg
                 .BackStyle = fmBackStyleOpaque
                 .BackColor = DP_DAY_SELECTED_BACK_COLOR
@@ -6045,11 +5495,11 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
                 .SpecialEffect = fmSpecialEffectFlat
             End With
             'Apply selected text formatting
-                Lbl_Text.ForeColor = DP_DAY_SELECTED_FORE_COLOR
+            Lbl_Text.ForeColor = DP_DAY_SELECTED_FORE_COLOR
             'Store the current hovered day-cell index
-                mHoveredDayCellIndex = DayIndex
+            mHoveredDayCellIndex = DayIndex
             'Exit after applying selected hover state
-                Exit Sub
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -6064,7 +5514,7 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
             .SpecialEffect = fmSpecialEffectFlat
         End With
     'Restore readable text color on light hover background
-        If IsOutsideMonth Then
+        If CellState.IsOutsideMonth Then
             Lbl_Text.ForeColor = DP_DAY_OUTSIDE_MONTH_FORE_COLOR
         Else
             Lbl_Text.ForeColor = DP_DAY_CURRENT_MONTH_FORE_COLOR
@@ -6103,10 +5553,9 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
     ByVal HighlightWeekends As Boolean, _
     ByVal FontNormal As Object, _
     ByVal FontWeekend As Object)
-
 '
 '------------------------------------------------------------------------------
-'                       APPLY DAY CELL DATE STATE FAST
+'                        APPLY DAY CELL DATE STATE FAST
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies date-driven visual state to one already-resolved paired day cell
@@ -6163,7 +5612,7 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 '   Raises descriptive runtime errors when required label references are missing
 '
 ' DEPENDENCIES
-'   M_DatePolicy_CanSelectDate
+'   M_DateGrid_GetDayCellState
 '   DatePicker day-grid visual constants
 '
 ' NOTES
@@ -6172,8 +5621,11 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 '
 '   It does not call UF_DayGrid_EnsureCache and does not perform any ZOrder work
 '
+'   The date state comes from M_DateGrid_GetDayCellState, so the harness
+'   checks it without the form (#60)
+'
 ' UPDATED
-'   2026-05-17
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -6181,12 +5633,7 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_DayCell_ApplyDateStateFast"
 
-    Dim IsOutsideMonth      As Boolean      'True when the cell belongs to an adjacent month
-    Dim IsToday             As Boolean      'True when the cell represents today
-    Dim IsSelected          As Boolean      'True when the cell is the selected visual date
-    Dim IsSelectable        As Boolean      'True when the date can be selected
-    Dim WeekdaySunBasis     As Long         'Sunday-based weekday number
-    Dim IsWeekend           As Boolean      'True when the cell date is Saturday or Sunday
+    Dim State               As DP_DayCellState      'Date state of the cell
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -6209,21 +5656,14 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 '------------------------------------------------------------------------------
 ' RESOLVE STATE
 '------------------------------------------------------------------------------
-    'Resolve whether the cell belongs to an adjacent month
-        IsOutsideMonth = _
-            (VBA.Year(CellDateOnly) <> EffectiveDisplayYear Or _
-             VBA.Month(CellDateOnly) <> EffectiveDisplayMonth)
-    'Resolve whether the cell represents today
-        IsToday = (CellDateOnly = TodayDateOnly)
-    'Resolve whether the cell represents the selected visual date
-        If HasSelectedVisualDate Then
-            IsSelected = (CellDateOnly = SelectedVisualDateOnly)
-        End If
-    'Resolve whether the date can be selected
-        IsSelectable = M_DatePolicy_CanSelectDate( _
+    'Resolve the outside-month, today, selected, selectable and weekend flags
+        State = M_DateGrid_GetDayCellState( _
             CellDateOnly, _
             EffectiveDisplayYear, _
-            EffectiveDisplayMonth)
+            EffectiveDisplayMonth, _
+            TodayDateOnly, _
+            HasSelectedVisualDate, _
+            SelectedVisualDateOnly)
 
 '------------------------------------------------------------------------------
 ' APPLY BACKGROUND BASE STATE
@@ -6237,7 +5677,7 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
             .BorderStyle = fmBorderStyleNone
             .BorderColor = DP_DAY_NORMAL_BACK_COLOR
             .SpecialEffect = fmSpecialEffectFlat
-            .Enabled = IsSelectable
+            .Enabled = State.IsSelectable
             .Visible = True
         End With
 
@@ -6253,7 +5693,7 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
             .BorderStyle = fmBorderStyleNone
             .BorderColor = DP_DAY_NORMAL_BACK_COLOR
             .SpecialEffect = fmSpecialEffectFlat
-            .Enabled = IsSelectable
+            .Enabled = State.IsSelectable
             .Visible = True
         End With
 
@@ -6261,15 +5701,8 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 ' APPLY WEEKEND FONT STATE
 '------------------------------------------------------------------------------
     'Assign normal font unless weekend highlighting requires the weekend font
-        If HighlightWeekends Then
-            WeekdaySunBasis = VBA.Weekday(CellDateOnly, vbSunday)
-            IsWeekend = (WeekdaySunBasis = vbSaturday Or WeekdaySunBasis = vbSunday)
-
-            If IsWeekend Then
-                If Not FontWeekend Is Nothing Then Set Lbl_Text.Font = FontWeekend
-            Else
-                If Not FontNormal Is Nothing Then Set Lbl_Text.Font = FontNormal
-            End If
+        If HighlightWeekends And State.IsWeekend Then
+            If Not FontWeekend Is Nothing Then Set Lbl_Text.Font = FontWeekend
         Else
             If Not FontNormal Is Nothing Then Set Lbl_Text.Font = FontNormal
         End If
@@ -6278,7 +5711,7 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 ' APPLY OUTSIDE-MONTH STATE
 '------------------------------------------------------------------------------
     'Apply muted text for outside-month dates
-        If IsOutsideMonth Then
+        If State.IsOutsideMonth Then
             Lbl_Text.ForeColor = DP_DAY_OUTSIDE_MONTH_FORE_COLOR
         End If
 
@@ -6286,7 +5719,7 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 ' APPLY TODAY STATE
 '------------------------------------------------------------------------------
     'Apply today highlight when applicable
-        If IsToday Then
+        If State.IsToday Then
             With Lbl_Bg
                 .BackColor = DP_DAY_TODAY_BACK_COLOR
                 .BorderStyle = fmBorderStyleSingle
@@ -6298,14 +5731,14 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 ' APPLY SELECTED STATE
 '------------------------------------------------------------------------------
     'Apply selected-date highlight when applicable
-        If IsSelected Then
+        If State.IsSelected Then
             With Lbl_Bg
                 .BackColor = DP_DAY_SELECTED_BACK_COLOR
                 .BorderStyle = fmBorderStyleSingle
                 .BorderColor = DP_DAY_SELECTED_BACK_COLOR
             End With
             'Apply selected text formatting
-                Lbl_Text.ForeColor = DP_DAY_SELECTED_FORE_COLOR
+            Lbl_Text.ForeColor = DP_DAY_SELECTED_FORE_COLOR
         End If
 
 '------------------------------------------------------------------------------
@@ -6322,11 +5755,12 @@ ErrorHandler:
         Err.Raise Err.Number, PROC_NAME, "Fast day-cell state application failed: " & Err.Description
 
 End Sub
+
 Private Sub UF_DayCell_HoverReset()
 
 '
 '------------------------------------------------------------------------------
-'                           RESET DAY LABELS HOVER
+'                            RESET DAY LABELS HOVER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes hover formatting from the currently highlighted paired day cell
@@ -6372,7 +5806,7 @@ Private Sub UF_DayCell_HoverReset()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_DayCell_HoverReset"
-    
+
     Dim HoverIndex              As Long                 'Previously hovered day-cell index
     Dim LabelDate               As Date                 'Date represented by the day cell
     Dim HasLabelDate            As Boolean              'True when cached date state is available
@@ -6426,11 +5860,11 @@ Private Sub UF_DayCell_HoverReset()
     'Rebuild missing cached references only when needed
         If CacheRefreshRequired Then
             'Ensure cached day-label references are available
-                UF_DayGrid_EnsureCache
+            UF_DayGrid_EnsureCache
             'Retrieve the cached day text label after cache refresh
-                Set Lbl_Text = mDayTextLabels(HoverIndex)
+            Set Lbl_Text = mDayTextLabels(HoverIndex)
             'Retrieve the cached day background label after cache refresh
-                Set Lbl_Bg = mDayBackLabels(HoverIndex)
+            Set Lbl_Bg = mDayBackLabels(HoverIndex)
         End If
 
 '------------------------------------------------------------------------------
@@ -6439,9 +5873,9 @@ Private Sub UF_DayCell_HoverReset()
     'Resolve the cached date state when available
         If mDayCellHasDate(HoverIndex) Then
             'Read the cached day-cell date
-                LabelDate = mDayCellDates(HoverIndex)
+            LabelDate = mDayCellDates(HoverIndex)
             'Mark the cached date as available
-                HasLabelDate = True
+            HasLabelDate = True
         End If
 
 '------------------------------------------------------------------------------
@@ -6452,9 +5886,9 @@ Private Sub UF_DayCell_HoverReset()
             If Not Lbl_Text Is Nothing Then
                 If Not Lbl_Bg Is Nothing Then
                     'Restore the complete date-driven state
-                        UF_DayCell_ApplyDateStateByIndex HoverIndex, LabelDate
+                    UF_DayCell_ApplyDateStateByIndex HoverIndex, LabelDate
                     'Continue to state cleanup
-                        GoTo Clean_Exit
+                    GoTo Clean_Exit
                 End If
             End If
         End If
@@ -6492,7 +5926,7 @@ Private Sub UF_DayCell_HoverReset()
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 Clean_Exit:
     'Clear the current hovered day-cell index
@@ -6722,7 +6156,7 @@ Private Sub UF_Footer_BuildDivider()
 
 '
 '------------------------------------------------------------------------------
-'                         BUILD FOOTER DIVIDER
+'                             BUILD FOOTER DIVIDER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and formats the divider label displayed between the calendar day
@@ -6747,7 +6181,7 @@ Private Sub UF_Footer_BuildDivider()
 '
 ' DEPENDENCIES
 '   UF_Ensure_Label
-'   UF_CalendarGrid_GetBottom
+'   M_FormLayout_GetCalendarGridBottom
 '
 ' NOTES
 '   The divider is implemented as a thin runtime-created MSForms.Label
@@ -6782,7 +6216,7 @@ Private Sub UF_Footer_BuildDivider()
 ' CALCULATE LAYOUT
 '------------------------------------------------------------------------------
     'Position the divider approximately in the middle of the footer gap
-        DividerTop = UF_CalendarGrid_GetBottom() + _
+        DividerTop = M_FormLayout_GetCalendarGridBottom() + _
             ((DP_FOOTER_TOP_GAP - DP_DIVIDER_HEIGHT) / 2)
     'Calculate the divider width
         DividerWidth = DP_FORM_WIDTH - (DP_DIVIDER_SIDE_MARGIN * 2)
@@ -6829,7 +6263,7 @@ Private Sub UF_Footer_BuildBanner()
 
 '
 '------------------------------------------------------------------------------
-'                         BUILD FOOTER BANNER
+'                             BUILD FOOTER BANNER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and formats the DatePicker footer background banner
@@ -6854,8 +6288,8 @@ Private Sub UF_Footer_BuildBanner()
 '
 ' DEPENDENCIES
 '   UF_Ensure_Label
-'   UF_CalendarGrid_GetWidth
-'   UF_CalendarGrid_GetBottom
+'   M_FormLayout_GetCalendarGridWidth
+'   M_FormLayout_GetCalendarGridBottom
 '
 ' NOTES
 '   The footer banner is implemented as a runtime-created MSForms.Label
@@ -6892,8 +6326,8 @@ Private Sub UF_Footer_BuildBanner()
 '------------------------------------------------------------------------------
     'Calculate the banner size and position
         BannerLeft = DP_DAY_GRID_START_LEFT - DP_FOOTER_SIDE_PADDING
-        BannerTop = UF_CalendarGrid_GetBottom() + DP_FOOTER_TOP_GAP
-        BannerWidth = UF_CalendarGrid_GetWidth() + (DP_FOOTER_SIDE_PADDING * 2)
+        BannerTop = M_FormLayout_GetCalendarGridBottom() + DP_FOOTER_TOP_GAP
+        BannerWidth = M_FormLayout_GetCalendarGridWidth() + (DP_FOOTER_SIDE_PADDING * 2)
 
 '------------------------------------------------------------------------------
 ' CREATE / FORMAT BANNER
@@ -6937,7 +6371,7 @@ Private Sub UF_Footer_BuildLabels()
 
 '
 '------------------------------------------------------------------------------
-'                           CREATE FOOTER LABELS
+'                             CREATE FOOTER LABELS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and formats the labels displayed on the DatePicker footer banner
@@ -6964,7 +6398,7 @@ Private Sub UF_Footer_BuildLabels()
 '
 ' DEPENDENCIES
 '   UF_Ensure_Label
-'   UF_CalendarGrid_GetBottom
+'   M_FormLayout_GetCalendarGridBottom
 '   M_Caption_GetDate
 '   cDatePickerLabelHook
 '   StdFont
@@ -7020,7 +6454,7 @@ Private Sub UF_Footer_BuildLabels()
     'Calculate the footer banner left position
         BannerLeft = DP_DAY_GRID_START_LEFT - DP_FOOTER_SIDE_PADDING
     'Calculate the footer banner top position
-        BannerTop = UF_CalendarGrid_GetBottom() + DP_FOOTER_TOP_GAP
+        BannerTop = M_FormLayout_GetCalendarGridBottom() + DP_FOOTER_TOP_GAP
 
 '------------------------------------------------------------------------------
 ' CREATE CLEAN FONTS
@@ -7336,7 +6770,7 @@ Private Sub UF_Footer_BuildSettingsArea()
 
 '
 '------------------------------------------------------------------------------
-'                         BUILD FOOTER SETTINGS AREA
+'                          BUILD FOOTER SETTINGS AREA
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and formats the footer Settings action group
@@ -7367,7 +6801,7 @@ Private Sub UF_Footer_BuildSettingsArea()
 '
 ' DEPENDENCIES
 '   UF_Ensure_Label
-'   UF_CalendarGrid_GetBottom
+'   M_FormLayout_GetCalendarGridBottom
 '   cDatePickerLabelHook
 '   mFooterLabelHooks
 '
@@ -7394,7 +6828,7 @@ Private Sub UF_Footer_BuildSettingsArea()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_Footer_BuildSettingsArea"
-    
+
     Dim LabelHook           As cDatePickerLabelHook     'Runtime footer click / hover hook
     Dim BannerLeft          As Single                   'Footer banner left position
     Dim BannerTop           As Single                   'Footer banner top position
@@ -7418,7 +6852,7 @@ Private Sub UF_Footer_BuildSettingsArea()
 '------------------------------------------------------------------------------
     'Calculate the footer banner position
         BannerLeft = DP_DAY_GRID_START_LEFT - DP_FOOTER_SIDE_PADDING
-        BannerTop = UF_CalendarGrid_GetBottom() + DP_FOOTER_TOP_GAP
+        BannerTop = M_FormLayout_GetCalendarGridBottom() + DP_FOOTER_TOP_GAP
 
 '------------------------------------------------------------------------------
 ' CREATE / FORMAT SEPARATOR
@@ -7662,7 +7096,7 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
 '------------------------------------------------------------------------------
     'Retrieve labels for the requested footer action
         Select Case ActionName
-        
+
             Case "WRITE_TODAY"
                 'Today requires icon, caption, value, and halo
                     RequiresTextLabels = True
@@ -7896,7 +7330,7 @@ Private Sub UF_Footer_HoverReset()
 ' DECLARE
 '------------------------------------------------------------------------------
     Dim CurrentAction       As String               'Current hovered footer action
-    
+
     Dim Lbl_Halo            As MSForms.Label        'Footer halo label
     Dim Lbl_Icon            As MSForms.Label        'Footer icon label
     Dim Lbl_Caption         As MSForms.Label        'Footer caption label
@@ -8084,7 +7518,7 @@ Private Function UF_Footer_ActionFromLabelName(ByVal LabelName As String) As Str
                  "LBL_TODAYCAPTION", _
                  "LBL_TODAY", _
                  "LBL_TODAYHALO"
-                
+
                 UF_Footer_ActionFromLabelName = "WRITE_TODAY"
                 Exit Function
 
@@ -8125,7 +7559,7 @@ Private Sub UF_PickerPanel_Build()
 
 '
 '------------------------------------------------------------------------------
-'                           CREATE PICKER PANEL
+'                             CREATE PICKER PANEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates the reusable flat picker panel used for month and year selection
@@ -8151,7 +7585,7 @@ Private Sub UF_PickerPanel_Build()
 '
 ' DEPENDENCIES
 '   UF_Ensure_FrameLabel
-'   UF_CalendarGrid_GetWidth
+'   M_FormLayout_GetCalendarGridWidth
 '   cDatePickerLabelHook
 '   mPickerPanelHooks
 '   mPickerBackLabels
@@ -8171,7 +7605,7 @@ Private Sub UF_PickerPanel_Build()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_PickerPanel_Build"
-    
+
     Dim ExistingControl     As MSForms.control              'Existing control using the picker-panel name
     Dim Fra_PickerPanel     As MSForms.Frame                'Reusable picker panel
     Dim LabelHook           As cDatePickerLabelHook         'Runtime click / hover hook
@@ -8222,19 +7656,19 @@ Private Sub UF_PickerPanel_Build()
         Err.Clear
     'Restore controlled error handling
         On Error GoTo ErrorHandler
-    
+
     'Create the picker panel if it does not already exist
         If ExistingControl Is Nothing Then
             'Create the reusable picker panel frame
-                Set Fra_PickerPanel = Me.Controls.Add("Forms.Frame.1", DP_PICKER_PANEL_NAME, True)
+            Set Fra_PickerPanel = Me.Controls.Add("Forms.Frame.1", DP_PICKER_PANEL_NAME, True)
         Else
             'Reject a name collision with a non-frame control
-                If VBA.TypeName(ExistingControl) <> "Frame" Then
-                    Err.Raise vbObjectError + 513, PROC_NAME, _
-                        "Control '" & DP_PICKER_PANEL_NAME & "' exists but is not an MSForms.Frame"
-                End If
+            If VBA.TypeName(ExistingControl) <> "Frame" Then
+                Err.Raise vbObjectError + 513, PROC_NAME, _
+                    "Control '" & DP_PICKER_PANEL_NAME & "' exists but is not an MSForms.Frame"
+            End If
             'Use the existing picker panel frame
-                Set Fra_PickerPanel = ExistingControl
+            Set Fra_PickerPanel = ExistingControl
         End If
 
 '------------------------------------------------------------------------------
@@ -8246,7 +7680,7 @@ Private Sub UF_PickerPanel_Build()
             .Width = DP_PICKER_PANEL_WIDTH
             .Height = DP_PICKER_PANEL_HEIGHT
             .Left = DP_DAY_GRID_START_LEFT + _
-                ((UF_CalendarGrid_GetWidth() - DP_PICKER_PANEL_WIDTH) / 2)
+                ((M_FormLayout_GetCalendarGridWidth() - DP_PICKER_PANEL_WIDTH) / 2)
             .Top = DP_DAY_GRID_START_TOP - 7
             .BackColor = DP_PICKER_PANEL_BACK_COLOR
             .BorderStyle = fmBorderStyleSingle
@@ -8271,93 +7705,93 @@ Private Sub UF_PickerPanel_Build()
     'Loop through the picker items
         For Index = 1 To DP_PICKER_ITEM_COUNT
             'Calculate the zero-based row index
-                RowIndex = (Index - 1) \ DP_PICKER_ITEMS_PER_ROW
+            RowIndex = (Index - 1) \ DP_PICKER_ITEMS_PER_ROW
             'Calculate the zero-based column index
-                ColIndex = (Index - 1) Mod DP_PICKER_ITEMS_PER_ROW
+            ColIndex = (Index - 1) Mod DP_PICKER_ITEMS_PER_ROW
             'Build the routed action name
-                ActionName = "PICKER_ITEM_" & VBA.CStr(Index)
+            ActionName = "PICKER_ITEM_" & VBA.CStr(Index)
 
 '------------------------------------------------------------------------------
 ' CREATE / FORMAT BACKGROUND LABEL
 '------------------------------------------------------------------------------
             'Build the background control name
-                ControlName = "Lbl_MonthYearBg" & VBA.CStr(Index)
+            ControlName = "Lbl_MonthYearBg" & VBA.CStr(Index)
             'Create or retrieve the background label
-                Set Lbl_ItemBg = UF_Ensure_FrameLabel(Fra_PickerPanel, ControlName)
+            Set Lbl_ItemBg = UF_Ensure_FrameLabel(Fra_PickerPanel, ControlName)
             'Cache the picker-panel background label for fast reuse
-                Set mPickerBackLabels(Index) = Lbl_ItemBg
+            Set mPickerBackLabels(Index) = Lbl_ItemBg
             'Apply background label layout and visual properties
-                With Lbl_ItemBg
-                    .Caption = vbNullString
-                    .Left = ItemGridLeft + DP_PICKER_ITEM_HORIZONTAL_STEP * ColIndex
-                    .Top = DP_PICKER_ITEM_TOP + DP_PICKER_ITEM_VERTICAL_STEP * RowIndex
-                    .Width = DP_PICKER_ITEM_WIDTH
-                    .Height = DP_PICKER_ITEM_HEIGHT
-                    .BackStyle = fmBackStyleOpaque
-                    .BackColor = DP_PICKER_ITEM_BACK_COLOR
-                    .ForeColor = DP_PICKER_ITEM_FORE_COLOR
-                    .BorderStyle = fmBorderStyleSingle
-                    .BorderColor = DP_PICKER_ITEM_BORDER_COLOR
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_ItemBg
+                .Caption = vbNullString
+                .Left = ItemGridLeft + DP_PICKER_ITEM_HORIZONTAL_STEP * ColIndex
+                .Top = DP_PICKER_ITEM_TOP + DP_PICKER_ITEM_VERTICAL_STEP * RowIndex
+                .Width = DP_PICKER_ITEM_WIDTH
+                .Height = DP_PICKER_ITEM_HEIGHT
+                .BackStyle = fmBackStyleOpaque
+                .BackColor = DP_PICKER_ITEM_BACK_COLOR
+                .ForeColor = DP_PICKER_ITEM_FORE_COLOR
+                .BorderStyle = fmBorderStyleSingle
+                .BorderColor = DP_PICKER_ITEM_BORDER_COLOR
+                .SpecialEffect = fmSpecialEffectFlat
+                .Enabled = True
+                .Visible = True
+            End With
 
 '------------------------------------------------------------------------------
 ' CREATE / FORMAT TEXT LABEL
 '------------------------------------------------------------------------------
             'Build the text control name
-                ControlName = "Lbl_MonthYear" & VBA.CStr(Index)
+            ControlName = "Lbl_MonthYear" & VBA.CStr(Index)
             'Create or retrieve the text label
-                Set Lbl_Item = UF_Ensure_FrameLabel(Fra_PickerPanel, ControlName)
+            Set Lbl_Item = UF_Ensure_FrameLabel(Fra_PickerPanel, ControlName)
             'Cache the picker-panel text label for fast reuse
-                Set mPickerTextLabels(Index) = Lbl_Item
+            Set mPickerTextLabels(Index) = Lbl_Item
             'Apply text label layout and visual properties
-                With Lbl_Item
-                    .Caption = vbNullString
-                    .Left = Lbl_ItemBg.Left
-                    .Top = Lbl_ItemBg.Top + DP_PICKER_ITEM_TEXT_TOP_OFFSET
-                    .Width = Lbl_ItemBg.Width
-                    .Height = DP_PICKER_ITEM_TEXT_HEIGHT
-                    .BackStyle = fmBackStyleTransparent
-                    .ForeColor = DP_PICKER_ITEM_FORE_COLOR
-                    .BorderStyle = fmBorderStyleNone
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .TextAlign = fmTextAlignCenter
-                    .WordWrap = False
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_Item
+                .Caption = vbNullString
+                .Left = Lbl_ItemBg.Left
+                .Top = Lbl_ItemBg.Top + DP_PICKER_ITEM_TEXT_TOP_OFFSET
+                .Width = Lbl_ItemBg.Width
+                .Height = DP_PICKER_ITEM_TEXT_HEIGHT
+                .BackStyle = fmBackStyleTransparent
+                .ForeColor = DP_PICKER_ITEM_FORE_COLOR
+                .BorderStyle = fmBorderStyleNone
+                .SpecialEffect = fmSpecialEffectFlat
+                .TextAlign = fmTextAlignCenter
+                .WordWrap = False
+                .Enabled = True
+                .Visible = True
+            End With
             'Assign the clean picker-item font to the text label
-                Set Lbl_Item.Font = PickerItemFont
+            Set Lbl_Item.Font = PickerItemFont
 
 '------------------------------------------------------------------------------
 ' RESTORE ITEM LAYERING
 '------------------------------------------------------------------------------
             'Move the background behind the text label
-                Lbl_ItemBg.ZOrder 1
+            Lbl_ItemBg.ZOrder 1
             'Move the text label to the front
-                Lbl_Item.ZOrder 0
+            Lbl_Item.ZOrder 0
 
 '------------------------------------------------------------------------------
 ' REGISTER BACKGROUND LABEL HOOK
 '------------------------------------------------------------------------------
             'Create the background-label click / hover hook
-                Set LabelHook = New cDatePickerLabelHook
+            Set LabelHook = New cDatePickerLabelHook
             'Connect the background label to its routed picker action
-                LabelHook.Initialize Me, Lbl_ItemBg, ActionName, "PICKER"
+            LabelHook.Initialize Me, Lbl_ItemBg, ActionName, "PICKER"
             'Store the hook so that the click / hover events remain alive
-                mPickerPanelHooks.Add LabelHook, Lbl_ItemBg.Name
+            mPickerPanelHooks.Add LabelHook, Lbl_ItemBg.Name
 
 '------------------------------------------------------------------------------
 ' REGISTER TEXT LABEL HOOK
 '------------------------------------------------------------------------------
             'Create the text-label click / hover hook
-                Set LabelHook = New cDatePickerLabelHook
+            Set LabelHook = New cDatePickerLabelHook
             'Connect the text label to its routed picker action
-                LabelHook.Initialize Me, Lbl_Item, ActionName, "PICKER"
+            LabelHook.Initialize Me, Lbl_Item, ActionName, "PICKER"
             'Store the hook so that the click / hover events remain alive
-                mPickerPanelHooks.Add LabelHook, Lbl_Item.Name
+            mPickerPanelHooks.Add LabelHook, Lbl_Item.Name
         Next Index
 
 '------------------------------------------------------------------------------
@@ -8431,7 +7865,7 @@ Private Sub UF_PickerPanel_EnsureCache()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_PickerPanel_EnsureCache"
-    
+
     Dim Index               As Long                 'Picker-panel item index
     Dim ExistingControl     As MSForms.control      'Existing control using the picker-panel name
     Dim Fra_PickerPanel     As MSForms.Frame        'Reusable picker panel
@@ -8835,7 +8269,7 @@ Private Sub UF_PickerPanel_ShowYears()
 
 '
 '------------------------------------------------------------------------------
-'                           SHOW YEAR PICKER PANEL
+'                            SHOW YEAR PICKER PANEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the reusable picker panel in year-selection mode
@@ -9000,7 +8434,7 @@ Private Sub UF_PickerPanel_PopulateYears()
 
 '
 '------------------------------------------------------------------------------
-'                           POPULATE YEAR PICKER PANEL
+'                          POPULATE YEAR PICKER PANEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Populates the reusable picker panel with 12 year values
@@ -9049,7 +8483,7 @@ Private Sub UF_PickerPanel_PopulateYears()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_PickerPanel_PopulateYears"
-    
+
     Dim Lbl_Item            As MSForms.Label        'Picker item text label
     Dim Lbl_ItemBg          As MSForms.Label        'Picker item background label
     Dim Index               As Long                 'Panel item index
@@ -9086,72 +8520,72 @@ Private Sub UF_PickerPanel_PopulateYears()
         For Index = 1 To DP_PICKER_ITEM_COUNT
 
             'Resolve the year for this picker item
-                DisplayYear = mYearPanelStart + Index - 1
+            DisplayYear = mYearPanelStart + Index - 1
             'Retrieve the cached picker item text label
-                Set Lbl_Item = mPickerTextLabels(Index)
+            Set Lbl_Item = mPickerTextLabels(Index)
             'Retrieve the cached picker item background label
-                Set Lbl_ItemBg = mPickerBackLabels(Index)
+            Set Lbl_ItemBg = mPickerBackLabels(Index)
             'Reject a missing cached picker item text label
-                If Lbl_Item Is Nothing Then
-                    Err.Raise vbObjectError + 513, PROC_NAME, _
-                        "Cached picker text label is missing for item " & VBA.CStr(Index)
-                End If
+            If Lbl_Item Is Nothing Then
+                Err.Raise vbObjectError + 513, PROC_NAME, _
+                    "Cached picker text label is missing for item " & VBA.CStr(Index)
+            End If
             'Reject a missing cached picker item background label
-                If Lbl_ItemBg Is Nothing Then
-                    Err.Raise vbObjectError + 514, PROC_NAME, _
-                        "Cached picker background label is missing for item " & VBA.CStr(Index)
-                End If
+            If Lbl_ItemBg Is Nothing Then
+                Err.Raise vbObjectError + 514, PROC_NAME, _
+                    "Cached picker background label is missing for item " & VBA.CStr(Index)
+            End If
 
 '------------------------------------------------------------------------------
 ' APPLY YEAR TEXT STATE
 '------------------------------------------------------------------------------
             'Apply the year caption and value
-                With Lbl_Item
-                    .Caption = VBA.CStr(DisplayYear)
-                    .Tag = VBA.CStr(DisplayYear)
-                    .Left = Lbl_ItemBg.Left
-                    .Top = Lbl_ItemBg.Top + DP_PICKER_ITEM_TEXT_TOP_OFFSET
-                    .Width = Lbl_ItemBg.Width
-                    .Height = DP_PICKER_ITEM_TEXT_HEIGHT
-                    .BackStyle = fmBackStyleTransparent
-                    .ForeColor = DP_PICKER_ITEM_FORE_COLOR
-                    .BorderStyle = fmBorderStyleNone
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .TextAlign = fmTextAlignCenter
-                    .WordWrap = False
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_Item
+                .Caption = VBA.CStr(DisplayYear)
+                .Tag = VBA.CStr(DisplayYear)
+                .Left = Lbl_ItemBg.Left
+                .Top = Lbl_ItemBg.Top + DP_PICKER_ITEM_TEXT_TOP_OFFSET
+                .Width = Lbl_ItemBg.Width
+                .Height = DP_PICKER_ITEM_TEXT_HEIGHT
+                .BackStyle = fmBackStyleTransparent
+                .ForeColor = DP_PICKER_ITEM_FORE_COLOR
+                .BorderStyle = fmBorderStyleNone
+                .SpecialEffect = fmSpecialEffectFlat
+                .TextAlign = fmTextAlignCenter
+                .WordWrap = False
+                .Enabled = True
+                .Visible = True
+            End With
 
 '------------------------------------------------------------------------------
 ' APPLY YEAR BACKGROUND STATE
 '------------------------------------------------------------------------------
             'Fully reset the picker item background
-                With Lbl_ItemBg
-                    .Caption = vbNullString
-                    .Tag = VBA.CStr(DisplayYear)
-                    .BackStyle = fmBackStyleOpaque
-                    .BackColor = DP_PICKER_ITEM_BACK_COLOR
-                    .ForeColor = DP_PICKER_ITEM_FORE_COLOR
-                    .BorderStyle = fmBorderStyleSingle
-                    .BorderColor = DP_PICKER_ITEM_BORDER_COLOR
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_ItemBg
+                .Caption = vbNullString
+                .Tag = VBA.CStr(DisplayYear)
+                .BackStyle = fmBackStyleOpaque
+                .BackColor = DP_PICKER_ITEM_BACK_COLOR
+                .ForeColor = DP_PICKER_ITEM_FORE_COLOR
+                .BorderStyle = fmBorderStyleSingle
+                .BorderColor = DP_PICKER_ITEM_BORDER_COLOR
+                .SpecialEffect = fmSpecialEffectFlat
+                .Enabled = True
+                .Visible = True
+            End With
 
 '------------------------------------------------------------------------------
 ' APPLY SELECTED YEAR STATE
 '------------------------------------------------------------------------------
             'Highlight the currently displayed year
-                If DisplayYear = mDisplayYear Then
-                    With Lbl_ItemBg
-                        .BackColor = DP_DAY_SELECTED_BACK_COLOR
-                        .BorderColor = DP_DAY_SELECTED_BACK_COLOR
-                    End With
-                    'Apply selected-year text formatting
-                        Lbl_Item.ForeColor = DP_DAY_SELECTED_FORE_COLOR
-                End If
+            If DisplayYear = mDisplayYear Then
+                With Lbl_ItemBg
+                    .BackColor = DP_DAY_SELECTED_BACK_COLOR
+                    .BorderColor = DP_DAY_SELECTED_BACK_COLOR
+                End With
+                'Apply selected-year text formatting
+                Lbl_Item.ForeColor = DP_DAY_SELECTED_FORE_COLOR
+            End If
 
         Next Index
 
@@ -9224,7 +8658,7 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_PickerPanel_HoverApply"
-    
+
     Const PICKER_MODE_MONTHS    As Long = 1             'Month picker-panel mode
     Const PICKER_MODE_YEARS     As Long = 2             'Year picker-panel mode
 
@@ -9233,7 +8667,7 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
     Dim IsSelected              As Boolean              'True when hovered item is selected
     Dim CacheRefreshRequired    As Boolean              'True when cached labels must be rebuilt
     Dim RawTagValue             As String               'Picker text label Tag value
-    
+
     Dim Lbl_ItemBg              As MSForms.Label        'Picker item background label
     Dim Lbl_Item                As MSForms.Label        'Picker item text label
 
@@ -9454,7 +8888,7 @@ Private Sub UF_PickerPanel_HoverReset()
     Dim IsSelected              As Boolean              'True when hovered item is selected
     Dim CacheRefreshRequired    As Boolean              'True when cached labels must be rebuilt
     Dim RawTagValue             As String               'Picker text label Tag value
-    
+
     Dim Lbl_ItemBg              As MSForms.Label        'Picker item background label
     Dim Lbl_Item                As MSForms.Label        'Picker item text label
 
@@ -9873,7 +9307,7 @@ Private Sub UF_SettingsPanel_Build()
 
 '
 '------------------------------------------------------------------------------
-'                           BUILD SETTINGS PANEL
+'                             BUILD SETTINGS PANEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates the reusable in-form settings panel
@@ -9908,7 +9342,7 @@ Private Sub UF_SettingsPanel_Build()
 '   UF_Ensure_PageLabel
 '   UF_Ensure_PageComboBox
 '   UF_Ensure_PageCheckBox
-'   UF_CalendarGrid_GetWidth
+'   M_FormLayout_GetCalendarGridWidth
 '   UF_SettingsTabs_Build
 '   UF_SettingsTabs_RefreshVisualState
 '   UF_SettingsPage_BackgroundBuild
@@ -9940,14 +9374,14 @@ Private Sub UF_SettingsPanel_Build()
     Dim ExistingControl         As MSForms.control                                  'Existing control using the settings-panel name
     Dim Fra_Settings            As MSForms.Frame                                    'Reusable settings panel
     Dim Mp_Settings             As MSForms.MultiPage                                'Settings MultiPage control
-    
+
     Dim Pge_Display             As MSForms.Page                                     'Display settings page
     Dim Pge_Behavior            As MSForms.Page                                     'Behavior settings page
     Dim Pge_Integration         As MSForms.Page                                     'Integration settings page
-    
+
     Dim PanelLeft               As Single                                           'Settings panel left position
     Dim PanelTop                As Single                                           'Settings panel top position
-    
+
     Dim Lbl_Title               As MSForms.Label                                    'Settings title label
     Dim Lbl_Save                As MSForms.Label                                    'Settings save label
     Dim Lbl_Close               As MSForms.Label                                    'Settings close label
@@ -9962,9 +9396,9 @@ Private Sub UF_SettingsPanel_Build()
     Dim Chk_RightClick          As MSForms.CheckBox                                 'Right-click menu checkbox
     Dim Chk_InGridIcon          As MSForms.CheckBox                                 'In-grid icon checkbox
     Dim Chk_WinAPIStyle         As MSForms.CheckBox                                 'WinAPI styling checkbox
-    
+
     Dim LabelHook               As cDatePickerLabelHook                             'Runtime label hook
-    
+
     Dim TitleFont               As Object                                           'Clean title font object
     Dim BodyFont                As Object                                           'Clean body font object
     Dim SaveIconFont            As Object                                           'Clean save icon font object
@@ -9985,7 +9419,7 @@ Private Sub UF_SettingsPanel_Build()
 '------------------------------------------------------------------------------
     'Calculate the same left position used by Fra_PickerPanel
         PanelLeft = DP_DAY_GRID_START_LEFT + _
-            ((UF_CalendarGrid_GetWidth() - DP_PICKER_PANEL_WIDTH) / 2)
+            ((M_FormLayout_GetCalendarGridWidth() - DP_PICKER_PANEL_WIDTH) / 2)
     'Calculate the same top position used by Fra_PickerPanel
         PanelTop = DP_DAY_GRID_START_TOP - 7
 
@@ -10004,15 +9438,15 @@ Private Sub UF_SettingsPanel_Build()
     'Create the settings panel if it does not already exist
         If ExistingControl Is Nothing Then
             'Create the reusable settings panel frame
-                Set Fra_Settings = Me.Controls.Add("Forms.Frame.1", DP_SETTINGS_PANEL_NAME, True)
+            Set Fra_Settings = Me.Controls.Add("Forms.Frame.1", DP_SETTINGS_PANEL_NAME, True)
         Else
             'Reject a name collision with a non-frame control
-                If VBA.TypeName(ExistingControl) <> "Frame" Then
-                    Err.Raise vbObjectError + 513, PROC_NAME, _
-                        "Control '" & DP_SETTINGS_PANEL_NAME & "' exists but is not an MSForms.Frame"
-                End If
+            If VBA.TypeName(ExistingControl) <> "Frame" Then
+                Err.Raise vbObjectError + 513, PROC_NAME, _
+                    "Control '" & DP_SETTINGS_PANEL_NAME & "' exists but is not an MSForms.Frame"
+            End If
             'Use the existing settings panel frame
-                Set Fra_Settings = ExistingControl
+            Set Fra_Settings = ExistingControl
         End If
 
 '------------------------------------------------------------------------------
@@ -10339,7 +9773,7 @@ Private Sub UF_SettingsPanel_Build()
             DP_SETTINGS_CHECK_LOCAL_NAMES_CAPTION, _
             DP_SETTINGS_CHECKBOX_LEFT, _
             DP_SETTINGS_CHECKBOX_TOP_1
-    
+
     'Create or retrieve the live-clock checkbox
         Set Chk_LiveClock = UF_Ensure_PageCheckBox(Pge_Display, "Chk_SettingsLiveClock")
     'Apply deterministic CheckBox formatting
@@ -10509,7 +9943,7 @@ Private Sub UF_SettingsPanel_Show()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_SettingsPanel_Show"
-    
+
     Dim ExistingControl     As MSForms.control              'Existing control resolved by name
     Dim Fra_Settings        As MSForms.Frame                'Reusable settings panel
     Dim Fra_PickerPanel     As MSForms.Frame                'Reusable picker panel
@@ -10652,7 +10086,7 @@ Private Sub UF_SettingsPanel_Save()
 
 '
 '------------------------------------------------------------------------------
-'                           SAVE SETTINGS PANEL
+'                             SAVE SETTINGS PANEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Persists the current values displayed in the in-form settings panel
@@ -10669,37 +10103,31 @@ Private Sub UF_SettingsPanel_Save()
 '   Nothing
 '
 ' BEHAVIOR
-'   Reads Display, Behavior, and Integration settings from the runtime MultiPage,
-'   updates the canonical DatePicker settings state, carries the keyboard
-'   shortcut setting forward unchanged, persists the settings once, and applies
-'   immediate side effects that are safe to apply without reopening the picker
+'   Reads Display, Behavior, and Integration settings from the runtime
+'   MultiPage into a DP_SettingsPanelValues, commits them through
+'   M_SettingsPanel_Commit, refreshes the integrations they affect, then
+'   reopens the form after a size or WinAPI change or refreshes the calendar
+'   after a first-day, caption, weekend or outside-month change
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if controls cannot be resolved, if the
 '   first-day selection is invalid, or if settings cannot be persisted
 '
-'   If persistence fails after in-memory settings were changed, the previous
-'   in-memory settings are restored before the error is re-raised
+'   If persistence fails after the settings state was changed,
+'   M_SettingsPanel_Commit restores the previous state before the error is
+'   re-raised
 '
 ' DEPENDENCIES
-'   M_Settings_ResolveKeyboardShortcutOnSave
-'   M_Settings_Save
-'   M_ContextMenu_Update
-'   M_KeyboardShortcut_Update
-'   M_GridIcon_Remove
-'   M_Timer_ApplyClockMode
-'   M_Platform_ShouldUseWinAPI
-'   M_Window_RemoveTitleBar
-'   UF_Form_Format
+'   M_SettingsPanel_ResolveFirstDay
+'   M_SettingsPanel_Commit
+'   M_SettingsPanel_ApplyIntegrations
 '   UF_DP_RefreshSettings
 '   UF_SettingsPanel_RefreshCaptions
 '
 ' NOTES
-'   Enabling WinAPI styling attempts title-bar removal immediately when supported
-'
-'   Disabling WinAPI styling is persisted immediately, but an already removed
-'   title bar can only be restored by reopening the UserForm because the current
-'   window helper intentionally exposes removal only
+'   The transaction, the keyboard-shortcut resolution and the integration
+'   refresh live in M_DP_SettingsPanel, where the harness runs a real save
+'   without the form (#60). This procedure owns only the controls
 '
 '   Disabling both right-click menu and in-grid icon access does not re-enable
 '   the keyboard shortcut. The panel has no keyboard checkbox, and the value is
@@ -10708,7 +10136,7 @@ Private Sub UF_SettingsPanel_Save()
 '   configuration (#42)
 '
 ' UPDATED
-'   2026-11-09
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -10737,43 +10165,8 @@ Private Sub UF_SettingsPanel_Save()
     Dim Chk_InGridIcon          As MSForms.CheckBox             'In-grid icon checkbox
     Dim Chk_WinAPIStyle         As MSForms.CheckBox             'WinAPI styling checkbox
 
-    Dim NewFirstDay             As Long                         'New first-day setting
-    Dim NewUseLocalNames        As Boolean                      'New local-name setting
-    Dim NewClockMode            As DP_ClockMode                 'New clock-mode setting
-    Dim NewSizeMode             As DP_SizeMode                  'New size-mode setting
-    Dim NewHighlightWeekends    As Boolean                      'New weekend-highlight setting
-    Dim NewAllowOutside         As Boolean                      'New outside-month setting
-    Dim NewCloseAfter           As Boolean                      'New close-after-selection setting
-    Dim NewShowRightClick       As Boolean                      'New right-click setting
-    Dim NewShowGridIcon         As Boolean                      'New grid-icon setting
-    Dim NewUseWinAPI            As Boolean                      'New WinAPI setting
-    Dim NewEnableKeyboard       As Boolean                      'New keyboard shortcut setting
-
-    Dim OldFirstDay             As Long                         'Previous first-day setting
-    Dim OldUseLocalNames        As Boolean                      'Previous local-name setting
-    Dim OldClockMode            As DP_ClockMode                 'Previous clock-mode setting
-    Dim OldSizeMode             As DP_SizeMode                  'Previous size-mode setting
-    Dim OldHighlightWeekends    As Boolean                      'Previous weekend-highlight setting
-    Dim OldAllowOutside         As Boolean                      'Previous outside-month setting
-    Dim OldCloseAfter           As Boolean                      'Previous close-after-selection setting
-    Dim OldShowRightClick       As Boolean                      'Previous right-click setting
-    Dim OldShowGridIcon         As Boolean                      'Previous grid-icon setting
-    Dim OldUseWinAPI            As Boolean                      'Previous WinAPI setting
-    Dim OldEnableKeyboard       As Boolean                      'Previous keyboard shortcut setting
-
-    Dim FirstDayChanged         As Boolean                      'True when first-day setting changed
-    Dim LocalNamesChanged       As Boolean                      'True when local-name setting changed
-    Dim ClockModeChanged        As Boolean                      'True when clock mode changed
-    Dim SizeModeChanged         As Boolean                      'True when size mode changed
-    Dim WeekendChanged          As Boolean                      'True when weekend highlight setting changed
-    Dim AllowOutsideChanged     As Boolean                      'True when outside-month selection changed
-    Dim RightClickChanged       As Boolean                      'True when right-click integration changed
-    Dim GridIconChanged         As Boolean                      'True when in-grid icon integration changed
-    Dim WinAPIChanged           As Boolean                      'True when WinAPI styling setting changed
-    Dim KeyboardChanged         As Boolean                      'True when keyboard shortcut setting changed
-
-    Dim SettingsMutated         As Boolean                      'True after global settings are changed
-    Dim SettingsPersisted       As Boolean                      'True after settings are saved successfully
+    Dim Values                  As DP_SettingsPanelValues       'Values read from the panel
+    Dim Changes                 As DP_SettingsPanelChanges      'Settings the save changed
     Dim ErrorNumber             As Long                         'Captured error number
     Dim ErrorDescription        As String                       'Captured error description
     Dim HandlerStep             As String                       'Current handler step for diagnostics
@@ -10839,7 +10232,7 @@ Private Sub UF_SettingsPanel_Save()
             Err.Raise vbObjectError + 516, PROC_NAME, _
                 "Control '" & DP_SETTINGS_MULTIPAGE_NAME & "' exists but is not an MSForms.MultiPage"
         End If
-    
+
     'Use the resolved settings MultiPage
         Set Mp_Settings = ExistingControl
     'Reject an incomplete settings MultiPage
@@ -10897,232 +10290,68 @@ Private Sub UF_SettingsPanel_Save()
         Set Chk_WinAPIStyle = Pge_Integration.Controls("Chk_SettingsWinAPIStyling")
 
 '------------------------------------------------------------------------------
-' RESOLVE FIRST-DAY SETTING
+' RESOLVE PANEL VALUES
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve first-day setting"
+    'Resolve the first day from the ComboBox
+        Values.FirstDayOfWeek = M_SettingsPanel_ResolveFirstDay( _
+            Cbo_FirstDay.ListIndex, VBA.CStr(Cbo_FirstDay.Value))
 
-    'Resolve the first-day setting from the selected ComboBox item
-        Select Case Cbo_FirstDay.ListIndex
-
-            Case 0
-                'Resolve Sunday from the first ComboBox item
-                    NewFirstDay = vbSunday
-
-            Case 1
-                'Resolve Monday from the second ComboBox item
-                    NewFirstDay = vbMonday
-
-            Case Else
-                'Resolve the first-day setting from the ComboBox value fallback
-                    Select Case VBA.UCase$(VBA.Trim$(VBA.CStr(Cbo_FirstDay.Value)))
-                        Case "SUNDAY"
-                            'Resolve Sunday from text value
-                                NewFirstDay = vbSunday
-
-                        Case "MONDAY"
-                            'Resolve Monday from text value
-                                NewFirstDay = vbMonday
-
-                        Case Else
-                            'Reject unsupported first-day values
-                                Err.Raise vbObjectError + 518, PROC_NAME, _
-                                    "First-day setting must be Sunday or Monday"
-                    End Select
-        
-        End Select
-
-    'Reject unsupported first-day settings
-        If Not M_Settings_IsValidFirstDayOfWeek(NewFirstDay) Then
-            Err.Raise vbObjectError + 519, PROC_NAME, _
-                "NewFirstDay must be vbSunday or vbMonday"
-        End If
-
-'------------------------------------------------------------------------------
-' RESOLVE DISPLAY SETTINGS
-'------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve Display Settings values"
-
-    'Resolve the local-name setting
-        NewUseLocalNames = CBool(Chk_LocalNames.Value = True)
-    'Resolve the clock-mode setting
+    'Read the Display Settings checkboxes
+        Values.UseLocalNames = CBool(Chk_LocalNames.Value = True)
         If CBool(Chk_LiveClock.Value = True) Then
-            NewClockMode = DP_ClockMode_Live
+            Values.ClockMode = DP_ClockMode_Live
         Else
-            NewClockMode = DP_ClockMode_Static
+            Values.ClockMode = DP_ClockMode_Static
         End If
-    'Resolve the size-mode setting
         If CBool(Chk_Compact.Value = True) Then
-            NewSizeMode = DP_SizeMode_Compact
+            Values.SizeMode = DP_SizeMode_Compact
         Else
-            NewSizeMode = DP_SizeMode_Normal
+            Values.SizeMode = DP_SizeMode_Normal
         End If
-    'Resolve the weekend-highlight setting
-        NewHighlightWeekends = CBool(Chk_Weekends.Value = True)
+        Values.HighlightWeekends = CBool(Chk_Weekends.Value = True)
 
-'------------------------------------------------------------------------------
-' RESOLVE BEHAVIOR SETTINGS
-'------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve Behavior Settings values"
-    'Resolve the outside-month setting
-        NewAllowOutside = CBool(Chk_AllowOutside.Value = True)
-    'Resolve the close-after-selection setting
-        NewCloseAfter = CBool(Chk_CloseAfter.Value = True)
+    'Read the Behavior Settings checkboxes
+        Values.AllowOutsideMonthSelection = CBool(Chk_AllowOutside.Value = True)
+        Values.CloseAfterSelection = CBool(Chk_CloseAfter.Value = True)
 
-'------------------------------------------------------------------------------
-' RESOLVE INTEGRATION SETTINGS
-'------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve Integration Settings values"
-
-    'Resolve the right-click setting
-        NewShowRightClick = CBool(Chk_RightClick.Value = True)
-    'Resolve the grid-icon setting
-        NewShowGridIcon = CBool(Chk_InGridIcon.Value = True)
-    'Resolve the WinAPI styling setting
-        NewUseWinAPI = CBool(Chk_WinAPIStyle.Value = True)
-    'Resolve the keyboard shortcut setting through the shared save-resolution
-    'seam. Zero built-in entry paths is a valid configuration, so the panel
-    'preserves an explicitly disabled shortcut instead of forcing it back on
-        NewEnableKeyboard = M_Settings_ResolveKeyboardShortcutOnSave( _
-            gDP_EnableKeyboardShortcut, NewShowRightClick, NewShowGridIcon)
+    'Read the Integration Settings checkboxes
+        Values.ShowRightClick = CBool(Chk_RightClick.Value = True)
+        Values.ShowGridIcon = CBool(Chk_InGridIcon.Value = True)
+        Values.UseWinAPI = CBool(Chk_WinAPIStyle.Value = True)
 
 '------------------------------------------------------------------------------
-' CAPTURE CURRENT SETTINGS
-'------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Capture current settings"
-
-    'Capture the current first-day setting
-        OldFirstDay = gDP_FirstDayOfWeek
-    'Capture the current local-name setting
-        OldUseLocalNames = gDP_UseLocalNames
-    'Capture the current clock-mode setting
-        OldClockMode = gDP_ClockMode
-    'Capture the current size-mode setting
-        OldSizeMode = gDP_SizeMode
-    'Capture the current weekend-highlight setting
-        OldHighlightWeekends = gDP_HighlightWeekends
-    'Capture the current outside-month setting
-        OldAllowOutside = gDP_AllowOutsideMonthSelection
-    'Capture the current close-after-selection setting
-        OldCloseAfter = gDP_CloseAfterSelection
-    'Capture the current right-click setting
-        OldShowRightClick = gDP_ShowRightClick
-    'Capture the current grid-icon setting
-        OldShowGridIcon = gDP_ShowGridIcon
-    'Capture the current WinAPI styling setting
-        OldUseWinAPI = gDP_UseWinAPI
-    'Capture the current keyboard shortcut fallback setting
-        OldEnableKeyboard = gDP_EnableKeyboardShortcut
-
-'------------------------------------------------------------------------------
-' RESOLVE CHANGE FLAGS
-'------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Resolve change flags"
-    'Resolve whether first-day setting changed
-        FirstDayChanged = (NewFirstDay <> OldFirstDay)
-    'Resolve whether local-name setting changed
-        LocalNamesChanged = (NewUseLocalNames <> OldUseLocalNames)
-    'Resolve whether clock mode changed
-        ClockModeChanged = (NewClockMode <> OldClockMode)
-    'Resolve whether size mode changed
-        SizeModeChanged = (NewSizeMode <> OldSizeMode)
-    'Resolve whether weekend-highlight setting changed
-        WeekendChanged = (NewHighlightWeekends <> OldHighlightWeekends)
-    'Resolve whether outside-month selection changed
-        AllowOutsideChanged = (NewAllowOutside <> OldAllowOutside)
-    'Resolve whether right-click integration changed
-        RightClickChanged = (NewShowRightClick <> OldShowRightClick)
-    'Resolve whether grid-icon integration changed
-        GridIconChanged = (NewShowGridIcon <> OldShowGridIcon)
-    'Resolve whether WinAPI styling changed
-        WinAPIChanged = (NewUseWinAPI <> OldUseWinAPI)
-    'Resolve whether keyboard shortcut fallback changed
-        KeyboardChanged = (NewEnableKeyboard <> OldEnableKeyboard)
-
-'------------------------------------------------------------------------------
-' UPDATE IN-MEMORY SETTINGS
-'------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Update in-memory settings"
-
-    'Store the new first-day setting
-        gDP_FirstDayOfWeek = NewFirstDay
-    'Store the new local-name setting
-        gDP_UseLocalNames = NewUseLocalNames
-    'Store the new clock-mode setting
-        gDP_ClockMode = NewClockMode
-    'Store the new size-mode setting
-        gDP_SizeMode = NewSizeMode
-    'Store the new weekend-highlight setting
-        gDP_HighlightWeekends = NewHighlightWeekends
-    'Store the new outside-month setting
-        gDP_AllowOutsideMonthSelection = NewAllowOutside
-    'Store the new close-after-selection setting
-        gDP_CloseAfterSelection = NewCloseAfter
-    'Store the new right-click setting
-        gDP_ShowRightClick = NewShowRightClick
-    'Store the new grid-icon setting
-        gDP_ShowGridIcon = NewShowGridIcon
-    'Store the new WinAPI styling setting
-        gDP_UseWinAPI = NewUseWinAPI
-    'Store the new keyboard shortcut fallback setting
-        gDP_EnableKeyboardShortcut = NewEnableKeyboard
-
-    'Mark settings as mutated
-        SettingsMutated = True
-
-'------------------------------------------------------------------------------
-' PERSIST SETTINGS
+' COMMIT SETTINGS
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Persist settings"
-
-    'Persist the updated settings once
-        M_Settings_Save
-    'Mark settings as persisted
-        SettingsPersisted = True
+    'Store and persist the values, restoring the previous state on failure
+        Changes = M_SettingsPanel_Commit(Values)
 
 '------------------------------------------------------------------------------
-' APPLY LIGHTWEIGHT INTEGRATION SIDE EFFECTS
+' APPLY INTEGRATION SIDE EFFECTS
 '------------------------------------------------------------------------------
     'Track the current handler step
-        HandlerStep = "Apply lightweight integration side effects"
-        
-    'Synchronize right-click menu integration only when it changed
-        If RightClickChanged Then M_ContextMenu_Update
-    'Synchronize keyboard shortcut fallback only when it changed
-        If KeyboardChanged Then M_KeyboardShortcut_Update
-    'Remove any stale in-grid icon only when the feature was disabled
-        If GridIconChanged Then
-            If Not gDP_ShowGridIcon Then M_GridIcon_Hide
-        End If
-
-'------------------------------------------------------------------------------
-' APPLY LIGHTWEIGHT CLOCK SIDE EFFECTS
-'------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Apply lightweight clock side effects"
-
-    'Apply clock mode only when it changed
-        If ClockModeChanged Then M_Timer_ApplyClockMode
+        HandlerStep = "Apply integration side effects"
+    'Refresh the right-click entry, shortcut, grid icon and clock
+        M_SettingsPanel_ApplyIntegrations Changes
 
 '------------------------------------------------------------------------------
 ' UNLOAD AFTER STRUCTURAL SETTINGS CHANGE
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Unload after structural settings change"
-
-    'Unload the current UserForm when shell layout or WinAPI styling changed
-        If SizeModeChanged Or WinAPIChanged Then
-            'Unload the form so the next open rebuilds it with the new shell settings
-                Unload Me
-            'Exit because the current UserForm instance is terminating
-                Exit Sub
+    'Unload the form so size and WinAPI changes apply on the next open
+        If Changes.SizeMode Or Changes.UseWinAPI Then
+            Unload Me
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -11130,12 +10359,11 @@ Private Sub UF_SettingsPanel_Save()
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Apply non-structural visual refresh"
-
-    'Refresh DatePicker captions and day grid only when needed
-        If FirstDayChanged _
-        Or LocalNamesChanged _
-        Or WeekendChanged _
-        Or AllowOutsideChanged Then
+    'Refresh the calendar when its content depends on a changed setting
+        If Changes.FirstDayOfWeek _
+        Or Changes.UseLocalNames _
+        Or Changes.HighlightWeekends _
+        Or Changes.AllowOutsideMonthSelection Then
             UF_DP_RefreshSettings
         End If
 
@@ -11144,14 +10372,13 @@ Private Sub UF_SettingsPanel_Save()
 '------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Refresh settings panel values after save"
-
-    'Refresh the settings panel values after save
+    'Show the saved values in the panel
         UF_SettingsPanel_RefreshCaptions
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
-    'Exit before the error handler
+    'Exit after a completed save
         Exit Sub
 
 '------------------------------------------------------------------------------
@@ -11160,32 +10387,9 @@ Private Sub UF_SettingsPanel_Save()
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
-
     'Capture the original error description
         ErrorDescription = Err.Description
-    'Restore previous in-memory settings when persistence failed after mutation
-        If SettingsMutated And Not SettingsPersisted Then
-
-            'Suppress rollback errors
-                On Error Resume Next
-
-                gDP_FirstDayOfWeek = OldFirstDay
-                gDP_UseLocalNames = OldUseLocalNames
-                gDP_ClockMode = OldClockMode
-                gDP_SizeMode = OldSizeMode
-                gDP_HighlightWeekends = OldHighlightWeekends
-                gDP_AllowOutsideMonthSelection = OldAllowOutside
-                gDP_CloseAfterSelection = OldCloseAfter
-                gDP_ShowRightClick = OldShowRightClick
-                gDP_ShowGridIcon = OldShowGridIcon
-                gDP_UseWinAPI = OldUseWinAPI
-                gDP_EnableKeyboardShortcut = OldEnableKeyboard
-
-                On Error GoTo 0
-
-        End If
-
-    'Raise a descriptive error to the caller
+    'Raise a descriptive error with the failing step
         Err.Raise ErrorNumber, _
             PROC_NAME & " | Step=" & HandlerStep, _
             "Settings panel save failed: " & ErrorDescription
@@ -11653,11 +10857,11 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
     Dim ExistingControl         As MSForms.control          'Control resolved by name
     Dim Fra_Settings            As MSForms.Frame            'Reusable settings panel
     Dim Mp_Settings             As MSForms.MultiPage        'Settings MultiPage
-    
+
     Dim Pge_Display             As MSForms.Page             'Display settings page
     Dim Pge_Behavior            As MSForms.Page             'Behavior settings page
     Dim Pge_Integration         As MSForms.Page             'Integration settings page
-    
+
     Dim Cbo_FirstDay            As MSForms.ComboBox         'First-day ComboBox
     Dim Chk_LocalNames          As MSForms.CheckBox         'Use-local-names checkbox
     Dim Chk_LiveClock           As MSForms.CheckBox         'Live-clock checkbox
@@ -11668,7 +10872,7 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
     Dim Chk_RightClick          As MSForms.CheckBox         'Right-click menu checkbox
     Dim Chk_InGridIcon          As MSForms.CheckBox         'In-grid icon checkbox
     Dim Chk_WinAPIStyle         As MSForms.CheckBox         'WinAPI styling checkbox
-    
+
     Dim HandlerStep             As String                   'Current handler step for diagnostics
 
 '------------------------------------------------------------------------------
@@ -12172,7 +11376,7 @@ Private Sub UF_SettingsPanel_SelectPage(ByVal PageIndex As Long)
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_SettingsPanel_SelectPage"
-    
+
     Const SETTINGS_PAGE_FIRST   As Long = 0                 'First supported settings page index
     Const SETTINGS_PAGE_LAST    As Long = 2                 'Last supported settings page index
 
@@ -12336,7 +11540,7 @@ Private Sub UF_SettingsTabs_RefreshVisualState( _
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "UF_DatePicker.UF_SettingsTabs_RefreshVisualState"
-    
+
     Const SETTINGS_PAGE_FIRST   As Long = 0                     'First supported settings page index
     Const SETTINGS_PAGE_LAST    As Long = 2                     'Last supported settings page index
 
@@ -12707,7 +11911,7 @@ Private Sub UF_SettingsPage_BackgroundBuild( _
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "UF_DatePicker.UF_SettingsPage_BackgroundBuild"
-    
+
     Dim ParentPage          As MSForms.Page         'Resolved target page
     Dim Lbl_Background      As MSForms.Label        'Page background label
     Dim EffectiveName       As String               'Normalized background label name
@@ -12963,7 +12167,7 @@ Private Function UF_SettingsCheckBoxFont_Create() As Object
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME     As String = "UF_DatePicker.UF_SettingsCheckBoxFont_Create"
-    
+
     Dim NewFont         As Object       'Fresh CheckBox font object
 
     Dim SavedErrNumber          As Long     'Captured original error number
@@ -13111,7 +12315,7 @@ Public Sub UF_DP_AfterSuccessfulSelection(ByVal SelectedDate As Date)
 
     Dim ExistingControl         As MSForms.control          'Control resolved by picker-panel name
     Dim Fra_PickerPanel         As MSForms.Frame            'Reusable picker panel
-    
+
     Dim PreviousDate            As Date                     'Previously selected keyboard date
     Dim HasPreviousDate         As Boolean                  'True when previous keyboard date exists
     Dim SelectedDateOnly        As Date                     'Selected date without time
@@ -13178,7 +12382,7 @@ Public Sub UF_DP_AfterSuccessfulSelection(ByVal SelectedDate As Date)
         If VBA.Len(mHoveredFooterActionName) <> 0 Then UF_Footer_HoverReset
     'Clear active settings-panel hover after selection
         If VBA.Len(mHoveredSettingsPanelLabelName) <> 0 Then UF_SettingsPanel_HoverReset
-        
+
 '------------------------------------------------------------------------------
 ' REFRESH ONLY AFFECTED DAY CELLS
 '------------------------------------------------------------------------------
@@ -13226,7 +12430,6 @@ End Sub
 Public Sub UF_DP_RefreshFromExternalSelection( _
     ByVal SelectedDate As Date, _
     ByVal HasSelectedDate As Boolean)
-
 '
 '------------------------------------------------------------------------------
 '                       REFRESH FROM EXTERNAL SELECTION
@@ -13270,6 +12473,7 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
 '   UF_SettingsPanel_HoverReset
 '   UF_SettingsPanel_Hide
 '   UF_DayGrid_Populate
+'   M_FormBridge_SetSelectedDate
 '
 ' NOTES
 '   This routine does not write to Excel
@@ -13278,7 +12482,7 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
 '   that day-cell rendering does not fall back to stale global selection state
 '
 ' UPDATED
-'   2026-05-02
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -13288,7 +12492,7 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
 
     Dim ExistingControl     As MSForms.control      'Control resolved by picker-panel name
     Dim Fra_PickerPanel     As MSForms.Frame        'Reusable picker panel
-    
+
     Dim DisplayDate         As Date                 'Date used to resolve displayed month
     Dim HandlerStep         As String               'Current handler step for diagnostics
 
@@ -13326,10 +12530,10 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
     'Use the selected date when ActiveCell contains a valid date
         If HasSelectedDate Then
             'Normalize the selected date to a date-only value
-                DisplayDate = VBA.DateValue(SelectedDate)
+            DisplayDate = VBA.DateValue(SelectedDate)
         Else
             'Use the current system date when ActiveCell has no date
-                DisplayDate = VBA.Date
+            DisplayDate = VBA.Date
         End If
 
 '------------------------------------------------------------------------------
@@ -13341,23 +12545,19 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
     'Store selected state when the new ActiveCell contains a date
         If HasSelectedDate Then
             'Store the selected date as the active keyboard navigation date
-                mKeyboardDate = DisplayDate
+            mKeyboardDate = DisplayDate
             'Mark keyboard navigation date as available
-                mHasKeyboardDate = True
-            'Align the global selected-date state with the external selection
-                gDP_SelectedDate = DisplayDate
-            'Mark the global selected-date state as available
-                gDP_HasSelectedDate = True
+            mHasKeyboardDate = True
+            'Align the bridge selected-date state with the external selection
+            M_FormBridge_SetSelectedDate DisplayDate, True
         Else
 
             'Clear the keyboard navigation date
-                mKeyboardDate = 0
+            mKeyboardDate = 0
             'Mark keyboard navigation date as unavailable
-                mHasKeyboardDate = False
-            'Clear the global selected-date value
-                gDP_SelectedDate = 0
-            'Mark the global selected-date state as unavailable
-                gDP_HasSelectedDate = False
+            mHasKeyboardDate = False
+            'Clear the bridge selected-date state
+            M_FormBridge_SetSelectedDate 0, False
 
         End If
 
@@ -13388,14 +12588,14 @@ Public Sub UF_DP_RefreshFromExternalSelection( _
     'Hide the picker panel when it exists
         If Not ExistingControl Is Nothing Then
             'Reject a name collision with a non-frame control
-                If VBA.TypeName(ExistingControl) <> "Frame" Then
-                    Err.Raise vbObjectError + 513, PROC_NAME, _
-                        "Control '" & DP_PICKER_PANEL_NAME & "' exists but is not an MSForms.Frame"
-                End If
+            If VBA.TypeName(ExistingControl) <> "Frame" Then
+                Err.Raise vbObjectError + 513, PROC_NAME, _
+                    "Control '" & DP_PICKER_PANEL_NAME & "' exists but is not an MSForms.Frame"
+            End If
             'Use the resolved picker panel
-                Set Fra_PickerPanel = ExistingControl
+            Set Fra_PickerPanel = ExistingControl
             'Hide the picker panel
-                Fra_PickerPanel.Visible = False
+            Fra_PickerPanel.Visible = False
         End If
     'Clear picker-panel mode
         mPickerPanelMode = 0
@@ -13517,7 +12717,7 @@ Public Sub UF_DP_RefreshSettings()
 
     Dim ExistingControl     As MSForms.control      'Control resolved by name
     Dim Lbl_Today           As MSForms.Label        'Footer Today value label
-    
+
     Dim HandlerStep         As String               'Current handler step for diagnostics
 
 '------------------------------------------------------------------------------
@@ -13754,7 +12954,7 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
-'                   LOW-LEVEL CREATE / LAYOUT / VALIDATION HELPERS
+'                      LOW-LEVEL CONTROL CREATION HELPERS
 '
 '------------------------------------------------------------------------------
 '
@@ -13808,7 +13008,7 @@ Private Function UF_Ensure_Label(ByVal ControlName As String) As MSForms.Label
     Const PROC_NAME         As String = "UF_DatePicker.UF_Ensure_Label"
 
     Dim EffectiveName       As String               'Normalized control name
-    
+
     Dim ExistingControl     As MSForms.control      'Existing runtime control
     Dim Lbl                 As MSForms.Label        'Target label control
 
@@ -13946,7 +13146,7 @@ Private Function UF_Ensure_FrameLabel( _
     Const PROC_NAME         As String = "UF_DatePicker.UF_Ensure_FrameLabel"
 
     Dim EffectiveName       As String               'Normalized control name
-    
+
     Dim ExistingControl     As MSForms.control      'Existing frame control
     Dim Lbl                 As MSForms.Label        'Target label control
 
@@ -14088,7 +13288,7 @@ Private Function UF_Ensure_FrameMultiPage( _
     Const PROC_NAME         As String = "UF_DatePicker.UF_Ensure_FrameMultiPage"
 
     Dim EffectiveName       As String                   'Normalized control name
-    
+
     Dim ExistingControl     As MSForms.control          'Existing frame control
     Dim Mp                  As MSForms.MultiPage        'Target MultiPage control
 
@@ -14233,7 +13433,7 @@ Private Function UF_Ensure_PageLabel( _
     Const PROC_NAME         As String = "UF_DatePicker.UF_Ensure_PageLabel"
 
     Dim EffectiveName       As String               'Normalized control name
-    
+
     Dim ExistingControl     As MSForms.control      'Existing page control
     Dim Lbl                 As MSForms.Label        'Target label control
 
@@ -14378,7 +13578,7 @@ Private Function UF_Ensure_PageComboBox( _
     Const PROC_NAME         As String = "UF_DatePicker.UF_Ensure_PageComboBox"
 
     Dim EffectiveName       As String               'Normalized control name
-    
+
     Dim ExistingControl     As MSForms.control      'Existing page control
     Dim Cbo                 As MSForms.ComboBox     'Target ComboBox control
 
@@ -14523,7 +13723,7 @@ Private Function UF_Ensure_PageCheckBox( _
     Const PROC_NAME         As String = "UF_DatePicker.UF_Ensure_PageCheckBox"
 
     Dim EffectiveName       As String                   'Normalized control name
-    
+
     Dim ExistingControl     As MSForms.control          'Existing page control
     Dim Chk                 As MSForms.CheckBox         'Target CheckBox control
 
@@ -14610,289 +13810,3 @@ ErrorHandler:
         Err.Raise Err.Number, PROC_NAME, "Page CheckBox ensure failed: " & Err.Description
 
 End Function
-
-Private Function UF_CalendarGrid_GetWidth() As Single
-
-'
-'------------------------------------------------------------------------------
-'                           GET CALENDAR GRID WIDTH
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns the rendered width of the seven-column DatePicker day grid
-'
-' WHY THIS EXISTS
-'   Header, footer, divider, picker-panel, and settings-panel layout routines
-'   need one shared calculation for the horizontal span occupied by the calendar
-'   day grid
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Calendar grid width
-'
-' BEHAVIOR
-'   Calculates the total grid width from the day-label width, the horizontal
-'   spacing between day labels, and the number of visible day columns
-'
-' ERROR POLICY
-'   Does not raise errors. The calculation depends only on developer-owned layout
-'   constants
-'
-' DEPENDENCIES
-'   DP_DAY_LABEL_WIDTH
-'   DP_DAY_LABEL_HORIZONTAL_STEP
-'   DP_DAY_LABELS_PER_ROW
-'
-' NOTES
-'   Assumes a regular grid with a fixed horizontal step
-'
-'   Developer-owned layout constants are intentionally not validated here. They
-'   should be checked by a dedicated debug or regression routine
-'
-' UPDATED
-'   2026-05-02
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Dim GridWidth       As Single       'Calculated calendar grid width
-
-'------------------------------------------------------------------------------
-' CALCULATE WIDTH
-'------------------------------------------------------------------------------
-    'Calculate the full width occupied by the day grid
-        GridWidth = VBA.CSng( _
-            DP_DAY_LABEL_WIDTH + _
-            (DP_DAY_LABEL_HORIZONTAL_STEP * (DP_DAY_LABELS_PER_ROW - 1)))
-
-'------------------------------------------------------------------------------
-' RETURN WIDTH
-'------------------------------------------------------------------------------
-    'Return the calculated calendar grid width
-        UF_CalendarGrid_GetWidth = GridWidth
-
-End Function
-
-Private Function UF_CalendarGrid_GetBottom() As Single
-
-'
-'------------------------------------------------------------------------------
-'                           GET CALENDAR GRID BOTTOM
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns the bottom coordinate of the DatePicker day grid
-'
-' WHY THIS EXISTS
-'   Footer, divider, picker-panel, and settings-panel layout routines need one
-'   shared calculation for the vertical bottom edge of the calendar day grid
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Bottom coordinate of the day grid
-'
-' BEHAVIOR
-'   Calculates the bottom coordinate from the day-grid start position, the
-'   vertical spacing between rows, the number of visible rows, and the day-label
-'   height
-'
-' ERROR POLICY
-'   Does not raise errors. The calculation depends only on developer-owned layout
-'   constants
-'
-' DEPENDENCIES
-'   DP_DAY_GRID_START_TOP
-'   DP_DAY_LABEL_VERTICAL_STEP
-'   DP_DAY_GRID_ROWS
-'   DP_DAY_LABEL_HEIGHT
-'
-' NOTES
-'   Assumes a regular calendar grid with a fixed vertical step
-'
-'   Developer-owned layout constants are intentionally not validated here. They
-'   should be checked by a dedicated debug or regression routine
-'
-' UPDATED
-'   2026-05-02
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Dim GridBottom      As Single       'Calculated calendar grid bottom coordinate
-
-'------------------------------------------------------------------------------
-' CALCULATE BOTTOM
-'------------------------------------------------------------------------------
-    'Calculate the bottom coordinate of the last day-label row
-        GridBottom = VBA.CSng( _
-            DP_DAY_GRID_START_TOP + _
-            (DP_DAY_LABEL_VERTICAL_STEP * (DP_DAY_GRID_ROWS - 1)) + _
-            DP_DAY_LABEL_HEIGHT)
-
-'------------------------------------------------------------------------------
-' RETURN BOTTOM
-'------------------------------------------------------------------------------
-    'Return the calculated calendar grid bottom coordinate
-        UF_CalendarGrid_GetBottom = GridBottom
-
-End Function
-
-Private Sub UF_Validate_CalendarLayoutConstants(ByVal CallerName As String)
-
-'
-'------------------------------------------------------------------------------
-'                       VALIDATE CALENDAR LAYOUT CONSTANTS
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Validates the shared DatePicker calendar layout constants
-'
-' WHY THIS EXISTS
-'   Calendar layout constants are developer-owned configuration. They should not
-'   be repeatedly validated inside high-frequency runtime routines, but a
-'   dedicated diagnostic routine is useful when changing the DatePicker visual
-'   layout, preparing a release, or running regression checks
-'
-' INPUTS
-'   CallerName
-'     Name of the calling routine, used as the propagated error source
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Validates the core weekday-row and day-grid layout constants used to build
-'   the DatePicker calendar surface
-'
-' ERROR POLICY
-'   Raises a descriptive runtime error if CallerName is blank or if one or more
-'   calendar layout constants are internally inconsistent
-'
-' DEPENDENCIES
-'   DatePicker calendar layout constants in this UserForm module
-'
-' NOTES
-'   This routine is intended for debug / regression usage only
-'
-'   Do not call this routine from normal UserForm build, populate, hover, or
-'   keyboard-navigation paths
-'
-' UPDATED
-'   2026-05-02
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "UF_DatePicker.UF_Validate_CalendarLayoutConstants"
-
-    Dim EffectiveCallerName     As String       'Normalized caller name
-
-'------------------------------------------------------------------------------
-' NORMALIZE INPUT
-'------------------------------------------------------------------------------
-    'Normalize the caller name
-        EffectiveCallerName = VBA.Trim$(CallerName)
-    'Reject an empty caller name
-        If VBA.Len(EffectiveCallerName) = 0 Then
-            Err.Raise vbObjectError + 512, PROC_NAME, "CallerName cannot be empty"
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE DAY LABEL DIMENSIONS
-'------------------------------------------------------------------------------
-    'Reject invalid day-label width
-        If DP_DAY_LABEL_WIDTH <= 0 Then
-            Err.Raise vbObjectError + 513, EffectiveCallerName, _
-                "DP_DAY_LABEL_WIDTH must be greater than zero"
-        End If
-    'Reject invalid day-label height
-        If DP_DAY_LABEL_HEIGHT <= 0 Then
-            Err.Raise vbObjectError + 514, EffectiveCallerName, _
-                "DP_DAY_LABEL_HEIGHT must be greater than zero"
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE DAY LABEL SPACING
-'------------------------------------------------------------------------------
-    'Reject invalid day-label horizontal spacing
-        If DP_DAY_LABEL_HORIZONTAL_STEP <= 0 Then
-            Err.Raise vbObjectError + 515, EffectiveCallerName, _
-                "DP_DAY_LABEL_HORIZONTAL_STEP must be greater than zero"
-        End If
-    'Reject invalid day-label vertical spacing
-        If DP_DAY_LABEL_VERTICAL_STEP <= 0 Then
-            Err.Raise vbObjectError + 516, EffectiveCallerName, _
-                "DP_DAY_LABEL_VERTICAL_STEP must be greater than zero"
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE WEEKDAY LABEL DIMENSIONS
-'------------------------------------------------------------------------------
-    'Reject invalid weekday-label width
-        If DP_DOW_LABEL_WIDTH <= 0 Then
-            Err.Raise vbObjectError + 517, EffectiveCallerName, _
-                "DP_DOW_LABEL_WIDTH must be greater than zero"
-        End If
-    'Reject invalid weekday-label height
-        If DP_DOW_LABEL_HEIGHT <= 0 Then
-            Err.Raise vbObjectError + 518, EffectiveCallerName, _
-                "DP_DOW_LABEL_HEIGHT must be greater than zero"
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE WEEKDAY LABEL SPACING
-'------------------------------------------------------------------------------
-    'Reject invalid weekday-label horizontal spacing
-        If DP_DOW_LABEL_HORIZONTAL_STEP <= 0 Then
-            Err.Raise vbObjectError + 519, EffectiveCallerName, _
-                "DP_DOW_LABEL_HORIZONTAL_STEP must be greater than zero"
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE GRID STRUCTURE
-'------------------------------------------------------------------------------
-    'Reject invalid day-grid row count
-        If DP_DAY_GRID_ROWS <= 0 Then
-            Err.Raise vbObjectError + 520, EffectiveCallerName, _
-                "DP_DAY_GRID_ROWS must be greater than zero"
-        End If
-    'Reject invalid day-grid column count
-        If DP_DAY_LABELS_PER_ROW <= 0 Then
-            Err.Raise vbObjectError + 521, EffectiveCallerName, _
-                "DP_DAY_LABELS_PER_ROW must be greater than zero"
-        End If
-    'Reject invalid total day-label count
-        If DP_DAY_LABEL_COUNT <= 0 Then
-            Err.Raise vbObjectError + 522, EffectiveCallerName, _
-                "DP_DAY_LABEL_COUNT must be greater than zero"
-        End If
-    'Reject inconsistent total day-label count
-        If DP_DAY_GRID_ROWS * DP_DAY_LABELS_PER_ROW <> DP_DAY_LABEL_COUNT Then
-            Err.Raise vbObjectError + 523, EffectiveCallerName, _
-                "DP_DAY_LABEL_COUNT must equal DP_DAY_GRID_ROWS * DP_DAY_LABELS_PER_ROW"
-        End If
-
-'------------------------------------------------------------------------------
-' VALIDATE DAY CELL DIMENSIONS
-'------------------------------------------------------------------------------
-    'Reject invalid day-cell background width
-        If DP_DAY_CELL_WIDTH <= 0 Then
-            Err.Raise vbObjectError + 524, EffectiveCallerName, _
-                "DP_DAY_CELL_WIDTH must be greater than zero"
-        End If
-    'Reject invalid day-cell background height
-        If DP_DAY_CELL_HEIGHT <= 0 Then
-            Err.Raise vbObjectError + 525, EffectiveCallerName, _
-                "DP_DAY_CELL_HEIGHT must be greater than zero"
-        End If
-
-End Sub
-
-
-
-
-

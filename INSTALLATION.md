@@ -67,53 +67,76 @@ or copied workbooks.
 
 | Order | Repository source | VBE component | Responsibility |
 |---:|---|---|---|
-| 1 | `src/modules/M_DatePicker.bas` | `M_DatePicker` | Public API, settings, write-back, integrations, provider lease, and WinAPI helpers |
-| 2 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
-| 3 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
-| 4 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
+| 1 | `src/modules/M_DatePicker.bas` | `M_DatePicker` | Stable facade: supported enums and types, supported API, and Excel callbacks |
+| 2 | `src/modules/M_DP_Core.bas` | `M_DP_Core` | Private implementation (`Option Private Module`): Ribbon callbacks and demo-sheet operations |
+| 3 | `src/modules/M_DP_Shared.bas` | `M_DP_Shared` | Private: shared constants (year range, shortcut text, theme colors, form name), the WinAPI availability check and the loaded-form lookup |
+| 4 | `src/modules/M_DP_Captions.bas` | `M_DP_Captions` | Private: month and date captions |
+| 5 | `src/modules/M_DP_DatePolicy.bas` | `M_DP_DatePolicy` | Private: date selectability and the optional holiday callback |
+| 6 | `src/modules/M_DP_MacroNames.bas` | `M_DP_MacroNames` | Private: workbook-qualified callback names |
+| 7 | `src/modules/M_DP_Window.bas` | `M_DP_Window` | Private: Windows API declarations and native window operations |
+| 8 | `src/modules/M_DP_Timer.bas` | `M_DP_Timer` | Private: live footer clock |
+| 9 | `src/modules/M_DP_ContextMenu.bas` | `M_DP_ContextMenu` | Private: right-click menu entry |
+| 10 | `src/modules/M_DP_Keyboard.bas` | `M_DP_Keyboard` | Private: Ctrl+Shift+D shortcut |
+| 11 | `src/modules/M_DP_GridIcon.bas` | `M_DP_GridIcon` | Private: in-grid icon shape and placement |
+| 12 | `src/modules/M_DP_GridIconAsset.bas` | `M_DP_GridIconAsset` | Private: embedded grid-icon image |
+| 13 | `src/modules/M_DP_Settings.bas` | `M_DP_Settings` | Private: settings state, defaults, registry persistence and validation |
+| 14 | `src/modules/M_DP_SettingsApply.bas` | `M_DP_SettingsApply` | Private: setting setters that store, persist and refresh the integrations |
+| 15 | `src/modules/M_DP_WriteBack.bas` | `M_DP_WriteBack` | Private: write-back engine |
+| 16 | `src/modules/M_DP_Lease.bas` | `M_DP_Lease` | Private: single-provider runtime lease and entry-point admission |
+| 17 | `src/modules/M_DP_Runtime.bas` | `M_DP_Runtime` | Private: runtime manager, start, stop, repair and the lifecycle cleanup |
+| 18 | `src/modules/M_DP_Picker.bas` | `M_DP_Picker` | Private: picker entry points, selection and the Today and Now commands |
+| 19 | `src/modules/M_DP_FormBridge.bas` | `M_DP_FormBridge` | Private: initial and selected-date state, refresh and unload |
+| 20 | `src/modules/M_DP_DateGrid.bas` | `M_DP_DateGrid` | Private: calendar-grid dates and day-cell state |
+| 21 | `src/modules/M_DP_FormKeys.bas` | `M_DP_FormKeys` | Private: form key commands |
+| 22 | `src/modules/M_DP_FormLayout.bas` | `M_DP_FormLayout` | Private: calendar-grid geometry |
+| 23 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
+| 24 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
+| 25 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
+| 26 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
 
-Additional source. Only the RibbonX metadata is genuinely optional; the rest is
-required to compile or to test the project as it currently stands:
+Import all twenty-three modules. `M_DatePicker` delegates to the private `M_DP_*`
+modules, which call one another without cycles, so none of them compiles
+without the others.
+An upgrade from a release before `v1.3.0` replaces `M_DatePicker` and adds the
+twenty-two `M_DP_*` modules; nothing else changes for host code.
+
+Additional source. None of it is needed to compile the twenty-six `src/`
+components above:
 
 | Source | Purpose |
 |---|---|
 | `src/ribbon/customUI.xml`, `_rels/`, `images/` | Optional RibbonX package parts; not VBE modules. Copy into the package's `customUI/` folder, and point the package's root relationship at `customUI/customUI.xml` with the Office 2007 extensibility type (see [RELEASING.md](RELEASING.md#7-build-release-artifacts)) |
 | `src/addin/ThisWorkbook.cls` | The published add-in's `ThisWorkbook` code: hides the demo sheet, starts and preloads the picker on open, stops it before close, and clears the picker and grid icons before printing. A build input for the add-in package, copied into the workbook's own `ThisWorkbook` module by `tools/Build-Addin.cmd`. Do not import it: **File → Import** would create a class named `ThisWorkbook1`. For your own workbook, use the lifecycle hooks shown in README instead |
 | `test/M_cDP_Test.bas` | Regression harness |
-| `demo/M_DP_DEMO.bas` | Demonstration entry points, **and required to compile `M_DatePicker`** |
+| `demo/M_DP_DEMO.bas` | Demonstration sheet. Optional: needed only for the Ribbon **Demo** command |
 | `demo/M_DEMO_BUILDER.bas` | Demonstration builder, **required by `M_DP_DEMO` and, independently, by the regression harness** |
 
 > [!IMPORTANT]
-> The four `src/` components above do not compile on their own. `M_DatePicker`
-> exposes the Ribbon demo command, and that command calls
-> `DP_Demo_EnsureDemoSheet`, which lives in `demo/M_DP_DEMO.bas`. Omitting the
-> demo source leaves an unresolved reference at **Debug → Compile VBAProject**.
+> The twenty-six `src/` components above compile on their own. The Ribbon
+> **Demo** command reaches the demo package only by name, through
+> `Application.Run` on `DP_Demo_IsInstalled` and `DP_Demo_EnsureDemoSheet`
+> ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). Without
+> the two `demo/` modules, **Demo** reports that the demo sheet is not part of
+> this installation and changes nothing; everything else works.
 >
-> The current compile and test dependencies are:
+> The compile and test dependencies are:
 >
 > ~~~text
-> M_DatePicker.bas  ->  M_DP_DEMO.bas  ->  M_DEMO_BUILDER.bas
-> M_cDP_Test.bas    ->  M_DEMO_BUILDER.bas
+> M_DP_DEMO.bas     ->  M_DEMO_BUILDER.bas
+> M_cDP_Test.bas    ->  production source, M_DEMO_BUILDER.bas
+> M_DP_Core.bas     ..> M_DP_DEMO.bas (by name, at run time only)
 > ~~~
 >
-> So a compilable project needs both demo modules, and the regression harness
-> additionally needs `M_DEMO_BUILDER.bas` in its own right: it builds its result
-> sheet through `DEMO_Sheet_BuildTemplate`, exercises the fast-mode
-> transaction through `DEMO_FastMode_Begin`, `DEMO_FastMode_End`,
+> The regression harness needs `M_DEMO_BUILDER.bas` in its own right: it
+> builds its result sheet through `DEMO_Sheet_BuildTemplate`, exercises the
+> fast-mode transaction through `DEMO_FastMode_Begin`, `DEMO_FastMode_End`,
 > `DEMO_FastMode_Test_ArmFault`, `DEMO_FastMode_ResolveFailure` and
 > `tDEMOFastModeState`, and checks the button grid through `DEMO_Btn_AddGrid`,
-> `DEMO_DEMOButton_NotAssigned`, `UI_COLOR_PRIMARY_BG` and
-> `UI_COLOR_NEUTRAL_200`. The harness makes no reference to `M_DP_DEMO`.
->
-> This is recorded as current fact, not as intended architecture. Production
-> source depending on demonstration source is a boundary problem: it was introduced in
-> `v1.2.0`, not by any `v1.2.2` change. Decoupling the harness
-> from the demo builder is tracked as
-> [#35](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/35); the
-> production-to-demo dependency is tracked as
-> [#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86), under the
-> module-boundary work in
-> [#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24).
+> `DEMO_DEMOButton_NotAssigned`, `DEMO_COLOR_BUTTON_PRIMARY_FILL` and
+> `DEMO_COLOR_BUTTON_SECONDARY_FILL`. Its Ribbon demo checks run the demo
+> package by name, as production does. Decoupling the harness from the demo
+> builder is tracked as
+> [#35](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/35).
 
 > [!CAUTION]
 > A `.frm` and its `.frx` companion are one logical component. Keep them in
@@ -126,8 +149,8 @@ required to compile or to test the project as it currently stands:
 
 1. Back up the macro-enabled destination workbook and stop any existing DatePicker runtime.
 2. Import the standard module, both classes, and the UserForm in the listed order. Keep `UF_DatePicker.frx` beside the `.frm`; do not import it separately.
-   Import `demo/M_DP_DEMO.bas` and `demo/M_DEMO_BUILDER.bas` as well — the
-   project does not compile without them.
+   Import `demo/M_DP_DEMO.bas` and `demo/M_DEMO_BUILDER.bas` as well only if
+   the workbook should offer the Ribbon **Demo** command.
 3. Compile the complete VBA project.
    If the package ships the Ribbon, add the `src/ribbon/` parts to the saved
    package as the RibbonX row above describes; VBA compilation does not check

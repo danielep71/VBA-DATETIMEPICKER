@@ -15,6 +15,49 @@ import check_vba_conditionals as conditionals
 import check_vba_jumps as jumps
 
 
+class DemoBuilderSurfaceTests(unittest.TestCase):
+    BUILDER = ("Option Private Module\n"
+               "Public Const DEMO_USED As Long = 1\n"
+               "Public Const DEMO_UNUSED As Long = 2\n"
+               "Public Sub DEMO_Run()\nEnd Sub\n"
+               "Private Sub DEMO_Helper()\nEnd Sub\n")
+
+    def test_public_without_outside_consumer_is_reported(self) -> None:
+        others = ["Sub A()\n    x = DEMO_USED\n    DEMO_Run\nEnd Sub\n"]
+        self.assertEqual(check_source.unconsumed_builder_publics(self.BUILDER, others),
+                         ["DEMO_UNUSED"])
+
+    def test_comments_and_member_access_do_not_count_as_consumers(self) -> None:
+        others = ["' DEMO_USED DEMO_UNUSED DEMO_Run\nSub A()\n    x = Obj.DEMO_Run\nEnd Sub\n"]
+        self.assertEqual(check_source.unconsumed_builder_publics(self.BUILDER, others),
+                         ["DEMO_USED", "DEMO_UNUSED", "DEMO_Run"])
+
+    def test_repository_builder_has_no_unconsumed_public(self) -> None:
+        self.assertEqual(check_source.run_check(Path(__file__).resolve().parents[1])["findings"],
+                         [])
+
+
+class DemoBoundaryTests(unittest.TestCase):
+    DEMO = {"demo/M_DP_DEMO.bas": ("Option Explicit\n"
+                                   "Public Function DP_Demo_Ensure() As Object\nEnd Function\n"
+                                   "Public Const DEMO_COLOR As Long = 1\n"
+                                   "Private Sub DP_Demo_Helper()\nEnd Sub\n")}
+
+    def test_direct_reference_to_demo_is_reported(self) -> None:
+        production = {"src/modules/M_Core.bas": "Sub A()\n    Set S = DP_Demo_Ensure()\n"
+                                                "    C = M_DP_DEMO.DEMO_COLOR\nEnd Sub\n"}
+        findings = check_source.demo_references_in_production(production, self.DEMO)
+        self.assertEqual(len(findings), 2)
+        self.assertTrue(any("DP_Demo_Ensure" in f for f in findings))
+        self.assertTrue(any("M_DP_DEMO," in f for f in findings))
+
+    def test_names_in_strings_comments_and_private_demo_members_pass(self) -> None:
+        production = {"src/modules/M_Core.bas": (
+            "Private Const TARGET As String = \"DP_Demo_Ensure\" 'DP_Demo_Ensure by name\n"
+            "Sub A()\n    Application.Run \"M_DP_DEMO.DEMO_COLOR\"\n    DP_Demo_Helper\nEnd Sub\n")}
+        self.assertEqual(check_source.demo_references_in_production(production, self.DEMO), [])
+
+
 class ConditionalTests(unittest.TestCase):
     def test_alternative_procedure_declarations(self) -> None:
         source = ('#If VBA7 Then\nPrivate Sub Test(ByVal p As LongPtr)\n'

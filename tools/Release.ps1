@@ -14,11 +14,12 @@ first failure:
     Python 3.11+ with the documentation packages is on the PATH;
  2. the static gates: the static-checks.json of that push run, downloaded
     from GitHub Actions (the report release-check.yml also reads), so the
-    eleven gates are those CI ran on this exact commit; and the Ribbon check
+    thirteen gates are those CI ran on this exact commit; and the Ribbon check
     (.github/scripts/check-ribbon-resources.py), run here;
  3. the source runs: tools/Certify-Excel.ps1, standard and -WithUISmoke;
  4. the add-in and demo builds: tools/Build-Addin.ps1 and -Demo, with the
-    release file names, with -NoRibbonCheck: nothing is asked;
+    release file names: nothing is asked, and each reopened package is
+    checked by automation (#257);
  5. both package runs: tools/Certify-Excel.ps1 -Package on each package;
  6. the user manual PDF: the artifact the User manual PDF workflow
     (.github/workflows/user-manual.yml) rendered for this commit on its push
@@ -452,10 +453,10 @@ try {
             }
             $report = Get-Content -LiteralPath $staticReport -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($report.status -ne "pass" -or $report.candidate_sha -ne $sha -or $report.dirty -ne $false -or
-                $report.mode -ne "committed" -or @($report.checks).Count -ne 11) {
-                Stop-Release $step "The static report of run $($script:staticRunId) is not a clean committed PASS of 11 gates for $sha."
+                $report.mode -ne "committed" -or @($report.checks).Count -ne 13) {
+                Stop-Release $step "The static report of run $($script:staticRunId) is not a clean committed PASS of 13 gates for $sha."
             }
-            $staticDetail = "11 gates PASS in CI run $($script:staticRunId)"
+            $staticDetail = "13 gates PASS in CI run $($script:staticRunId)"
         }
         $ribbon = Invoke-Python -Python $python -Arguments @((Join-Path $RepoRoot ".github\scripts\check-ribbon-resources.py"),
             "--root", (Join-Path $RepoRoot "src\ribbon"))
@@ -485,10 +486,10 @@ try {
     # ------------------------------------------------------------------------
     if (-not (Skip-Step 4 "4. Add-in and demo builds")) {
         $step = Start-Step "4. Add-in and demo builds"
-        if ((Invoke-ToolScript "Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen", "-NoRibbonCheck")) -ne 0) {
+        if ((Invoke-ToolScript "Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen")) -ne 0) {
             Stop-Release $step "The add-in build failed; see $($folders.addin_build)."
         }
-        if ((Invoke-ToolScript "Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen", "-NoRibbonCheck")) -ne 0) {
+        if ((Invoke-ToolScript "Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen")) -ne 0) {
             Stop-Release $step "The demo build failed; see $($folders.demo_build)."
         }
         Complete-Step $step "$addinName $(Get-Sha256 $addinPath), $demoName $(Get-Sha256 $demoPath)"

@@ -42,6 +42,15 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   M_DatePicker
+'   M_DP_Core
+'   M_DP_Lease
+'   M_DP_Runtime
+'   M_DP_Picker
+'   M_DP_FormBridge
+'   M_DP_DateGrid
+'   M_DP_FormKeys
+'   M_DP_FormLayout
+'   M_DP_SettingsPanel
 '   cDatePickerManager
 '   UF_DatePicker
 '   M_DEMO_BUILDER
@@ -76,7 +85,7 @@ Option Explicit
 '   covers both call forms.
 '
 ' UPDATED
-'   2026-08-30
+'   2026-12-05
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -131,7 +140,6 @@ Option Explicit
         UseWinAPI                   As Boolean  'WinAPI setting
         EnableKeyboardShortcut      As Boolean  'Keyboard shortcut setting
         HolidayCallbackName         As String   'Holiday callback setting
-        WriteValue                  As Date     'Transient write value
         InitialDate                 As Date     'Transient initial date
         HasInitialDate              As Boolean  'Transient initial-date flag
         SelectedDate                As Date     'Transient selected date
@@ -154,7 +162,7 @@ Option Explicit
 '   a transaction only from the result the transaction returns is the function
 '   testing itself
 '
-'   GWL_STYLE and WS_CAPTION are duplicated from M_DatePicker, where they are
+'   GWL_STYLE and WS_CAPTION are duplicated from M_DP_Window, where they are
 '   Private. They are fixed Windows values and cannot drift
 '------------------------------------------------------------------------------
     Private Const TST_DP_GWL_STYLE      As Long = -16           'Window style index
@@ -861,6 +869,50 @@ Public Function TST_DP_HolidayCallbackError(ByVal CandidateDate As Date) As Vari
 
 End Function
 
+Public Function TST_DP_DemoProbeAnswersFalse() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                     TEST DEMO PROBE THAT DENIES THE DEMO
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stands in for the demo package's probe and answers False
+'
+' WHY THIS EXISTS
+'   M_DemoSheet_RequireDemoPackage accepts only a probe that runs and answers
+'   True (#86). This function lets the RibbonDemo suite prove that a probe that
+'   runs but answers anything else is read as a missing demo package
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   False
+'
+' BEHAVIOR
+'   Returns False and does nothing else
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Must remain Public so Application.Run can resolve it
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Deny that the demo package is installed
+        TST_DP_DemoProbeAnswersFalse = False
+
+End Function
+
 
 '
 '------------------------------------------------------------------------------
@@ -874,7 +926,7 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
 
 '
 '==============================================================================
-'                           RUN ALL INTERNAL
+'                               RUN ALL INTERNAL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Coordinates one complete DatePicker regression run
@@ -926,7 +978,7 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME         As String = "TST_DP_RunAllInternal"    'Current procedure name
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunAllInternal" 'Current procedure name
 
     Dim SettingsSnapshot    As TRegDPSettingsSnapshot               'DatePicker state snapshot
     Dim AppSnapshot         As TRegDPApplicationSnapshot            'Excel Application state snapshot
@@ -1009,8 +1061,16 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         TST_DP_RunSuiteSafe "DatePolicy"
     'Run holiday callback dispatch and fail-safe checks
         TST_DP_RunSuiteSafe "HolidayPolicy"
-    'Run month and date caption helper checks
+    'Run month, date and weekday caption helper checks
         TST_DP_RunSuiteSafe "Captions"
+    'Run calendar-grid date and day-cell state checks
+        TST_DP_RunSuiteSafe "DateGrid"
+    'Run form key-command checks
+        TST_DP_RunSuiteSafe "FormKeys"
+    'Run calendar-grid geometry checks
+        TST_DP_RunSuiteSafe "FormLayout"
+    'Run the settings-panel save without the form
+        TST_DP_RunSuiteSafe "SettingsPanelSave"
     'Run form bridge state checks
         TST_DP_RunSuiteSafe "FormBridge"
     'Run worksheet write-back checks
@@ -1019,12 +1079,16 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         TST_DP_RunSuiteSafe "MultiAreaWriteResult"
     'Run technical-failure result-preservation checks
         TST_DP_RunSuiteSafe "WriteTechnicalFailure"
+    'Run run-by-run area write-back checks on mixed targets
+        TST_DP_RunSuiteSafe "AreaWriteBack"
     'Run original-error preservation checks across cleanup
         TST_DP_RunSuiteSafe "ErrorPreservation"
     'Run in-grid icon lifecycle checks
         TST_DP_RunSuiteSafe "GridIcon"
     'Run manager public API and target gating checks
         TST_DP_RunSuiteSafe "Manager"
+    'Run workbook-switch grid-icon purge scope checks
+        TST_DP_RunSuiteSafe "WorkbookSwitchPurge"
     'Run right-click registration coverage across same-named context menus
         TST_DP_RunSuiteSafe "ContextMenuCoverage"
     'Run DP_Start and DP_Stop lifecycle round-trip checks
@@ -1052,8 +1116,12 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         TST_DP_RunSuiteSafe "RibbonDemo"
     'Run the Ribbon Reset outcome checks
         TST_DP_RunSuiteSafe "RibbonReset"
+    'Run the Excel callback-name resolution checks
+        TST_DP_RunSuiteSafe "CallbackResolution"
     'Run demo builder fast-mode transaction and button-grid checks
         TST_DP_RunSuiteSafe "DemoFastMode"
+    'Run the demo builder helper contract checks
+        TST_DP_RunSuiteSafe "DemoBuilder"
 
     'Run the application-state suite
         TST_DP_RunSuiteSafe "ApplicationState"
@@ -1081,7 +1149,7 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Suppress cleanup errors so every cleanup step is attempted. Each step is
@@ -1176,7 +1244,7 @@ CleanExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FATAL HANDLER
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FatalHandler:
     'Capture the fatal error number
@@ -1197,6 +1265,7 @@ FatalHandler:
         On Error GoTo 0
     'Run shared cleanup and re-raise
         Resume CleanExit
+
 End Sub
 
 Private Sub TST_DP_ResetHarnessState()
@@ -1274,7 +1343,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
 '
 '==============================================================================
-'                           RUN SUITE SAFE
+'                                RUN SUITE SAFE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one regression suite behind an outer fail-safe boundary
@@ -1313,7 +1382,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME         As String = "TST_DP_RunSuiteSafe"  'Current procedure name
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuiteSafe" 'Current procedure name
 
     Dim ErrorNumber         As Long                             'Captured suite error number
     Dim ErrorDescription    As String                           'Captured suite error description
@@ -1354,6 +1423,18 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
             Case "CAPTIONS"
                 TST_DP_RunSuite_Captions
 
+            Case "DATEGRID"
+                TST_DP_RunSuite_DateGrid
+
+            Case "FORMKEYS"
+                TST_DP_RunSuite_FormKeys
+
+            Case "FORMLAYOUT"
+                TST_DP_RunSuite_FormLayout
+
+            Case "SETTINGSPANELSAVE"
+                TST_DP_RunSuite_SettingsPanelSave
+
             Case "FORMBRIDGE"
                 TST_DP_RunSuite_FormBridge
 
@@ -1366,6 +1447,9 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
             Case "WRITETECHNICALFAILURE"
                 TST_DP_RunSuite_WriteTechnicalFailure
 
+            Case "AREAWRITEBACK"
+                TST_DP_RunSuite_AreaWriteBack
+
             Case "ERRORPRESERVATION"
                 TST_DP_RunSuite_ErrorPreservation
 
@@ -1374,6 +1458,9 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "MANAGER"
                 TST_DP_RunSuite_Manager
+
+            Case "WORKBOOKSWITCHPURGE"
+                TST_DP_RunSuite_WorkbookSwitchPurge
 
             Case "PROVIDERLEASE"
                 TST_DP_RunSuite_ProviderLease
@@ -1403,7 +1490,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "PRECREATEHIDDEN"
                 TST_DP_RunSuite_PreCreateHidden
-            
+
             Case "SELECTDATE"
                 TST_DP_RunSuite_SelectDate
 
@@ -1413,8 +1500,15 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
             Case "RIBBONRESET"
                 TST_DP_RunSuite_RibbonReset
 
+            Case "CALLBACKRESOLUTION"
+                TST_DP_RunSuite_CallbackResolution
+
             Case "DEMOFASTMODE"
                 TST_DP_RunSuite_DemoFastMode
+
+            Case "DEMOBUILDER"
+                TST_DP_RunSuite_DemoBuilder
+
             Case "APPLICATIONSTATE"
                 TST_DP_RunSuite_ApplicationState
             Case "WINDOWRECOVERY"
@@ -1446,7 +1540,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Capture the escaping error number
@@ -2604,7 +2698,8 @@ Private Sub TST_DP_RunSuite_Captions()
 '
 ' BEHAVIOR
 '   Tests fixed-English month short and full captions, fixed-English date
-'   captions, local-name non-empty output, and invalid month rejection
+'   captions, fixed-English weekday captions for Sunday and Monday weeks,
+'   local-name non-empty output, and invalid month and weekday rejection
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
@@ -2614,13 +2709,16 @@ Private Sub TST_DP_RunSuite_Captions()
 '   M_Caption_GetEnglishMonthFull
 '   M_Caption_GetMonth
 '   M_Caption_GetDate
+'   M_Caption_GetWeekday
+'   M_Caption_GetEnglishWeekdayShort
+'   TST_DP_FormServiceError
 '
 ' NOTES
 '   Localized month and date captions are not asserted against a specific
 '   language because their output depends on the host Office and Windows locale
 '
 ' UPDATED
-'   2026-05-14
+'   2026-12-05
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -2691,6 +2789,44 @@ Private Sub TST_DP_RunSuite_Captions()
             VBA.Len(M_Caption_GetDate(VBA.DateSerial(2026, 5, 3), True)) > 0
 
 '------------------------------------------------------------------------------
+' WEEKDAY CAPTIONS
+'------------------------------------------------------------------------------
+    'Assert the fixed-English weekday row of a Sunday week
+        TST_DP_AssertEqualsString "Sunday week column 1 is SUN", _
+            "SUN", _
+            M_Caption_GetWeekday(1, vbSunday, False)
+        TST_DP_AssertEqualsString "Sunday week column 7 is SAT", _
+            "SAT", _
+            M_Caption_GetWeekday(7, vbSunday, False)
+
+    'Assert the fixed-English weekday row of a Monday week
+        TST_DP_AssertEqualsString "Monday week column 1 is MON", _
+            "MON", _
+            M_Caption_GetWeekday(1, vbMonday, False)
+        TST_DP_AssertEqualsString "Monday week column 7 is SUN", _
+            "SUN", _
+            M_Caption_GetWeekday(7, vbMonday, False)
+
+    'Assert local-name GetWeekday returns a non-empty result
+        TST_DP_AssertTrue "GetWeekday local caption is non-empty", _
+            VBA.Len(M_Caption_GetWeekday(1, vbMonday, True)) > 0
+
+    'Assert the fixed-English Wednesday abbreviation
+        TST_DP_AssertEqualsString "English short weekday 4 is WED", _
+            "WED", _
+            M_Caption_GetEnglishWeekdayShort(vbWednesday)
+
+    'Assert invalid weekday inputs raise runtime errors
+        TST_DP_AssertEqualsLong "Weekday column 0 raises 513", _
+            vbObjectError + 513, TST_DP_FormServiceError("WeekdayIndex0")
+        TST_DP_AssertEqualsLong "Weekday column 8 raises 513", _
+            vbObjectError + 513, TST_DP_FormServiceError("WeekdayIndex8")
+        TST_DP_AssertEqualsLong "A Tuesday week raises 514", _
+            vbObjectError + 514, TST_DP_FormServiceError("WeekdayTuesdayWeek")
+        TST_DP_AssertEqualsLong "English short weekday 0 raises 513", _
+            vbObjectError + 513, TST_DP_FormServiceError("EnglishWeekdayShort0")
+
+'------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Exit after the suite completes
@@ -2704,6 +2840,726 @@ SuiteFail:
         TST_DP_RecordFail "Captions suite failed", _
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
         Err.Clear
+
+End Sub
+
+Private Sub TST_DP_RunSuite_DateGrid()
+
+'
+'==============================================================================
+'                               DATE GRID SUITE
+'==============================================================================
+' PURPOSE
+'   Validates the calendar-grid date rules the form takes from M_DP_DateGrid
+'
+' WHY THIS EXISTS
+'   The display-month range, the month shifts, the first visible date, the
+'   highlighted date and the day-cell state decide what the calendar shows.
+'   They moved out of UF_DatePicker so they can be checked without opening the
+'   form (#60)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Checks the display-month guard at each edge, month shifts across year
+'   boundaries and past the renderable range, the first visible date for
+'   Sunday and Monday weeks, the highlighted-date priority and the day-cell
+'   flags with and without outside-month selection
+'
+' ERROR POLICY
+'   Records suite-level failures and continues
+'
+' DEPENDENCIES
+'   M_DateGrid_ValidateDisplayMonth
+'   M_DateGrid_ShiftDisplayMonth
+'   M_DateGrid_GetFirstVisibleDate
+'   M_DateGrid_ResolveHighlightedDate
+'   M_DateGrid_GetDayCellState
+'   TST_DP_FormServiceError
+'
+' NOTES
+'   The suite changes gDP_AllowOutsideMonthSelection and restores it on exit
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_cDP_Test.TST_DP_RunSuite_DateGrid"
+
+    Dim DisplayYear             As Long                 'Display year moved by a shift
+    Dim DisplayMonth            As Long                 'Display month moved by a shift
+    Dim HighlightedDate         As Date                 'Resolved highlighted date
+    Dim HasHighlighted          As Boolean              'True when a date is highlighted
+    Dim CellState               As DP_DayCellState      'Resolved day-cell state
+    Dim OriginalAllowOutside    As Boolean              'Outside-month setting before the suite
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "DateGrid"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Remember the outside-month setting the cell-state checks change
+        OriginalAllowOutside = gDP_AllowOutsideMonthSelection
+
+'------------------------------------------------------------------------------
+' DISPLAY-MONTH GUARD
+'------------------------------------------------------------------------------
+    'Accept an ordinary month and the first and last complete grids
+        TST_DP_AssertEqualsLong "Display month May 2026 is accepted", _
+            0, TST_DP_FormServiceError("ValidateMay2026")
+        TST_DP_AssertEqualsLong "Display month February 100 is accepted", _
+            0, TST_DP_FormServiceError("ValidateFebruary100")
+        TST_DP_AssertEqualsLong "Display month November 9999 is accepted", _
+            0, TST_DP_FormServiceError("ValidateNovember9999")
+    'Reject years and months outside the range
+        TST_DP_AssertEqualsLong "Display year 99 raises 513", _
+            vbObjectError + 513, TST_DP_FormServiceError("ValidateYear99")
+        TST_DP_AssertEqualsLong "Display year 10000 raises 513", _
+            vbObjectError + 513, TST_DP_FormServiceError("ValidateYear10000")
+        TST_DP_AssertEqualsLong "Display month 0 raises 514", _
+            vbObjectError + 514, TST_DP_FormServiceError("ValidateMonth0")
+        TST_DP_AssertEqualsLong "Display month 13 raises 514", _
+            vbObjectError + 514, TST_DP_FormServiceError("ValidateMonth13")
+    'Reject the two months that cannot render a complete grid
+        TST_DP_AssertEqualsLong "January 100 raises 515", _
+            vbObjectError + 515, TST_DP_FormServiceError("ValidateJanuary100")
+        TST_DP_AssertEqualsLong "December 9999 raises 516", _
+            vbObjectError + 516, TST_DP_FormServiceError("ValidateDecember9999")
+
+'------------------------------------------------------------------------------
+' MONTH SHIFTS
+'------------------------------------------------------------------------------
+    'Move forward across a year boundary
+        DisplayYear = 2026
+        DisplayMonth = 12
+        M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, 1
+        TST_DP_AssertEqualsLong "December 2026 plus one month is in 2027", 2027, DisplayYear
+        TST_DP_AssertEqualsLong "December 2026 plus one month is January", 1, DisplayMonth
+    'Move back across a year boundary
+        DisplayYear = 2026
+        DisplayMonth = 1
+        M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, -1
+        TST_DP_AssertEqualsLong "January 2026 minus one month is in 2025", 2025, DisplayYear
+        TST_DP_AssertEqualsLong "January 2026 minus one month is December", 12, DisplayMonth
+    'Move by a whole year
+        DisplayYear = 2026
+        DisplayMonth = 5
+        M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, 12
+        TST_DP_AssertEqualsLong "May 2026 plus twelve months is in 2027", 2027, DisplayYear
+        TST_DP_AssertEqualsLong "May 2026 plus twelve months is May", 5, DisplayMonth
+    'Move back over more than two years
+        DisplayYear = 2026
+        DisplayMonth = 5
+        M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, -25
+        TST_DP_AssertEqualsLong "May 2026 minus 25 months is in 2024", 2024, DisplayYear
+        TST_DP_AssertEqualsLong "May 2026 minus 25 months is April", 4, DisplayMonth
+    'Refuse a shift past the last renderable month and keep the period
+        DisplayYear = 9999
+        DisplayMonth = 11
+        TST_DP_AssertEqualsLong "A shift to December 9999 raises 516", _
+            vbObjectError + 516, _
+            TST_DP_FormServiceError("ShiftForward", DisplayYear, DisplayMonth)
+        TST_DP_AssertEqualsLong "A refused forward shift keeps the year", 9999, DisplayYear
+        TST_DP_AssertEqualsLong "A refused forward shift keeps the month", 11, DisplayMonth
+    'Refuse a shift before the first renderable month and keep the period
+        DisplayYear = 100
+        DisplayMonth = 2
+        TST_DP_AssertEqualsLong "A shift to January 100 raises 515", _
+            vbObjectError + 515, _
+            TST_DP_FormServiceError("ShiftBack", DisplayYear, DisplayMonth)
+        TST_DP_AssertEqualsLong "A refused back shift keeps the year", 100, DisplayYear
+        TST_DP_AssertEqualsLong "A refused back shift keeps the month", 2, DisplayMonth
+
+'------------------------------------------------------------------------------
+' FIRST VISIBLE DATE
+'------------------------------------------------------------------------------
+    'Start the grid of a month beginning on Friday in the week before
+        TST_DP_AssertDateEquals "May 2026 Sunday grid starts on 26 April", _
+            VBA.DateSerial(2026, 4, 26), _
+            M_DateGrid_GetFirstVisibleDate(2026, 5, vbSunday)
+        TST_DP_AssertDateEquals "May 2026 Monday grid starts on 27 April", _
+            VBA.DateSerial(2026, 4, 27), _
+            M_DateGrid_GetFirstVisibleDate(2026, 5, vbMonday)
+    'Start the Sunday grid of a month beginning on Sunday on its first day
+        TST_DP_AssertDateEquals "February 2026 Sunday grid starts on 1 February", _
+            VBA.DateSerial(2026, 2, 1), _
+            M_DateGrid_GetFirstVisibleDate(2026, 2, vbSunday)
+        TST_DP_AssertDateEquals "February 2026 Monday grid starts on 26 January", _
+            VBA.DateSerial(2026, 1, 26), _
+            M_DateGrid_GetFirstVisibleDate(2026, 2, vbMonday)
+    'Reject an invalid month and a first day other than Sunday or Monday
+        TST_DP_AssertEqualsLong "First visible date of month 13 raises 514", _
+            vbObjectError + 514, TST_DP_FormServiceError("FirstVisibleMonth13")
+        TST_DP_AssertEqualsLong "First visible date of a Tuesday week raises 517", _
+            vbObjectError + 517, TST_DP_FormServiceError("FirstVisibleTuesday")
+
+'------------------------------------------------------------------------------
+' HIGHLIGHTED DATE
+'------------------------------------------------------------------------------
+    'Prefer the keyboard date and drop its time
+        HasHighlighted = M_DateGrid_ResolveHighlightedDate( _
+            True, VBA.DateSerial(2026, 5, 10) + VBA.TimeSerial(14, 30, 0), _
+            True, VBA.DateSerial(2026, 5, 20), _
+            HighlightedDate)
+        TST_DP_AssertTrue "The keyboard date is highlighted", HasHighlighted
+        TST_DP_AssertDateEquals "The keyboard date wins without its time", _
+            VBA.DateSerial(2026, 5, 10), HighlightedDate
+    'Fall back to the selected date
+        HasHighlighted = M_DateGrid_ResolveHighlightedDate( _
+            False, VBA.DateSerial(2026, 5, 10), _
+            True, VBA.DateSerial(2026, 5, 20) + VBA.TimeSerial(8, 0, 0), _
+            HighlightedDate)
+        TST_DP_AssertTrue "The selected date is highlighted", HasHighlighted
+        TST_DP_AssertDateEquals "The selected date is used without its time", _
+            VBA.DateSerial(2026, 5, 20), HighlightedDate
+    'Highlight nothing without either date
+        HasHighlighted = M_DateGrid_ResolveHighlightedDate( _
+            False, VBA.DateSerial(2026, 5, 10), _
+            False, VBA.DateSerial(2026, 5, 20), _
+            HighlightedDate)
+        TST_DP_AssertFalse "No keyboard or selected date highlights nothing", HasHighlighted
+
+'------------------------------------------------------------------------------
+' DAY-CELL STATE
+'------------------------------------------------------------------------------
+    'Describe a highlighted Sunday inside the displayed month
+        gDP_AllowOutsideMonthSelection = False
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 5, 10), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), True, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertFalse "An in-month cell is not outside the month", CellState.IsOutsideMonth
+        TST_DP_AssertFalse "A cell other than today is not today", CellState.IsToday
+        TST_DP_AssertTrue "The highlighted cell is selected", CellState.IsSelected
+        TST_DP_AssertTrue "An in-month cell is selectable", CellState.IsSelectable
+        TST_DP_AssertTrue "A Sunday cell is a weekend", CellState.IsWeekend
+    'Describe today's weekday cell
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 5, 15), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), True, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertTrue "Today's cell is today", CellState.IsToday
+        TST_DP_AssertFalse "A cell that is not highlighted is not selected", CellState.IsSelected
+        TST_DP_AssertFalse "A Friday cell is not a weekend", CellState.IsWeekend
+    'Ignore the highlighted date when nothing is highlighted
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 5, 10), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), False, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertFalse "Without a highlighted date no cell is selected", CellState.IsSelected
+    'Block an outside-month cell unless outside-month selection is allowed
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 4, 30), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), False, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertTrue "30 April is outside May", CellState.IsOutsideMonth
+        TST_DP_AssertFalse "An outside-month cell is blocked by default", CellState.IsSelectable
+        gDP_AllowOutsideMonthSelection = True
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 4, 30), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), False, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertTrue "An outside-month cell is selectable when allowed", CellState.IsSelectable
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Restore the outside-month setting
+        gDP_AllowOutsideMonthSelection = OriginalAllowOutside
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "DateGrid suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Restore the outside-month setting regardless
+        Resume SuiteExit
+
+End Sub
+
+Private Sub TST_DP_RunSuite_FormKeys()
+
+'
+'==============================================================================
+'                               FORM KEYS SUITE
+'==============================================================================
+' PURPOSE
+'   Validates the keyboard map the form takes from M_DP_FormKeys
+'
+' WHY THIS EXISTS
+'   UserForm_KeyDown now runs the command M_FormKeys_Resolve returns. The map,
+'   its modifiers and the panel rules are checked here without opening the
+'   form (#60)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Checks every handled key, the Shift, Ctrl and Alt rules, the panel rules
+'   and that an unknown key resolves to no command
+'
+' ERROR POLICY
+'   Records suite-level failures and continues
+'
+' DEPENDENCIES
+'   TST_DP_AssertFormKey
+'
+' NOTES
+'   MSForms reports Shift as 1, Ctrl as 2 and Alt as 4
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_cDP_Test.TST_DP_RunSuite_FormKeys"
+
+    Const NO_MODIFIER           As Integer = 0          'No modifier pressed
+    Const SHIFT_MASK            As Integer = 1          'MSForms Shift mask
+    Const CTRL_MASK             As Integer = 2          'MSForms Ctrl mask
+    Const ALT_MASK              As Integer = 4          'MSForms Alt mask
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "FormKeys"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+
+'------------------------------------------------------------------------------
+' PANEL KEYS
+'------------------------------------------------------------------------------
+    'Let Escape hide the open panel, the settings panel first
+        TST_DP_AssertFormKey "Escape hides the settings panel", _
+            vbKeyEscape, NO_MODIFIER, True, False, DP_FormKey_HideSettings, 0
+        TST_DP_AssertFormKey "Escape hides the settings panel over the picker", _
+            vbKeyEscape, NO_MODIFIER, True, True, DP_FormKey_HideSettings, 0
+        TST_DP_AssertFormKey "Escape hides the picker panel", _
+            vbKeyEscape, NO_MODIFIER, False, True, DP_FormKey_HidePicker, 0
+    'Ignore calendar keys while a panel is open
+        TST_DP_AssertFormKey "Left is ignored under the settings panel", _
+            vbKeyLeft, NO_MODIFIER, True, False, DP_FormKey_None, 0
+        TST_DP_AssertFormKey "M is ignored under the picker panel", _
+            vbKeyM, NO_MODIFIER, False, True, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' CLOSE AND SELECT
+'------------------------------------------------------------------------------
+    'Close on Escape and select on Enter or Space
+        TST_DP_AssertFormKey "Escape closes the picker", _
+            vbKeyEscape, NO_MODIFIER, False, False, DP_FormKey_Close, 0
+        TST_DP_AssertFormKey "Enter selects the keyboard date", _
+            vbKeyReturn, NO_MODIFIER, False, False, DP_FormKey_SelectDate, 0
+        TST_DP_AssertFormKey "Space selects the keyboard date", _
+            vbKeySpace, NO_MODIFIER, False, False, DP_FormKey_SelectDate, 0
+
+'------------------------------------------------------------------------------
+' DAY MOVES
+'------------------------------------------------------------------------------
+    'Move by a day or a week
+        TST_DP_AssertFormKey "Left moves back one day", _
+            vbKeyLeft, NO_MODIFIER, False, False, DP_FormKey_MoveDays, -1
+        TST_DP_AssertFormKey "Right moves forward one day", _
+            vbKeyRight, NO_MODIFIER, False, False, DP_FormKey_MoveDays, 1
+        TST_DP_AssertFormKey "Up moves back one week", _
+            vbKeyUp, NO_MODIFIER, False, False, DP_FormKey_MoveDays, -7
+        TST_DP_AssertFormKey "Down moves forward one week", _
+            vbKeyDown, NO_MODIFIER, False, False, DP_FormKey_MoveDays, 7
+    'Keep Shift harmless and leave Alt+arrow to Excel
+        TST_DP_AssertFormKey "Shift+Right still moves one day", _
+            vbKeyRight, SHIFT_MASK, False, False, DP_FormKey_MoveDays, 1
+        TST_DP_AssertFormKey "Alt+Left is not handled", _
+            vbKeyLeft, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' MONTH MOVES
+'------------------------------------------------------------------------------
+    'Move by a month, or a year with Ctrl
+        TST_DP_AssertFormKey "PageUp moves back one month", _
+            vbKeyPageUp, NO_MODIFIER, False, False, DP_FormKey_MoveMonths, -1
+        TST_DP_AssertFormKey "PageDown moves forward one month", _
+            vbKeyPageDown, NO_MODIFIER, False, False, DP_FormKey_MoveMonths, 1
+        TST_DP_AssertFormKey "Ctrl+PageUp moves back one year", _
+            vbKeyPageUp, CTRL_MASK, False, False, DP_FormKey_MoveMonths, -12
+        TST_DP_AssertFormKey "Ctrl+PageDown moves forward one year", _
+            vbKeyPageDown, CTRL_MASK, False, False, DP_FormKey_MoveMonths, 12
+        TST_DP_AssertFormKey "Alt+PageUp is not handled", _
+            vbKeyPageUp, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' MONTH EDGES
+'------------------------------------------------------------------------------
+    'Jump to the first or the last day of the month
+        TST_DP_AssertFormKey "Home moves to the first day of the month", _
+            vbKeyHome, NO_MODIFIER, False, False, DP_FormKey_FirstDayOfMonth, 0
+        TST_DP_AssertFormKey "End moves to the last day of the month", _
+            vbKeyEnd, NO_MODIFIER, False, False, DP_FormKey_LastDayOfMonth, 0
+        TST_DP_AssertFormKey "Alt+End is not handled", _
+            vbKeyEnd, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' LETTER SHORTCUTS
+'------------------------------------------------------------------------------
+    'Open the pickers and run Today and Now
+        TST_DP_AssertFormKey "M opens the month picker", _
+            vbKeyM, NO_MODIFIER, False, False, DP_FormKey_ShowMonths, 0
+        TST_DP_AssertFormKey "Y opens the year picker", _
+            vbKeyY, NO_MODIFIER, False, False, DP_FormKey_ShowYears, 0
+        TST_DP_AssertFormKey "T runs Today", _
+            vbKeyT, NO_MODIFIER, False, False, DP_FormKey_Today, 0
+        TST_DP_AssertFormKey "N runs Now", _
+            vbKeyN, NO_MODIFIER, False, False, DP_FormKey_Now, 0
+    'Accept Shift and refuse Ctrl and Alt on letters
+        TST_DP_AssertFormKey "Shift+M still opens the month picker", _
+            vbKeyM, SHIFT_MASK, False, False, DP_FormKey_ShowMonths, 0
+        TST_DP_AssertFormKey "Ctrl+T is not handled", _
+            vbKeyT, CTRL_MASK, False, False, DP_FormKey_None, 0
+        TST_DP_AssertFormKey "Alt+N is not handled", _
+            vbKeyN, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' UNKNOWN KEYS
+'------------------------------------------------------------------------------
+    'Leave any other key to Excel
+        TST_DP_AssertFormKey "F5 is not handled", _
+            vbKeyF5, NO_MODIFIER, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "FormKeys suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+
+End Sub
+
+Private Sub TST_DP_RunSuite_FormLayout()
+
+'
+'==============================================================================
+'                              FORM LAYOUT SUITE
+'==============================================================================
+' PURPOSE
+'   Validates the calendar-grid geometry the form takes from M_DP_FormLayout
+'
+' WHY THIS EXISTS
+'   The form places its header, footer and panels from the grid constants.
+'   The check that the constants describe a valid grid was dead code in the
+'   form; it runs here now (#60)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs the grid-constant check and asserts the grid width, the grid bottom
+'   and the cell count
+'
+' ERROR POLICY
+'   Records suite-level failures and continues
+'
+' DEPENDENCIES
+'   M_FormLayout_ValidateCalendarGrid
+'   M_FormLayout_GetCalendarGridWidth
+'   M_FormLayout_GetCalendarGridBottom
+'   TST_DP_FormServiceError
+'
+' NOTES
+'   The expected sizes are the ones the form has used since v1.0
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_cDP_Test.TST_DP_RunSuite_FormLayout"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "FormLayout"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+
+'------------------------------------------------------------------------------
+' GRID CONSTANTS
+'------------------------------------------------------------------------------
+    'Accept the shipped grid constants
+        TST_DP_AssertEqualsLong "The grid constants describe a valid grid", _
+            0, TST_DP_FormServiceError("ValidateCalendarGrid")
+    'Keep one cell for every row and column
+        TST_DP_AssertEqualsLong "The grid has 42 cells", 42, DP_DAY_LABEL_COUNT
+        TST_DP_AssertEqualsLong "The cell count is rows times columns", _
+            DP_DAY_GRID_ROWS * DP_DAY_LABELS_PER_ROW, DP_DAY_LABEL_COUNT
+
+'------------------------------------------------------------------------------
+' GRID EDGES
+'------------------------------------------------------------------------------
+    'Place the grid's right and bottom edges
+        TST_DP_AssertTrue "The grid is 198 points wide", _
+            M_FormLayout_GetCalendarGridWidth() = 198
+        TST_DP_AssertTrue "The grid ends 200 points from the top", _
+            M_FormLayout_GetCalendarGridBottom() = 200
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "FormLayout suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+
+End Sub
+
+Private Sub TST_DP_RunSuite_SettingsPanelSave()
+
+'
+'==============================================================================
+'                          SETTINGS PANEL SAVE SUITE
+'==============================================================================
+' PURPOSE
+'   Runs the real settings-panel save without the form
+'
+' WHY THIS EXISTS
+'   The Save icon calls M_SettingsPanel_Commit with the values it reads from
+'   its controls. Driving the same procedure here covers the save, its change
+'   report and its rollback without clicking the UI (#60)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Checks the first-day choice, a save that changes nothing, a save that
+'   changes every setting and survives a reload, a failed save that restores
+'   the previous state, and a save refused for an invalid first day
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. The exit path restores the
+'   settings the suite found; an error there reaches TST_DP_RunSuiteSafe
+'
+' DEPENDENCIES
+'   M_SettingsPanel_ResolveFirstDay
+'   M_SettingsPanel_Commit
+'   M_SettingsPanel_Test_ArmSaveFault
+'   M_Settings_EnsureLoaded
+'   M_Settings_Load
+'   M_Platform_CanUseWinAPI
+'   TST_DP_SettingsPanelCurrentValues
+'   TST_DP_SettingsPanelValuesEqual
+'   TST_DP_SettingsPanelAnyChange
+'   TST_DP_SettingsPanelCommitError
+'   TST_DP_FormServiceError
+'
+' NOTES
+'   The suite commits settings but never applies the integrations, so the
+'   right-click entry, the shortcut, the grid icon and the clock stay as they
+'   were. Turning WinAPI styling on is skipped where the platform cannot use it,
+'   because loading the settings turns it off there
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_cDP_Test.TST_DP_RunSuite_SettingsPanelSave"
+    Const SAVE_FAULT            As Long = 4242                  'Offset of the injected save error
+
+    Dim Original                As DP_SettingsPanelValues       'Settings before the suite
+    Dim Current                 As DP_SettingsPanelValues       'Settings read back after a step
+    Dim Values                  As DP_SettingsPanelValues       'Values a save commits
+    Dim Changes                 As DP_SettingsPanelChanges      'Changes a save reports
+    Dim OriginalKeyboard        As Boolean                      'Keyboard shortcut before the suite
+    Dim ErrorNumber             As Long                         'Error a refused save raised
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "SettingsPanelSave"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Remember the settings the suite changes
+        M_Settings_EnsureLoaded
+        Original = TST_DP_SettingsPanelCurrentValues()
+        OriginalKeyboard = gDP_EnableKeyboardShortcut
+
+'------------------------------------------------------------------------------
+' FIRST-DAY CHOICE
+'------------------------------------------------------------------------------
+    'Read the first day from the list position
+        TST_DP_AssertEqualsLong "List item 0 is Sunday", _
+            vbSunday, M_SettingsPanel_ResolveFirstDay(0, vbNullString)
+        TST_DP_AssertEqualsLong "List item 1 is Monday", _
+            vbMonday, M_SettingsPanel_ResolveFirstDay(1, vbNullString)
+    'Fall back to the typed text
+        TST_DP_AssertEqualsLong "Typed ' monday ' is Monday", _
+            vbMonday, M_SettingsPanel_ResolveFirstDay(-1, " monday ")
+        TST_DP_AssertEqualsLong "Typed 'Sunday' is Sunday", _
+            vbSunday, M_SettingsPanel_ResolveFirstDay(-1, "Sunday")
+        TST_DP_AssertEqualsLong "Typed 'Tuesday' raises 518", _
+            vbObjectError + 518, TST_DP_FormServiceError("ResolveFirstDayTuesday")
+
+'------------------------------------------------------------------------------
+' SAVE WITHOUT CHANGES
+'------------------------------------------------------------------------------
+    'Save the values already in use
+        Values = Original
+        Changes = M_SettingsPanel_Commit(Values)
+        TST_DP_AssertFalse "A save of the current values reports no change", _
+            TST_DP_SettingsPanelAnyChange(Changes)
+
+'------------------------------------------------------------------------------
+' SAVE CHANGING EVERY SETTING
+'------------------------------------------------------------------------------
+    'Flip every setting the panel shows
+        Values = Original
+        If Original.FirstDayOfWeek = vbSunday Then
+            Values.FirstDayOfWeek = vbMonday
+        Else
+            Values.FirstDayOfWeek = vbSunday
+        End If
+        If Original.ClockMode = DP_ClockMode_Live Then
+            Values.ClockMode = DP_ClockMode_Static
+        Else
+            Values.ClockMode = DP_ClockMode_Live
+        End If
+        If Original.SizeMode = DP_SizeMode_Compact Then
+            Values.SizeMode = DP_SizeMode_Normal
+        Else
+            Values.SizeMode = DP_SizeMode_Compact
+        End If
+        Values.UseLocalNames = Not Original.UseLocalNames
+        Values.HighlightWeekends = Not Original.HighlightWeekends
+        Values.AllowOutsideMonthSelection = Not Original.AllowOutsideMonthSelection
+        Values.CloseAfterSelection = Not Original.CloseAfterSelection
+        Values.ShowRightClick = Not Original.ShowRightClick
+        Values.ShowGridIcon = Not Original.ShowGridIcon
+        Values.UseWinAPI = (Not Original.UseWinAPI) And M_Platform_CanUseWinAPI()
+    'Save them and check the change report
+        Changes = M_SettingsPanel_Commit(Values)
+        TST_DP_AssertTrue "The save reports the first-day change", Changes.FirstDayOfWeek
+        TST_DP_AssertTrue "The save reports the local-names change", Changes.UseLocalNames
+        TST_DP_AssertTrue "The save reports the clock change", Changes.ClockMode
+        TST_DP_AssertTrue "The save reports the size change", Changes.SizeMode
+        TST_DP_AssertTrue "The save reports the weekend change", Changes.HighlightWeekends
+        TST_DP_AssertTrue "The save reports the outside-month change", _
+            Changes.AllowOutsideMonthSelection
+        TST_DP_AssertTrue "The save reports the close-after change", Changes.CloseAfterSelection
+        TST_DP_AssertTrue "The save reports the right-click change", Changes.ShowRightClick
+        TST_DP_AssertTrue "The save reports the grid-icon change", Changes.ShowGridIcon
+        TST_DP_AssertTrue "The save reports the WinAPI change only when it changed", _
+            Changes.UseWinAPI = (Values.UseWinAPI <> Original.UseWinAPI)
+        TST_DP_AssertFalse "The save keeps the keyboard shortcut", _
+            Changes.EnableKeyboardShortcut
+    'Check the settings state and a reload from storage
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "The save stores every value in the settings state", _
+            TST_DP_SettingsPanelValuesEqual(Current, Values)
+        M_Settings_Load
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "Every saved value survives a reload", _
+            TST_DP_SettingsPanelValuesEqual(Current, Values)
+        TST_DP_AssertTrue "The keyboard shortcut survives the save unchanged", _
+            gDP_EnableKeyboardShortcut = OriginalKeyboard
+
+'------------------------------------------------------------------------------
+' FAILED SAVE ROLLS BACK
+'------------------------------------------------------------------------------
+    'Make the next save fail after the state was changed
+        M_SettingsPanel_Test_ArmSaveFault vbObjectError + SAVE_FAULT
+        ErrorNumber = TST_DP_SettingsPanelCommitError(Original)
+        TST_DP_AssertEqualsLong "A failed save re-raises the save error", _
+            vbObjectError + SAVE_FAULT, ErrorNumber
+    'Check the previous values are back in the state and in storage
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "A failed save restores the previous settings state", _
+            TST_DP_SettingsPanelValuesEqual(Current, Values)
+        M_Settings_Load
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "A failed save leaves the stored settings unchanged", _
+            TST_DP_SettingsPanelValuesEqual(Current, Values)
+    'Check the injected fault fires once
+        Changes = M_SettingsPanel_Commit(Original)
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "The next save succeeds after the fault", _
+            TST_DP_SettingsPanelValuesEqual(Current, Original)
+
+'------------------------------------------------------------------------------
+' INVALID FIRST DAY IS REFUSED
+'------------------------------------------------------------------------------
+    'Refuse a first day other than Sunday or Monday before changing anything
+        Values = Original
+        Values.FirstDayOfWeek = vbTuesday
+        ErrorNumber = TST_DP_SettingsPanelCommitError(Values)
+        TST_DP_AssertEqualsLong "A Tuesday first day raises 519", _
+            vbObjectError + 519, ErrorNumber
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "A refused save changes no setting", _
+            TST_DP_SettingsPanelValuesEqual(Current, Original)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Let a restore error reach TST_DP_RunSuiteSafe instead of looping
+        On Error GoTo 0
+    'Disarm the fault seam and save the settings the suite found
+        M_SettingsPanel_Test_ArmSaveFault 0
+        Changes = M_SettingsPanel_Commit(Original)
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "SettingsPanelSave suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Restore the settings regardless
+        Resume SuiteExit
 
 End Sub
 
@@ -2822,8 +3678,8 @@ End Sub
 Private Sub TST_DP_RunSuite_WriteBack()
 
 '
-'==============================================================================
-'                           WRITE-BACK SUITE
+'------------------------------------------------------------------------------
+'                               WRITE-BACK SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates DatePicker worksheet write-back behavior
@@ -2854,7 +3710,6 @@ Private Sub TST_DP_RunSuite_WriteBack()
 '   TST_DP_ExpectFailedAddressReport
 '   TST_DP_ExpectFormulaProtection
 '   TST_DP_AssertWriteResultBalances
-'   gDP_WriteValue
 '   mTST_DP_ScratchSheet
 '
 ' NOTES
@@ -2879,18 +3734,21 @@ Private Sub TST_DP_RunSuite_WriteBack()
 '   release on every path
 '
 ' UPDATED
-'   2026-08-22
-'==============================================================================
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_WriteBack"
+
     Dim TargetRange     As Excel.Range       'Target range under test
     Dim TableRange      As Excel.Range       'Source range for the test table
     Dim TestTable       As Excel.ListObject  'Regression test ListObject
     Dim UnionRange      As Excel.Range       'Discontiguous target range
     Dim WriteResult     As DP_WriteResult    'Structured write-back result
     Dim EmptyResult     As DP_WriteResult    'Zeroed result used to reset WriteResult
+    Dim WriteValue      As Date              'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2908,12 +3766,13 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'Clear the target cells
         mTST_DP_ScratchSheet.Range("D5:D6").ClearContents
     'Prepare the DatePicker write value
-        gDP_WriteValue = VBA.DateSerial(2026, 5, 3)
+        WriteValue = VBA.DateSerial(2026, 5, 3)
     'Populate the contiguous range through the fast bulk path
         WriteResult = EmptyResult
         M_WriteBack_PopulateRange _
             mTST_DP_ScratchSheet.Range("D5:D6"), _
             DP_WriteAction_DatePicker, _
+            WriteValue, _
             WriteResult
     'Assert the first cell received the date
         TST_DP_AssertCellDateEquals "Direct contiguous range write D5", _
@@ -2939,14 +3798,14 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'Clear the discontiguous test cells
         mTST_DP_ScratchSheet.Range("C5:C7").ClearContents
     'Prepare the DatePicker write value
-        gDP_WriteValue = VBA.DateSerial(2026, 6, 15)
+        WriteValue = VBA.DateSerial(2026, 6, 15)
     'Build the discontiguous target range
         Set UnionRange = Excel.Application.Union( _
             mTST_DP_ScratchSheet.Range("C5"), _
             mTST_DP_ScratchSheet.Range("C7"))
     'Populate the discontiguous range and capture the structured result
         WriteResult = EmptyResult
-        M_WriteBack_PopulateRange UnionRange, DP_WriteAction_DatePicker, WriteResult
+        M_WriteBack_PopulateRange UnionRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
     'Assert the result counts both areas
         TST_DP_AssertEqualsLong "Discontiguous result counts 2 areas", _
             2, WriteResult.AreasCount
@@ -2973,11 +3832,11 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'Clear the selection-based target range
         mTST_DP_ScratchSheet.Range("D5:D6").ClearContents
     'Prepare the DatePicker write value
-        gDP_WriteValue = VBA.DateSerial(2026, 7, 20)
+        WriteValue = VBA.DateSerial(2026, 7, 20)
     'Select the target range
         mTST_DP_ScratchSheet.Range("D5:D6").Select
     'Apply write-back to the current selection without table-column expansion
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, True)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue, True)
     'Assert the result reports the attempted cells
         TST_DP_AssertEqualsLong "Selection result attempts 2 cells", _
             2, VBA.CLng(WriteResult.AttemptedCount)
@@ -3024,11 +3883,11 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'Name the regression test table
         TestTable.Name = "TST_DP_Table"
     'Prepare the DatePicker write value
-        gDP_WriteValue = VBA.DateSerial(2026, 8, 25)
+        WriteValue = VBA.DateSerial(2026, 8, 25)
     'Select one data cell in the date column
         mTST_DP_ScratchSheet.Range("G5").Select
     'Apply write-back with table-column expansion enabled
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, False)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue, False)
     'Assert the expansion is reported rather than inferred from the cell count
         TST_DP_AssertTrue "Expansion result reports ExpandedToTableColumn", _
             WriteResult.ExpandedToTableColumn
@@ -3057,11 +3916,11 @@ Private Sub TST_DP_RunSuite_WriteBack()
     'expanded a single table cell to the whole data column
         mTST_DP_ScratchSheet.Range("G5:G7").ClearContents
     'Prepare a distinct write value so a stale value cannot pass the assertion
-        gDP_WriteValue = VBA.DateSerial(2026, 9, 10)
+        WriteValue = VBA.DateSerial(2026, 9, 10)
     'Select one data cell in the date column
         mTST_DP_ScratchSheet.Range("G5").Select
     'Apply write-back with NoTableGrow omitted
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
     'Assert the safe default is reported as an unexpanded single-cell write
         TST_DP_AssertFalse "Omitted NoTableGrow reports no expansion", _
             WriteResult.ExpandedToTableColumn
@@ -3192,7 +4051,7 @@ Private Sub TST_DP_RunSuite_WriteBack()
         TST_DP_ExpectError_InvalidWriteAction
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set TestTable = Nothing
@@ -3221,9 +4080,9 @@ End Sub
 Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 
 '
-'==============================================================================
-'                    MULTI-AREA WRITE RESULT SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                        MULTI-AREA WRITE RESULT SUITE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves a discontiguous write returns one complete DP_WriteResult whose totals
 '   do not depend on the order Excel enumerates Target.Areas, writes every area
@@ -3236,6 +4095,12 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '   and then discarded every fact observed so far. The public Function returned
 '   no result at all, and the totals depended on area order
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Drives the real public path. Each scenario selects a two-area Union and calls
 '   M_WriteBack_Apply, then repeats it with the areas swapped and asserts the
@@ -3243,6 +4108,15 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '
 '   Selects D25 and D27, the cells the demo's discontiguous scenario names, and
 '   asserts both receive the date while D26 keeps its value (#182)
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a suite failure by the SuiteFail handler,
+'   which restores the scratch sheet; nothing is raised to the caller
+'
+' DEPENDENCIES
+'   M_WriteBack_Apply, M_WriteBack_DescribeShortfall
+'   TST_DP_WriteTwoAreasForTest, TST_DP_WriteWithFaultForTest
+'   The scratch sheet and the TST_DP_Assert* helpers
 '
 ' NOTES
 '   M_WriteBack_Apply resolves its target from Application.Selection and emits no
@@ -3254,36 +4128,39 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '   D25:D27 to mirror the demo layout; no other suite writes there
 '
 ' UPDATED
-'   2026-11-14
-'==============================================================================
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_MultiAreaWriteResult"
     Const GAP_SENTINEL  As String = "Gap sentinel"  'Value the cell between the areas holds
 
-    Dim ForwardResult   As DP_WriteResult   'Result with the writable area first
-    Dim ReverseResult   As DP_WriteResult   'Result with the writable area last
-    Dim ZeroResult      As DP_WriteResult   'Result for an all-zero-write target
-    Dim CapForwardResult As DP_WriteResult  '30 locked cells, first area first
-    Dim CapReverseResult As DP_WriteResult  'Same 30 locked cells, reversed areas
-    Dim IndependentResult As DP_WriteResult 'All three capped categories together
-    Dim ExactLimitResult As DP_WriteResult  'Exactly 25 classified addresses
-    Dim BelowLimitResult As DP_WriteResult  'Fewer than 25 classified addresses
-    Dim CapUnion        As Excel.Range      'Discontiguous cap-regression target
-    Dim ShortfallText   As String           'Human diagnostic under test
-    Dim FaultedCapResult As DP_WriteResult  'Cap state preserved through #21 failure
-    Dim Raised          As Boolean          'True if technical-failure case raised
-    Dim RaisedNumber    As Long             'Raised number for technical-failure case
-    Dim WasProtected    As Boolean          'Sheet protection state on entry
-    Dim GapUnion        As Excel.Range      'Two single-cell areas with one cell between them
-    Dim GapResult       As DP_WriteResult   'Result for the two-area target with a gap
+    Dim ForwardResult       As DP_WriteResult   'Result with the writable area first
+    Dim ReverseResult       As DP_WriteResult   'Result with the writable area last
+    Dim ZeroResult          As DP_WriteResult   'Result for an all-zero-write target
+    Dim CapForwardResult    As DP_WriteResult   '30 locked cells, first area first
+    Dim CapReverseResult    As DP_WriteResult   'Same 30 locked cells, reversed areas
+    Dim IndependentResult   As DP_WriteResult   'All three capped categories together
+    Dim ExactLimitResult    As DP_WriteResult   'Exactly 25 classified addresses
+    Dim BelowLimitResult    As DP_WriteResult   'Fewer than 25 classified addresses
+    Dim CapUnion            As Excel.Range      'Discontiguous cap-regression target
+    Dim ShortfallText       As String           'Human diagnostic under test
+    Dim FaultedCapResult    As DP_WriteResult   'Cap state preserved through #21 failure
+    Dim Raised              As Boolean          'True if technical-failure case raised
+    Dim RaisedNumber        As Long             'Raised number for technical-failure case
+    Dim WasProtected        As Boolean          'Sheet protection state on entry
+    Dim GapUnion            As Excel.Range      'Two single-cell areas with one cell between them
+    Dim GapResult           As DP_WriteResult   'Result for the two-area target with a gap
+    Dim WriteValue          As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo SuiteFail
-    mTST_DP_CurrentSuite = "MultiAreaWriteResult"
+    'Route failures to the suite handler
+        On Error GoTo SuiteFail
+        mTST_DP_CurrentSuite = "MultiAreaWriteResult"
 
 '------------------------------------------------------------------------------
 ' PREPARE THE SCRATCH REGION
@@ -3395,7 +4272,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
     'that wrote the date into it. The sheet is still unprotected here
         mTST_DP_ScratchSheet.Range("D25:D27").ClearContents
         mTST_DP_ScratchSheet.Range("D26").Value = GAP_SENTINEL
-        gDP_WriteValue = VBA.DateSerial(2026, 11, 14)
+        WriteValue = VBA.DateSerial(2026, 11, 14)
     'Select the two areas, because the engine resolves its target from the
     'selection, exactly as it does when the picker writes
         Set GapUnion = Excel.Application.Union( _
@@ -3403,7 +4280,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
             mTST_DP_ScratchSheet.Range("D27"))
         TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
         GapUnion.Select
-        GapResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        GapResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
 
         TST_DP_AssertEqualsLong "Two areas with a gap count both areas", _
             2, GapResult.AreasCount
@@ -3461,7 +4338,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
         If mTST_DP_ScratchSheet.ProtectContents Then mTST_DP_ScratchSheet.Unprotect
         mTST_DP_ScratchSheet.Range("R20:T123").Clear
         mTST_DP_ScratchSheet.Range("R20:T123").Locked = True
-        gDP_WriteValue = VBA.DateSerial(2026, 9, 19)
+        WriteValue = VBA.DateSerial(2026, 9, 19)
         mTST_DP_ScratchSheet.Protect
 
     'Drive the real public write path with the first 15-cell area first
@@ -3469,7 +4346,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
             mTST_DP_ScratchSheet.Range("R20:R34"), _
             mTST_DP_ScratchSheet.Range("R40:R54"))
         CapUnion.Select
-        CapForwardResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        CapForwardResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         ShortfallText = M_WriteBack_DescribeShortfall(CapForwardResult)
 
         TST_DP_AssertEqualsLong "30 locked cells keep exact uncapped total", _
@@ -3489,7 +4366,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
             mTST_DP_ScratchSheet.Range("R40:R54"), _
             mTST_DP_ScratchSheet.Range("R20:R34"))
         CapUnion.Select
-        CapReverseResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        CapReverseResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         TST_DP_AssertEqualsLong "Reversed locked areas keep exact total", _
             30, VBA.CLng(CapReverseResult.LockedSkippedCount)
         TST_DP_AssertEqualsLong "Reversed locked areas still cap at 25", _
@@ -3525,7 +4402,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
             mTST_DP_ScratchSheet.Range("T20:T34"), _
             mTST_DP_ScratchSheet.Range("T40:T54"))
         CapUnion.Select
-        IndependentResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        IndependentResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         ShortfallText = M_WriteBack_DescribeShortfall(IndependentResult)
 
         TST_DP_AssertEqualsLong "Independent budget keeps 30 locked classifications", _
@@ -3590,7 +4467,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 '------------------------------------------------------------------------------
     'Exactly 25 locked cells retain all 25 and produce no omission text
         mTST_DP_ScratchSheet.Range("R70:R94").Select
-        ExactLimitResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        ExactLimitResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         ShortfallText = M_WriteBack_DescribeShortfall(ExactLimitResult)
         TST_DP_AssertEqualsLong "Exactly 25 locked cells retain 25 addresses", _
             25, TST_DP_CountWriteAddressesForTest(ExactLimitResult.LockedSkippedAddresses)
@@ -3599,7 +4476,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
 
     'Twenty-four locked cells remain unchanged by the cap policy
         mTST_DP_ScratchSheet.Range("R100:R123").Select
-        BelowLimitResult = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        BelowLimitResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         ShortfallText = M_WriteBack_DescribeShortfall(BelowLimitResult)
         TST_DP_AssertEqualsLong "Below-limit locked cells retain every address", _
             24, TST_DP_CountWriteAddressesForTest(BelowLimitResult.LockedSkippedAddresses)
@@ -3608,7 +4485,7 @@ Private Sub TST_DP_RunSuite_MultiAreaWriteResult()
         TST_DP_AssertWriteResultBalances "Below-limit result balances", BelowLimitResult
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Restore the sheet to the protection state the suite found
@@ -3647,24 +4524,53 @@ End Sub
 Private Function TST_DP_WriteTwoAreasForTest( _
     ByVal FirstArea As Excel.Range, _
     ByVal SecondArea As Excel.Range) As DP_WriteResult
-
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '               WRITE A TWO-AREA TARGET IN A GIVEN ORDER (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Selects a discontiguous target built in the supplied order and drives the
-'   real public write path.
+'   real public write path
 '
+' WHY THIS EXISTS
 '   M_WriteBack_Apply resolves its target from Application.Selection, so
 '   selecting the Union is how a test controls the order Target.Areas is
 '   enumerated. Building the Union with the arguments swapped is what makes the
-'   order-independence assertions meaningful.
-'==============================================================================
+'   order-independence assertions meaningful
+'
+' INPUTS
+'   FirstArea
+'     The area the Union lists first
+'
+'   SecondArea
+'     The area the Union lists second
+'
+' RETURNS
+'   The DP_WriteResult of the write
+'
+' BEHAVIOR
+'   Clears M5, stages a distinct write value, selects the Union and writes it
+'
+' ERROR POLICY
+'   Clearing M5 is best-effort. A write error reaches the calling suite
+'
+' DEPENDENCIES
+'   M_WriteBack_Apply
+'   The scratch sheet
+'
+' NOTES
+'   M_WriteBack_Apply emits no message box; shortfall reporting belongs to its
+'   callers
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Dim UnionRange      As Excel.Range      'Discontiguous target in the requested order
+    Dim WriteValue      As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' PREPARE
@@ -3675,7 +4581,7 @@ Private Function TST_DP_WriteTwoAreasForTest( _
         Err.Clear
         On Error GoTo 0
     'Stage a distinct value for this write
-        gDP_WriteValue = VBA.DateSerial(2026, 9, 17)
+        WriteValue = VBA.DateSerial(2026, 9, 17)
 
 '------------------------------------------------------------------------------
 ' SELECT THE TARGET IN THE REQUESTED ORDER
@@ -3692,7 +4598,7 @@ Private Function TST_DP_WriteTwoAreasForTest( _
 '------------------------------------------------------------------------------
     'Drive the real public path. Apply emits no message box; shortfall reporting
     'belongs to its callers
-        TST_DP_WriteTwoAreasForTest = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        TST_DP_WriteTwoAreasForTest = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
 
 '------------------------------------------------------------------------------
 ' RELEASE
@@ -3727,9 +4633,9 @@ End Function
 Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 
 '
-'==============================================================================
-'                  WRITE TECHNICAL FAILURE SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                        WRITE TECHNICAL FAILURE SUITE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that an unexpected technical failure during a write never becomes an
 '   exception carrying no result once the workbook has been mutated
@@ -3748,6 +4654,12 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '   not use - array-formula refusal, locked cells, formula preservation - are a
 '   different path and are covered by MultiAreaWriteResult
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Drives the real public write path with a fault armed at three positions: after
 '   cells have been mutated inside one area, on entering a later area after an
@@ -3761,13 +4673,23 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '   rather than to mutation, and keeps it clear of AttemptedCount, which is
 '   recorded before any cell is touched and is therefore evidence of nothing
 '
+' ERROR POLICY
+'   An unexpected error is recorded as a suite failure by the SuiteFail handler,
+'   which restores the scratch sheet; nothing is raised to the caller
+'
+' DEPENDENCIES
+'   TST_DP_WriteWithFaultForTest, M_WriteBack_Test_SetFaultInjection
+'   The scratch sheet and the TST_DP_Assert* helpers
+'
 ' NOTES
 '   The suite works in column N, away from the ranges the other write-back suites
 '   use, and restores sheet protection in both exit paths
 '
-'   N7 holds a formula so the first scenario is forced down the per-cell fallback.
-'   The bulk path writes a whole area in one assignment and would leave no
-'   position for a mid-area fault to fire
+'   N7 holds a formula so the first scenario is forced off the bulk path. The
+'   bulk path writes a whole area in one assignment and would leave no position
+'   for a mid-area fault to fire. Since #241 the fallback writes N5:N6 as one
+'   block and checks the fault after it, which stops after the same two cells
+'   as the per-cell path did
 '
 '   Injection is one-shot and the helper disarms after every scenario, so a failed
 '   assertion cannot leave a fault armed for a later suite
@@ -3779,19 +4701,20 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_WriteTechnicalFailure"
     Const INJECTED_ERROR    As Long = vbObjectError + 518
 
-    Dim IntraResult     As DP_WriteResult   'Fault fired inside one area
-    Dim CrossResult     As DP_WriteResult   'Fault fired on entering a later area
-    Dim SkipOnlyResult  As DP_WriteResult   'Fault fired after an area that only skipped
-    Dim EmptyFaultResult As DP_WriteResult  'Fault fired before anything was observed
-    Dim CleanResult     As DP_WriteResult   'Write after the fault, with nothing armed
-    Dim DisarmedResult  As DP_WriteResult   'Write after an armed fault was disarmed
+    Dim IntraResult         As DP_WriteResult   'Fault fired inside one area
+    Dim CrossResult         As DP_WriteResult   'Fault fired on entering a later area
+    Dim SkipOnlyResult      As DP_WriteResult   'Fault fired after an area that only skipped
+    Dim EmptyFaultResult    As DP_WriteResult   'Fault fired before anything was observed
+    Dim CleanResult         As DP_WriteResult   'Write after the fault, with nothing armed
+    Dim DisarmedResult      As DP_WriteResult   'Write after an armed fault was disarmed
 
     Dim Raised           As Boolean         'True when the write raised
     Dim RaisedNumber     As Long            'Error number the write raised
@@ -3802,8 +4725,9 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo SuiteFail
-    mTST_DP_CurrentSuite = "WriteTechnicalFailure"
+    'Route failures to the suite handler
+        On Error GoTo SuiteFail
+        mTST_DP_CurrentSuite = "WriteTechnicalFailure"
 
 '------------------------------------------------------------------------------
 ' PREPARE THE SCRATCH REGION
@@ -3816,7 +4740,7 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
         End If
     'Clear the whole working region
         mTST_DP_ScratchSheet.Range("N5:N12").ClearContents
-    'N7 holds a formula, which refuses the bulk path and forces the per-cell loop
+    'N7 holds a formula, which refuses the bulk path and forces the fallback
         mTST_DP_ScratchSheet.Range("N7").Formula = "=1+1"
     'Resolve the value every scenario writes
         WriteValue = VBA.DateSerial(2026, 9, 18)
@@ -3967,7 +4891,7 @@ Private Sub TST_DP_RunSuite_WriteTechnicalFailure()
             2, VBA.CLng(DisarmedResult.WrittenCount)
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Disarm any fault this suite left behind, whatever path it exits by
@@ -3990,7 +4914,7 @@ SuiteExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
@@ -4009,27 +4933,61 @@ Private Function TST_DP_WriteWithFaultForTest( _
     ByVal FailAfterWrittenCellsInArea As Long, _
     ByRef Raised As Boolean, _
     ByRef RaisedNumber As Long) As DP_WriteResult
-
 '
-'==============================================================================
-'            WRITE A TARGET WITH A FAULT ARMED (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+'                   WRITE A TARGET WITH A FAULT ARMED (TEST)
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Selects the supplied target, optionally arms a forced technical failure, and
-'   drives the real public write path.
+'   drives the real public write path
 '
-'   Whether the write raised is reported through Raised and RaisedNumber rather
-'   than by letting the error reach the suite, because both outcomes are expected
-'   results here: a technical failure that carries facts must return, and one that
-'   carries nothing must raise. A suite-level handler could not tell them apart.
+' WHY THIS EXISTS
+'   Both outcomes are expected results here: a technical failure that carries
+'   facts must return, and one that carries nothing must raise. A suite-level
+'   handler could not tell them apart, so whether the write raised is reported
+'   through Raised and RaisedNumber instead of letting the error reach the suite
 '
-'   A UDT assignment from a function that raises does not occur, so the returned
-'   result is zeroed on the raising path. Only Raised and RaisedNumber are
-'   meaningful there.
+' INPUTS
+'   TargetRange
+'     The range to select and write
 '
-'   The fault is disarmed on every path. Injection is one-shot in production code
-'   as well, but a scenario that never reaches its armed position would otherwise
-'   leave it armed for the next suite.
-'==============================================================================
+'   WriteValue
+'     The value to write
+'
+'   FailInAreaOrdinal
+'     Target area in which the forced failure fires, zero for no fault
+'
+'   FailAfterWrittenCellsInArea
+'     Cells to write inside that area before the failure fires
+'
+'   Raised
+'     Output: True when the write raised
+'
+'   RaisedNumber
+'     Output: the number of the raised error
+'
+' RETURNS
+'   The DP_WriteResult of the write. A UDT assignment from a function that
+'   raises does not occur, so the result is zeroed on the raising path; only
+'   Raised and RaisedNumber are meaningful there
+'
+' BEHAVIOR
+'   Arms the fault when asked, selects the target, writes it and disarms the
+'   fault on every path
+'
+' ERROR POLICY
+'   The write error is captured into Raised and RaisedNumber, never raised
+'
+' DEPENDENCIES
+'   M_WriteBack_Apply, M_WriteBack_Test_SetFaultInjection
+'
+' NOTES
+'   Injection is one-shot in production code as well, but a scenario that never
+'   reaches its armed position would otherwise leave it armed for the next suite
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -4037,8 +4995,6 @@ Private Function TST_DP_WriteWithFaultForTest( _
     'Set safe defaults
         Raised = False
         RaisedNumber = 0
-    'Stage the value this write applies
-        gDP_WriteValue = WriteValue
 
 '------------------------------------------------------------------------------
 ' SELECT THE TARGET
@@ -4062,7 +5018,7 @@ Private Function TST_DP_WriteWithFaultForTest( _
 '------------------------------------------------------------------------------
     'Drive the real public path and record whichever outcome it produces
         On Error Resume Next
-        TST_DP_WriteWithFaultForTest = M_WriteBack_Apply(DP_WriteAction_DatePicker)
+        TST_DP_WriteWithFaultForTest = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue)
         If Err.Number <> 0 Then
             Raised = True
             RaisedNumber = Err.Number
@@ -4078,12 +5034,403 @@ Private Function TST_DP_WriteWithFaultForTest( _
 
 End Function
 
+Private Sub TST_DP_RunSuite_AreaWriteBack()
+
+'
+'------------------------------------------------------------------------------
+'                            AREA WRITE-BACK SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Proves that the run-by-run area fill gives every target cell the outcome
+'   the per-cell path gives it, in the same order, on mixed targets
+'
+' WHY THIS EXISTS
+'   #241 stopped sending a whole area through the per-cell path when the bulk
+'   write is refused. On an unprotected sheet the plain cells are now written
+'   in blocks and only cells whose formula text starts with "=" are classified
+'   one at a time. Every count, address and fault position must stay what the
+'   per-cell path produced
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes, on scratch columns AD:AH:
+'     - a mixed single-column area with a formula and a text constant that
+'       looks like a formula
+'     - a mixed 4x3 area whose plain run splits into a head row, whole rows
+'       and a tail row
+'     - an area holding an array formula, with formulas replaced
+'     - a mixed three-area target in one call
+'     - a mixed target on a protected sheet, which keeps the per-cell path
+'     - an armed fault at two positions inside a mixed 3x3 area
+'     - a 1,000-row column with one formula row
+'
+'   Asserts counts, retained addresses and their order, the accounting
+'   invariant, the cells written and the formulas and arrays left in place
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. Disarms the fault injection,
+'   clears the scratch area and restores sheet protection on every path
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange
+'   TST_DP_WriteWithFaultForTest
+'   M_WriteBack_Test_SetFaultInjection
+'   TST_DP_AssertWriteResultBalances
+'   TST_DP_CountAreaCellsHoldingDate
+'   mTST_DP_ScratchSheet
+'
+' NOTES
+'   Each expected address order is the row-major order the per-cell path walks
+'   an area in. A regression that classified cells out of order would change
+'   which 25 addresses a long target keeps
+'
+'   The fault positions are chosen so the per-cell path and the run-by-run
+'   path stop after the same cells. The run-by-run path checks the fault once
+'   per written block, so a threshold inside a multi-cell block would fire
+'   later than on the per-cell path
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_AreaWriteBack"
+
+    Const AREA_ADDRESS      As String = "AD300:AH1400"      'Scratch area the suite writes and clears
+    Const INJECTED_ERROR    As Long = vbObjectError + 518   'Number of the injected fault
+
+    Dim Area            As Excel.Range      'Scratch area
+    Dim TargetRange     As Excel.Range      'Target of the current scenario
+    Dim WriteResult     As DP_WriteResult   'Result of the current scenario
+    Dim EmptyResult     As DP_WriteResult   'Fresh result for each scenario
+    Dim WriteValue      As Date             'Value every scenario writes
+    Dim SheetPrefix     As String           'Worksheet name and "!" for addresses
+    Dim WasProtected    As Boolean          'Sheet protection state on entry
+    Dim Raised          As Boolean          'True when a faulted write raised
+    Dim RaisedNumber    As Long             'Error number a faulted write raised
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "AreaWriteBack"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Record protection state so the suite can restore it
+        WasProtected = mTST_DP_ScratchSheet.ProtectContents
+    'Work on an unprotected sheet
+        If mTST_DP_ScratchSheet.ProtectContents Then
+            mTST_DP_ScratchSheet.Unprotect
+        End If
+    'Resolve the scratch area and start from empty cells
+        Set Area = mTST_DP_ScratchSheet.Range(AREA_ADDRESS)
+        Area.Clear
+    'Resolve the value and the address prefix every scenario uses
+        WriteValue = VBA.DateSerial(2026, 12, 5)
+        SheetPrefix = mTST_DP_ScratchSheet.Name & "!"
+
+'------------------------------------------------------------------------------
+' MIXED SINGLE-COLUMN AREA
+'------------------------------------------------------------------------------
+    'AD303 holds a formula. AD306 holds text that only looks like a formula, so
+    'the per-cell policy writes it
+        mTST_DP_ScratchSheet.Range("AD303").Formula = "=ROW()"
+        mTST_DP_ScratchSheet.Range("AD306").Value = "'=not a formula"
+        TST_DP_AssertFalse "Area setup keeps the look-alike text a constant", _
+            mTST_DP_ScratchSheet.Range("AD306").HasFormula
+    'Write the column
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AD300:AD309"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult
+    'Assert the counts and the preserved formula
+        TST_DP_AssertEqualsLong "Mixed column reports 10 attempted", _
+            10, VBA.CLng(WriteResult.AttemptedCount)
+        TST_DP_AssertEqualsLong "Mixed column reports 9 written", _
+            9, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Mixed column names the preserved formula", _
+            SheetPrefix & "AD303", WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertEqualsLong "Mixed column reports no failure", _
+            0, VBA.CLng(WriteResult.FailedCount)
+        TST_DP_AssertWriteResultBalances "Mixed column result balances", WriteResult
+        TST_DP_AssertTrue "Mixed column keeps its formula", _
+            mTST_DP_ScratchSheet.Range("AD303").HasFormula
+        TST_DP_AssertEqualsLong "Mixed column writes every other cell", _
+            9, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AD300:AD309"), _
+                WriteValue)
+
+'------------------------------------------------------------------------------
+' MIXED MULTI-COLUMN AREA
+'------------------------------------------------------------------------------
+    'Formulas in AF312 and AF315 leave the run AG312:AE315 between them, which
+    'starts part-way through row 312 and ends part-way through row 315
+        mTST_DP_ScratchSheet.Range("AF312").Formula = "=ROW()"
+        mTST_DP_ScratchSheet.Range("AF315").Formula = "=ROW()"
+    'Write the area
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AE312:AG315"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult
+    'Assert the counts and the row-major order of the preserved formulas
+        TST_DP_AssertEqualsLong "Mixed block reports 10 written", _
+            10, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Mixed block names the formulas in row-major order", _
+            SheetPrefix & "AF312, " & SheetPrefix & "AF315", _
+            WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertWriteResultBalances "Mixed block result balances", WriteResult
+        TST_DP_AssertEqualsLong "Mixed block writes head, whole rows and tail", _
+            10, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AE312:AG315"), _
+                WriteValue)
+        TST_DP_AssertTrue "Mixed block keeps both formulas", _
+            (mTST_DP_ScratchSheet.Range("AF312").HasFormula And _
+             mTST_DP_ScratchSheet.Range("AF315").HasFormula)
+
+'------------------------------------------------------------------------------
+' ARRAY FORMULA IN THE TARGET
+'------------------------------------------------------------------------------
+    'AF321:AG321 holds one array formula and AE322 a plain formula
+        mTST_DP_ScratchSheet.Range("AF321:AG321").FormulaArray = "=ROW()"
+        mTST_DP_ScratchSheet.Range("AE322").Formula = "=ROW()"
+        TST_DP_AssertTrue "Area setup creates an array formula", _
+            mTST_DP_ScratchSheet.Range("AF321").HasArray
+    'Write the area with formulas replaced
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AE320:AG322"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult, OverwriteFormulas:=True
+    'Assert the array cells failed in order and the plain formula was replaced
+        TST_DP_AssertEqualsLong "Array area reports 7 written", _
+            7, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Array area names the array cells in order", _
+            SheetPrefix & "AF321, " & SheetPrefix & "AG321", WriteResult.FailedAddresses
+        TST_DP_AssertEqualsLong "Array area preserves no formula when replacing", _
+            0, VBA.CLng(WriteResult.FormulaSkippedCount)
+        TST_DP_AssertWriteResultBalances "Array area result balances", WriteResult
+        TST_DP_AssertTrue "Array area leaves the array formula intact", _
+            mTST_DP_ScratchSheet.Range("AG321").HasArray
+        TST_DP_AssertFalse "Array area replaces the plain formula", _
+            mTST_DP_ScratchSheet.Range("AE322").HasFormula
+        TST_DP_AssertEqualsLong "Array area writes every non-array cell", _
+            7, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AE320:AG322"), _
+                WriteValue)
+
+'------------------------------------------------------------------------------
+' MIXED MULTI-AREA TARGET
+'------------------------------------------------------------------------------
+    'One mixed column, one plain block and one plain cell in a single call
+        mTST_DP_ScratchSheet.Range("AD332").Formula = "=ROW()"
+        Set TargetRange = Excel.Application.Union( _
+            mTST_DP_ScratchSheet.Range("AD330:AD334"), _
+            mTST_DP_ScratchSheet.Range("AF330:AG331"), _
+            mTST_DP_ScratchSheet.Range("AH333"))
+    'Write the three areas
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
+    'Assert the operation totals
+        TST_DP_AssertEqualsLong "Mixed multi-area target reports 3 areas", _
+            3, WriteResult.AreasCount
+        TST_DP_AssertEqualsLong "Mixed multi-area target reports 10 attempted", _
+            10, VBA.CLng(WriteResult.AttemptedCount)
+        TST_DP_AssertEqualsLong "Mixed multi-area target reports 9 written", _
+            9, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Mixed multi-area target names its formula", _
+            SheetPrefix & "AD332", WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertWriteResultBalances "Mixed multi-area result balances", WriteResult
+        TST_DP_AssertEqualsLong "Mixed multi-area target writes every plain cell", _
+            9, TST_DP_CountAreaCellsHoldingDate(TargetRange, WriteValue)
+
+'------------------------------------------------------------------------------
+' PROTECTED SHEET KEEPS THE PER-CELL PATH
+'------------------------------------------------------------------------------
+    'Unlock the column except AD342, put a formula in unlocked AD343, protect
+        mTST_DP_ScratchSheet.Range("AD340:AD344").Locked = False
+        mTST_DP_ScratchSheet.Range("AD342").Locked = True
+        mTST_DP_ScratchSheet.Range("AD343").Formula = "=ROW()"
+        mTST_DP_ScratchSheet.Protect
+    'Write the column
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AD340:AD344"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult
+    'Restore the unprotected working state before asserting
+        mTST_DP_ScratchSheet.Unprotect
+    'Assert every classification the per-cell path makes on a protected sheet
+        TST_DP_AssertEqualsLong "Protected area reports 3 written", _
+            3, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Protected area names the locked cell", _
+            SheetPrefix & "AD342", WriteResult.LockedSkippedAddresses
+        TST_DP_AssertEqualsString "Protected area names the unlocked formula", _
+            SheetPrefix & "AD343", WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertWriteResultBalances "Protected area result balances", WriteResult
+        TST_DP_AssertEqualsLong "Protected area writes the unlocked plain cells", _
+            3, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AD340:AD344"), _
+                WriteValue)
+
+'------------------------------------------------------------------------------
+' AN ARMED FAULT STOPS AFTER THE SAME CELLS AS THE PER-CELL PATH
+'------------------------------------------------------------------------------
+    'AF350 holds a formula. After one written cell the fault fires on AE350
+        mTST_DP_ScratchSheet.Range("AF350").Formula = "=ROW()"
+        WriteResult = TST_DP_WriteWithFaultForTest(mTST_DP_ScratchSheet.Range("AE350:AG352"), _
+            WriteValue, 1, 1, Raised, RaisedNumber)
+        TST_DP_AssertFalse "A fault after one area cell returns a result", Raised
+        TST_DP_AssertEqualsLong "A fault after one area cell keeps the injected error", _
+            INJECTED_ERROR, WriteResult.TechnicalFailureNumber
+        TST_DP_AssertEqualsString "A fault in the area fill names the fallback step", _
+            "Populate target cells through safe fallback", WriteResult.TechnicalFailureStep
+        TST_DP_AssertEqualsLong "A fault after one area cell reports 1 written", _
+            1, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsLong "A fault after one area cell has not reached the formula", _
+            0, VBA.CLng(WriteResult.FormulaSkippedCount)
+        TST_DP_AssertTrue "A fault after one area cell leaves AG350 unwritten", _
+            VBA.IsEmpty(mTST_DP_ScratchSheet.Range("AG350").Value2)
+    'After two written cells the fault fires on AG350, once AF350 was preserved
+        mTST_DP_ScratchSheet.Range("AE350").ClearContents
+        WriteResult = TST_DP_WriteWithFaultForTest(mTST_DP_ScratchSheet.Range("AE350:AG352"), _
+            WriteValue, 1, 2, Raised, RaisedNumber)
+        TST_DP_AssertFalse "A fault after two area cells returns a result", Raised
+        TST_DP_AssertEqualsLong "A fault after two area cells reports 2 written", _
+            2, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsLong "A fault after two area cells reports the formula", _
+            1, VBA.CLng(WriteResult.FormulaSkippedCount)
+        TST_DP_AssertTrue "A fault after two area cells leaves row 351 unwritten", _
+            VBA.IsEmpty(mTST_DP_ScratchSheet.Range("AE351").Value2)
+
+'------------------------------------------------------------------------------
+' LONG COLUMN WITH ONE FORMULA ROW
+'------------------------------------------------------------------------------
+    'One formula in the middle of a 1,000-row column
+        mTST_DP_ScratchSheet.Range("AH900").Formula = "=ROW()"
+        WriteResult = EmptyResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("AH400:AH1399"), _
+            DP_WriteAction_DatePicker, WriteValue, WriteResult
+        TST_DP_AssertEqualsLong "Long column reports 999 written", _
+            999, VBA.CLng(WriteResult.WrittenCount)
+        TST_DP_AssertEqualsString "Long column names its formula", _
+            SheetPrefix & "AH900", WriteResult.FormulaSkippedAddresses
+        TST_DP_AssertWriteResultBalances "Long column result balances", WriteResult
+        TST_DP_AssertEqualsLong "Long column writes every plain cell", _
+            999, TST_DP_CountAreaCellsHoldingDate(mTST_DP_ScratchSheet.Range("AH400:AH1399"), _
+                WriteValue)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Disarm the fault, clear the scratch area and restore sheet protection
+        On Error Resume Next
+        M_WriteBack_Test_SetFaultInjection 0
+        If mTST_DP_ScratchSheet.ProtectContents Then
+            mTST_DP_ScratchSheet.Unprotect
+        End If
+        If Not Area Is Nothing Then
+            Area.Clear
+            Area.Locked = True
+        End If
+        If WasProtected Then
+            mTST_DP_ScratchSheet.Protect
+        End If
+        Set TargetRange = Nothing
+        Set Area = Nothing
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "AreaWriteBack suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
+        Resume SuiteExit
+
+End Sub
+
+Private Function TST_DP_CountAreaCellsHoldingDate( _
+    ByVal TargetRange As Excel.Range, _
+    ByVal ExpectedDate As Date) As Long
+'
+'------------------------------------------------------------------------------
+'                          COUNT CELLS HOLDING A DATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Counts the cells of a range, across all its areas, that hold a given date
+'   as a constant
+'
+' WHY THIS EXISTS
+'   The area write-back scenarios check that every plain cell was written and
+'   that no formula or array cell was. One count per scenario says both
+'
+' INPUTS
+'   TargetRange
+'     Range to inspect
+'
+'   ExpectedDate
+'     Date a written cell holds
+'
+' RETURNS
+'   Number of cells without a formula whose Value2 equals ExpectedDate
+'
+' BEHAVIOR
+'   Reads each cell and counts it when it holds no formula and its Value2 is
+'   numeric and equal to the date serial
+'
+' ERROR POLICY
+'   None. Errors reach the calling suite handler
+'
+' DEPENDENCIES
+'   Excel.Range
+'
+' NOTES
+'   A formula cell is never counted, even when it evaluates to the date
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Cell            As Excel.Range      'Current cell
+    Dim CellValue       As Variant          'Value2 of the current cell
+    Dim MatchCount      As Long             'Cells holding the date
+
+'------------------------------------------------------------------------------
+' COUNT MATCHING CELLS
+'------------------------------------------------------------------------------
+    'Count the constant cells that hold the date serial
+        For Each Cell In TargetRange.Cells
+            If Not Cell.HasFormula Then
+                CellValue = Cell.Value2
+                If VBA.VarType(CellValue) = vbDouble Then
+                    If CellValue = VBA.CDbl(ExpectedDate) Then
+                        MatchCount = MatchCount + 1
+                    End If
+                End If
+            End If
+        Next Cell
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the count
+        TST_DP_CountAreaCellsHoldingDate = MatchCount
+
+End Function
+
 Private Sub TST_DP_RunSuite_ErrorPreservation()
 
 '
-'==============================================================================
-'                     ERROR PRESERVATION SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                           ERROR PRESERVATION SUITE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that a handler which cleans up before re-raising still reports the
 '   error that actually occurred
@@ -4094,13 +5441,29 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '   live Err object reports error 0 with a blank description, and the real cause
 '   is gone by the time the caller sees it
 '
-'   DP_FillTableColumn did exactly this whenever it had already staged the pending
-'   write value, which is every failure inside the fill itself
+'   DP_FillTableColumn did exactly this at v1.2.0 whenever it had already staged
+'   a pending write value, which was every failure inside the fill itself. The
+'   value is now passed explicitly (#58), but the handler must still report the
+'   original error
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Drives the real public DP_FillTableColumn against a real Excel Table with a
 '   write fault armed, and asserts the caller receives the injected error rather
 '   than error 0
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a suite failure by the SuiteFail handler,
+'   which removes the suite's table; nothing is raised to the caller
+'
+' DEPENDENCIES
+'   DP_FillTableColumn, M_WriteBack_Test_SetFaultInjection
+'   The scratch sheet and the TST_DP_Assert* helpers
 '
 ' NOTES
 '   The fault seam is the one added for #21. Reusing it keeps this suite free of
@@ -4114,18 +5477,18 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '   WriteBack suite creates, and removes it in both exit paths
 '
 ' UPDATED
-'   2026-08-25
-'==============================================================================
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_ErrorPreservation"
     Const INJECTED_ERROR    As Long = vbObjectError + 518
 
     Dim TableRange      As Excel.Range      'Source range for the test table
     Dim TestTable       As Excel.ListObject 'Table the fill targets
     Dim CleanResult     As DP_WriteResult   'Result of the fill with no fault armed
-    Dim StagedValue     As Date             'Pending write value staged before the fill
     Dim RaisedNumber    As Long             'Error number the fill raised
     Dim RaisedText      As String           'Error description the fill raised
     Dim RaisedSource    As String           'Error source the fill raised
@@ -4135,8 +5498,9 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo SuiteFail
-    mTST_DP_CurrentSuite = "ErrorPreservation"
+    'Route failures to the suite handler
+        On Error GoTo SuiteFail
+        mTST_DP_CurrentSuite = "ErrorPreservation"
 
 '------------------------------------------------------------------------------
 ' PREPARE A REAL TABLE
@@ -4168,9 +5532,6 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
 '------------------------------------------------------------------------------
 ' A FAILED FILL REPORTS THE ERROR THAT ACTUALLY OCCURRED
 '------------------------------------------------------------------------------
-    'Stage a recognizable pending write value, so the restore can be verified
-        StagedValue = VBA.DateSerial(2026, 2, 2)
-        gDP_WriteValue = StagedValue
     'Activate the sheet and select a data cell in the date column
         mTST_DP_ScratchSheet.Activate
         mTST_DP_ScratchSheet.Range("Q5").Select
@@ -4207,9 +5568,6 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
         TST_DP_AssertTrue "A failed table fill names the procedure and step", _
             (VBA.InStr(1, RaisedSource, "DP_FillTableColumn", vbTextCompare) > 0 And _
              VBA.InStr(1, RaisedSource, "Step=", vbTextCompare) > 0)
-    'Cleanup must still have run: preserving the error is not an excuse to skip it
-        TST_DP_AssertTrue "A failed table fill still restores the pending value", _
-            (VBA.CDbl(gDP_WriteValue) = VBA.CDbl(StagedValue))
 
 '------------------------------------------------------------------------------
 ' THE SUCCESS PATH IS UNAFFECTED
@@ -4224,7 +5582,7 @@ Private Sub TST_DP_RunSuite_ErrorPreservation()
         TST_DP_AssertWriteResultBalances "A clean table fill balances", CleanResult
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Disarm any fault this suite left behind, whatever path it exits by
@@ -5289,6 +6647,278 @@ SuiteFail:
 
 End Sub
 
+Private Sub TST_DP_RunSuite_WorkbookSwitchPurge()
+
+'
+'------------------------------------------------------------------------------
+'                         WORKBOOK SWITCH PURGE SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Proves that leaving a workbook purges the owned grid icons of that workbook
+'   only, and that the all-workbook purge still removes both icon names
+'
+' WHY THIS EXISTS
+'   #242 narrowed the workbook-deactivation cleanup from every open workbook
+'   to the workbook being left, and replaced two name scans per worksheet with
+'   one pass. The ownership rule, the pending name and the tracked-icon release
+'   must survive both changes
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Opens a probe workbook with two worksheets and, without switching
+'   workbooks afterwards:
+'     - deactivates the probe workbook through a fresh manager and checks that
+'       two owned canonical icons on one sheet, an owned pending icon and an
+'       owned icon on a second sheet are deleted, that a foreign same-named
+'       shape and a foreign pending-named shape survive, and that an owned
+'       icon in the host workbook is left alone
+'     - shows a tracked icon in the host workbook and checks that deactivating
+'       the probe workbook still releases it
+'     - checks that a deactivation without a workbook and M_GridIcon_PurgeAll
+'       both delete the owned canonical and pending icons of every workbook
+'
+'   Closes the probe workbook and asserts that it is closed
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. Closes the probe workbook,
+'   purges the host workbook and restores the grid-icon setting on every path
+'
+' DEPENDENCIES
+'   cDatePickerManager.Handle_WorkbookDeactivate
+'   M_GridIcon_ShowOrMove
+'   M_GridIcon_PurgeAll
+'   TST_DP_AddNamedShapeForTest
+'   TST_DP_CountNamedShapes
+'   TST_DP_CloseProbeWorkbook
+'   TST_DP_WorkbookIsOpen
+'   mTST_DP_HostWorkbook
+'   mTST_DP_ScratchSheet
+'
+' NOTES
+'   Every shape is added after the host worksheet is active again, and no
+'   workbook is activated until cleanup. Activating a workbook fires the
+'   running manager's own deactivation cleanup, which would purge the probe
+'   workbook before the manager under test is called
+'
+'   The owned marker is a well-formed owner marker of another session, which
+'   the ownership rule accepts. The pending suffix is private to M_DP_GridIcon,
+'   so the suite spells it out
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_WorkbookSwitchPurge"
+
+    Const OWNED_MARKER As String = _
+        "DatePicker Grid Entry Point | dp-owner-v1=20200101010101-00000000-DEADBEEF"
+
+    Dim Manager             As cDatePickerManager   'Manager instance under test
+    Dim ProbeWorkbook       As Excel.Workbook       'Workbook being left
+    Dim ProbeWorkbookName   As String               'Name of the probe workbook, for the closed check
+    Dim ProbeSheet          As Excel.Worksheet      'First worksheet of the probe workbook
+    Dim ProbeSecondSheet    As Excel.Worksheet      'Second worksheet of the probe workbook
+    Dim ForeignShape        As Excel.Shape          'Foreign shape with the canonical name
+    Dim ForeignPendingShape As Excel.Shape          'Foreign shape with the pending name
+    Dim HostOwnedShape      As Excel.Shape          'Owned untracked icon in the host workbook
+    Dim PendingName         As String               'Name an icon holds while it is created
+    Dim ForeignAltBefore    As String               'Foreign alternative text before the purge
+    Dim WasShowGridIcon     As Boolean              'Grid-icon setting on entry
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "WorkbookSwitchPurge"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Build the pending icon name
+        PendingName = DP_GRID_ICON_NAME & "_Pending"
+    'Record the grid-icon setting so the suite can restore it
+        WasShowGridIcon = gDP_ShowGridIcon
+    'Create a fresh manager instance
+        Set Manager = New cDatePickerManager
+    'Close any loaded picker so the manager is idle
+        DP_Close
+    'Activate the scratch sheet
+        TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
+    'Purge stale grid icons before the suite
+        M_GridIcon_PurgeAll
+    'Enable the grid icon feature for this suite
+        gDP_ShowGridIcon = True
+
+'------------------------------------------------------------------------------
+' OPEN THE PROBE WORKBOOK
+'------------------------------------------------------------------------------
+    'Open the workbook the suite will leave, with two worksheets
+        Set ProbeWorkbook = Excel.Application.Workbooks.Add
+        ProbeWorkbookName = ProbeWorkbook.Name
+        Set ProbeSheet = ProbeWorkbook.Worksheets(1)
+        Set ProbeSecondSheet = ProbeWorkbook.Worksheets.Add(After:=ProbeSheet)
+    'Return to the host workbook before any shape is added
+        TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
+
+'------------------------------------------------------------------------------
+' DEACTIVATION PURGES ONLY THE WORKBOOK BEING LEFT
+'------------------------------------------------------------------------------
+    'Add two owned canonical icons on one sheet, as a single pass must catch both
+        TST_DP_AddNamedShapeForTest ProbeSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+    'Add an owned pending icon and an owned icon on the second sheet
+        TST_DP_AddNamedShapeForTest ProbeSheet, PendingName, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSecondSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+    'Add foreign shapes under both names
+        Set ForeignShape = TST_DP_AddNamedShapeForTest( _
+            ProbeSheet, DP_GRID_ICON_NAME, "Unrelated shape in the workbook being left")
+        Set ForeignPendingShape = TST_DP_AddNamedShapeForTest( _
+            ProbeSheet, PendingName, "Unrelated pending-named shape")
+        ForeignAltBefore = ForeignShape.AlternativeText
+    'Add an owned icon to the host workbook, which is not being left
+        Set HostOwnedShape = TST_DP_AddNamedShapeForTest( _
+            mTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OWNED_MARKER)
+    'Assert the starting counts
+        TST_DP_AssertEqualsLong "Probe workbook holds four canonical-named shapes", _
+            4, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "Probe workbook holds two pending-named shapes", _
+            2, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
+
+    'Leave the probe workbook through the manager
+        Manager.Handle_WorkbookDeactivate ProbeWorkbook
+
+    'Assert only the foreign shapes remain in the probe workbook
+        TST_DP_AssertEqualsLong "Deactivation deletes every owned canonical icon of the workbook", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "Deactivation deletes the owned pending icon of the workbook", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
+        TST_DP_AssertEqualsString "The foreign canonical-named shape keeps its alternative text", _
+            ForeignAltBefore, ForeignShape.AlternativeText
+        TST_DP_AssertEqualsString "The foreign pending-named shape survives", _
+            "Unrelated pending-named shape", ForeignPendingShape.AlternativeText
+    'Assert the host workbook was not purged
+        TST_DP_AssertEqualsLong "Deactivation leaves the other workbook's owned icon", _
+            1, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+
+'------------------------------------------------------------------------------
+' DEACTIVATION RELEASES THE TRACKED ICON
+'------------------------------------------------------------------------------
+    'Remove the untracked host icon so the tracked icon is created fresh
+        HostOwnedShape.Delete
+        Set HostOwnedShape = Nothing
+    'Show a tracked icon in the host workbook
+        M_GridIcon_ShowOrMove mTST_DP_ScratchSheet.Range("D5")
+        DoEvents
+        TST_DP_AssertTrue "A tracked icon exists before the deactivation", _
+            Not (gDP_GridIconShape Is Nothing)
+        TST_DP_AssertEqualsLong "The tracked icon lives in the host workbook", _
+            1, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+
+    'Leave the probe workbook through the manager
+        Manager.Handle_WorkbookDeactivate ProbeWorkbook
+
+    'Assert the tracked icon was released wherever it lived
+        TST_DP_AssertTrue "Deactivation releases the tracked icon reference", _
+            gDP_GridIconShape Is Nothing
+        TST_DP_AssertEqualsLong "Deactivation deletes the tracked icon in another workbook", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+
+'------------------------------------------------------------------------------
+' DEACTIVATION WITHOUT A WORKBOOK PURGES EVERY WORKBOOK
+'------------------------------------------------------------------------------
+    'Add owned icons under both names to both workbooks
+        TST_DP_AddNamedShapeForTest mTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest mTST_DP_ScratchSheet, PendingName, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSecondSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSecondSheet, PendingName, OWNED_MARKER
+
+    'Run the deactivation cleanup with no workbook
+        Manager.Handle_WorkbookDeactivate Nothing
+
+    'Assert every owned icon is gone and the foreign shapes remain
+        TST_DP_AssertEqualsLong "No-workbook deactivation deletes host canonical icons", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "No-workbook deactivation deletes host pending icons", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, PendingName)
+        TST_DP_AssertEqualsLong "No-workbook deactivation keeps only the foreign canonical shape", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "No-workbook deactivation keeps only the foreign pending shape", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
+
+'------------------------------------------------------------------------------
+' PURGE ALL STILL DELETES BOTH NAMES IN EVERY WORKBOOK
+'------------------------------------------------------------------------------
+    'Add owned icons under both names to both workbooks
+        TST_DP_AddNamedShapeForTest mTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest mTST_DP_ScratchSheet, PendingName, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSecondSheet, PendingName, OWNED_MARKER
+
+    'Purge every open workbook
+        M_GridIcon_PurgeAll
+
+    'Assert every owned icon is gone and the foreign shapes remain
+        TST_DP_AssertEqualsLong "PurgeAll deletes host canonical icons", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "PurgeAll deletes host pending icons", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, PendingName)
+        TST_DP_AssertEqualsLong "PurgeAll keeps only the foreign canonical shape", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "PurgeAll keeps only the foreign pending shape", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
+
+'------------------------------------------------------------------------------
+' RELEASE THE PROBE WORKBOOK
+'------------------------------------------------------------------------------
+    'Release the shape and sheet references before the workbook that owns them
+        Set ForeignShape = Nothing
+        Set ForeignPendingShape = Nothing
+        Set ProbeSecondSheet = Nothing
+        Set ProbeSheet = Nothing
+    'Close the probe workbook without saving, then prove it is gone
+        TST_DP_CloseProbeWorkbook ProbeWorkbook
+        TST_DP_AssertTrue "The workbook-switch probe workbook is closed", _
+            Not TST_DP_WorkbookIsOpen(ProbeWorkbookName)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Close the probe workbook, purge the host and restore the setting
+        On Error Resume Next
+        Set ForeignShape = Nothing
+        Set ForeignPendingShape = Nothing
+        Set HostOwnedShape = Nothing
+        Set ProbeSecondSheet = Nothing
+        Set ProbeSheet = Nothing
+        TST_DP_CloseProbeWorkbook ProbeWorkbook
+        TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
+        M_GridIcon_PurgeAll
+        gDP_ShowGridIcon = WasShowGridIcon
+        Set Manager = Nothing
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "WorkbookSwitchPurge suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
+        Resume SuiteExit
+
+End Sub
 
 Private Sub TST_DP_RunSuite_ContextMenuCoverage()
 
@@ -6726,7 +8356,7 @@ Private Function TST_DP_ReadLeaseOwnerForTest() As String
 '   Reads the lease marker directly, so the suite can assert on the workbook
 '   state rather than on the routine under test.
 '
-'   The bar name and marker tag are duplicated from M_DatePicker, where they are
+'   The bar name and marker tag are duplicated from M_DP_Lease, where they are
 '   Private. They are fixed identifiers that cannot drift without this suite
 '   failing.
 '==============================================================================
@@ -8169,8 +9799,8 @@ End Sub
 Private Sub TST_DP_RunSuite_SelectDate()
 
 '
-'==============================================================================
-'                           SELECT DATE SUITE
+'------------------------------------------------------------------------------
+'                              SELECT DATE SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates M_Picker_SelectDate write-back, state capture, rollback, and
@@ -8194,7 +9824,7 @@ Private Sub TST_DP_RunSuite_SelectDate()
 '     - successful write-back to a single selected cell
 '     - gDP_HasSelectedDate is True only after successful write-back
 '     - gDP_SelectedDate matches the written date-only value
-'     - gDP_WriteValue is set to the date-only component before write-back
+'     - the written value carries no time component
 '     - repeated write-back to the same cell with a different date
 '     - zero date rejection raises a runtime error
 '     - NoTableGrow = True path does not expand table-column selection
@@ -8210,11 +9840,10 @@ Private Sub TST_DP_RunSuite_SelectDate()
 '   M_Settings_GetCloseAfterSelection
 '   gDP_HasSelectedDate
 '   gDP_SelectedDate
-'   gDP_WriteValue
 '   mTST_DP_ScratchSheet
 '
 ' NOTES
-'   gDP_WriteValue, gDP_HasSelectedDate, and gDP_SelectedDate are read directly
+'   gDP_HasSelectedDate and gDP_SelectedDate are read directly
 '   after calls to verify transient state. No public getters exist for these
 '   transient fields. Direct reads are the correct approach for these.
 '
@@ -8222,12 +9851,14 @@ Private Sub TST_DP_RunSuite_SelectDate()
 '   M_WriteBack_Apply uses the correct Excel selection as its write target.
 '
 ' UPDATED
-'   2026-08-27
-'==============================================================================
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_SelectDate"
+
     Dim TargetCell      As Excel.Range   'Write-back target cell
 
 '------------------------------------------------------------------------------
@@ -8253,7 +9884,6 @@ Private Sub TST_DP_RunSuite_SelectDate()
     'Clear transient state before the suite
         gDP_HasSelectedDate = False
         gDP_SelectedDate = 0
-        gDP_WriteValue = 0
 
     'Configure CloseAfterSelection = False via setter so no form lifecycle
     'path attempts to close a form that was never opened
@@ -8280,9 +9910,9 @@ Private Sub TST_DP_RunSuite_SelectDate()
         TST_DP_AssertDateEquals "gDP_SelectedDate matches the written date", _
             VBA.DateSerial(2026, 5, 3), gDP_SelectedDate
 
-    'Assert gDP_WriteValue was set to the date-only component
-        TST_DP_AssertDateEquals "gDP_WriteValue is set to the date-only value", _
-            VBA.DateSerial(2026, 5, 3), VBA.CDate(gDP_WriteValue)
+    'Assert the written value carries no time component
+        TST_DP_AssertTrue "SelectDate writes a date-only value", _
+            (VBA.CDbl(TargetCell.Value2) = VBA.Int(VBA.CDbl(TargetCell.Value2)))
 
 '------------------------------------------------------------------------------
 ' REPEATED WRITE-BACK
@@ -8368,7 +9998,7 @@ Private Sub TST_DP_RunSuite_SelectDate()
             vbNullString
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set TargetCell = Nothing
@@ -8391,9 +10021,9 @@ End Sub
 Private Sub TST_DP_RunSuite_RibbonDemo()
 
 '
-'==============================================================================
-'                            RIBBON DEMO SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                              RIBBON DEMO SUITE
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the decision the Ribbon demo command makes about showing or hiding
 '   the demo sheet
@@ -8412,13 +10042,20 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '
 ' BEHAVIOR
 '   Drives M_DemoSheet_ResolveShowOnToggle across the three reachable input
-'   states and asserts the action it resolves
+'   states and asserts the action it resolves. Then creates the workbook an
+'   add-in builds the demo into, checks it holds only the Start sheet with its
+'   note, and closes it without saving. Last, checks the demo-package probe:
+'   silent when the demo is installed, error 541 with no workbook created when
+'   the probe is missing or answers False
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
 '
 ' DEPENDENCIES
 '   M_DemoSheet_ResolveShowOnToggle
+'   M_DemoSheet_CreateHostWorkbook
+'   M_DemoSheet_RequireDemoPackage
+'   TST_DP_DemoProbeAnswersFalse
 '
 ' NOTES
 '   The assertions go through the same routine Ribbon_Demo calls rather than
@@ -8435,16 +10072,28 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '   callback collapses both before calling the resolver, so the resolver sees a
 '   Boolean and this suite asserts the Boolean
 '
+'   The missing-package path is proved with a probe name that does not exist,
+'   because the harness project always holds the demo modules. The real
+'   absence is checked by compiling src/ alone (#86)
+'
 ' UPDATED
-'   2026-09-17
-'==============================================================================
+'   2026-12-05
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Dim FreshBuild      As Boolean      'Action resolved for a sheet that did not exist
-    Dim ExistingVisible As Boolean      'Action resolved for a pre-existing visible sheet
-    Dim ExistingHidden  As Boolean      'Action resolved for a pre-existing hidden sheet
+    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_RibbonDemo"
+
+    Dim FreshBuild      As Boolean          'Action resolved for a sheet that did not exist
+    Dim ExistingVisible As Boolean          'Action resolved for a pre-existing visible sheet
+    Dim ExistingHidden  As Boolean          'Action resolved for a pre-existing hidden sheet
+    Dim CallerBook      As Excel.Workbook   'Workbook active before the host workbook is created
+    Dim HostBook        As Excel.Workbook   'Workbook created for the demo
+    Dim ErrNumber       As Long             'Error the demo-package check raised
+    Dim ErrSource       As String           'Source of that error
+    Dim ErrDescription  As String           'Message of that error
+    Dim WorkbookCount   As Long             'Open workbooks before a rejected check
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -8478,19 +10127,84 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
             ExistingHidden
 
 '------------------------------------------------------------------------------
+' ASSERT THE CREATED HOST WORKBOOK
+'------------------------------------------------------------------------------
+    'Remember the active workbook so the suite can return to it
+        Set CallerBook = Excel.Application.ActiveWorkbook
+    'Create the workbook an add-in would build the demo into (#248)
+        Set HostBook = M_DemoSheet_CreateHostWorkbook()
+    'It holds one sheet, Start, with the note, so no empty sheet is left over
+        TST_DP_AssertEqualsLong "A demo host workbook has exactly one worksheet", _
+            1, HostBook.Worksheets.Count
+        TST_DP_AssertEqualsString "The demo host workbook's sheet is Start", _
+            "Start", HostBook.Worksheets(1).Name
+        TST_DP_AssertTrue "The Start sheet explains the demo workbook", _
+            VBA.LenB(VBA.CStr(HostBook.Worksheets(1).Range("A3").Value)) > 0
+    'Close it without saving and return to the caller's workbook
+        HostBook.Close SaveChanges:=False
+        Set HostBook = Nothing
+        If Not CallerBook Is Nothing Then CallerBook.Activate
+        Set CallerBook = Nothing
+
+'------------------------------------------------------------------------------
+' ASSERT THE DEMO PACKAGE CHECK
+'------------------------------------------------------------------------------
+    'The harness project holds the demo modules, so the check is silent
+        On Error Resume Next
+        M_DemoSheet_RequireDemoPackage
+        ErrNumber = Err.Number
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "The demo package check is silent when the demo is installed", _
+            0, ErrNumber
+    'A probe that cannot be run reads as a missing demo package (#86)
+        WorkbookCount = Excel.Application.Workbooks.Count
+        On Error Resume Next
+        M_DemoSheet_RequireDemoPackage "TST_DP_NoSuchDemoProbe"
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        ErrDescription = Err.Description
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A missing demo package raises its own error", _
+            vbObjectError + 541, ErrNumber
+        TST_DP_AssertEqualsString "The missing-package error names its source", _
+            "M_DP_Core.M_DemoSheet_RequireDemoPackage", ErrSource
+        TST_DP_AssertTrue "The missing-package message names the demo modules", _
+            VBA.InStr(1, ErrDescription, "demo/M_DP_DEMO.bas", vbBinaryCompare) > 0
+        TST_DP_AssertEqualsLong "A missing demo package creates no workbook", _
+            WorkbookCount, Excel.Application.Workbooks.Count
+    'A probe that runs but does not answer True also reads as missing
+        On Error Resume Next
+        M_DemoSheet_RequireDemoPackage "TST_DP_DemoProbeAnswersFalse"
+        ErrNumber = Err.Number
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A probe answering False reads as a missing demo package", _
+            vbObjectError + 541, ErrNumber
+
+'------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "RibbonDemo suite failed", _
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
         Err.Clear
+    'Close a host workbook the suite created and return to the caller's workbook
+        On Error Resume Next
+        If Not HostBook Is Nothing Then HostBook.Close SaveChanges:=False
+        Set HostBook = Nothing
+        If Not CallerBook Is Nothing Then CallerBook.Activate
+        Set CallerBook = Nothing
+        Err.Clear
+        On Error GoTo 0
 
 End Sub
 
@@ -8644,11 +10358,561 @@ SuiteFail:
 
 End Sub
 
+Private Sub TST_DP_RunSuite_CallbackResolution()
+
+'
+'==============================================================================
+'                          CALLBACK RESOLUTION SUITE
+'==============================================================================
+' PURPOSE
+'   Proves Excel resolves every callback name registered with it to the
+'   M_DatePicker facade, and that each facade wrapper reaches its
+'   implementation
+'
+' WHY THIS EXISTS
+'   The implementation sits behind Option Private Module (#55). The Ribbon,
+'   OnAction, OnKey and OnTime bind by name when Excel calls them, so a
+'   misspelt, ambiguous or wrongly shaped callback compiles cleanly and fails
+'   only at that moment. The other suites call the procedures directly from VBA
+'   and cannot see that failure
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs each callback through Excel.Application.Run with the workbook-
+'   qualified name production registers, in a state where the call leaves
+'   nothing behind:
+'     - DP_Click, DP_OpenForActiveCell and Ribbon_ShowPicker under a foreign
+'       lease, where each one refuses at the admission boundary
+'     - Ribbon_Reset under a foreign lease, where its repair refuses
+'     - Ribbon_Today and Ribbon_Now on a General and a Text cell selected
+'       together, compared with DP_Today and DP_Now run the same way on twin
+'       cells (#256)
+'     - M_Timer_Tick while the timer is stopped with a registration left
+'       outstanding, which the tick drains without rescheduling
+'     - Ribbon_Demo twice, toggling an existing demo sheet and back, then
+'       restoring its visibility and the active sheet
+'
+' ERROR POLICY
+'   Suite failures are recorded and never raised. Reporting, lease, runtime
+'   manager, timer and sheet state are restored in both exit paths
+'
+' DEPENDENCIES
+'   Excel.Application.Run
+'   M_Lease_Test_SilenceRefusalReport, M_Lease_Test_RefusalReportCount
+'   M_Lease_TryAcquire, M_Lease_Test_ClearOwnerToken, M_Lease_IsOwner
+'   M_Lifecycle_Test_Reset, M_Lifecycle_Test_LastOperation
+'   M_Timer_* test seams
+'   M_FormBridge_SetSelectedDate, gDP_SelectedDate, gDP_HasSelectedDate
+'   TST_DP_RunCallbackForTest, TST_DP_InsertValuesMatch
+'   TST_DP_ActivateWorksheetForTest, mTST_DP_ScratchSheet
+'
+' NOTES
+'   Ribbon_Demo builds the demo sheet when it is missing, which adds workbook
+'   names and tables a test cannot remove cleanly. It is therefore exercised
+'   only when the workbook Ribbon_Demo would use already holds the demo sheet
+'   beside another visible sheet, as the packaged demo workbook does.
+'   Otherwise the suite records why it was not exercised
+'
+'   The Ribbon callbacks never dereference their IRibbonControl argument, so
+'   Nothing stands in for the Excel-supplied control
+'
+'   Insert Today / Insert Now are driven only where the write succeeds. A
+'   refused write reports through a modal message box, as DP_Today and DP_Now
+'   do, which an unattended run cannot dismiss; those paths are checked by hand
+'
+' UPDATED
+'   2026-12-06
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_CallbackResolution"
+    Const DEMO_SHEET_NAME   As String = "DATE PICKER DEMO"  'Matches M_DP_Core
+
+    Dim EventsBefore        As Boolean          'Application.EnableEvents on entry
+    Dim OwnerToken          As String           'Lease token planted as the foreign owner
+    Dim RefusalsBefore      As Long             'Refusal count before a callback runs
+    Dim RunError            As String           'Application.Run failure, empty on success
+    Dim CallbackNames       As Variant          'Entry callbacks driven under the foreign lease
+    Dim CallbackIndex       As Long             'Current entry callback
+    Dim CallbackName        As String           'Current entry callback name
+    Dim RegEarliest         As Date             'Recorded registration time
+    Dim RegLatest           As Date             'Recorded registration deadline
+    Dim RegProcedure        As String           'Recorded registration procedure
+    Dim RegSchedule         As Boolean          'Recorded schedule flag
+    Dim RegErrNumber        As Long             'Recorded scheduling error
+    Dim RegCallCount        As Long             'Scheduling calls after the tick
+    Dim BaselineCount       As Long             'Scheduling calls before the tick
+    Dim ArmedEarliest       As Date             'Registration left outstanding
+    Dim ArmedProcedure      As String           'Procedure of that registration
+    Dim TimerArmed          As Boolean          'True while a registration is outstanding
+    Dim DemoBook            As Excel.Workbook   'Workbook Ribbon_Demo would use
+    Dim CandidateBook       As Excel.Workbook   'Open workbook scan variable
+    Dim DemoSheet           As Excel.Worksheet  'Existing demo sheet
+    Dim OtherSheet          As Excel.Worksheet  'Sheet scan variable
+    Dim OtherVisible        As Boolean          'True when another sheet stays visible
+    Dim VisibilityBefore    As Long             'Demo sheet visibility on entry
+    Dim ActiveBefore        As Object           'Active sheet on entry
+    Dim DemoTouched         As Boolean          'True once Ribbon_Demo has run
+    Dim ManagerBefore       As Boolean          'True when a runtime manager existed on entry
+    Dim InsertCallbacks     As Variant          'Insert callbacks driven against their macros
+    Dim InsertMacros        As Variant          'Macro each Insert callback must match
+    Dim InsertIndex         As Long             'Current Insert callback
+    Dim InsertName          As String           'Current Insert callback name
+    Dim MacroName           As String           'Macro the current callback must match
+    Dim RibbonCells         As Excel.Range      'Cells the Insert callback writes
+    Dim MacroCells          As Excel.Range      'Twin cells the macro writes
+    Dim CellIndex           As Long             'Current cell of the twin ranges
+    Dim SelectedBefore      As Date             'Picker selected date on entry
+    Dim HadSelectedBefore   As Boolean          'Picker selected-date availability on entry
+    Dim InsertTouched       As Boolean          'True once an Insert write has run
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "CallbackResolution"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Record the event state: a refused repair deliberately leaves events on
+        EventsBefore = Excel.Application.EnableEvents
+    'Silence the modal refusal report so the refused callbacks stay drivable
+        M_Lease_Test_SilenceRefusalReport True
+    'Record the runtime manager so the suite can leave the run as it found it
+        ManagerBefore = Not (gDP_Manager Is Nothing)
+
+'------------------------------------------------------------------------------
+' PLANT A FOREIGN LEASE
+'------------------------------------------------------------------------------
+    'Take the lease, then drop the local token: exactly what a second copy sees
+        TST_DP_ForceClearLeaseForTest
+        Set gDP_Manager = Nothing
+        TST_DP_AssertTrue "Callback setup acquires a free lease", M_Lease_TryAcquire()
+        OwnerToken = TST_DP_ReadLeaseOwnerForTest()
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_AssertFalse "Callback setup leaves this project without the lease", _
+            M_Lease_IsOwner()
+
+'------------------------------------------------------------------------------
+' ENTRY CALLBACKS REACH THE ADMISSION BOUNDARY
+'------------------------------------------------------------------------------
+    'The grid icon, the right-click entry, the keyboard shortcut and the Ribbon
+    'button each reach Excel by one of these names
+        CallbackNames = VBA.Array("DP_Click", "DP_OpenForActiveCell", "Ribbon_ShowPicker")
+        For CallbackIndex = LBound(CallbackNames) To UBound(CallbackNames)
+            CallbackName = VBA.CStr(CallbackNames(CallbackIndex))
+            RefusalsBefore = M_Lease_Test_RefusalReportCount()
+            Set gDP_Manager = Nothing
+            RunError = TST_DP_RunCallbackForTest(CallbackName, _
+                (VBA.StrComp(VBA.Left$(CallbackName, 7), "Ribbon_", vbBinaryCompare) = 0))
+            TST_DP_AssertEqualsString CallbackName & " resolves through Application.Run", _
+                VBA.vbNullString, RunError
+            TST_DP_AssertTrue CallbackName & " reaches the admission boundary", _
+                (M_Lease_Test_RefusalReportCount() > RefusalsBefore)
+            TST_DP_AssertFalse CallbackName & " creates no manager under a foreign lease", _
+                Not (gDP_Manager Is Nothing)
+        Next CallbackIndex
+
+'------------------------------------------------------------------------------
+' RIBBON RESET REACHES THE REPAIR PATH
+'------------------------------------------------------------------------------
+    'Under a foreign lease Reset repairs rather than starts, and the repair refuses
+        M_Lifecycle_Test_Reset True
+        RefusalsBefore = M_Lease_Test_RefusalReportCount()
+        RunError = TST_DP_RunCallbackForTest("Ribbon_Reset", True)
+        TST_DP_AssertEqualsString "Ribbon_Reset resolves through Application.Run", _
+            VBA.vbNullString, RunError
+        TST_DP_AssertEqualsString "Ribbon_Reset reaches the repair path", _
+            "DP_RepairRuntime", M_Lifecycle_Test_LastOperation()
+        TST_DP_AssertTrue "Ribbon_Reset repair refuses under a foreign lease", _
+            (M_Lease_Test_RefusalReportCount() > RefusalsBefore)
+        TST_DP_AssertEqualsString "Ribbon_Reset leaves the owner's lease", _
+            OwnerToken, TST_DP_ReadLeaseOwnerForTest()
+
+'------------------------------------------------------------------------------
+' RECLAIM THE LEASE
+'------------------------------------------------------------------------------
+    'The remaining callbacks do not depend on the lease
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Callback setup reclaims the lease", M_Lease_TryAcquire()
+
+'------------------------------------------------------------------------------
+' RIBBON INSERT TODAY AND INSERT NOW WRITE WHAT THEIR MACROS WRITE
+'------------------------------------------------------------------------------
+    'Record the picker selected date, which a successful write replaces
+        SelectedBefore = gDP_SelectedDate
+        HadSelectedBefore = gDP_HasSelectedDate
+        InsertTouched = True
+    'Use twin General and Text cells, which offer no in-grid icon or right-click
+    'entry, selected together so the write covers a multi-cell selection
+        TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
+        Set RibbonCells = mTST_DP_ScratchSheet.Range("AJ5:AJ6")
+        Set MacroCells = mTST_DP_ScratchSheet.Range("AK5:AK6")
+        InsertCallbacks = VBA.Array("Ribbon_Today", "Ribbon_Now")
+        InsertMacros = VBA.Array("DP_Today", "DP_Now")
+        For InsertIndex = LBound(InsertCallbacks) To UBound(InsertCallbacks)
+            InsertName = VBA.CStr(InsertCallbacks(InsertIndex))
+            MacroName = VBA.CStr(InsertMacros(InsertIndex))
+            'Start both ranges blank, one General and one Text cell each
+            RibbonCells.Clear
+            MacroCells.Clear
+            RibbonCells.Cells(1).NumberFormat = "General"
+            MacroCells.Cells(1).NumberFormat = "General"
+            RibbonCells.Cells(2).NumberFormat = "@"
+            MacroCells.Cells(2).NumberFormat = "@"
+            'Write through the Ribbon callback, then through the macro
+            RibbonCells.Select
+            RunError = TST_DP_RunCallbackForTest(InsertName, True)
+            TST_DP_AssertEqualsString InsertName & " resolves through Application.Run", _
+                VBA.vbNullString, RunError
+            MacroCells.Select
+            RunError = TST_DP_RunCallbackForTest(MacroName, False)
+            TST_DP_AssertEqualsString MacroName & " resolves through Application.Run", _
+                VBA.vbNullString, RunError
+            'Each cell holds what the macro wrote, in the format it left
+            For CellIndex = 1 To RibbonCells.Cells.Count
+                TST_DP_AssertFalse InsertName & " writes selected cell " & VBA.CStr(CellIndex), _
+                    VBA.IsEmpty(RibbonCells.Cells(CellIndex).Value2)
+                TST_DP_AssertTrue InsertName & " writes what " & MacroName & _
+                    " writes in cell " & VBA.CStr(CellIndex), _
+                    TST_DP_InsertValuesMatch(RibbonCells.Cells(CellIndex).Value2, _
+                        MacroCells.Cells(CellIndex).Value2)
+                TST_DP_AssertEqualsString InsertName & " leaves the format " & MacroName & _
+                    " leaves in cell " & VBA.CStr(CellIndex), _
+                    VBA.CStr(MacroCells.Cells(CellIndex).NumberFormat), _
+                    VBA.CStr(RibbonCells.Cells(CellIndex).NumberFormat)
+            Next CellIndex
+        Next InsertIndex
+    'Insert Today writes the bare date into a General cell
+        RibbonCells.Clear
+        RibbonCells.Cells(1).Select
+        RunError = TST_DP_RunCallbackForTest("Ribbon_Today", True)
+        TST_DP_AssertEqualsString "Ribbon_Today writes today's serial date into a General cell", _
+            VBA.CStr(VBA.CDbl(VBA.Date)), VBA.CStr(RibbonCells.Cells(1).Value2)
+
+'------------------------------------------------------------------------------
+' TIMER TICK DRAINS AN OUTSTANDING REGISTRATION
+'------------------------------------------------------------------------------
+    'Leave a registration outstanding behind a stopped timer, as a failed
+    'cancellation does
+        M_Timer_Stop
+        M_Timer_Test_Reset
+        M_Timer_Start
+        M_Timer_Test_LastRegistration RegEarliest, RegLatest, RegProcedure, _
+            RegSchedule, RegErrNumber, RegCallCount
+        ArmedEarliest = RegEarliest
+        ArmedProcedure = RegProcedure
+        TimerArmed = True
+        M_Timer_Test_ArmScheduleFault 1004
+        M_Timer_Stop
+        TST_DP_AssertTrue "Timer setup leaves a registration outstanding", _
+            M_Timer_Test_IsUnresolved()
+        M_Timer_Test_LastRegistration RegEarliest, RegLatest, RegProcedure, _
+            RegSchedule, RegErrNumber, BaselineCount
+    'Deliver the tick the way Excel does
+        RunError = TST_DP_RunCallbackForTest("M_Timer_Tick", False)
+        M_Timer_Test_LastRegistration RegEarliest, RegLatest, RegProcedure, _
+            RegSchedule, RegErrNumber, RegCallCount
+        TST_DP_AssertEqualsString "M_Timer_Tick resolves through Application.Run", _
+            VBA.vbNullString, RunError
+        TST_DP_AssertFalse "M_Timer_Tick reaches the drain path", _
+            M_Timer_Test_IsUnresolved()
+        TST_DP_AssertEqualsLong "M_Timer_Tick schedules nothing for a stopped timer", _
+            BaselineCount, RegCallCount
+        TST_DP_AssertFalse "M_Timer_Tick does not restart a stopped timer", _
+            M_Timer_Test_IsRunning()
+    'Cancel the registration the failed cancellation left armed
+        TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
+        TimerArmed = False
+
+'------------------------------------------------------------------------------
+' RESOLVE THE WORKBOOK RIBBON_DEMO WOULD USE
+'------------------------------------------------------------------------------
+    'Embedded: the host workbook. Add-in: the first open workbook that already
+    'holds the demo sheet, as DP_DemoSheet_ResolveHostWorkbook decides
+        If Not ThisWorkbook.IsAddin Then
+            Set DemoBook = ThisWorkbook
+        Else
+            For Each CandidateBook In Excel.Application.Workbooks
+                If DemoBook Is Nothing And Not CandidateBook.IsAddin Then
+                    If TST_DP_SheetExists(CandidateBook, DEMO_SHEET_NAME) Then
+                        Set DemoBook = CandidateBook
+                    End If
+                End If
+            Next CandidateBook
+        End If
+    'Find the existing demo sheet and another sheet that stays visible
+        If Not DemoBook Is Nothing Then
+            If TST_DP_SheetExists(DemoBook, DEMO_SHEET_NAME) Then
+                Set DemoSheet = DemoBook.Worksheets(DEMO_SHEET_NAME)
+                For Each OtherSheet In DemoBook.Worksheets
+                    If Not OtherSheet Is DemoSheet Then
+                        If OtherSheet.Visible = xlSheetVisible Then OtherVisible = True
+                    End If
+                Next OtherSheet
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' RIBBON DEMO TOGGLES AND RESTORES AN EXISTING SHEET
+'------------------------------------------------------------------------------
+    'Record why the callback could not be exercised without lasting effects
+        If DemoSheet Is Nothing Or Not OtherVisible Then
+            TST_DP_RecordInfo mTST_DP_CurrentSuite, _
+                "Ribbon_Demo resolution not exercised", _
+                "The workbook Ribbon_Demo would use holds no demo sheet beside " & _
+                "another visible sheet; building one would leave workbook names " & _
+                "and tables behind. Run the packaged demo workbook to cover it."
+            GoTo SuiteExit
+        End If
+    'Toggle once and back; the second click must restore the first state
+        VisibilityBefore = DemoSheet.Visible
+        Set ActiveBefore = Excel.Application.ActiveSheet
+        DemoTouched = True
+        RunError = TST_DP_RunCallbackForTest("Ribbon_Demo", True)
+        TST_DP_AssertEqualsString "Ribbon_Demo resolves through Application.Run", _
+            VBA.vbNullString, RunError
+        TST_DP_AssertTrue "Ribbon_Demo toggles the demo sheet", _
+            ((DemoSheet.Visible = xlSheetVisible) <> (VisibilityBefore = xlSheetVisible))
+        RunError = TST_DP_RunCallbackForTest("Ribbon_Demo", True)
+        TST_DP_AssertEqualsString "A second Ribbon_Demo resolves through Application.Run", _
+            VBA.vbNullString, RunError
+        TST_DP_AssertTrue "A second Ribbon_Demo toggles the demo sheet back", _
+            ((DemoSheet.Visible = xlSheetVisible) = (VisibilityBefore = xlSheetVisible))
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Never let restoration raise back into the suite handler
+        On Error Resume Next
+    'Put the demo sheet and the active sheet back as they were
+        If DemoTouched Then
+            DemoSheet.Visible = VisibilityBefore
+            ActiveBefore.Parent.Activate
+            ActiveBefore.Activate
+        End If
+    'Clear the Insert cells and put back the picker selected date
+        If InsertTouched Then
+            mTST_DP_ScratchSheet.Range("AJ5:AK6").Clear
+            M_FormBridge_SetSelectedDate SelectedBefore, HadSelectedBefore
+        End If
+    'Cancel a registration a failure left armed, and disarm the timer seams
+        If TimerArmed Then TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
+        M_Timer_Test_ArmScheduleFault 0
+        M_Timer_Test_Reset
+    'Leave the run owning the lease, as it did before this suite
+        If Not M_Lease_IsOwner() Then
+            TST_DP_ForceClearLeaseForTest
+            M_Lease_TryAcquire
+        End If
+    'Recreate the runtime manager the suite released, now as the owner
+        If ManagerBefore Then M_Picker_EnsureManager
+    'Restore reporting so a genuine conflict is never hidden from the operator
+        M_Lease_Test_SilenceRefusalReport False
+    'Put back the event state the suite found, for the suites that follow
+        Excel.Application.EnableEvents = EventsBefore
+    'Release object references
+        Set ActiveBefore = Nothing
+        Set MacroCells = Nothing
+        Set RibbonCells = Nothing
+        Set OtherSheet = Nothing
+        Set DemoSheet = Nothing
+        Set CandidateBook = Nothing
+        Set DemoBook = Nothing
+    'Clear any suppressed restoration error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the failure and clear the error
+        TST_DP_RecordFail "CallbackResolution suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Restore reporting, lease, timer and sheet state regardless
+        Resume SuiteExit
+
+End Sub
+
+Private Function TST_DP_RunCallbackForTest( _
+    ByVal ProcedureName As String, _
+    ByVal PassRibbonControl As Boolean) As String
+
+'
+'==============================================================================
+'                       RUN A CALLBACK THE WAY EXCEL DOES
+'==============================================================================
+' PURPOSE
+'   Runs one facade callback through Excel.Application.Run with the
+'   workbook-qualified name production registers
+'
+' WHY THIS EXISTS
+'   Excel resolves callback names when it calls them. A direct VBA call proves
+'   nothing about that resolution, so the callback suite goes through
+'   Application.Run with the same name text Excel receives
+'
+' INPUTS
+'   ProcedureName
+'     Unqualified facade callback name, for example DP_Click
+'
+'   PassRibbonControl
+'     True to pass Nothing as the IRibbonControl argument of a Ribbon callback
+'
+' RETURNS
+'   An empty string when the call ran, otherwise the error number and
+'   description
+'
+' BEHAVIOR
+'   Builds 'Workbook'!ProcedureName with doubled single quotes, as
+'   M_GetQualifiedMacroName does, and runs it once
+'
+' ERROR POLICY
+'   Never raises: the failure is returned so the suite can assert on it
+'
+' DEPENDENCIES
+'   Excel.Application.Run
+'   ThisWorkbook
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-11-21
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim QualifiedName       As String       'Workbook-qualified callback name
+
+'------------------------------------------------------------------------------
+' BUILD THE NAME EXCEL RECEIVES
+'------------------------------------------------------------------------------
+    'Quote the workbook name exactly as production does
+        QualifiedName = "'" & VBA.Replace(ThisWorkbook.Name, "'", "''") & "'!" & ProcedureName
+
+'------------------------------------------------------------------------------
+' RUN THE CALLBACK
+'------------------------------------------------------------------------------
+    'Capture a resolution or runtime failure instead of raising it
+        On Error Resume Next
+        Err.Clear
+        If PassRibbonControl Then
+            Excel.Application.Run QualifiedName, Nothing
+        Else
+            Excel.Application.Run QualifiedName
+        End If
+    'Return the failure text, empty when the call ran
+        If Err.Number <> 0 Then
+            TST_DP_RunCallbackForTest = VBA.CStr(Err.Number) & " - " & Err.Description
+        Else
+            TST_DP_RunCallbackForTest = VBA.vbNullString
+        End If
+    'Clear the captured error and restore normal error handling
+        Err.Clear
+        On Error GoTo 0
+
+End Function
+
+Private Function TST_DP_InsertValuesMatch( _
+    ByVal RibbonValue As Variant, _
+    ByVal MacroValue As Variant) As Boolean
+'
+'==============================================================================
+'                             INSERT VALUES MATCH
+'==============================================================================
+' PURPOSE
+'   Reports whether two cell values written by Insert Today / Insert Now and by
+'   the macro they mirror are the same write
+'
+' WHY THIS EXISTS
+'   The Ribbon callback and the macro run one after the other, so a date-time
+'   written by each differs by the time between the two calls. The comparison
+'   needs a tolerance for that and nothing else (#256)
+'
+' INPUTS
+'   RibbonValue
+'     Value2 of a cell the Ribbon callback wrote
+'
+'   MacroValue
+'     Value2 of the twin cell the macro wrote
+'
+' RETURNS
+'   True when both values have the same type and, as dates, lie within one
+'   minute of each other; False otherwise
+'
+' BEHAVIOR
+'   Compares the value types first. Numbers are compared as serial dates;
+'   strings are compared as text and, when both read as dates, as dates
+'
+' ERROR POLICY
+'   None. A value that cannot be compared returns False
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   One minute is far more than two consecutive writes take and far less than
+'   any date difference the write-back could introduce
+'
+' UPDATED
+'   2026-12-06
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_InsertValuesMatch"
+    Const TOLERANCE     As Double = 1# / 1440#  'One minute as a serial date
+
+'------------------------------------------------------------------------------
+' COMPARE TYPES
+'------------------------------------------------------------------------------
+    'Set the safe default result
+        TST_DP_InsertValuesMatch = False
+    'Values of different types are different writes
+        If VBA.VarType(RibbonValue) <> VBA.VarType(MacroValue) Then Exit Function
+
+'------------------------------------------------------------------------------
+' COMPARE VALUES
+'------------------------------------------------------------------------------
+    'Compare by value type
+        Select Case VBA.VarType(MacroValue)
+            Case vbDouble
+                'Compare serial dates within the tolerance
+                TST_DP_InsertValuesMatch = (VBA.Abs(RibbonValue - MacroValue) <= TOLERANCE)
+            Case vbString
+                'Identical text matches; otherwise compare it as dates
+                If VBA.StrComp(RibbonValue, MacroValue, vbBinaryCompare) = 0 Then
+                    TST_DP_InsertValuesMatch = True
+                ElseIf VBA.IsDate(RibbonValue) And VBA.IsDate(MacroValue) Then
+                    TST_DP_InsertValuesMatch = _
+                        (VBA.Abs(VBA.CDate(RibbonValue) - VBA.CDate(MacroValue)) <= TOLERANCE)
+                End If
+            Case Else
+                'Any other type matches only when equal
+                TST_DP_InsertValuesMatch = (RibbonValue = MacroValue)
+        End Select
+
+End Function
+
 Private Sub TST_DP_RunSuite_DemoFastMode()
 
 '
 '==============================================================================
-'                           DEMO FAST MODE SUITE
+'                             DEMO FAST MODE SUITE
 '==============================================================================
 ' PURPOSE
 '   Validates the demo builder's fast-mode entry and exit as a transaction, and
@@ -8693,8 +10957,8 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
 '   tDEMOFastModeState
 '   DEMO_Btn_AddGrid
 '   DEMO_DEMOButton_NotAssigned
-'   UI_COLOR_PRIMARY_BG
-'   UI_COLOR_NEUTRAL_200
+'   DEMO_COLOR_BUTTON_PRIMARY_FILL
+'   DEMO_COLOR_BUTTON_SECONDARY_FILL
 '   mTST_DP_ScratchSheet
 '
 ' NOTES
@@ -8724,46 +10988,48 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const INJECTED_ERROR As Long = vbObjectError + 2850
-    Const SPEC_ERROR    As Long = vbObjectError + 2162      'Error DEMO_Btn_AddGrid raises for a bad element
-    Const GRID_PREFIX   As String = "TST_DP_GRID_"          'Name prefix of every grid button the suite creates
-    Const GRID_MACRO    As String = "TST_DP_GridSpecMacro"  'Action named by a specification; read back, never run
-    Const PLACEHOLDER   As String = "DEMO_DEMOButton_NotAssigned" 'Action of a button created without one
+    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_DemoFastMode"
 
-    Dim State           As tDEMOFastModeState   'Record under test
-    Dim Inert           As tDEMOFastModeState   'Record that never entered fast mode
+    Const INJECTED_ERROR    As Long = vbObjectError + 2850              'Error number the injected faults report
+    Const SPEC_ERROR        As Long = vbObjectError + 2162              'Error DEMO_Btn_AddGrid raises for a bad element
+    Const GRID_PREFIX       As String = "TST_DP_GRID_"                  'Name prefix of every grid button the suite creates
+    Const GRID_MACRO        As String = "TST_DP_GridSpecMacro"          'Action named by a specification; read back, never run
+    Const PLACEHOLDER       As String = "DEMO_DEMOButton_NotAssigned"   'Action of a button created without one
 
-    Dim RunScreen       As Boolean      'Harness ScreenUpdating on entry
-    Dim RunEvents       As Boolean      'Harness EnableEvents on entry
-    Dim RunAlerts       As Boolean      'Harness DisplayAlerts on entry
-    Dim RunCalc         As XlCalculation 'Harness Calculation on entry
+    Dim State   As tDEMOFastModeState   'Record under test
+    Dim Inert   As tDEMOFastModeState   'Record that never entered fast mode
 
-    Dim AppliedAll      As Boolean      'All four properties reported as applied
-    Dim FastValues      As Boolean      'Excel actually sits at the fast-mode values
-    Dim RestoredExact   As Boolean      'Captured values came back exactly
-    Dim ReEntryRaised   As Boolean      'A second Begin on an active record raised
-    Dim RollbackClean   As Boolean      'A failed Begin left every property as found
-    Dim BeginErrNumber  As Long         'Error a failed Begin reported
-    Dim InertRaised     As Boolean      'End on an inert record raised
-    Dim SecondEndRaised As Boolean      'A second End raised
+    Dim RunScreen   As Boolean          'Harness ScreenUpdating on entry
+    Dim RunEvents   As Boolean          'Harness EnableEvents on entry
+    Dim RunAlerts   As Boolean          'Harness DisplayAlerts on entry
+    Dim RunCalc     As XlCalculation    'Harness Calculation on entry
 
-    Dim EntryFaults     As Variant      'Capture and apply boundaries swept
-    Dim ExitFaults      As Variant      'Restore boundaries swept
-    Dim FaultIndex      As Long         'Sweep index
-    Dim Swept           As tDEMOFastModeState 'Record used by the sweeps
-    Dim EntryPrimaryHeld As Boolean     'Every entry boundary raised its injected error
-    Dim EntryStateClean As Boolean      'Every entry boundary left Excel as found
-    Dim ExitCounted     As Boolean      'Every restore boundary counted one failure
-    Dim ExitOthersRan   As Boolean      'Every restore boundary restored the others
-    Dim CompoundErr     As Long         'Primary error of the compound rollback case
-    Dim ResolvedNumber  As Long         'Resolver output number
-    Dim ResolvedText    As String       'Resolver output description
-    Dim ResolverSaysFail As Boolean     'Resolver verdict
-    Dim Clean           As tDEMOFastModeState 'Record with nothing recorded
-    Dim RollbackCounted As Boolean       'A real rollback failure was counted
-    Dim RollbackNamed   As Boolean       'The rollback detail names the property
-    Dim RollbackOthersRan As Boolean     'Rollback steps after the failure still ran
-    Dim CompoundResolved As String       'Resolver text for the compound failure
+    Dim AppliedAll      As Boolean  'All four properties reported as applied
+    Dim FastValues      As Boolean  'Excel actually sits at the fast-mode values
+    Dim RestoredExact   As Boolean  'Captured values came back exactly
+    Dim ReEntryRaised   As Boolean  'A second Begin on an active record raised
+    Dim RollbackClean   As Boolean  'A failed Begin left every property as found
+    Dim BeginErrNumber  As Long     'Error a failed Begin reported
+    Dim InertRaised     As Boolean  'End on an inert record raised
+    Dim SecondEndRaised As Boolean  'A second End raised
+
+    Dim EntryFaults         As Variant              'Capture and apply boundaries swept
+    Dim ExitFaults          As Variant              'Restore boundaries swept
+    Dim FaultIndex          As Long                 'Sweep index
+    Dim Swept               As tDEMOFastModeState   'Record used by the sweeps
+    Dim EntryPrimaryHeld    As Boolean              'Every entry boundary raised its injected error
+    Dim EntryStateClean     As Boolean              'Every entry boundary left Excel as found
+    Dim ExitCounted         As Boolean              'Every restore boundary counted one failure
+    Dim ExitOthersRan       As Boolean              'Every restore boundary restored the others
+    Dim CompoundErr         As Long                 'Primary error of the compound rollback case
+    Dim ResolvedNumber      As Long                 'Resolver output number
+    Dim ResolvedText        As String               'Resolver output description
+    Dim ResolverSaysFail    As Boolean              'Resolver verdict
+    Dim Clean               As tDEMOFastModeState   'Record with nothing recorded
+    Dim RollbackCounted     As Boolean              'A real rollback failure was counted
+    Dim RollbackNamed       As Boolean              'The rollback detail names the property
+    Dim RollbackOthersRan   As Boolean              'Rollback steps after the failure still ran
+    Dim CompoundResolved    As String               'Resolver text for the compound failure
 
     Dim GridAnchor      As Excel.Range  'Scratch cell the button grid is anchored to
     Dim GridSpecs       As Variant      'Button specifications under test
@@ -8920,7 +11186,6 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
             Excel.Application.ScreenUpdating = True
         TST_DP_AssertFalse "The record is released despite the failure", _
             State.Active
-
 
 '------------------------------------------------------------------------------
 ' EVERY ENTRY BOUNDARY ROLLS BACK COMPLETELY
@@ -9113,16 +11378,16 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
 
     'Compare against the design tokens DEMO_Btn_Add applies for each style
         TST_DP_AssertEqualsLong "Grid button without a style option is primary", _
-            UI_COLOR_PRIMARY_BG, _
+            DEMO_COLOR_BUTTON_PRIMARY_FILL, _
             mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N1").Fill.ForeColor.RGB
         TST_DP_AssertEqualsLong "Grid button with IsPrimary False is secondary", _
-            UI_COLOR_NEUTRAL_200, _
+            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
             mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N2").Fill.ForeColor.RGB
         TST_DP_AssertEqualsLong "Grid button with an action and IsPrimary False is secondary", _
-            UI_COLOR_NEUTRAL_200, _
+            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
             mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N3").Fill.ForeColor.RGB
         TST_DP_AssertEqualsLong "Grid button with IsPrimary True is primary", _
-            UI_COLOR_PRIMARY_BG, _
+            DEMO_COLOR_BUTTON_PRIMARY_FILL, _
             mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N4").Fill.ForeColor.RGB
 
 '------------------------------------------------------------------------------
@@ -9183,7 +11448,7 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
             TST_DP_ShapeExists(mTST_DP_ScratchSheet, GRID_PREFIX & "E4")
 
 '------------------------------------------------------------------------------
-' SUITE EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Disarm any fault and put the run's own Application state back
@@ -9208,7 +11473,7 @@ SuiteExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' SUITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
@@ -9220,11 +11485,270 @@ SuiteFail:
 
 End Sub
 
-Private Sub TST_DP_RunSuite_ApplicationState()
+Private Sub TST_DP_RunSuite_DemoBuilder()
 
 '
 '==============================================================================
-'                        APPLICATION STATE SUITE
+'                              DEMO BUILDER SUITE
+'==============================================================================
+' PURPOSE
+'   Validates the contracts of the demo-builder helpers M_DP_DEMO composes the
+'   demo from: argument validation and error sources, band headers, input-cell
+'   formatting, table sections and shape buttons
+'
+' WHY THIS EXISTS
+'   #93 removed the builder's unused helpers, made the internal ones Private and
+'   moved every error source to "M_DEMO_BUILDER.<procedure>". Only fast mode
+'   and the button grid had regression coverage; the helpers the demo uses
+'   every time it is built had none
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls the helpers on a scratch area and asserts what they leave on the
+'   sheet, including a table section rebuilt in place and a button created
+'   twice under the same name. Rejected calls are checked for their error
+'   number and source
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. Ends fast mode, deletes the
+'   table and the button and clears the scratch area on every path
+'
+' DEPENDENCIES
+'   DEMO_Sheet_BuildTemplate
+'   DEMO_FastMode_Begin
+'   DEMO_FastMode_End
+'   DEMO_Write_BandHeader
+'   DEMO_Format_InputCell
+'   DEMO_Create_TableSection
+'   DEMO_Table_AppendRow
+'   DEMO_Btn_Add
+'   DEMO_COLOR_INPUT_FILL
+'   DEMO_COLOR_BUTTON_SECONDARY_FILL
+'   mTST_DP_ScratchSheet
+'
+' NOTES
+'   The DemoTemplate cases use arguments that are rejected before any sheet is
+'   touched, so the suite never creates or deletes a worksheet. The full
+'   template build runs on every harness start, which builds the result sheet
+'   with DEMO_Sheet_BuildTemplate
+'
+'   Like DemoFastMode, this is demo-builder coverage living in the harness, and
+'   it moves with the demo split under #35 and #62
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_DemoBuilder"
+    Const AREA_ADDRESS  As String = "AA200:AF240"                               'Scratch area the suite writes and clears
+    Const TABLE_NAME    As String = "TST_DP_BuilderTable"                       'Table the suite builds and rebuilds
+    Const BUTTON_NAME   As String = "TST_DP_BUILDER_BTN"                        'Button the suite creates twice
+    Const ACTION_MACRO  As String = "TST_DP_BuilderAction"                      'Action named for the button; read back, never run
+    Const PLACEHOLDER   As String = "DEMO_DEMOButton_NotAssigned"               'Action of a button created without one
+
+    Dim Area        As Excel.Range          'Scratch area
+    Dim Lo          As Excel.ListObject     'Table under test
+    Dim FastState   As tDEMOFastModeState   'Record for the re-entry case
+    Dim ErrNumber   As Long                 'Error a rejected call raised
+    Dim ErrSource   As String               'Source of that error
+    Dim ActionText  As String               'OnAction text read back from the button
+    Dim ItemIndex   As Long                 'Shape or table loop index
+    Dim MatchCount  As Long                 'Shapes or tables carrying the tested name
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "DemoBuilder"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Resolve the scratch area and start from empty cells
+        Set Area = mTST_DP_ScratchSheet.Range(AREA_ADDRESS)
+        Area.Clear
+
+'------------------------------------------------------------------------------
+' TEMPLATE ARGUMENTS ARE REJECTED BEFORE THE WORKBOOK IS TOUCHED
+'------------------------------------------------------------------------------
+    'A blank sheet name raises with the builder's qualified source
+        On Error Resume Next
+        Err.Clear
+        DEMO_Sheet_BuildTemplate VBA.vbNullString
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A blank template sheet name raises 2000", _
+            vbObjectError + 2000, ErrNumber
+        TST_DP_AssertEqualsString "The template error names its procedure", _
+            "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", ErrSource
+    'A frozen pane above row 2 is refused
+        On Error Resume Next
+        Err.Clear
+        DEMO_Sheet_BuildTemplate "TST_DP_NeverBuilt", IsFrozenPane:=True, FreezeAtRow:=1
+        ErrNumber = Err.Number
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A freeze row below 2 raises 2013", _
+            vbObjectError + 2013, ErrNumber
+
+'------------------------------------------------------------------------------
+' FAST-MODE RE-ENTRY NAMES ITS PROCEDURE
+'------------------------------------------------------------------------------
+    'A second Begin on an active record raises with the qualified source
+        DEMO_FastMode_Begin FastState
+        On Error Resume Next
+        Err.Clear
+        DEMO_FastMode_Begin FastState
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        Err.Clear
+        On Error GoTo SuiteFail
+        DEMO_FastMode_End FastState
+        TST_DP_AssertEqualsLong "Fast-mode re-entry raises 2801", _
+            vbObjectError + 2801, ErrNumber
+        TST_DP_AssertEqualsString "The re-entry error names its procedure", _
+            "M_DEMO_BUILDER.DEMO_FastMode_Begin", ErrSource
+
+'------------------------------------------------------------------------------
+' BAND HEADERS AND INPUT CELLS
+'------------------------------------------------------------------------------
+    'A band writes its text in the first cell and centers it without merging
+        DEMO_Write_BandHeader mTST_DP_ScratchSheet.Range("AA200:AD200"), "Band"
+        TST_DP_AssertEqualsString "The band text is in the first cell", _
+            "Band", VBA.CStr(mTST_DP_ScratchSheet.Range("AA200").Value)
+        TST_DP_AssertTrue "The other band cells stay empty", _
+            VBA.IsEmpty(mTST_DP_ScratchSheet.Range("AB200").Value)
+        TST_DP_AssertFalse "The band is not merged", _
+            mTST_DP_ScratchSheet.Range("AA200:AD200").MergeCells
+        TST_DP_AssertEqualsLong "The band is centered across the selection", _
+            xlCenterAcrossSelection, mTST_DP_ScratchSheet.Range("AA200").HorizontalAlignment
+    'A band spanning two rows is refused with the builder's qualified source
+        On Error Resume Next
+        Err.Clear
+        DEMO_Write_BandHeader mTST_DP_ScratchSheet.Range("AA202:AB203"), "Two rows"
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        Err.Clear
+        On Error GoTo SuiteFail
+        TST_DP_AssertEqualsLong "A two-row band raises 2042", _
+            vbObjectError + 2042, ErrNumber
+        TST_DP_AssertEqualsString "The band error names its procedure", _
+            "M_DEMO_BUILDER.DEMO_Write_BandHeader", ErrSource
+    'An input cell takes the builder's input fill
+        DEMO_Format_InputCell mTST_DP_ScratchSheet.Range("AA205")
+        TST_DP_AssertEqualsLong "An input cell takes the input fill", _
+            DEMO_COLOR_INPUT_FILL, mTST_DP_ScratchSheet.Range("AA205").Interior.Color
+
+'------------------------------------------------------------------------------
+' TABLE SECTIONS
+'------------------------------------------------------------------------------
+    'A section creates a named table with its headers and one blank row
+        Set Lo = DEMO_Create_TableSection(mTST_DP_ScratchSheet, _
+            mTST_DP_ScratchSheet.Range("AA207:AC207"), "Section", _
+            mTST_DP_ScratchSheet.Range("AA208"), VBA.Array("Alpha", "Beta", "Gamma"), _
+            TABLE_NAME)
+        TST_DP_AssertEqualsString "The table takes the requested name", TABLE_NAME, Lo.Name
+        TST_DP_AssertEqualsLong "The table has one column per header", 3, Lo.ListColumns.Count
+        TST_DP_AssertEqualsString "The table keeps the header captions", _
+            "Beta", VBA.CStr(Lo.HeaderRowRange.Cells(1, 2).Value)
+        TST_DP_AssertEqualsLong "The table starts with one blank row", 1, Lo.ListRows.Count
+    'An appended row is written left to right and cut at the column count
+        DEMO_Table_AppendRow Lo, VBA.Array(1, 2, 3, 4)
+        TST_DP_AssertEqualsLong "Appending adds one row", 2, Lo.ListRows.Count
+        TST_DP_AssertEqualsLong "The appended values fill the row", _
+            3, VBA.CLng(Lo.DataBodyRange.Cells(2, 3).Value)
+    'Rebuilding the section in place replaces the table and keeps its headers.
+    'Before #93 the old table was deleted after the headers were written, and
+    'ListObject.Delete cleared them
+        Set Lo = DEMO_Create_TableSection(mTST_DP_ScratchSheet, _
+            mTST_DP_ScratchSheet.Range("AA207:AC207"), "Section", _
+            mTST_DP_ScratchSheet.Range("AA208"), VBA.Array("Alpha", "Beta", "Gamma"), _
+            TABLE_NAME)
+        TST_DP_AssertEqualsString "A rebuilt table keeps its first header", _
+            "Alpha", VBA.CStr(Lo.HeaderRowRange.Cells(1, 1).Value)
+        TST_DP_AssertEqualsLong "A rebuilt table starts again with one blank row", _
+            1, Lo.ListRows.Count
+        MatchCount = 0
+        For ItemIndex = 1 To mTST_DP_ScratchSheet.ListObjects.Count
+            If VBA.StrComp(mTST_DP_ScratchSheet.ListObjects(ItemIndex).Name, _
+                TABLE_NAME, vbTextCompare) = 0 Then MatchCount = MatchCount + 1
+        Next ItemIndex
+        TST_DP_AssertEqualsLong "Rebuilding leaves one table with the name", 1, MatchCount
+
+'------------------------------------------------------------------------------
+' SHAPE BUTTONS
+'------------------------------------------------------------------------------
+    'A button created twice under one name replaces the first one
+        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
+            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, ACTION_MACRO
+        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
+            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, ACTION_MACRO
+        MatchCount = 0
+        For ItemIndex = 1 To mTST_DP_ScratchSheet.Shapes.Count
+            If VBA.StrComp(mTST_DP_ScratchSheet.Shapes(ItemIndex).Name, _
+                BUTTON_NAME, vbTextCompare) = 0 Then MatchCount = MatchCount + 1
+        Next ItemIndex
+        TST_DP_AssertEqualsLong "A second button with the name replaces the first", 1, MatchCount
+    'A named action is workbook-qualified; compare the part after "!" so the
+    'assertion does not depend on the host workbook's name
+        ActionText = mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).OnAction
+        TST_DP_AssertTrue "A button action is workbook-qualified", _
+            VBA.InStr(1, ActionText, "!", vbBinaryCompare) > 0
+        TST_DP_AssertEqualsString "A button keeps the action it was given", _
+            ACTION_MACRO, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
+    'A blank action falls back to the placeholder, and IsPrimary False is secondary
+        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
+            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, VBA.vbNullString, False
+        ActionText = mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).OnAction
+        TST_DP_AssertEqualsString "A blank button action gets the placeholder", _
+            PLACEHOLDER, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
+        TST_DP_AssertEqualsLong "A button with IsPrimary False is secondary", _
+            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
+            mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).Fill.ForeColor.RGB
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Leave fast mode, delete what the suite built and clear the scratch area
+        On Error Resume Next
+        DEMO_FastMode_End FastState
+        mTST_DP_ScratchSheet.ListObjects(TABLE_NAME).Delete
+        mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).Delete
+        If Not Area Is Nothing Then Area.Clear
+        Set Lo = Nothing
+        Set Area = Nothing
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "DemoBuilder suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
+        Resume SuiteExit
+
+End Sub
+
+Private Sub TST_DP_RunSuite_ApplicationState()
+
+'
+'------------------------------------------------------------------------------
+'                           APPLICATION STATE SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates that the public DatePicker entry points preserve the caller's
@@ -9273,18 +11797,20 @@ Private Sub TST_DP_RunSuite_ApplicationState()
 '   preservation is a release-blocking assertion and must run unconditionally
 '
 ' UPDATED
-'   2026-09-03 - Removed the obsolete EnsureManager output-parameter assertion.
-'   2026-08-27
-'==============================================================================
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Dim TargetCell          As Excel.Range  'Write-back target under test
+    Const PROC_NAME         As String = "M_cDP_Test.TST_DP_RunSuite_ApplicationState"
+
+    Dim TargetCell          As Excel.Range      'Write-back target under test
     Dim WriteResult         As DP_WriteResult   'Structured write-back result
-    Dim RestoredState       As Boolean      'Application.EnableEvents after write-back
-    Dim ErrorNumber         As Long         'Captured error number
-    Dim ErrorDescription    As String       'Captured error description
+    Dim RestoredState       As Boolean          'Application.EnableEvents after write-back
+    Dim ErrorNumber         As Long             'Captured error number
+    Dim ErrorDescription    As String           'Captured error description
+    Dim WriteValue          As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -9354,11 +11880,11 @@ Private Sub TST_DP_RunSuite_ApplicationState()
         TargetCell.NumberFormat = "dd/mm/yyyy"
         TargetCell.Select
     'Set the value the write-back transaction will apply
-        gDP_WriteValue = VBA.DateSerial(2026, 8, 21)
+        WriteValue = VBA.DateSerial(2026, 8, 21)
     'Establish the suppressed condition before the transaction
         Excel.Application.EnableEvents = False
     'Apply the write-back transaction
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, True)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue, True)
     'Capture the restored state
         RestoredState = Excel.Application.EnableEvents
     'Assert write-back restored the disabled caller state
@@ -9380,11 +11906,11 @@ Private Sub TST_DP_RunSuite_ApplicationState()
         TargetCell.NumberFormat = "dd/mm/yyyy"
         TargetCell.Select
     'Set the value the write-back transaction will apply
-        gDP_WriteValue = VBA.DateSerial(2026, 8, 22)
+        WriteValue = VBA.DateSerial(2026, 8, 22)
     'Establish the enabled condition before the transaction
         Excel.Application.EnableEvents = True
     'Apply the write-back transaction
-        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, True)
+        WriteResult = M_WriteBack_Apply(DP_WriteAction_DatePicker, WriteValue, True)
     'Capture the restored state
         RestoredState = Excel.Application.EnableEvents
     'Assert write-back restored the enabled caller state
@@ -9405,7 +11931,7 @@ Private Sub TST_DP_RunSuite_ApplicationState()
             Excel.Application.EnableEvents
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Restore the harness run state
         Excel.Application.EnableEvents = False
@@ -9509,8 +12035,8 @@ Private Sub TST_DP_RunSuite_WindowRecovery()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const FAULT_SET_WINDOW_POS  As Long = 3         'Matches M_DatePicker
-    Const FAULT_ROLLBACK_STYLE  As Long = 1         'Matches M_DatePicker
+    Const FAULT_SET_WINDOW_POS  As Long = 3         'Matches M_DP_Window
+    Const FAULT_ROLLBACK_STYLE  As Long = 1         'Matches M_DP_Window
 
     Dim LoadRaised              As Boolean          'True when the form load failed
     Dim OldUseWinAPI            As Boolean          'WinAPI styling setting on entry
@@ -9669,7 +12195,7 @@ Private Sub TST_DP_RunSuite_WindowStyle()
 '
 ' NOTES
 '   The failure-point numbers below are duplicated from private constants in
-'   M_DatePicker rather than shared through a public enum, so the seam does not
+'   M_DP_Window rather than shared through a public enum, so the seam does not
 '   enlarge the public API. The two lists must be changed together
 '
 '   A resolvable window handle is asserted before any injected failure. A
@@ -9691,12 +12217,12 @@ Private Sub TST_DP_RunSuite_WindowStyle()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const FAULT_STYLE_READ      As Long = 1     'Matches M_DatePicker
-    Const FAULT_STYLE_WRITE     As Long = 2     'Matches M_DatePicker
-    Const FAULT_SET_WINDOW_POS  As Long = 3     'Matches M_DatePicker
-    Const FAULT_DRAW_MENU_BAR   As Long = 4     'Matches M_DatePicker
-    Const FAULT_ROLLBACK_STYLE  As Long = 1     'Matches M_DatePicker
-    Const FAULT_ROLLBACK_FRAME  As Long = 2     'Matches M_DatePicker
+    Const FAULT_STYLE_READ      As Long = 1     'Matches M_DP_Window
+    Const FAULT_STYLE_WRITE     As Long = 2     'Matches M_DP_Window
+    Const FAULT_SET_WINDOW_POS  As Long = 3     'Matches M_DP_Window
+    Const FAULT_DRAW_MENU_BAR   As Long = 4     'Matches M_DP_Window
+    Const FAULT_ROLLBACK_STYLE  As Long = 1     'Matches M_DP_Window
+    Const FAULT_ROLLBACK_FRAME  As Long = 2     'Matches M_DP_Window
 
     #If VBA7 Then
         Dim FormHandle          As LongPtr      'Native window behind the picker form
@@ -10728,6 +13254,466 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+'                             FORM SERVICE HELPERS
+'
+'------------------------------------------------------------------------------
+'
+
+Private Function TST_DP_FormServiceError( _
+    ByVal CaseName As String, _
+    Optional ByRef DisplayYear As Long, _
+    Optional ByRef DisplayMonth As Long) As Long
+'
+'==============================================================================
+'                   RUN A FORM SERVICE AND CAPTURE ITS ERROR
+'==============================================================================
+' PURPOSE
+'   Runs one named call into the form services and returns the error it
+'   raised, or 0
+'
+' WHY THIS EXISTS
+'   The form-service suites check many error numbers. One dispatcher keeps
+'   each check on one line instead of one expected-error procedure per case
+'
+' INPUTS
+'   CaseName
+'     Name of the call to run
+'
+'   DisplayYear
+'     Display year the shift cases move; unchanged when the shift is refused
+'
+'   DisplayMonth
+'     Display month the shift cases move; unchanged when the shift is refused
+'
+' RETURNS
+'   The error number, or 0 when the call completed
+'
+' BEHAVIOR
+'   Runs the call under a local handler. An unknown case name returns
+'   vbObjectError + 999 so the calling assertion fails
+'
+' ERROR POLICY
+'   Captures every error and clears it
+'
+' DEPENDENCIES
+'   M_DP_DateGrid, M_DP_FormLayout, M_DP_SettingsPanel and M_DP_Captions
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME           As String = "M_cDP_Test.TST_DP_FormServiceError"
+
+    Dim FirstVisibleDate    As Date         'Result of the first-visible-date cases
+    Dim FirstDay            As Long         'Result of the first-day case
+    Dim Caption             As String       'Result of the caption cases
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Capture any error the call raises
+        On Error GoTo CallFailed
+
+'------------------------------------------------------------------------------
+' RUN THE CALL
+'------------------------------------------------------------------------------
+    'Run the named call
+        Select Case CaseName
+            Case "ValidateMay2026"
+                M_DateGrid_ValidateDisplayMonth 2026, 5
+            Case "ValidateFebruary100"
+                M_DateGrid_ValidateDisplayMonth 100, 2
+            Case "ValidateNovember9999"
+                M_DateGrid_ValidateDisplayMonth 9999, 11
+            Case "ValidateYear99"
+                M_DateGrid_ValidateDisplayMonth 99, 5
+            Case "ValidateYear10000"
+                M_DateGrid_ValidateDisplayMonth 10000, 1
+            Case "ValidateMonth0"
+                M_DateGrid_ValidateDisplayMonth 2026, 0
+            Case "ValidateMonth13"
+                M_DateGrid_ValidateDisplayMonth 2026, 13
+            Case "ValidateJanuary100"
+                M_DateGrid_ValidateDisplayMonth 100, 1
+            Case "ValidateDecember9999"
+                M_DateGrid_ValidateDisplayMonth 9999, 12
+            Case "ShiftForward"
+                M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, 1
+            Case "ShiftBack"
+                M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, -1
+            Case "FirstVisibleMonth13"
+                FirstVisibleDate = M_DateGrid_GetFirstVisibleDate(2026, 13, vbSunday)
+            Case "FirstVisibleTuesday"
+                FirstVisibleDate = M_DateGrid_GetFirstVisibleDate(2026, 5, vbTuesday)
+            Case "ValidateCalendarGrid"
+                M_FormLayout_ValidateCalendarGrid
+            Case "ResolveFirstDayTuesday"
+                FirstDay = M_SettingsPanel_ResolveFirstDay(-1, "Tuesday")
+            Case "WeekdayIndex0"
+                Caption = M_Caption_GetWeekday(0, vbSunday, False)
+            Case "WeekdayIndex8"
+                Caption = M_Caption_GetWeekday(8, vbSunday, False)
+            Case "WeekdayTuesdayWeek"
+                Caption = M_Caption_GetWeekday(1, vbTuesday, False)
+            Case "EnglishWeekdayShort0"
+                Caption = M_Caption_GetEnglishWeekdayShort(0)
+            Case Else
+                Err.Raise vbObjectError + 999, PROC_NAME, _
+                    "Unknown form service case: " & CaseName
+        End Select
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Report a call that completed
+        TST_DP_FormServiceError = 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+CallFailed:
+    'Report the error the call raised
+        TST_DP_FormServiceError = Err.Number
+        Err.Clear
+
+End Function
+
+Private Sub TST_DP_AssertFormKey( _
+    ByVal TestName As String, _
+    ByVal KeyCode As Long, _
+    ByVal Shift As Integer, _
+    ByVal SettingsPanelVisible As Boolean, _
+    ByVal PickerPanelVisible As Boolean, _
+    ByVal ExpectedCommand As DP_FormKeyCommand, _
+    ByVal ExpectedAmount As Long)
+'
+'==============================================================================
+'                          ASSERT A FORM KEY COMMAND
+'==============================================================================
+' PURPOSE
+'   Resolves one key press and asserts its command and amount
+'
+' WHY THIS EXISTS
+'   Keeps each keyboard-map check of the FormKeys suite on one statement
+'
+' INPUTS
+'   TestName
+'     Assertion name; the amount assertion appends " (amount)"
+'
+'   KeyCode, Shift, SettingsPanelVisible, PickerPanelVisible
+'     Arguments passed to M_FormKeys_Resolve
+'
+'   ExpectedCommand
+'     Command the key must resolve to
+'
+'   ExpectedAmount
+'     Amount the key must resolve to
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Starts the amount at 99 so every check also proves the amount is reset,
+'   then records two assertions
+'
+' ERROR POLICY
+'   Errors reach the calling suite
+'
+' DEPENDENCIES
+'   M_FormKeys_Resolve
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Amount              As Long                 'Amount the key resolves to
+    Dim Command             As DP_FormKeyCommand    'Command the key resolves to
+
+'------------------------------------------------------------------------------
+' RESOLVE KEY
+'------------------------------------------------------------------------------
+    'Start from a stale amount the resolver must overwrite
+        Amount = 99
+    'Resolve the key press
+        Command = M_FormKeys_Resolve( _
+            KeyCode, Shift, SettingsPanelVisible, PickerPanelVisible, Amount)
+
+'------------------------------------------------------------------------------
+' ASSERT RESULT
+'------------------------------------------------------------------------------
+    'Assert the command and the amount
+        TST_DP_AssertEqualsLong TestName, ExpectedCommand, Command
+        TST_DP_AssertEqualsLong TestName & " (amount)", ExpectedAmount, Amount
+
+End Sub
+
+Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
+
+'
+'==============================================================================
+'                      READ THE SETTINGS THE PANEL SHOWS
+'==============================================================================
+' PURPOSE
+'   Returns the current settings state as the values the panel saves
+'
+' WHY THIS EXISTS
+'   The SettingsPanelSave suite compares the state with what it saved
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The ten settings the panel shows
+'
+' BEHAVIOR
+'   Copies the gDP_* settings field by field
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   gDP_* settings state of M_DP_Settings
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Values              As DP_SettingsPanelValues   'Values read from the state
+
+'------------------------------------------------------------------------------
+' READ SETTINGS
+'------------------------------------------------------------------------------
+    'Copy every setting the panel shows
+        Values.FirstDayOfWeek = gDP_FirstDayOfWeek
+        Values.UseLocalNames = gDP_UseLocalNames
+        Values.ClockMode = gDP_ClockMode
+        Values.SizeMode = gDP_SizeMode
+        Values.HighlightWeekends = gDP_HighlightWeekends
+        Values.AllowOutsideMonthSelection = gDP_AllowOutsideMonthSelection
+        Values.CloseAfterSelection = gDP_CloseAfterSelection
+        Values.ShowRightClick = gDP_ShowRightClick
+        Values.ShowGridIcon = gDP_ShowGridIcon
+        Values.UseWinAPI = gDP_UseWinAPI
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the values
+        TST_DP_SettingsPanelCurrentValues = Values
+
+End Function
+
+Private Function TST_DP_SettingsPanelValuesEqual( _
+    ByRef Actual As DP_SettingsPanelValues, _
+    ByRef Expected As DP_SettingsPanelValues) As Boolean
+'
+'==============================================================================
+'                        COMPARE SETTINGS-PANEL VALUES
+'==============================================================================
+' PURPOSE
+'   Returns True when two sets of panel values match in every field
+'
+' WHY THIS EXISTS
+'   VBA cannot compare user-defined types directly
+'
+' INPUTS
+'   Actual
+'     Values read back
+'
+'   Expected
+'     Values expected
+'
+' RETURNS
+'   True when all ten fields match
+'
+' BEHAVIOR
+'   Compares the fields one by one
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return whether every field matches
+        TST_DP_SettingsPanelValuesEqual = _
+            Actual.FirstDayOfWeek = Expected.FirstDayOfWeek And _
+            Actual.UseLocalNames = Expected.UseLocalNames And _
+            Actual.ClockMode = Expected.ClockMode And _
+            Actual.SizeMode = Expected.SizeMode And _
+            Actual.HighlightWeekends = Expected.HighlightWeekends And _
+            Actual.AllowOutsideMonthSelection = Expected.AllowOutsideMonthSelection And _
+            Actual.CloseAfterSelection = Expected.CloseAfterSelection And _
+            Actual.ShowRightClick = Expected.ShowRightClick And _
+            Actual.ShowGridIcon = Expected.ShowGridIcon And _
+            Actual.UseWinAPI = Expected.UseWinAPI
+
+End Function
+
+Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanelChanges) As Boolean
+
+'
+'==============================================================================
+'                       DETECT ANY SETTINGS-PANEL CHANGE
+'==============================================================================
+' PURPOSE
+'   Returns True when a save reported at least one changed setting
+'
+' WHY THIS EXISTS
+'   The SettingsPanelSave suite asserts a save of unchanged values reports
+'   nothing
+'
+' INPUTS
+'   Changes
+'     Change report returned by M_SettingsPanel_Commit
+'
+' RETURNS
+'   True when any flag is set
+'
+' BEHAVIOR
+'   Combines the eleven flags
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return whether any flag is set
+        TST_DP_SettingsPanelAnyChange = _
+            Changes.FirstDayOfWeek Or _
+            Changes.UseLocalNames Or _
+            Changes.ClockMode Or _
+            Changes.SizeMode Or _
+            Changes.HighlightWeekends Or _
+            Changes.AllowOutsideMonthSelection Or _
+            Changes.CloseAfterSelection Or _
+            Changes.ShowRightClick Or _
+            Changes.ShowGridIcon Or _
+            Changes.UseWinAPI Or _
+            Changes.EnableKeyboardShortcut
+
+End Function
+
+Private Function TST_DP_SettingsPanelCommitError(ByRef Values As DP_SettingsPanelValues) As Long
+
+'
+'==============================================================================
+'               RUN A SETTINGS-PANEL SAVE AND CAPTURE ITS ERROR
+'==============================================================================
+' PURPOSE
+'   Commits panel values and returns the error the save raised, or 0
+'
+' WHY THIS EXISTS
+'   The rollback and refusal checks need the error number and then the state
+'
+' INPUTS
+'   Values
+'     Values to commit
+'
+' RETURNS
+'   The error number, or 0 when the save completed
+'
+' BEHAVIOR
+'   Runs M_SettingsPanel_Commit under a local handler
+'
+' ERROR POLICY
+'   Captures every error and clears it
+'
+' DEPENDENCIES
+'   M_SettingsPanel_Commit
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME           As String = "M_cDP_Test.TST_DP_SettingsPanelCommitError"
+
+    Dim Changes             As DP_SettingsPanelChanges  'Change report of a completed save
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Capture any error the save raises
+        On Error GoTo SaveFailed
+
+'------------------------------------------------------------------------------
+' RUN THE SAVE
+'------------------------------------------------------------------------------
+    'Commit the values
+        Changes = M_SettingsPanel_Commit(Values)
+    'Report a save that completed
+        TST_DP_SettingsPanelCommitError = 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SaveFailed:
+    'Report the error the save raised
+        TST_DP_SettingsPanelCommitError = Err.Number
+        Err.Clear
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
 '                             EXPECTED-ERROR HELPERS
 '
 '------------------------------------------------------------------------------
@@ -11035,40 +14021,66 @@ End Sub
 Private Sub TST_DP_ExpectFailedAddressReport()
 
 '
-'==============================================================================
-'                      EXPECT FAILED ADDRESS REPORT
-'==============================================================================
-'   Places a multi-cell array formula inside the target so those cells reject the
-'   write, then asserts the result names exactly them.
+'------------------------------------------------------------------------------
+'                         EXPECT FAILED ADDRESS REPORT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Places a multi-cell array formula inside the target so those cells reject
+'   the write, then asserts the result names exactly them
 '
+' WHY THIS EXISTS
 '   Excel declines these writes silently through the object model. It raises
 '   "You cannot change part of an array" only for an interactive edit. So the
 '   engine refuses array cells before writing them, on both paths: the fast bulk
 '   path is skipped for any target touching an array, and the per-cell writer
-'   refuses each array cell individually.
+'   refuses each array cell individually
 '
-'   Without those refusals the write reports success having changed nothing, which
-'   is what this expectation is really guarding. The assertions that the array
-'   survives and that I5 was written distinguish a correct refusal from a write
-'   that silently did not happen.
+'   Without those refusals the write reports success having changed nothing,
+'   which is what this expectation is really guarding
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Builds I5:I8 with an array formula in I6:I7, writes the range, and asserts
+'   the counts, the failed addresses, the accounting invariant, that the array
+'   survives and that I5 was written. The last two distinguish a correct refusal
+'   from a write that silently did not happen
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a failure by FailedAddressFail. The array
+'   formula is cleared on every path, including a failed assertion
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange, TST_DP_ReleaseScratchArrayFormula
+'   The scratch sheet and the TST_DP_Assert* helpers
+'
+' NOTES
 '   This is the non-lock failure path. Protected locked cells are a separate
-'   classification and are covered by TST_DP_ExpectPartialWriteReport.
+'   classification and are covered by TST_DP_ExpectPartialWriteReport
 '
-'   The array formula is cleared on every path, including a failed assertion.
-'==============================================================================
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_ExpectFailedAddressReport"
+
     Dim WriteResult     As DP_WriteResult   'Structured write-back result
     Dim TargetRange     As Excel.Range      'Partially writable target
     Dim ExpectedList    As String           'Expected failed address list
+    Dim WriteValue      As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo FailedAddressFail
+    'Route failures to the expectation handler
+        On Error GoTo FailedAddressFail
 
 '------------------------------------------------------------------------------
 ' BUILD A PARTIALLY WRITABLE TARGET
@@ -11084,13 +14096,13 @@ Private Sub TST_DP_ExpectFailedAddressReport()
         TST_DP_AssertTrue "Failed write setup creates an array formula", _
             mTST_DP_ScratchSheet.Range("I6").HasArray
     'Prepare a distinct write value
-        gDP_WriteValue = VBA.DateSerial(2026, 12, 8)
+        WriteValue = VBA.DateSerial(2026, 12, 8)
 
 '------------------------------------------------------------------------------
 ' WRITE THROUGH THE PARTIAL TARGET
 '------------------------------------------------------------------------------
     'Call the range writer directly so the run stays free of modal messages
-        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteResult
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
 
 '------------------------------------------------------------------------------
 ' ASSERT THE FAILED ADDRESSES
@@ -11120,7 +14132,7 @@ Private Sub TST_DP_ExpectFailedAddressReport()
             VBA.DateSerial(2026, 12, 8), mTST_DP_ScratchSheet.Range("I5")
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Remove the array formula before leaving
         TST_DP_ReleaseScratchArrayFormula
@@ -11140,7 +14152,7 @@ FailedAddressFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Failed address reporting", _
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
-    Err.Clear
+        Err.Clear
 
 End Sub
 
@@ -11211,38 +14223,67 @@ End Sub
 Private Sub TST_DP_ExpectFormulaProtection()
 
 '
-'==============================================================================
-'                      EXPECT FORMULA PROTECTION
-'==============================================================================
+'------------------------------------------------------------------------------
+'                          EXPECT FORMULA PROTECTION
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Builds a target holding blanks, literals and formulas, then asserts that the
-'   formulas survive a default write and are replaced only on explicit request.
+'   formulas survive a default write and are replaced only on explicit request
 '
+' WHY THIS EXISTS
+'   Row 18 of the demo teaches that a date-returning formula is a valid picker
+'   target. It stays one; what changes is that selecting a date no longer
+'   deletes the formula behind it
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes K5:K8 with the default policy and asserts the formulas survive and
+'   the literal is replaced, then writes again with OverwriteFormulas and
+'   asserts the formulas are replaced
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a failure by FormulaProtectionFail, which
+'   clears the target first
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange
+'   The scratch sheet and the TST_DP_Assert* helpers
+'
+' NOTES
 '   The target is deliberately larger than one cell, so the bulk path would be
 '   eligible if formula protection did not refuse it. A formula surviving here
 '   therefore also proves the bulk gate, which is the half of this policy that
-'   per-cell inspection alone cannot cover.
+'   per-cell inspection alone cannot cover
 '
-'   Row 18 of the demo teaches that a date-returning formula is a valid picker
-'   target. It stays one; what changes is that selecting a date no longer deletes
-'   the formula behind it.
-'==============================================================================
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_ExpectFormulaProtection"
+
     Dim WriteResult     As DP_WriteResult   'Structured write-back result
     Dim EmptyResult     As DP_WriteResult   'Zeroed result used to reset WriteResult
     Dim TargetRange     As Excel.Range      'Mixed blank/literal/formula target
 
-    Dim FPSavedErrNumber      As Long   'Captured original error number
-    Dim FPSavedErrDescription As String 'Captured original error description
-    Dim FPSavedErrSource      As String 'Captured original error source
-    Dim ExpectedList    As String           'Expected preserved address list
+    Dim FPSavedErrNumber        As Long     'Captured original error number
+    Dim FPSavedErrDescription   As String   'Captured original error description
+    Dim FPSavedErrSource        As String   'Captured original error source
+    Dim ExpectedList            As String   'Expected preserved address list
+    Dim WriteValue              As Date     'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo FormulaProtectionFail
+    'Route failures to the expectation handler
+        On Error GoTo FormulaProtectionFail
 
 '------------------------------------------------------------------------------
 ' BUILD A MIXED TARGET
@@ -11261,13 +14302,13 @@ Private Sub TST_DP_ExpectFormulaProtection()
         TST_DP_AssertTrue "Formula setup creates a date-returning formula", _
             mTST_DP_ScratchSheet.Range("K8").HasFormula
     'Prepare a distinct write value
-        gDP_WriteValue = VBA.DateSerial(2027, 3, 9)
+        WriteValue = VBA.DateSerial(2027, 3, 9)
 
 '------------------------------------------------------------------------------
 ' WRITE WITH PROTECTION ACTIVE
 '------------------------------------------------------------------------------
     'Default policy preserves formulas
-        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteResult
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
 
 '------------------------------------------------------------------------------
 ' ASSERT PROTECTION
@@ -11312,8 +14353,8 @@ Private Sub TST_DP_ExpectFormulaProtection()
 '------------------------------------------------------------------------------
     'An explicit override replaces formulas
         WriteResult = EmptyResult
-        gDP_WriteValue = VBA.DateSerial(2027, 4, 10)
-        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, _
+        WriteValue = VBA.DateSerial(2027, 4, 10)
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, _
             WriteResult, OverwriteFormulas:=True
 
 '------------------------------------------------------------------------------
@@ -11334,7 +14375,7 @@ Private Sub TST_DP_ExpectFormulaProtection()
             mTST_DP_ScratchSheet.Range("K8").HasFormula
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Leave the scratch cells clear for later runs
         mTST_DP_ScratchSheet.Range("K5:K8").ClearContents
@@ -11362,33 +14403,64 @@ FormulaProtectionFail:
         TST_DP_RecordFail "Formula protection", _
             "Error " & VBA.CStr(FPSavedErrNumber) & " - " & FPSavedErrDescription & _
             " | Source=" & FPSavedErrSource
-    Err.Clear
+        Err.Clear
 
 End Sub
 
 Private Sub TST_DP_ExpectPartialWriteReport()
 
 '
-'==============================================================================
-'                      EXPECT PARTIAL WRITE REPORT
-'==============================================================================
+'------------------------------------------------------------------------------
+'                         EXPECT PARTIAL WRITE REPORT
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Protects the scratch sheet with one locked cell inside the target so the
-'   write partially succeeds, then asserts the result names the cell it skipped.
+'   write partially succeeds, then asserts the result names the cell it skipped
 '
-'   The sheet is unprotected on every path, including a failed assertion, so a
-'   protected scratch sheet cannot leak into a later suite.
-'==============================================================================
+' WHY THIS EXISTS
+'   A locked cell on a protected sheet is skipped, not failed, and the result
+'   must say which cell it was
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Locks one cell of the target, protects the sheet, writes the target and
+'   asserts the counts and the skipped address
+'
+' ERROR POLICY
+'   An unexpected error is recorded as a failure by PartialWriteFail. The sheet
+'   is unprotected on every path, including a failed assertion, so a protected
+'   scratch sheet cannot leak into a later suite
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange
+'   The scratch sheet and the TST_DP_Assert* helpers
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_ExpectPartialWriteReport"
+
     Dim WriteResult     As DP_WriteResult   'Structured write-back result
     Dim TargetRange     As Excel.Range      'Partially writable target
+    Dim WriteValue      As Date             'Value passed to the write under test
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo PartialWriteFail
+    'Route failures to the expectation handler
+        On Error GoTo PartialWriteFail
 
 '------------------------------------------------------------------------------
 ' BUILD A PARTIALLY WRITABLE TARGET
@@ -11405,13 +14477,13 @@ Private Sub TST_DP_ExpectPartialWriteReport()
     'Protect the sheet so the locked cell actually rejects the write
         mTST_DP_ScratchSheet.Protect
     'Prepare a distinct write value
-        gDP_WriteValue = VBA.DateSerial(2026, 12, 1)
+        WriteValue = VBA.DateSerial(2026, 12, 1)
 
 '------------------------------------------------------------------------------
 ' WRITE THROUGH THE PARTIAL TARGET
 '------------------------------------------------------------------------------
     'Call the range writer directly so the run stays free of modal messages
-        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteResult
+        M_WriteBack_PopulateRange TargetRange, DP_WriteAction_DatePicker, WriteValue, WriteResult
 
 '------------------------------------------------------------------------------
 ' ASSERT THE PARTIAL RESULT
@@ -11438,7 +14510,7 @@ Private Sub TST_DP_ExpectPartialWriteReport()
             VBA.LenB(VBA.CStr(mTST_DP_ScratchSheet.Range("H6").Value)) = 0
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release the sheet before leaving
         TST_DP_ReleaseScratchProtection
@@ -11458,7 +14530,7 @@ PartialWriteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Partial write reporting", _
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
-    Err.Clear
+        Err.Clear
 
 End Sub
 
@@ -11493,9 +14565,37 @@ End Sub
 Private Sub TST_DP_ExpectError_InvalidWriteAction()
 
 '
-'==============================================================================
-'                     EXPECT ERROR: INVALID WRITE ACTION
-'==============================================================================
+'------------------------------------------------------------------------------
+'                      EXPECT ERROR: INVALID WRITE ACTION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that the range writer rejects an unsupported write action
+'
+' WHY THIS EXISTS
+'   An unknown action must raise rather than write nothing silently
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls M_WriteBack_PopulateRange with action 99 and records a pass when it
+'   raises
+'
+' ERROR POLICY
+'   The expected error is caught by ExpectedError and cleared
+'
+' DEPENDENCIES
+'   M_WriteBack_PopulateRange
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -11505,26 +14605,30 @@ Private Sub TST_DP_ExpectError_InvalidWriteAction()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    On Error GoTo ExpectedError
+    'Route the expected error to its handler
+        On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
 '------------------------------------------------------------------------------
     'Call with an unsupported write action value to trigger the expected error
-        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("J2"), 99, IgnoredResult
+        M_WriteBack_PopulateRange mTST_DP_ScratchSheet.Range("J2"), 99, VBA.Date, _
+            IgnoredResult
 
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
-    TST_DP_RecordFail "Unsupported write action raises", "No error was raised"
-    Exit Sub
+    'Record the missing error and leave
+        TST_DP_RecordFail "Unsupported write action raises", "No error was raised"
+        Exit Sub
 
 '------------------------------------------------------------------------------
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
-    TST_DP_RecordPass "Unsupported write action raises", Err.Description
-    Err.Clear
+    'Record the expected error and clear it
+        TST_DP_RecordPass "Unsupported write action raises", Err.Description
+        Err.Clear
 
 End Sub
 
@@ -12041,7 +15145,7 @@ Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapsh
 '
 '     keyboard shortcut   Excel exposes no getter for Application.OnKey, so the
 '                         assignment cannot be read back at all. See #42
-'     live-clock timer    mDP_TimerIsRunning is Private to M_DatePicker and
+'     live-clock timer    mDP_TimerIsRunning is Private to M_DP_Timer and
 '                         Application.OnTime schedules cannot be enumerated
 '
 '   Both are covered instead by per-operation cleanup accounting: M_Timer_Stop
@@ -13312,8 +16416,8 @@ End Sub
 Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 
 '
-'==============================================================================
-'                            CAPTURE SETTINGS
+'------------------------------------------------------------------------------
+'                               CAPTURE SETTINGS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Captures all DatePicker settings and transient state into a snapshot
@@ -13329,9 +16433,23 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 ' RETURNS
 '   Nothing
 '
+' BEHAVIOR
+'   Loads settings when needed, then copies every setting and transient value
+'   field by field
+'
+' ERROR POLICY
+'   None. Errors reach the caller
+'
+' DEPENDENCIES
+'   M_Settings_EnsureLoaded and the gDP_* state of M_DP_Settings and
+'   M_DP_FormBridge
+'
+' NOTES
+'   None
+'
 ' UPDATED
-'   2026-05-14
-'==============================================================================
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' ENSURE SETTINGS ARE LOADED
@@ -13342,31 +16460,31 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 '------------------------------------------------------------------------------
 ' CAPTURE SETTINGS STATE
 '------------------------------------------------------------------------------
-    Snapshot.ShowRightClick = gDP_ShowRightClick
-    Snapshot.ShowGridIcon = gDP_ShowGridIcon
-    Snapshot.FirstDayOfWeek = gDP_FirstDayOfWeek
-    Snapshot.UseLocalNames = gDP_UseLocalNames
-    Snapshot.ClockMode = gDP_ClockMode
-    Snapshot.SizeMode = gDP_SizeMode
-    Snapshot.HighlightWeekends = gDP_HighlightWeekends
-    Snapshot.AllowOutsideMonthSelection = gDP_AllowOutsideMonthSelection
-    Snapshot.CloseAfterSelection = gDP_CloseAfterSelection
-    Snapshot.UseWinAPI = gDP_UseWinAPI
-    Snapshot.EnableKeyboardShortcut = gDP_EnableKeyboardShortcut
-    Snapshot.HolidayCallbackName = gDP_HolidayCallbackName
-    Snapshot.WriteValue = gDP_WriteValue
-    Snapshot.InitialDate = gDP_InitialDate
-    Snapshot.HasInitialDate = gDP_HasInitialDate
-    Snapshot.SelectedDate = gDP_SelectedDate
-    Snapshot.HasSelectedDate = gDP_HasSelectedDate
+    'Copy every setting and transient value into the snapshot
+        Snapshot.ShowRightClick = gDP_ShowRightClick
+        Snapshot.ShowGridIcon = gDP_ShowGridIcon
+        Snapshot.FirstDayOfWeek = gDP_FirstDayOfWeek
+        Snapshot.UseLocalNames = gDP_UseLocalNames
+        Snapshot.ClockMode = gDP_ClockMode
+        Snapshot.SizeMode = gDP_SizeMode
+        Snapshot.HighlightWeekends = gDP_HighlightWeekends
+        Snapshot.AllowOutsideMonthSelection = gDP_AllowOutsideMonthSelection
+        Snapshot.CloseAfterSelection = gDP_CloseAfterSelection
+        Snapshot.UseWinAPI = gDP_UseWinAPI
+        Snapshot.EnableKeyboardShortcut = gDP_EnableKeyboardShortcut
+        Snapshot.HolidayCallbackName = gDP_HolidayCallbackName
+        Snapshot.InitialDate = gDP_InitialDate
+        Snapshot.HasInitialDate = gDP_HasInitialDate
+        Snapshot.SelectedDate = gDP_SelectedDate
+        Snapshot.HasSelectedDate = gDP_HasSelectedDate
 
 End Sub
 
 Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 
 '
-'==============================================================================
-'                            RESTORE SETTINGS
+'------------------------------------------------------------------------------
+'                               RESTORE SETTINGS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores all DatePicker settings and transient state from a snapshot
@@ -13382,30 +16500,44 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 ' RETURNS
 '   Nothing
 '
+' BEHAVIOR
+'   Loads settings when needed, then copies every setting and transient value
+'   field by field
+'
+' ERROR POLICY
+'   None. Errors reach the caller
+'
+' DEPENDENCIES
+'   M_Settings_EnsureLoaded and the gDP_* state of M_DP_Settings and
+'   M_DP_FormBridge
+'
+' NOTES
+'   None
+'
 ' UPDATED
-'   2026-05-14
-'==============================================================================
+'   2026-12-04
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESTORE SETTINGS STATE
 '------------------------------------------------------------------------------
-    gDP_ShowRightClick = Snapshot.ShowRightClick
-    gDP_ShowGridIcon = Snapshot.ShowGridIcon
-    gDP_FirstDayOfWeek = Snapshot.FirstDayOfWeek
-    gDP_UseLocalNames = Snapshot.UseLocalNames
-    gDP_ClockMode = Snapshot.ClockMode
-    gDP_SizeMode = Snapshot.SizeMode
-    gDP_HighlightWeekends = Snapshot.HighlightWeekends
-    gDP_AllowOutsideMonthSelection = Snapshot.AllowOutsideMonthSelection
-    gDP_CloseAfterSelection = Snapshot.CloseAfterSelection
-    gDP_UseWinAPI = Snapshot.UseWinAPI
-    gDP_EnableKeyboardShortcut = Snapshot.EnableKeyboardShortcut
-    gDP_HolidayCallbackName = Snapshot.HolidayCallbackName
-    gDP_WriteValue = Snapshot.WriteValue
-    gDP_InitialDate = Snapshot.InitialDate
-    gDP_HasInitialDate = Snapshot.HasInitialDate
-    gDP_SelectedDate = Snapshot.SelectedDate
-    gDP_HasSelectedDate = Snapshot.HasSelectedDate
+    'Copy every setting and transient value back from the snapshot
+        gDP_ShowRightClick = Snapshot.ShowRightClick
+        gDP_ShowGridIcon = Snapshot.ShowGridIcon
+        gDP_FirstDayOfWeek = Snapshot.FirstDayOfWeek
+        gDP_UseLocalNames = Snapshot.UseLocalNames
+        gDP_ClockMode = Snapshot.ClockMode
+        gDP_SizeMode = Snapshot.SizeMode
+        gDP_HighlightWeekends = Snapshot.HighlightWeekends
+        gDP_AllowOutsideMonthSelection = Snapshot.AllowOutsideMonthSelection
+        gDP_CloseAfterSelection = Snapshot.CloseAfterSelection
+        gDP_UseWinAPI = Snapshot.UseWinAPI
+        gDP_EnableKeyboardShortcut = Snapshot.EnableKeyboardShortcut
+        gDP_HolidayCallbackName = Snapshot.HolidayCallbackName
+        gDP_InitialDate = Snapshot.InitialDate
+        gDP_HasInitialDate = Snapshot.HasInitialDate
+        gDP_SelectedDate = Snapshot.SelectedDate
+        gDP_HasSelectedDate = Snapshot.HasSelectedDate
 
 '------------------------------------------------------------------------------
 ' PERSIST AND SYNCHRONIZE
@@ -13599,10 +16731,10 @@ Private Function TST_DP_ContextMenuControlCount() As Long
 '   one a name lookup returns: Excel has a separate "Cell" bar for Page Layout
 '   view, and an entry left there is just as much a leak (#114).
 '
-'   The tag is duplicated here rather than read from M_DatePicker, where it is a
-'   Private constant. It is documented as a stable legacy identifier that cannot
-'   be renamed for backward compatibility, so duplicating it is safe in a way
-'   that duplicating an ordinary constant would not be.
+'   The tag is duplicated here rather than read from M_DP_ContextMenu, where it
+'   is a Private constant. It is documented as a stable legacy identifier that
+'   cannot be renamed for backward compatibility, so duplicating it is safe in a
+'   way that duplicating an ordinary constant would not be.
 '==============================================================================
 
 '------------------------------------------------------------------------------

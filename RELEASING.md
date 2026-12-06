@@ -75,7 +75,7 @@ The Git tag adds the lower-case prefix: version `1.2.3` becomes annotated tag `v
 
 ## ✅ Readiness review
 
-- `M_DatePicker`, both classes, the UserForm pair, and the two `demo/` modules they need to compile ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)) match `INSTALLATION.md`.
+- `M_DatePicker`, the `M_DP_*` modules, both classes and the UserForm pair match `INSTALLATION.md`; they compile without the `demo/` modules ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)).
 - Only one provider implementation is active per Excel process.
 - Every planned item is merged or explicitly deferred.
 - Compatibility and migration consequences are understood.
@@ -112,13 +112,13 @@ It stops at the first failure and runs, in order:
    successful push run on `main` for this commit. GitHub CLI must be signed in,
    and Python with the documentation packages must be available;
 2. the static gates: the `static-checks.json` that CI wrote on that push run is
-   downloaded and must be a clean committed PASS of all eleven gates for this
+   downloaded and must be a clean committed PASS of all thirteen gates for this
    commit (the same report `release-check.yml` reads); the Ribbon check runs
    locally, with its output kept (section 5);
 3. both source runs, `tools/Certify-Excel.ps1` standard and `-WithUISmoke`
    (section 6);
-4. the add-in and demo builds with the release file names, without the Ribbon
-   questions (`-NoRibbonCheck`; section 7);
+4. the add-in and demo builds with the release file names; they ask nothing
+   and check each reopened package by automation (section 7, step 9);
 5. both packs inside each package, `Certify-Excel.ps1 -Package` (section 7,
    step 10);
 6. the user manual PDF that the **User manual PDF** workflow rendered for this
@@ -252,7 +252,7 @@ closed v1.2.2 evidence is not reopened.
   on pushes to those branches when `src/ribbon/`, the script or the workflow
   changes. Missing Ribbon XML, relationships, or referenced
   custom resources are a **blocking package-source failure**.
-  This is a required separate release record, not one of the eleven
+  This is a required separate release record, not one of the thirteen
   `static-checks.json` gates. Run it locally on the exact clean candidate and
   retain the command, SHA and successful output even when the path-filtered
   workflow has no run. Do not infer success from a skipped workflow.
@@ -308,9 +308,11 @@ For each artifact:
    ```text
    src/ribbon/customUI.xml                  -> customUI/customUI.xml
    src/ribbon/_rels/customUI.xml.rels       -> customUI/_rels/customUI.xml.rels
-   src/ribbon/images/DP_GridIcon_64.png     -> customUI/images/DP_GridIcon_64.png
-   src/ribbon/images/reset.png              -> customUI/images/reset.png
-   src/ribbon/images/demo.png               -> customUI/images/demo.png
+   src/ribbon/images/dp_show_picker.png     -> customUI/images/dp_show_picker.png
+   src/ribbon/images/dp_reset.png           -> customUI/images/dp_reset.png
+   src/ribbon/images/dp_demo.png            -> customUI/images/dp_demo.png
+   src/ribbon/images/dp_today.png           -> customUI/images/dp_today.png
+   src/ribbon/images/dp_now.png             -> customUI/images/dp_now.png
    ```
 
    The package's root relationship must use the Office 2007 extensibility type
@@ -348,7 +350,16 @@ For each artifact:
    of it.
 9. Reopen the packaged artifact and verify the shipped Ribbon itself: expected
    group/controls are present, all intended custom images render, and each
-   enabled Ribbon action dispatches correctly.
+   enabled Ribbon action dispatches correctly. `tools/Build-Addin.cmd` and
+   `Build-Demo.cmd` check this by automation, without asking
+   ([#257](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/257)): every
+   callback of `customUI.xml` is a public procedure of the package; Show
+   Picker's `DP_Show` runs and loads the picker, and `DP_Close` unloads it; the
+   demo workbook opens on its Start sheet, its demo sheet can be shown, and its
+   **Fill Table Column** button runs a procedure of the package. Whether Excel
+   renders the icons cannot be read by automation: steps 4 and 5 check the image
+   parts and relationships, and the build evidence says the rendering was not
+   observed. `-RibbonCheck` adds the operator's visual check.
 10. Run both `TST_DP_RunAll` and `TST_DP_RunAll_WithUISmoke` on each package.
     Record expected and actual run/suite totals, failures and cleanup failures.
     The harness writes the suites dispatched and completed to `K9:K10` of
@@ -472,7 +483,7 @@ Retain at least:
 
 - candidate commit SHA
 - `release-evidence.json` and the validator output
-- exact-candidate `static-checks.json` with all eleven gates and successful main push-run URL
+- exact-candidate `static-checks.json` with all thirteen gates and successful main push-run URL
 - separate Ribbon-resource command, candidate SHA and successful output
 - all six named manual records: `provider-ownership`, `clock-lifecycle`,
   `grid-ownership`, `application-state`, `packaged-entry-paths`,

@@ -29,5 +29,16 @@ paths for both files. Check that the result is 1280×640 and under GitHub's
 1 MB limit, then upload it in **Settings → General → Social preview**. GitHub
 offers no API for that step.
 
+## In-grid icon
+
+[`DP_GridIcon_64.png`](DP_GridIcon_64.png) is the reference image of the icon
+the picker places beside the selected cell. The VBA carries it as an embedded
+Base64 payload that matches this file pixel for pixel. The Ribbon icons in
+`src/ribbon/images/` are drawn from it by `tools/build_ribbon_icons.py`: Show
+Picker is this image, and Reset is this image with a badge
+([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238),
+[#247](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/247)). After changing it, rewrite the
+Ribbon icons with that script.
+
 Keep assets free of personal or confidential information, and update every
 reference when an asset moves.

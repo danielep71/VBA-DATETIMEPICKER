@@ -59,9 +59,17 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn('@("run", "download", $script:staticRunId,', step)
         self.assertIn('"--name", "static-checks-$sha"', step)
         self.assertIn('$report.status -ne "pass" -or $report.candidate_sha -ne $sha -or $report.dirty -ne $false', step)
-        self.assertIn("@($report.checks).Count -ne 11", step)
+        self.assertIn(f"@($report.checks).Count -ne {len(check_release.STATIC_CHECKS)}", step)
         self.assertNotIn("check.py", step)
         self.assertNotIn("node", self.code.lower().replace("nodes", ""))
+
+    def test_gate_count_matches_the_static_report(self) -> None:
+        # #264: Release.ps1 kept 12 after check_module_deps became the 13th gate.
+        counts = {int(n) for n in re.findall(r"Count -ne (\d+)\)", self.code)}
+        self.assertEqual(counts, {len(check_release.STATIC_CHECKS)})
+        for text in re.findall(r"(\d+) gates", self.text):
+            self.assertEqual(int(text), len(check_release.STATIC_CHECKS))
+        self.assertNotIn("twelve gates", self.text)
 
     def test_dry_run_never_tags_or_publishes(self) -> None:
         for needle in ('"tag", "-a", $tag, $sha, "-F", $messagePath', '"push", "origin", "refs/tags/$tag"',
@@ -82,10 +90,8 @@ class ReleaseScriptTests(unittest.TestCase):
         for needle in (
             '"Certify-Excel.ps1" @("-BundleDir", $folders.source_standard, "-NoOpen")',
             '"Certify-Excel.ps1" @("-WithUISmoke", "-BundleDir", $folders.source_ui_smoke, "-NoOpen")',
-            '"Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen", '
-            '"-NoRibbonCheck")',
-            '"Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen", '
-            '"-NoRibbonCheck")',
+            '"Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen")',
+            '"Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen")',
             '"Certify-Excel.ps1" @("-Package", $addinPath, "-BundleDir", $folders.addin_run, "-NoOpen")',
             '"Certify-Excel.ps1" @("-Package", $demoPath, "-BundleDir", $folders.demo_run, "-NoOpen")',
             '$addinName = "DATETIMEPICKER.$tag.xlam"',
@@ -94,6 +100,11 @@ class ReleaseScriptTests(unittest.TestCase):
         ):
             with self.subTest(step=needle):
                 self.assertIn(needle, self.code)
+
+    def test_builds_run_the_automated_package_checks(self) -> None:
+        # The builds ask nothing by default (#257); a release must not skip
+        # their automated checks of the reopened package.
+        self.assertNotIn("RibbonCheck", self.code)
 
     def test_child_scripts_share_the_console_and_decide_by_exit_code(self) -> None:
         self.assertIn('Start-Process -FilePath "powershell.exe" -ArgumentList $quoted -NoNewWindow -Wait -PassThru',

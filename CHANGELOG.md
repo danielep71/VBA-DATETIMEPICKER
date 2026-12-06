@@ -97,7 +97,266 @@ Use only the categories needed by a release.
 
 ## [Unreleased]
 
-No unreleased changes yet.
+### Added
+
+- The menu under the Ribbon **Show Picker** button has **Insert Today** and
+  **Insert Now** above **Reset** and **Demo**, separated from them
+  ([#256](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/256)). They
+  write what `DP_Today` and `DP_Now` write, on the same targets, without
+  opening the picker, so a General or Text cell or a new column, which shows
+  no in-grid icon or right-click entry, gets the current date or date-time in
+  one click. The new callbacks `Ribbon_Today` and `Ribbon_Now` are classified
+  as `callback`; existing callback names and signatures are unchanged. The
+  two icons, `dp_today.png` and `dp_now.png`, are drawn by
+  `tools/build_ribbon_icons.py`. The `CallbackResolution` suite runs both
+  callbacks through `Application.Run` on a General and a Text cell selected
+  together and compares each cell with `DP_Today` / `DP_Now`;
+  `Build-Addin.ps1 -RibbonCheck` asks about the menu icons and whether the two
+  items write.
+- `src/public-surface.json` classifies every public declaration in the
+  production standard modules once, as `supported` (46), `callback` (6) or
+  `internal` (168 after the facade split below), with its signature and
+  invocation channels
+  ([#25](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/25)). The new
+  `check_public_surface` static gate checks it against the source, the Ribbon
+  XML and the README lists. It fails on an unclassified addition, a changed or
+  removed supported signature, an orphaned or unbound callback, a test seam
+  outside `internal`, and a production standard module other than
+  `M_DatePicker` without `Option Private Module`. `tools/check.py` now runs
+  twelve gates, and the release command expects twelve.
+- The `check_public_surface` gate also enforces the facade rules of
+  [#55](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/55): the facade
+  declares only public enums, public types and one-statement wrappers that
+  delegate to `<private module>.<Name>_Impl`, and no production component
+  except the add-in's `ThisWorkbook` calls a facade wrapper.
+- New `CallbackResolution` regression suite. It runs each callback registered
+  with Excel (`DP_Click`, `DP_OpenForActiveCell`, `M_Timer_Tick` and the three
+  Ribbon callbacks) through `Application.Run` with the workbook-qualified name
+  production uses, and proves each one reaches its implementation without
+  lasting effects. `Ribbon_Demo` is exercised only where the demo sheet
+  already exists, as in the packaged demo workbook.
+- `tools/build_ribbon_icons.py` draws the Ribbon icons with the Python
+  standard library, and a tool test fails when a tracked icon differs from its
+  drawing in any pixel
+  ([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238)). The
+  Ribbon images now have a source in the repository.
+
+### Changed
+
+- `tools/Build-Addin.cmd` and `tools/Build-Demo.cmd` run unattended
+  ([#257](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/257)). They
+  no longer ask the Ribbon questions or wait for a key. The reopened package is
+  checked by automation instead, and each check is recorded under
+  `package_checks` in `summary.json` and in `build.txt`:
+  - every Ribbon callback of `customUI.xml` is a public procedure of the
+    package;
+  - `DP_Show` runs and loads the picker, and `DP_Close` unloads it;
+  - for the demo workbook, it opens on its Start sheet, its demo sheet can be
+    shown, and its **Fill Table Column** button runs a procedure of the
+    package.
+
+  Icon rendering is not observed by automation, and the evidence says so.
+  `-RibbonCheck` asks the old questions. `-NoRibbonCheck` is removed:
+  `tools/Release.ps1` now runs the automated checks in its builds. A compile
+  that does not complete fails the build with its reason instead of asking.
+- The private modules no longer depend on each other in a cycle
+  ([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)). The
+  shared constants (year range, keyboard shortcut text, theme colors, form
+  name) and the two helpers every layer needs (`M_Platform_CanUseWinAPI`,
+  `M_FormBridge_GetLoadedForm`) move to a new leaf module, `M_DP_Shared`. The
+  setting setters (`M_Settings_Set*_Impl` and `M_Settings_UseLocalNames_Impl`)
+  move to a new module, `M_DP_SettingsApply`, which stores, persists and then
+  refreshes the integrations; `M_DP_Settings` keeps the state, defaults,
+  persistence, getters and validation and no longer calls any integration.
+  The settings globals are written only by `M_DP_Settings`, through new
+  `M_Settings_Store*` procedures; the in-form settings panel uses them for its
+  save and its rollback. Supported names, signatures, defaults and error
+  sources are unchanged. Forms, classes and the add-in's `ThisWorkbook` stay
+  the UI and event layer, which calls the modules and is called back. A new
+  `check_module_deps` static gate fails on a dependency cycle between the
+  private standard modules, on a private module that calls a facade
+  procedure, and on a public module variable written outside its module;
+  `tools/check.py` now runs thirteen gates, and the release command expects
+  thirteen.
+- Writing a date to a large target that holds a few formulas no longer falls
+  back to one write per cell
+  ([#241](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/241)). On an
+  unprotected sheet each area is now filled in blocks, and only the cells
+  whose formula text starts with `=` are checked one at a time. Counts,
+  retained addresses and their order, the technical-failure result, the
+  formula and array-formula rules and the Excel calculation and screen state
+  are unchanged; protected sheets keep the per-cell path. An error raised from
+  `M_WriteBack_PopulateRange` now names the source
+  `M_DP_WriteBack.M_WriteBack_PopulateRange`. A new `AreaWriteBack` regression
+  suite covers mixed areas, a mixed multi-area target, a protected sheet, an
+  array formula and an armed fault inside an area.
+- Leaving a workbook now purges the DatePicker grid icons of that workbook
+  only, instead of every open workbook
+  ([#242](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/242)). The
+  tracked icon is still released wherever it lives, and saving, printing and
+  closing still purge every open workbook. Each worksheet is now read once,
+  matching the canonical and the pending icon name in the same pass, and only
+  shapes that carry a DatePicker owner marker are deleted, as before. The
+  unused helper `M_GridIcon_DeleteNamedShapeAcrossWorkbook` is removed. A new
+  `WorkbookSwitchPurge` regression suite covers the purge scope, the pending
+  name, duplicate owned icons on one sheet, foreign shapes under both names
+  and the tracked-icon release.
+- Production source compiles without the `demo/` modules
+  ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). The
+  Ribbon **Demo** command reaches the demo package by name; without
+  `demo/M_DP_DEMO.bas` and `demo/M_DEMO_BUILDER.bas` it reports that the demo
+  sheet is not part of the installation and creates nothing. The add-in and
+  the demo workbook still include both modules, so **Demo** works as before.
+  An embedded install now needs only the twenty-six `src/` components.
+  `check_source` fails when production code names a demo symbol, the
+  `embedded-minimum` call-check configuration is production source alone, and
+  `embedded-with-demo` replaces `production-core`. `tools/Build-Addin.cmd
+  -Configuration addin-without-demo` builds an add-in from production source
+  alone.
+- The demo builder `M_DEMO_BUILDER` is smaller and checked
+  ([#93](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/93)). It
+  drops 24 procedures nothing called (status bar, named inputs and validation,
+  table helpers, button feedback, Forms check boxes) and their constants;
+  `DEMO_Sheet_GetOrCreate` and `DEMO_Sheet_Reset` become private. Its colours
+  are `DEMO_COLOR_*` constants: code that used `COLOR_INPUT`,
+  `UI_COLOR_PRIMARY_BG` or `UI_COLOR_NEUTRAL_200` uses
+  `DEMO_COLOR_INPUT_FILL`, `DEMO_COLOR_BUTTON_PRIMARY_FILL` and
+  `DEMO_COLOR_BUTTON_SECONDARY_FILL`. Rebuilding a table in place now keeps its
+  headers. A new `DemoBuilder` regression suite covers the remaining helpers,
+  and `check_source` fails on a public builder member that no other component
+  uses. The demo looks the same.
+- The Ribbon icons are one set in the style of the in-grid calendar icon, 64 ×
+  64: **Show Picker** is the in-grid calendar itself, **Reset** adds a blue
+  badge with two circular arrows, and **Demo** is a presentation board with
+  three people in the calendar's colours
+  ([#238](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/238),
+  [#247](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/247)). They
+  replace three images of different sizes and styles, and are tracked as
+  `src/ribbon/images/dp_show_picker.png`, `dp_reset.png` and `dp_demo.png`. A
+  custom Ribbon that copied the old image names must copy the new files. The
+  in-grid icon is unchanged; its reference image moves to
+  `assets/DP_GridIcon_64.png`.
+
+- `M_DatePicker` is now a thin, stable facade
+  ([#55](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/55)). It keeps
+  every supported enum, type, procedure and callback with the same name,
+  signature and defaults; each wrapper calls its implementation in the new
+  private module `M_DP_Core` (`Option Private Module`). Errors reach callers
+  with the same number, source and description. `M_DP_Core` is transitional:
+  [#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24) splits it
+  into responsibility modules.
+- The first four responsibility modules are split out of `M_DP_Core`
+  ([#56](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/56)), all with
+  `Option Private Module`: `M_DP_Captions` (captions), `M_DP_DatePolicy`
+  (selectability and holiday callback), `M_DP_MacroNames` (workbook-qualified
+  callback names) and `M_DP_Window`, which now owns every production Windows
+  API declaration. Code moved unchanged; captions, date policy, callback names
+  and window styling behave as before.
+- The application-wide integrations are split out of `M_DP_Core`
+  ([#57](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/57)):
+  `M_DP_Timer` (live clock), `M_DP_ContextMenu` (right-click entry),
+  `M_DP_Keyboard` (Ctrl+Shift+D), `M_DP_GridIcon` (icon shape and placement)
+  and `M_DP_GridIconAsset` (embedded image). Each owns its state and verifies
+  its own teardown for `DP_Stop` and `DP_RepairRuntime`; every callback
+  registered with Excel still names the facade (`DP_Click`,
+  `DP_OpenForActiveCell`, `M_Timer_Tick`). Behavior is unchanged.
+- Settings and the write engine are split out of `M_DP_Core`
+  ([#58](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/58)):
+  `M_DP_Settings` owns defaults, the persistence namespace, registry load and
+  save, parsing and validation; `M_DP_WriteBack` owns target resolution,
+  table-column fill, range population, outcome accounting and the shortfall
+  description. The `M_Settings_*` procedures and `DP_FillTableColumn` keep
+  their names and signatures in the facade. The value to write is now passed
+  to the write engine as an argument, so the internal `gDP_WriteValue` global
+  is gone. Behavior is unchanged.
+- The runtime, provider lease, picker and form bridge are split out of
+  `M_DP_Core` ([#59](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/59)):
+  `M_DP_Lease` owns the lease token and bar and the one admission check every
+  entry path passes; `M_DP_Runtime` owns the manager object, start, stop,
+  repair and the lifecycle cleanup; `M_DP_Picker` holds preload, show, close,
+  hide, selection, Today and Now; `M_DP_FormBridge` owns the loaded-form
+  lookup and the initial and selected-date state. Each module is the only
+  writer of its state: other modules change the date state through two
+  form-bridge setters, and the lease module no longer calls into the
+  lifecycle. `DP_MSGBOX_TITLE` moves to `M_DP_Captions`. `M_DP_Core` keeps the Ribbon callbacks, the demo-sheet
+  operations and the shared constants. Behavior is unchanged.
+- Rules the calendar form ran in its code-behind move to four private modules
+  the regression harness calls without opening the form
+  ([#60](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/60)):
+  `M_DP_DateGrid` holds the display-month range, month shifts, the first
+  visible date, the highlighted date and each day cell's state;
+  `M_DP_FormKeys` maps a key, its modifiers and the open panels to one
+  command; `M_DP_FormLayout` holds the grid constants, the grid's width and
+  bottom and the check of those constants; `M_DP_SettingsPanel` runs the
+  Save icon's transaction, including the rollback when saving fails, and
+  refreshes the integrations. Weekday captions move to `M_DP_Captions`. The
+  form keeps its controls and runs the commands. `UF_DatePicker` shrinks from
+  14,892 to 13,812 lines and from 81 to 76 procedures. Keyboard, mouse and
+  calendar behavior is unchanged. Internal guard errors now name the module
+  that raised them.
+
+- When the add-in builds the demo, the new workbook starts with one **Start**
+  sheet that explains it, instead of Excel's empty default sheets. The sheet
+  stays because hiding the demo sheet needs another visible sheet. The
+  **Fill Table Column** button on the demo sheet sits a few points lower, clear
+  of the table ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
+
+### Fixed
+
+- `tools/Release.ps1` expects the thirteen static gates that `tools/check.py`
+  runs since `check_module_deps` was added
+  ([#264](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/264)). It
+  still required exactly twelve, so a real release stopped at step 2 on every
+  clean CI report. A tool test now ties the number to the gate list of
+  `tools/check_release.py`.
+- Dependabot targets the active release branch, `release/v1.3.0`, again
+  ([#261](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/261)). Both
+  ecosystems still named `release/v1.2.3`, which was deleted after that
+  release, so no dependency update had been proposed since 2026-11-09. A tool
+  test now fails when a `target-branch` differs from the release branch
+  CONTRIBUTING names as current. The change takes effect once integrated into
+  `main`, where GitHub reads the file.
+
+### Documentation
+
+- README **Public API** lists the supported surface and the callbacks from the
+  manifest, adds the settings setter and getter pairs, and separates the
+  internal maintenance helpers and test seams. CONTRIBUTING describes the
+  manifest, the `Option Private Module` rule for implementation modules and the
+  facade dependency rule. README and INSTALLATION list `M_DP_Core` and the
+  other `M_DP_*` modules, and describe the facade.
+
+### Compatibility
+
+- **`Ribbon_HideDemo` is removed.** It was never bound in the shipped Ribbon,
+  and the **Demo** button (`Ribbon_Demo`) already hides a visible demo sheet. A
+  custom Ribbon that bound it can bind `Ribbon_Demo`, which toggles the sheet.
+- **`DP_DemoSheet_Show` is removed.** Nothing called it, and `Ribbon_Demo`
+  shows the demo sheet itself. A macro or `Application.Run` call that named it
+  must use the Ribbon **Demo** button instead.
+- Classification decisions, with no signature change:
+  - `M_GridIcon_PurgeAll` is supported API, because the documented host
+    template calls it before save and print.
+  - `M_Picker_EnsureManager`, `M_ContextMenu_Update` and
+    `M_KeyboardShortcut_Update` are internal maintenance helpers, as the
+    `1.2.2` notes already stated for `M_Picker_EnsureManager`.
+  - `M_WriteBack_Apply` and `M_Window_RemoveTitleBar` are internal. Hosts
+    write through `DP_FillTableColumn`, `DP_Today` or `DP_Now`;
+    `DP_WindowStyleResult` and `DP_WriteAction` stay supported.
+- **Embedded source needs twenty-two more modules.** Import `M_DP_Core.bas`
+  and the twenty-one other `M_DP_*.bas` files from `src/modules/` beside
+  `M_DatePicker.bas` (INSTALLATION lists them in order); an upgrade replaces
+  `M_DatePicker` and adds the twenty-two. `M_DP_Shared` and
+  `M_DP_SettingsApply` are new in this release
+  ([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24)). Host code that uses the supported API needs no change.
+- **Internal symbols are no longer visible outside the project.** The
+  nineteen internal parameterless procedures, including three test seams, no
+  longer appear in Alt+F8, and another VBA project that referenced the add-in
+  can no longer reach internal constants, global variables or helpers. They
+  were never supported API. Alt+F8 now lists only the facade's supported
+  commands and the `DP_Click` and `M_Timer_Tick` callbacks. The maintenance
+  helpers remain callable from the Immediate window of the project that holds
+  the DatePicker.
 
 ---
 
