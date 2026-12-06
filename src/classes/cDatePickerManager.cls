@@ -44,6 +44,7 @@ Option Explicit
 '     - single-source target synchronization between the form and the grid icon
 '     - in-grid icon show / move / remove decisions
 '     - hard grid-icon purge during save / close / print / teardown paths
+'     - grid-icon purge of the deactivated workbook on a workbook switch
 '     - loaded DatePicker form cleanup
 '     - open-form refresh when close-after-selection is disabled
 '     - keyboard shortcut synchronization and teardown
@@ -75,6 +76,7 @@ Option Explicit
 '   M_GridIcon_Hide
 '   M_GridIcon_Remove
 '   M_GridIcon_PurgeAll
+'   M_GridIcon_TryPurgeWorkbook
 '   M_FormBridge_RefreshFromCell
 '   gDP_ShowGridIcon
 '   gDP_CloseAfterSelection
@@ -110,11 +112,14 @@ Option Explicit
 '   M_GridIcon_PurgeAll is the heavier all-workbook cleanup path used only for
 '   hard lifecycle boundaries
 '
+'   M_GridIcon_TryPurgeWorkbook purges only the workbook being deactivated, so a
+'   workbook switch does not scan the other open workbooks (#242)
+'
 '   Application events are active only while this manager instance is kept alive
 '   by an external module-level or global object reference
 '
 ' UPDATED
-'   2026-05-03
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1048,10 +1053,60 @@ FailSafe:
 
 End Sub
 
+Public Sub Handle_WorkbookDeactivate(ByVal Wb As Excel.Workbook)
+
+'
+'------------------------------------------------------------------------------
+'                          HANDLE WORKBOOK DEACTIVATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Clears DatePicker UI for a workbook that is being left
+'
+' WHY THIS EXISTS
+'   Leaving a workbook is a cleanup boundary, but only the workbook being left
+'   can hold the icon the user saw. Purging every open workbook on each switch
+'   cost time proportional to all shapes open in Excel. See #242
+'
+' INPUTS
+'   Wb
+'     Deactivated workbook. Nothing purges every open workbook
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   When the manager is idle, closes the picker, deletes the owned grid icons
+'   of Wb and releases the tracked icon wherever it lives
+'
+' ERROR POLICY
+'   Best-effort. Does not raise; failures are written to the Immediate Window
+'
+' DEPENDENCIES
+'   Clear_UI_IfIdle
+'
+' NOTES
+'   Save, print and close still purge every open workbook, so no icon is saved
+'   or printed with any workbook
+'
+'   Public so the regression harness can drive the deactivation path without
+'   switching windows
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CLEAR UI
+'------------------------------------------------------------------------------
+    'Close the picker and purge the deactivated workbook when the manager is idle
+        Clear_UI_IfIdle True, True, Wb
+
+End Sub
+
 Public Sub Clear_AllDatePickerUI( _
     Optional ByVal ClosePicker As Boolean = True, _
-    Optional ByVal PurgeGridIcons As Boolean = False)
-
+    Optional ByVal PurgeGridIcons As Boolean = False, _
+    Optional ByVal ScopeWorkbook As Excel.Workbook)
 '
 '------------------------------------------------------------------------------
 '                           CLEAR ALL DATEPICKER UI
@@ -1069,15 +1124,20 @@ Public Sub Clear_AllDatePickerUI( _
 '     False to keep the loaded DatePicker form open and clear only grid artifacts
 '
 '   PurgeGridIcons
-'     True to use the hard all-workbook grid-icon purge path
+'     True to use the hard grid-icon purge path
 '     False to use the lightweight active-context grid-icon removal path
+'
+'   ScopeWorkbook
+'     Optional. With PurgeGridIcons True, limits the purge to this workbook and
+'     the tracked icon. Nothing, the default, purges every open workbook
 '
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
 '   Optionally closes the DatePicker UserForm and removes in-grid DatePicker icon
-'   artifacts through either the light or hard cleanup path
+'   artifacts through the light path, the one-workbook purge or the all-workbook
+'   purge
 '
 ' ERROR POLICY
 '   Best-effort cleanup. Missing artifacts are safe no-ops and cleanup errors are
@@ -1087,6 +1147,7 @@ Public Sub Clear_AllDatePickerUI( _
 '   DP_Close
 '   M_GridIcon_Remove
 '   M_GridIcon_PurgeAll
+'   M_GridIcon_TryPurgeWorkbook
 '
 ' NOTES
 '   Use PurgeGridIcons = False for scoped cleanup of the currently tracked
@@ -1094,6 +1155,9 @@ Public Sub Clear_AllDatePickerUI( _
 '
 '   Use PurgeGridIcons = True for hard boundaries such as save, close, print,
 '   explicit reset, and manager teardown
+'
+'   Workbook deactivation passes the deactivated workbook as ScopeWorkbook, so a
+'   workbook switch does not scan the other open workbooks (#242)
 '
 '   Do not use this routine for normal high-frequency eligible / non-eligible
 '   selection refreshes. Refresh_CurrentUI should use M_GridIcon_ShowOrMove
@@ -1103,13 +1167,16 @@ Public Sub Clear_AllDatePickerUI( _
 '   invoke it from event flow are responsible for guard ownership
 '
 ' UPDATED
-'   2026-05-03
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "cDatePickerManager.Clear_AllDatePickerUI"
+
+    Dim PurgeErrNumber          As Long             'First failure number of a one-workbook purge
+    Dim PurgeErrDescription     As String           'First failure description of a one-workbook purge
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1126,9 +1193,18 @@ Public Sub Clear_AllDatePickerUI( _
 '------------------------------------------------------------------------------
 ' REMOVE OR PURGE GRID ICONS
 '------------------------------------------------------------------------------
-    'Use the hard all-workbook grid-icon purge path when requested
+    'Use the hard grid-icon purge path when requested: one workbook when a
+    'scope is given, otherwise every open workbook
         If PurgeGridIcons Then
-            M_GridIcon_PurgeAll_Impl
+            If ScopeWorkbook Is Nothing Then
+                M_GridIcon_PurgeAll_Impl
+            ElseIf Not M_GridIcon_TryPurgeWorkbook( _
+                ScopeWorkbook, PurgeErrNumber, PurgeErrDescription) Then
+                Debug.Print PROC_NAME & _
+                    " | Step=PurgeWorkbook | Incomplete" & _
+                    " | Error=" & VBA.CStr(PurgeErrNumber) & _
+                    " | " & PurgeErrDescription
+            End If
     'Otherwise use the lightweight active-context grid-icon removal path
         Else
             M_GridIcon_Remove
@@ -1588,11 +1664,11 @@ End Function
 
 Private Sub Clear_UI_IfIdle( _
     Optional ByVal ClosePicker As Boolean = True, _
-    Optional ByVal PurgeGridIcons As Boolean = False)
-
+    Optional ByVal PurgeGridIcons As Boolean = False, _
+    Optional ByVal ScopeWorkbook As Excel.Workbook)
 '
 '------------------------------------------------------------------------------
-'                           CLEAR UI IF IDLE
+'                               CLEAR UI IF IDLE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears transient DatePicker UI only when no guarded refresh or teardown work
@@ -1610,8 +1686,12 @@ Private Sub Clear_UI_IfIdle( _
 '     False to keep the loaded DatePicker form open
 '
 '   PurgeGridIcons
-'     True to use the hard all-workbook grid-icon purge path
+'     True to use the hard grid-icon purge path
 '     False to use the lightweight active-context grid-icon removal path
+'
+'   ScopeWorkbook
+'     Optional workbook that limits a hard purge, passed to
+'     Clear_AllDatePickerUI. Nothing purges every open workbook
 '
 ' RETURNS
 '   Nothing
@@ -1627,7 +1707,8 @@ Private Sub Clear_UI_IfIdle( _
 '
 ' NOTES
 '   Save, print, close, and workbook deactivation may request hard cleanup with
-'   PurgeGridIcons = True
+'   PurgeGridIcons = True. Workbook deactivation limits it to the deactivated
+'   workbook (#242)
 '
 '   A hard cleanup request is not forced when mIsBusy = True
 '
@@ -1638,7 +1719,7 @@ Private Sub Clear_UI_IfIdle( _
 '   Clear_AllDatePickerUI directly after releasing the Application event hook
 '
 ' UPDATED
-'   2026-05-04
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1668,7 +1749,7 @@ Private Sub Clear_UI_IfIdle( _
 ' CLEAR UI
 '------------------------------------------------------------------------------
     'Clear transient DatePicker UI
-        Clear_AllDatePickerUI ClosePicker, PurgeGridIcons
+        Clear_AllDatePickerUI ClosePicker, PurgeGridIcons, ScopeWorkbook
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1677,7 +1758,7 @@ Private Sub Clear_UI_IfIdle( _
         Exit Sub
 
 '------------------------------------------------------------------------------
-' CLEAN FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 CleanFail:
     'Write cleanup diagnostics without interrupting Excel event flow
@@ -1686,7 +1767,6 @@ CleanFail:
             " | PurgeGridIcons=" & VBA.CStr(PurgeGridIcons) & _
             " | Error=" & VBA.CStr(Err.Number) & _
             " | " & Err.Description
-
     'Clear the suppressed cleanup error
         Err.Clear
 
@@ -4482,24 +4562,25 @@ Private Sub mExcelApp_WorkbookDeactivate(ByVal Wb As Excel.Workbook)
 '   Nothing
 '
 ' BEHAVIOR
-'   Clears transient UI when the manager is idle
+'   Delegates to Handle_WorkbookDeactivate, which closes the picker and purges
+'   the grid icons of the deactivated workbook when the manager is idle
 '
 ' ERROR POLICY
 '   Best-effort. Does not raise into Excel event flow
 '
 ' DEPENDENCIES
-'   Clear_UI_IfIdle
+'   Handle_WorkbookDeactivate
 '
 ' NOTES
 '   Workbook deactivation is treated as a cleanup boundary
 '
-'   This routine keeps the existing hard-purge behavior by requesting full
-'   picker close and global grid-icon cleanup through Clear_UI_IfIdle
+'   Only the deactivated workbook is purged. Before #242 every open workbook
+'   was scanned on each workbook switch
 '
 '   This event only fires when Application.EnableEvents is True
 '
 ' UPDATED
-'   2026-05-03
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4536,8 +4617,8 @@ Private Sub mExcelApp_WorkbookDeactivate(ByVal Wb As Excel.Workbook)
 '------------------------------------------------------------------------------
 ' CLEAR UI
 '------------------------------------------------------------------------------
-    'Clear DatePicker UI on workbook deactivation using the hard-purge path
-        Clear_UI_IfIdle True, True
+    'Close the picker and purge the deactivated workbook's grid icons
+        Handle_WorkbookDeactivate Wb
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE

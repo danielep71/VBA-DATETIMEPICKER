@@ -1087,6 +1087,8 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         TST_DP_RunSuiteSafe "GridIcon"
     'Run manager public API and target gating checks
         TST_DP_RunSuiteSafe "Manager"
+    'Run workbook-switch grid-icon purge scope checks
+        TST_DP_RunSuiteSafe "WorkbookSwitchPurge"
     'Run right-click registration coverage across same-named context menus
         TST_DP_RunSuiteSafe "ContextMenuCoverage"
     'Run DP_Start and DP_Stop lifecycle round-trip checks
@@ -1456,6 +1458,9 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "MANAGER"
                 TST_DP_RunSuite_Manager
+
+            Case "WORKBOOKSWITCHPURGE"
+                TST_DP_RunSuite_WorkbookSwitchPurge
 
             Case "PROVIDERLEASE"
                 TST_DP_RunSuite_ProviderLease
@@ -6639,6 +6644,279 @@ SuiteFail:
         TST_DP_RecordFail "Manager suite failed", _
             "Error " & VBA.CStr(ErrorNumber) & " - " & ErrorDescription
         Err.Clear
+
+End Sub
+
+Private Sub TST_DP_RunSuite_WorkbookSwitchPurge()
+
+'
+'------------------------------------------------------------------------------
+'                         WORKBOOK SWITCH PURGE SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Proves that leaving a workbook purges the owned grid icons of that workbook
+'   only, and that the all-workbook purge still removes both icon names
+'
+' WHY THIS EXISTS
+'   #242 narrowed the workbook-deactivation cleanup from every open workbook
+'   to the workbook being left, and replaced two name scans per worksheet with
+'   one pass. The ownership rule, the pending name and the tracked-icon release
+'   must survive both changes
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Opens a probe workbook with two worksheets and, without switching
+'   workbooks afterwards:
+'     - deactivates the probe workbook through a fresh manager and checks that
+'       two owned canonical icons on one sheet, an owned pending icon and an
+'       owned icon on a second sheet are deleted, that a foreign same-named
+'       shape and a foreign pending-named shape survive, and that an owned
+'       icon in the host workbook is left alone
+'     - shows a tracked icon in the host workbook and checks that deactivating
+'       the probe workbook still releases it
+'     - checks that a deactivation without a workbook and M_GridIcon_PurgeAll
+'       both delete the owned canonical and pending icons of every workbook
+'
+'   Closes the probe workbook and asserts that it is closed
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. Closes the probe workbook,
+'   purges the host workbook and restores the grid-icon setting on every path
+'
+' DEPENDENCIES
+'   cDatePickerManager.Handle_WorkbookDeactivate
+'   M_GridIcon_ShowOrMove
+'   M_GridIcon_PurgeAll
+'   TST_DP_AddNamedShapeForTest
+'   TST_DP_CountNamedShapes
+'   TST_DP_CloseProbeWorkbook
+'   TST_DP_WorkbookIsOpen
+'   mTST_DP_HostWorkbook
+'   mTST_DP_ScratchSheet
+'
+' NOTES
+'   Every shape is added after the host worksheet is active again, and no
+'   workbook is activated until cleanup. Activating a workbook fires the
+'   running manager's own deactivation cleanup, which would purge the probe
+'   workbook before the manager under test is called
+'
+'   The owned marker is a well-formed owner marker of another session, which
+'   the ownership rule accepts. The pending suffix is private to M_DP_GridIcon,
+'   so the suite spells it out
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_WorkbookSwitchPurge"
+
+    Const OWNED_MARKER As String = _
+        "DatePicker Grid Entry Point | dp-owner-v1=20200101010101-00000000-DEADBEEF"
+
+    Dim Manager             As cDatePickerManager   'Manager instance under test
+    Dim ProbeWorkbook       As Excel.Workbook       'Workbook being left
+    Dim ProbeWorkbookName   As String               'Name of the probe workbook, for the closed check
+    Dim ProbeSheet          As Excel.Worksheet      'First worksheet of the probe workbook
+    Dim ProbeSecondSheet    As Excel.Worksheet      'Second worksheet of the probe workbook
+    Dim ForeignShape        As Excel.Shape          'Foreign shape with the canonical name
+    Dim ForeignPendingShape As Excel.Shape          'Foreign shape with the pending name
+    Dim HostOwnedShape      As Excel.Shape          'Owned untracked icon in the host workbook
+    Dim PendingName         As String               'Name an icon holds while it is created
+    Dim ForeignAltBefore    As String               'Foreign alternative text before the purge
+    Dim WasShowGridIcon     As Boolean              'Grid-icon setting on entry
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        mTST_DP_CurrentSuite = "WorkbookSwitchPurge"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Build the pending icon name
+        PendingName = DP_GRID_ICON_NAME & "_Pending"
+    'Record the grid-icon setting so the suite can restore it
+        WasShowGridIcon = gDP_ShowGridIcon
+    'Create a fresh manager instance
+        Set Manager = New cDatePickerManager
+    'Close any loaded picker so the manager is idle
+        DP_Close
+    'Activate the scratch sheet
+        TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
+    'Purge stale grid icons before the suite
+        M_GridIcon_PurgeAll
+    'Enable the grid icon feature for this suite
+        gDP_ShowGridIcon = True
+
+'------------------------------------------------------------------------------
+' OPEN THE PROBE WORKBOOK
+'------------------------------------------------------------------------------
+    'Open the workbook the suite will leave, with two worksheets
+        Set ProbeWorkbook = Excel.Application.Workbooks.Add
+        ProbeWorkbookName = ProbeWorkbook.Name
+        Set ProbeSheet = ProbeWorkbook.Worksheets(1)
+        Set ProbeSecondSheet = ProbeWorkbook.Worksheets.Add(After:=ProbeSheet)
+    'Return to the host workbook before any shape is added
+        TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
+
+'------------------------------------------------------------------------------
+' DEACTIVATION PURGES ONLY THE WORKBOOK BEING LEFT
+'------------------------------------------------------------------------------
+    'Add two owned canonical icons on one sheet, as a single pass must catch both
+        TST_DP_AddNamedShapeForTest ProbeSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+    'Add an owned pending icon and an owned icon on the second sheet
+        TST_DP_AddNamedShapeForTest ProbeSheet, PendingName, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSecondSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+    'Add foreign shapes under both names
+        Set ForeignShape = TST_DP_AddNamedShapeForTest( _
+            ProbeSheet, DP_GRID_ICON_NAME, "Unrelated shape in the workbook being left")
+        Set ForeignPendingShape = TST_DP_AddNamedShapeForTest( _
+            ProbeSheet, PendingName, "Unrelated pending-named shape")
+        ForeignAltBefore = ForeignShape.AlternativeText
+    'Add an owned icon to the host workbook, which is not being left
+        Set HostOwnedShape = TST_DP_AddNamedShapeForTest( _
+            mTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OWNED_MARKER)
+    'Assert the starting counts
+        TST_DP_AssertEqualsLong "Probe workbook holds four canonical-named shapes", _
+            4, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "Probe workbook holds two pending-named shapes", _
+            2, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
+
+    'Leave the probe workbook through the manager
+        Manager.Handle_WorkbookDeactivate ProbeWorkbook
+
+    'Assert only the foreign shapes remain in the probe workbook
+        TST_DP_AssertEqualsLong "Deactivation deletes every owned canonical icon of the workbook", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "Deactivation deletes the owned pending icon of the workbook", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
+        TST_DP_AssertEqualsString "The foreign canonical-named shape keeps its alternative text", _
+            ForeignAltBefore, ForeignShape.AlternativeText
+        TST_DP_AssertEqualsString "The foreign pending-named shape survives", _
+            "Unrelated pending-named shape", ForeignPendingShape.AlternativeText
+    'Assert the host workbook was not purged
+        TST_DP_AssertEqualsLong "Deactivation leaves the other workbook's owned icon", _
+            1, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+
+'------------------------------------------------------------------------------
+' DEACTIVATION RELEASES THE TRACKED ICON
+'------------------------------------------------------------------------------
+    'Remove the untracked host icon so the tracked icon is created fresh
+        HostOwnedShape.Delete
+        Set HostOwnedShape = Nothing
+    'Show a tracked icon in the host workbook
+        M_GridIcon_ShowOrMove mTST_DP_ScratchSheet.Range("D5")
+        DoEvents
+        TST_DP_AssertTrue "A tracked icon exists before the deactivation", _
+            Not (gDP_GridIconShape Is Nothing)
+        TST_DP_AssertEqualsLong "The tracked icon lives in the host workbook", _
+            1, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+
+    'Leave the probe workbook through the manager
+        Manager.Handle_WorkbookDeactivate ProbeWorkbook
+
+    'Assert the tracked icon was released wherever it lived
+        TST_DP_AssertTrue "Deactivation releases the tracked icon reference", _
+            gDP_GridIconShape Is Nothing
+        TST_DP_AssertEqualsLong "Deactivation deletes the tracked icon in another workbook", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+
+'------------------------------------------------------------------------------
+' DEACTIVATION WITHOUT A WORKBOOK PURGES EVERY WORKBOOK
+'------------------------------------------------------------------------------
+    'Add owned icons under both names to both workbooks
+        TST_DP_AddNamedShapeForTest mTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest mTST_DP_ScratchSheet, PendingName, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSecondSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSecondSheet, PendingName, OWNED_MARKER
+
+    'Run the deactivation cleanup with no workbook
+        Manager.Handle_WorkbookDeactivate Nothing
+
+    'Assert every owned icon is gone and the foreign shapes remain
+        TST_DP_AssertEqualsLong "No-workbook deactivation deletes host canonical icons", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "No-workbook deactivation deletes host pending icons", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, PendingName)
+        TST_DP_AssertEqualsLong "No-workbook deactivation keeps only the foreign canonical shape", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "No-workbook deactivation keeps only the foreign pending shape", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
+
+'------------------------------------------------------------------------------
+' PURGE ALL STILL DELETES BOTH NAMES IN EVERY WORKBOOK
+'------------------------------------------------------------------------------
+    'Add owned icons under both names to both workbooks
+        TST_DP_AddNamedShapeForTest mTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest mTST_DP_ScratchSheet, PendingName, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSheet, DP_GRID_ICON_NAME, OWNED_MARKER
+        TST_DP_AddNamedShapeForTest ProbeSecondSheet, PendingName, OWNED_MARKER
+
+    'Purge every open workbook
+        M_GridIcon_PurgeAll
+
+    'Assert every owned icon is gone and the foreign shapes remain
+        TST_DP_AssertEqualsLong "PurgeAll deletes host canonical icons", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "PurgeAll deletes host pending icons", _
+            0, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, PendingName)
+        TST_DP_AssertEqualsLong "PurgeAll keeps only the foreign canonical shape", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "PurgeAll keeps only the foreign pending shape", _
+            1, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
+
+'------------------------------------------------------------------------------
+' RELEASE THE PROBE WORKBOOK
+'------------------------------------------------------------------------------
+    'Release the shape and sheet references before the workbook that owns them
+        Set ForeignShape = Nothing
+        Set ForeignPendingShape = Nothing
+        Set ProbeSecondSheet = Nothing
+        Set ProbeSheet = Nothing
+    'Close the probe workbook without saving, then prove it is gone
+        TST_DP_CloseProbeWorkbook ProbeWorkbook
+        TST_DP_AssertTrue "The workbook-switch probe workbook is closed", _
+            Not TST_DP_WorkbookIsOpen(ProbeWorkbookName)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Close the probe workbook, purge the host and restore the setting
+        On Error Resume Next
+        Set ForeignShape = Nothing
+        Set ForeignPendingShape = Nothing
+        Set HostOwnedShape = Nothing
+        Set ProbeSecondSheet = Nothing
+        Set ProbeSheet = Nothing
+        TST_DP_CloseProbeWorkbook ProbeWorkbook
+        TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
+        M_GridIcon_PurgeAll
+        gDP_ShowGridIcon = WasShowGridIcon
+        Set Manager = Nothing
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "WorkbookSwitchPurge suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
+        Resume SuiteExit
 
 End Sub
 

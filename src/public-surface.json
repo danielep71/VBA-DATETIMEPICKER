@@ -2858,6 +2858,18 @@
       ]
     },
     {
+      "name": "M_GridIcon_TryPurgeWorkbook",
+      "module": "M_DP_GridIcon",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_GridIcon_TryPurgeWorkbook(ByVal TargetWorkbook As Excel.Workbook, ByRef ErrorNumber As Long, ByRef ErrorDescription As String) As Boolean"
+      ]
+    },
+    {
       "name": "M_FormBridge_RefreshFromCell",
       "module": "M_DP_FormBridge",
       "kind": "Sub",
