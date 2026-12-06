@@ -187,7 +187,8 @@ def today_page() -> list[Shape]:
     shapes = [rounded_rect(3.0, 4.0, 29.0, 30.5, 3.0, EDGE), rounded_rect(3.6, 4.6, 28.4, 29.9, 2.5, WHITE),
               rounded_rect(3.0, 4.0, 29.0, 11.5, 3.0, BLUE), rounded_rect(3.0, 8.0, 29.0, 11.5, 0, BLUE)]
     for x in (10.2, 21.8):
-        shapes += [rounded_rect(x - 1.5, 1.5, x + 1.5, 7.5, 1.5, WHITE), rounded_rect(x - 0.9, 2.1, x + 0.9, 6.9, 0.9, EDGE)]
+        shapes += [rounded_rect(x - 1.5, 1.5, x + 1.5, 7.5, 1.5, WHITE),
+                   rounded_rect(x - 0.9, 2.1, x + 0.9, 6.9, 0.9, EDGE)]
     # The number 9: a round head, a stem on its right and a hook to the lower left
     return shapes + [ring(15.6, 17.9, 4.6, 2.5, BLUE), stroke(18.95, 18.0, 18.95, 23.0, 2.5, BLUE),
                      ring_arc(14.6, 22.6, 5.6, 2.5, 0, 125, BLUE)]
