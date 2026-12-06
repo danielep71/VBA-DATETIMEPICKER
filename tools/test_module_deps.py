@@ -225,6 +225,23 @@ End Sub
                       M_B=module("M_B", "    Public gDP_Twin As Long 'B copy\n"))
         self.assertEqual(own["status"], "pass", own["findings"])
 
+    def test_continued_declarations_are_one_statement(self) -> None:
+        report = analyze(
+            M_A=module("M_A", "    Public gDP_First As Long, _\n        gDP_Other As Long 'Pair\n"),
+            M_B=module("M_B", "Public Sub M_B_Run()\n    M_A.gDP_Other = 42\nEnd Sub\n"))
+        self.assertEqual(report["dependencies"]["M_B"], ["M_A"])
+        self.assertEqual(len(report["findings"]), 1, report["findings"])
+        self.assertIn("src/modules/M_B.bas:5: M_B writes gDP_Other, which M_A owns",
+                      report["findings"][0])
+
+    def test_named_argument_labels_are_not_references(self) -> None:
+        report = analyze(
+            M_A=module("M_A", "Public Sub M_A_Open()\n    LocalHelper Run:=1\nEnd Sub\n"
+                              "Private Sub LocalHelper(ByVal Run As Long)\nEnd Sub\n"),
+            M_B=module("M_B", "Public Sub Run()\n    M_A_Open\nEnd Sub\n"))
+        self.assertEqual(report["status"], "pass", report["findings"])
+        self.assertEqual(report["dependencies"]["M_A"], [])
+
     def test_forms_and_classes_are_checked_for_writes_but_not_graphed(self) -> None:
         form = ('VERSION 5.00\r\nBegin {C62A69F0} UF_X\r\nEnd\r\nAttribute VB_Name = "UF_X"\r\n'
                 "Option Explicit\r\nPrivate Sub UserForm_Click()\r\n    gDP_Value = 1\r\n"

@@ -42,20 +42,24 @@ VARIABLE = re.compile(r"^\s*(?:Public|Global)\s+(?!Sub\b|Function\b|Property\b|C
 LOCAL = re.compile(r"\b(?:Dim|Static|Const|ByVal|ByRef|Optional|ParamArray|Private)\s+"
                    r"(?:Preserve\s+|Const\s+|WithEvents\s+)?(\w+)", re.I)
 LIST_ITEM = re.compile(r",\s*(?:ByVal\s+|ByRef\s+|Optional\s+)?(\w+)(?:\s*\([^)]*\))?\s+As\b", re.I)
-TOKEN = re.compile(r"(?<![\w.])(?:(\w+)\.)?([A-Za-z]\w*)")
+# A name followed by := is a named-argument label, not a reference.
+TOKEN = re.compile(r"(?<![\w.])(?:(\w+)\.)?([A-Za-z]\w*)(?!\w|\s*:=)")
 STATEMENT_START = re.compile(r"(?:^|:|\bThen\b|\bElse\b)\s*(?:Set\s+|Let\s+|For\s+)?"
                              r"(?:(\w+)\.)?(\w+)\s*(?:\([^)]*\)\s*)?=(?!=)", re.I)
 KEYWORD_WRITE = re.compile(r"(?:^|:|\bThen\b|\bElse\b)\s*(?:For\s+Each|ReDim(?:\s+Preserve)?|Erase)\s+"
                            r"(?:(\w+)\.)?(\w+)", re.I)
+CONTINUATION = re.compile(r"(?:^|\s)_\s*$")
 PRIVATE_DECLARATION = re.compile(r"^\s*(?:Private\s+)?(?:Declare\s+(?:PtrSafe\s+)?(?:Sub|Function)"
                                  r"|Const|Enum|Type)\s+(\w+)", re.I)
 
 
 def code_lines(text: str) -> list[str]:
-    """The component's code lines: no Attribute lines, comments or string contents.
+    """The component's logical code lines: no Attribute lines, comments or string contents.
 
-    A form's designer block (VERSION ... the first Attribute line) is blanked too,
-    so list positions stay the file's line numbers."""
+    A statement continued with `` _`` is joined onto its first line and the
+    continuation lines are blanked. A form's designer block (VERSION ... the
+    first Attribute line) is blanked too, so list positions stay the file's
+    line numbers."""
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     if lines and lines[0].startswith("VERSION "):
         first = next((i for i, line in enumerate(lines) if line.startswith("Attribute ")), len(lines))
@@ -66,6 +70,17 @@ def code_lines(text: str) -> list[str]:
             result.append("")
             continue
         result.append(re.sub(r'"(?:[^"]|"")*"', '""', strip_vba(line)))
+    start: int | None = None
+    for index, line in enumerate(result):
+        if start is not None:
+            result[start] += " " + line
+            result[index] = ""
+        else:
+            start = index
+        if CONTINUATION.search(result[start]):
+            result[start] = CONTINUATION.sub("", result[start])
+        else:
+            start = None
     return result
 
 
