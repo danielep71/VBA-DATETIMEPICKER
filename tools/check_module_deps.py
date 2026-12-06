@@ -191,6 +191,29 @@ def scoped_names(lines: list[str]) -> list[set[str]]:
     return scopes
 
 
+def reference_lines(lines: list[str]) -> list[str]:
+    """The lines to scan for references: a Type field or Enum member name is dropped.
+
+    Inside a Type or Enum block the leading identifier declares a field or a
+    member, so only the rest of the line (array bounds, the type after As, the
+    value after =) can name another module's declaration."""
+    result: list[str] = []
+    block: str | None = None
+    for line in lines:
+        if block is not None:
+            if re.match(rf"^\s*End\s+{block}\b", line, re.I):
+                block = None
+                result.append(line)
+            else:
+                result.append(re.sub(r"^\s*[A-Za-z]\w*", "", line))
+            continue
+        opening = re.match(r"^\s*(?:(?:Public|Private|Global)\s+)?(Type|Enum)\s+\w+", line, re.I)
+        if opening:
+            block = opening.group(1)
+        result.append(line)
+    return result
+
+
 def cycles(graph: dict[str, set[str]]) -> list[list[str]]:
     """Strongly connected components with more than one module, or a self-loop (Tarjan)."""
     index: dict[str, int] = {}
@@ -232,13 +255,13 @@ def analyze(files: dict[str, str], facade: str) -> dict[str, Any]:
     modules = sorted(p for p in files if p.startswith(MODULES) and p.endswith(".bas"))
     names = {path: component_name(path) for path in files}
     owners: dict[str, list[tuple[str, str]]] = {}
-    variables: dict[str, str] = {}
+    variables: dict[str, list[str]] = {}
     for path in modules:
         found, module_variables = declarations(lines[path])
         for name, kind in found.items():
             owners.setdefault(name, []).append((path, kind))
         for name in module_variables:
-            variables[name] = path
+            variables.setdefault(name, []).append(path)
     findings: list[str] = []
     graph: dict[str, set[str]] = {names[p]: set() for p in modules if p != facade}
     evidence: dict[tuple[str, str], str] = {}
@@ -248,7 +271,7 @@ def analyze(files: dict[str, str], facade: str) -> dict[str, Any]:
             continue
         declared = set(declarations(lines[path])[0])
         scopes = scoped_names(lines[path])
-        for number, line in enumerate(lines[path], start=1):
+        for number, line in enumerate(reference_lines(lines[path]), start=1):
             own = declared | scopes[number - 1]
             for qualifier, token in TOKEN.findall(line):
                 target_path = by_name.get(qualifier.casefold()) if qualifier else None
@@ -288,16 +311,16 @@ def analyze(files: dict[str, str], facade: str) -> dict[str, Any]:
             locals_ = scopes[number - 1]
             for qualifier, token in STATEMENT_START.findall(line) + KEYWORD_WRITE.findall(line):
                 key = token.casefold()
-                owner = variables.get(key)
-                if owner is None or owner == path:
-                    continue
+                declaring = variables.get(key, [])
                 if qualifier:
-                    if qualifier.casefold() != names[owner].casefold():
-                        continue
+                    declaring = [p for p in declaring if names[p].casefold() == qualifier.casefold()]
                 elif key in own or key in locals_:
                     continue
-                findings.append(f"{path}:{number}: {names[path]} writes {token}, which "
-                                f"{names[owner]} owns; change it through a procedure of {names[owner]}")
+                for owner in declaring:
+                    if owner == path:
+                        continue
+                    findings.append(f"{path}:{number}: {names[path]} writes {token}, which "
+                                    f"{names[owner]} owns; change it through a procedure of {names[owner]}")
     return {"schema_version": 1, "status": "fail" if findings else "pass",
             "modules": len(modules),
             "dependencies": {module: sorted(targets) for module, targets in sorted(graph.items())},

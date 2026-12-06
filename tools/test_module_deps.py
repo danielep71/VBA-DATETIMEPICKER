@@ -201,6 +201,30 @@ End Sub
         self.assertIn("M_A -> M_B (src/modules/M_A.bas:", cycle[0])
         self.assertEqual(report["dependencies"]["M_B"], ["M_A"])
 
+    def test_type_fields_and_enum_members_are_not_references(self) -> None:
+        report = analyze(
+            M_A=module("M_A", "Public Type A_Result\n    Run As Long 'Field\n"
+                              "    Items(1 To DP_LIMIT) As Long 'Bounded field\nEnd Type\n"
+                              "Public Sub M_A_Open()\nEnd Sub\n"),
+            M_B=module("M_B", "Public Sub Run()\n    M_A_Open\nEnd Sub\n"))
+        self.assertEqual(report["status"], "pass", report["findings"])
+        self.assertEqual(report["dependencies"]["M_A"], ["M_Leaf"])
+        self.assertEqual(report["dependencies"]["M_B"], ["M_A"])
+
+    def test_every_owner_of_a_duplicated_variable_is_checked(self) -> None:
+        report = analyze(
+            M_A=module("M_A", "    Public gDP_Twin As Long 'A copy\n"),
+            M_B=module("M_B", "    Public gDP_Twin As Long 'B copy\n"),
+            M_C=module("M_C", "Public Sub M_C_Run()\n    M_A.gDP_Twin = 42\n    gDP_Twin = 43\nEnd Sub\n"))
+        writes = sorted(f.split(": ", 1)[1] for f in report["findings"] if "writes gDP_Twin" in f)
+        self.assertEqual(len(writes), 3)
+        self.assertEqual(sum("which M_A owns" in f for f in writes), 2)
+        self.assertEqual(sum("which M_B owns" in f for f in writes), 1)
+        own = analyze(M_A=module("M_A", "    Public gDP_Twin As Long 'A copy\n"
+                                        "Public Sub M_A_Set()\n    M_A.gDP_Twin = 1\nEnd Sub\n"),
+                      M_B=module("M_B", "    Public gDP_Twin As Long 'B copy\n"))
+        self.assertEqual(own["status"], "pass", own["findings"])
+
     def test_forms_and_classes_are_checked_for_writes_but_not_graphed(self) -> None:
         form = ('VERSION 5.00\r\nBegin {C62A69F0} UF_X\r\nEnd\r\nAttribute VB_Name = "UF_X"\r\n'
                 "Option Explicit\r\nPrivate Sub UserForm_Click()\r\n    gDP_Value = 1\r\n"
