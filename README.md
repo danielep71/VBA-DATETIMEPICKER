@@ -196,7 +196,7 @@ the demo is not installed
 ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)).
 
 If you use the Ribbon, also copy `src/ribbon/` into the package's `customUI/`
-folder unchanged: the RibbonX part, its relationship part and the three custom
+folder unchanged: the RibbonX part, its relationship part and the five custom
 images it references ([#90](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/90)). The package's root relationship must
 also point at `customUI/customUI.xml` with the Office 2007 extensibility type;
 without it Excel loads no Ribbon. [RELEASING.md](RELEASING.md#7-build-release-artifacts) lists the exact
@@ -209,6 +209,8 @@ src/ribbon/_rels/customUI.xml.rels
 src/ribbon/images/dp_show_picker.png
 src/ribbon/images/dp_reset.png
 src/ribbon/images/dp_demo.png
+src/ribbon/images/dp_today.png
+src/ribbon/images/dp_now.png
 ```
 
 Then compile:
@@ -545,6 +547,24 @@ The Date / Time Picker can be reached through:
 - `Ctrl + Shift + D`;
 - RibbonX `Ribbon_ShowPicker`;
 - a workbook-specific button or macro supplied by the host.
+
+The arrow under the Ribbon **Show Picker** button opens a menu:
+
+```text
+Insert Today    writes today's date, as DP_Today does
+Insert Now      writes the current date and time, as DP_Now does
+----------
+Reset           repairs the runtime
+Demo            shows or hides the demo sheet
+```
+
+**Insert Today** and **Insert Now** write to the current selection without
+opening the picker, so they also reach a General or Text cell, or a new
+column, where the in-grid icon and the right-click entry do not appear. They
+follow the same write-back rules as `DP_Today` and `DP_Now`: every cell of a
+multi-cell selection, no table-column expansion, and the protection and
+formula checks. A refused or partial write is reported as those macros report
+it ([#256](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/256)).
 
 The three built-in interactive access paths are **independently configurable**:
 
@@ -1010,6 +1030,8 @@ Their names are fixed; host code should call `DP_Show` instead.
 | Callback | Resolved by |
 |---|---|
 | `Ribbon_ShowPicker` | Ribbon **Date / Time Picker** button `onAction` |
+| `Ribbon_Today` | Ribbon **Insert Today** menu item `onAction` |
+| `Ribbon_Now` | Ribbon **Insert Now** menu item `onAction` |
 | `Ribbon_Reset` | Ribbon **Reset** button `onAction` |
 | `Ribbon_Demo` | Ribbon **Demo** button `onAction` |
 | `DP_Click` | Right-click entry and in-grid icon `OnAction` |
@@ -1568,7 +1590,7 @@ VBA-DATETIMEPICKER/
 │  └─ ribbon/
 │     ├─ customUI.xml
 │     ├─ _rels/customUI.xml.rels
-│     └─ images/ (dp_show_picker, dp_reset, dp_demo; drawn by tools/build_ribbon_icons.py)
+│     └─ images/ (dp_show_picker, dp_reset, dp_demo, dp_today, dp_now; drawn by tools/build_ribbon_icons.py)
 ├─ test/
 │  └─ M_cDP_Test.bas
 ├─ tools/

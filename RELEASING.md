@@ -311,6 +311,8 @@ For each artifact:
    src/ribbon/images/dp_show_picker.png     -> customUI/images/dp_show_picker.png
    src/ribbon/images/dp_reset.png           -> customUI/images/dp_reset.png
    src/ribbon/images/dp_demo.png            -> customUI/images/dp_demo.png
+   src/ribbon/images/dp_today.png           -> customUI/images/dp_today.png
+   src/ribbon/images/dp_now.png             -> customUI/images/dp_now.png
    ```
 
    The package's root relationship must use the Office 2007 extensibility type

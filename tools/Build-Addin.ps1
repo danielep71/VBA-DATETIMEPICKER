@@ -54,13 +54,14 @@ For the commit checked out in this repository:
     check-ribbon-resources.py (step 3) and the injection verifier (step 8)
     check the image parts and relationships, and the evidence says the
     rendering was not observed. -RibbonCheck adds the operator questions:
-    the Show Picker icon, the Reset and Demo icons, whether Show Picker opens
-    the picker and, with -Demo, whether the workbook opens on its Start sheet
-    and whether Demo shows the demo sheet with a working Fill Table Column
-    button. It closes without saving and checks that the package hash has not
-    changed. Each Excel instance is closed with tools\ExcelCleanup.psm1: every
-    close step is tried even when an earlier one fails, and each failure is
-    recorded;
+    the Show Picker icon, the menu icons (Insert Today, Insert Now, Reset,
+    Demo), whether Show Picker opens the picker, whether Insert Today and
+    Insert Now write and, with -Demo, whether the workbook opens on its Start
+    sheet and whether Demo shows the demo sheet with a working Fill Table
+    Column button. It closes without saving and checks that the package hash
+    has not changed. Each Excel instance is closed with
+    tools\ExcelCleanup.psm1: every close step is tried even when an earlier
+    one fails, and each failure is recorded;
 11. writes summary.json and build.txt, and opens the folder (not with
     -NoOpen).
 
@@ -563,6 +564,7 @@ $summary = [ordered]@{
         show_picker_icon  = $null
         menu_icons        = $null
         show_picker_opens = $null
+        insert_writes     = $null
         opens_on_start    = $null
         demo_sheet_works  = $null
     }
@@ -873,16 +875,18 @@ try {
         Write-Host ""
         Write-Host "Switch to the new Excel window and open its Home tab."
         $summary.ribbon_check.show_picker_icon = Read-YesNo "1. The 'Date / Time Picker' group shows a large 'Show Picker' button with its calendar-grid icon?"
-        $summary.ribbon_check.menu_icons = Read-YesNo "2. The arrow under 'Show Picker' opens a menu where 'Reset' and 'Demo' each show their own icon?"
+        $summary.ribbon_check.menu_icons = Read-YesNo "2. The arrow under 'Show Picker' opens a menu where 'Insert Today' and 'Insert Now', then a separator, then 'Reset' and 'Demo' each show their own icon?"
         $summary.ribbon_check.show_picker_opens = Read-YesNo "3. Clicking 'Show Picker' opens the Date / Time Picker? (close it again before answering)"
+        $summary.ribbon_check.insert_writes = Read-YesNo "4. With an empty cell selected, 'Insert Today' writes today's date and 'Insert Now' the current date and time? (the package is closed without saving)"
         if ($Demo) {
-            $summary.ribbon_check.opens_on_start = Read-YesNo "4. The workbook opened on its 'Start' sheet, with its instructions?"
-            $summary.ribbon_check.demo_sheet_works = Read-YesNo "5. 'Demo' in that menu shows the demo sheet, and its 'Fill Table Column' button responds? (cancel its prompt)"
+            $summary.ribbon_check.opens_on_start = Read-YesNo "5. The workbook opened on its 'Start' sheet, with its instructions?"
+            $summary.ribbon_check.demo_sheet_works = Read-YesNo "6. 'Demo' in that menu shows the demo sheet, and its 'Fill Table Column' button responds? (cancel its prompt)"
         }
         $summary.ribbon_check.status = "ANSWERED"
         Write-Session ("Ribbon check: Show Picker icon=" + $summary.ribbon_check.show_picker_icon +
-                       "; Reset and Demo icons=" + $summary.ribbon_check.menu_icons +
+                       "; menu icons=" + $summary.ribbon_check.menu_icons +
                        "; Show Picker opens the picker=" + $summary.ribbon_check.show_picker_opens +
+                       "; Insert Today and Insert Now write=" + $summary.ribbon_check.insert_writes +
                        $(if ($Demo) { "; opens on Start=" + $summary.ribbon_check.opens_on_start +
                                "; demo sheet works=" + $summary.ribbon_check.demo_sheet_works } else { "" }))
     }
@@ -1020,8 +1024,9 @@ elseif ($summary.ribbon_check.status -ne "ANSWERED") {
 }
 else {
     if (-not $summary.ribbon_check.show_picker_icon) { $summary.reasons += "The Show Picker icon did not render" }
-    if (-not $summary.ribbon_check.menu_icons) { $summary.reasons += "The Reset or Demo icon did not render" }
+    if (-not $summary.ribbon_check.menu_icons) { $summary.reasons += "A menu item icon did not render" }
     if (-not $summary.ribbon_check.show_picker_opens) { $summary.reasons += "Show Picker did not open the picker" }
+    if (-not $summary.ribbon_check.insert_writes) { $summary.reasons += "Insert Today or Insert Now did not write" }
     if ($Demo -and -not $summary.ribbon_check.opens_on_start) { $summary.reasons += "The demo workbook did not open on its Start sheet" }
     if ($Demo -and -not $summary.ribbon_check.demo_sheet_works) { $summary.reasons += "Demo did not show a working demo sheet" }
 }
@@ -1087,8 +1092,9 @@ $report = @(
     "",
     "Ribbon check, as the operator saw it$(if ($summary.ribbon_check.status -eq 'NOT_ASKED') { ' (not asked; -RibbonCheck asks)' } else { '' }):",
     "  Show Picker shows its icon:        $(Format-Answer $summary.ribbon_check.show_picker_icon)",
-    "  Reset and Demo show their icons:   $(Format-Answer $summary.ribbon_check.menu_icons)",
+    "  Menu items show their icons:       $(Format-Answer $summary.ribbon_check.menu_icons)",
     "  Show Picker opens the picker:      $(Format-Answer $summary.ribbon_check.show_picker_opens)",
+    "  Insert Today and Insert Now write: $(Format-Answer $summary.ribbon_check.insert_writes)",
     "  Opens on the Start sheet:          $(Format-Answer $summary.ribbon_check.opens_on_start)",
     "  Demo shows a working demo sheet:   $(Format-Answer $summary.ribbon_check.demo_sheet_works)",
     "",

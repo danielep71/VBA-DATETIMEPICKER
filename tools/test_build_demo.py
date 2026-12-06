@@ -94,6 +94,15 @@ class DemoBuildTests(unittest.TestCase):
             self.assertIn(f"if ($Demo -and -not $summary.ribbon_check.{field})", verdict)
         self.assertIn('if ($Demo -and $summary.demo_content.status -ne "PASS")', verdict)
 
+    def test_insert_items_are_asked_and_count_against_the_verdict(self) -> None:
+        # #256: the menu holds Insert Today and Insert Now above Reset and Demo.
+        verdict = self.code[self.code.index("Add-CleanupResult -Summary $summary"):]
+        self.assertIn("$summary.ribbon_check.insert_writes = Read-YesNo", self.code)
+        self.assertIn("'Insert Today' and 'Insert Now', then a separator", self.code)
+        self.assertIn("if (-not $summary.ribbon_check.insert_writes)", verdict)
+        self.assertIn("Insert Today and Insert Now write: $(Format-Answer $summary.ribbon_check.insert_writes)",
+                      self.code)
+
     def test_nothing_is_read_from_the_console_without_ribbon_check(self) -> None:
         # #257: the questions run only under -RibbonCheck, and the compile
         # fallback fails instead of asking.
@@ -101,7 +110,7 @@ class DemoBuildTests(unittest.TestCase):
         end = self.code.index('        $summary.ribbon_check.status = "ANSWERED"', ask)
         definition = self.code.index("function Read-YesNo {")
         calls = [m.start() for m in re.finditer(r"Read-YesNo ", self.code) if m.start() != definition + 9]
-        self.assertEqual(len(calls), 5)
+        self.assertEqual(len(calls), 6)
         for call in calls:
             self.assertTrue(ask < call < end, "Read-YesNo outside the -RibbonCheck block")
         self.assertEqual(self.code.count("Read-Host"), 1)

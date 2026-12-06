@@ -2766,6 +2766,109 @@ Public Sub Ribbon_ShowPicker(ByVal control As IRibbonControl)
 
 End Sub
 
+Public Sub Ribbon_Today(ByVal control As IRibbonControl)
+
+'
+'------------------------------------------------------------------------------
+'                             RIBBON INSERT TODAY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the current system date to the current Excel target from the
+'   Ribbon Insert Today menu item
+'
+' WHY THIS EXISTS
+'   The in-grid icon and the right-click entry appear only on cells the picker
+'   recognizes as date cells. A General or Text cell, or a new column, offers
+'   no quick way to write today's date without opening the picker (#256)
+'
+' INPUTS
+'   Control
+'     Ribbon control that triggered the callback
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Delegates to DP_Today, so the write follows the same targets and
+'   write-back rules: each cell of a multi-cell selection, no table-column
+'   expansion, protection and formula checks
+'
+' ERROR POLICY
+'   Catches runtime errors and reports them through Ribbon_ReportError, which
+'   shows a user-facing message box, so Ribbon callback failures do not fail
+'   silently. A partial write is reported once by DP_Today
+'
+' DEPENDENCIES
+'   M_DP_Core.Ribbon_Today_Impl, which holds the implementation
+'
+' NOTES
+'   The Control argument is required by the RibbonX callback signature even when
+'   this routine does not use it directly
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DELEGATE TO IMPLEMENTATION
+'------------------------------------------------------------------------------
+    'Run the private implementation; its errors reach the caller unchanged
+        M_DP_Core.Ribbon_Today_Impl control
+
+End Sub
+
+Public Sub Ribbon_Now(ByVal control As IRibbonControl)
+
+'
+'------------------------------------------------------------------------------
+'                              RIBBON INSERT NOW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the current system date-time to the current Excel target from the
+'   Ribbon Insert Now menu item
+'
+' WHY THIS EXISTS
+'   The in-grid icon and the right-click entry appear only on cells the picker
+'   recognizes as date cells. A General or Text cell, or a new column, offers
+'   no quick way to write the current date and time without opening the
+'   picker (#256)
+'
+' INPUTS
+'   Control
+'     Ribbon control that triggered the callback
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Delegates to DP_Now, so the write follows the same targets and write-back
+'   rules: each cell of a multi-cell selection, no table-column expansion,
+'   protection and formula checks
+'
+' ERROR POLICY
+'   Catches runtime errors and reports them through Ribbon_ReportError, which
+'   shows a user-facing message box, so Ribbon callback failures do not fail
+'   silently. A partial write is reported once by DP_Now
+'
+' DEPENDENCIES
+'   M_DP_Core.Ribbon_Now_Impl, which holds the implementation
+'
+' NOTES
+'   The Control argument is required by the RibbonX callback signature even when
+'   this routine does not use it directly
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DELEGATE TO IMPLEMENTATION
+'------------------------------------------------------------------------------
+    'Run the private implementation; its errors reach the caller unchanged
+        M_DP_Core.Ribbon_Now_Impl control
+
+End Sub
+
 Public Sub Ribbon_Reset(ByVal control As IRibbonControl)
 
 '

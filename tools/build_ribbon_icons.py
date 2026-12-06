@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Draw the custom Ribbon icons from their source in this file (#238, #247).
 
-The three icons are one set in the style of the in-grid calendar icon
+The five icons are one set in the style of the in-grid calendar icon
 (assets/DP_GridIcon_64.png): white card, light grey rounded border, blue 326EBA
 header band and blue glyphs, 64 x 64 RGBA:
 
     dp_show_picker   Show Picker   the in-grid calendar, pixel for pixel
     dp_reset         Reset         the calendar with a circular-arrows badge
     dp_demo          Demo          a presentation board with three people
+    dp_today         Insert Today  the calendar with a today-marker badge (#256)
+    dp_now           Insert Now    the calendar with a clock badge (#256)
 
 Shapes are defined in a 32-unit square and rendered at 64 pixels. Every pixel
 is sampled on an 8 x 8 grid and the samples are averaged, which anti-aliases
-the edges. Show Picker and the Reset base are the decoded in-grid icon. Only the
+the edges. Show Picker and the base of Reset, Insert Today and Insert Now are
+the decoded in-grid icon. Only the
 Python standard library is used, so the output does not depend on an imaging
 library.
 
@@ -103,6 +106,15 @@ def ring_arc(cx: float, cy: float, radius: float, width: float, start: float, en
     return Shape(inside, (cx - radius, cy - radius, cx + radius, cy + radius), color)
 
 
+def ring(cx: float, cy: float, radius: float, width: float, color: Color) -> Shape:
+    """A closed band from radius - width to radius."""
+
+    def inside(x: float, y: float) -> bool:
+        return radius - width <= math.hypot(x - cx, y - cy) <= radius
+
+    return Shape(inside, (cx - radius, cy - radius, cx + radius, cy + radius), color)
+
+
 def circle(cx: float, cy: float, radius: float, color: Color) -> Shape:
     return rounded_rect(cx - radius, cy - radius, cx + radius, cy + radius, radius, color)
 
@@ -143,11 +155,32 @@ def over(base: Pixels, top: Pixels) -> Pixels:
     return result
 
 
+BADGE_X, BADGE_Y = 23.5, 24.0
+
+
+def badge_disc() -> list[Shape]:
+    """The white-edged blue disc in the lower right corner that every badge sits on."""
+    return [circle(BADGE_X, BADGE_Y, 8.7, WHITE), circle(BADGE_X, BADGE_Y, 7.3, BLUE)]
+
+
 def reset_badge() -> list[Shape]:
-    cx, cy, radius, width, head = 23.5, 24.0, 4.9, 1.6, 2.6
-    return [circle(cx, cy, 8.7, WHITE), circle(cx, cy, 7.3, BLUE),
-            ring_arc(cx, cy, radius, width, 200, 330, WHITE), arrow_head(cx, cy, radius, width, 330, head, WHITE),
-            ring_arc(cx, cy, radius, width, 20, 150, WHITE), arrow_head(cx, cy, radius, width, 150, head, WHITE)]
+    cx, cy, radius, width, head = BADGE_X, BADGE_Y, 4.9, 1.6, 2.6
+    return badge_disc() + [
+        ring_arc(cx, cy, radius, width, 200, 330, WHITE), arrow_head(cx, cy, radius, width, 330, head, WHITE),
+        ring_arc(cx, cy, radius, width, 20, 150, WHITE), arrow_head(cx, cy, radius, width, 150, head, WHITE)]
+
+
+def today_badge() -> list[Shape]:
+    """A ring around a dot: the marker of the current day."""
+    return badge_disc() + [ring(BADGE_X, BADGE_Y, 5.0, 1.4, WHITE), circle(BADGE_X, BADGE_Y, 2.1, WHITE)]
+
+
+def now_badge() -> list[Shape]:
+    """A clock face at three o'clock: a ring, an hour hand to the right, a minute hand up."""
+    cx, cy, half = BADGE_X, BADGE_Y, 0.65
+    return badge_disc() + [ring(cx, cy, 5.0, 1.3, WHITE),
+                           rounded_rect(cx - half, cy - 3.4, cx + half, cy + half, half, WHITE),
+                           rounded_rect(cx - half, cy - half, cx + 2.6, cy + half, half, WHITE)]
 
 
 def person(x: float, color: Color) -> list[Shape]:
@@ -170,6 +203,8 @@ ICONS: dict[str, Callable[[], Pixels]] = {
     "dp_show_picker": grid_icon,
     "dp_reset": lambda: over(grid_icon(), render(reset_badge())),
     "dp_demo": lambda: render(demo()),
+    "dp_today": lambda: over(grid_icon(), render(today_badge())),
+    "dp_now": lambda: over(grid_icon(), render(now_badge())),
 }
 
 
