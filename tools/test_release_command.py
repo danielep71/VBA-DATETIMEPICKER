@@ -59,9 +59,17 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn('@("run", "download", $script:staticRunId,', step)
         self.assertIn('"--name", "static-checks-$sha"', step)
         self.assertIn('$report.status -ne "pass" -or $report.candidate_sha -ne $sha -or $report.dirty -ne $false', step)
-        self.assertIn("@($report.checks).Count -ne 12", step)
+        self.assertIn(f"@($report.checks).Count -ne {len(check_release.STATIC_CHECKS)}", step)
         self.assertNotIn("check.py", step)
         self.assertNotIn("node", self.code.lower().replace("nodes", ""))
+
+    def test_gate_count_matches_the_static_report(self) -> None:
+        # #264: Release.ps1 kept 12 after check_module_deps became the 13th gate.
+        counts = {int(n) for n in re.findall(r"Count -ne (\d+)\)", self.code)}
+        self.assertEqual(counts, {len(check_release.STATIC_CHECKS)})
+        for text in re.findall(r"(\d+) gates", self.text):
+            self.assertEqual(int(text), len(check_release.STATIC_CHECKS))
+        self.assertNotIn("twelve gates", self.text)
 
     def test_dry_run_never_tags_or_publishes(self) -> None:
         for needle in ('"tag", "-a", $tag, $sha, "-F", $messagePath', '"push", "origin", "refs/tags/$tag"',
