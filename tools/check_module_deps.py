@@ -36,12 +36,16 @@ DECLARATION = re.compile(
     r"|(Property)\s+(?:Get|Let|Set)|(Const|Enum|Type))\s+(\w+)", re.I)
 VARIABLE = re.compile(r"^\s*(?:Public|Global)\s+(?!Sub\b|Function\b|Property\b|Const\b|Enum\b"
                       r"|Type\b|Declare\b|Event\b)(?:WithEvents\s+)?(\w+)", re.I)
-LOCAL = re.compile(r"\b(?:Dim|Static|ReDim|Const|ByVal|ByRef|Optional|ParamArray|Private)\s+"
+LOCAL = re.compile(r"\b(?:Dim|Static|Const|ByVal|ByRef|Optional|ParamArray|Private)\s+"
                    r"(?:Preserve\s+|Const\s+|WithEvents\s+)?(\w+)", re.I)
 LIST_ITEM = re.compile(r",\s*(?:ByVal\s+|ByRef\s+|Optional\s+)?(\w+)(?:\s*\([^)]*\))?\s+As\b", re.I)
 TOKEN = re.compile(r"(?<![\w.])(?:(\w+)\.)?([A-Za-z]\w*)")
-STATEMENT_START = re.compile(r"(?:^|:|\bThen\b|\bElse\b)\s*(?:Set\s+|Let\s+)?"
+STATEMENT_START = re.compile(r"(?:^|:|\bThen\b|\bElse\b)\s*(?:Set\s+|Let\s+|For\s+)?"
                              r"(?:(\w+)\.)?(\w+)\s*(?:\([^)]*\)\s*)?=(?!=)", re.I)
+KEYWORD_WRITE = re.compile(r"(?:^|:|\bThen\b|\bElse\b)\s*(?:For\s+Each|ReDim(?:\s+Preserve)?|Erase)\s+"
+                           r"(?:(\w+)\.)?(\w+)", re.I)
+PRIVATE_DECLARATION = re.compile(r"^\s*(?:Private\s+)?(?:Declare\s+(?:PtrSafe\s+)?(?:Sub|Function)"
+                                 r"|Const|Enum|Type)\s+(\w+)", re.I)
 
 
 def code_lines(text: str) -> list[str]:
@@ -109,7 +113,7 @@ def declarations(lines: list[str]) -> tuple[dict[str, str], set[str]]:
 
 
 PROCEDURE_START = re.compile(r"^\s*(?:(?:Public|Private|Friend|Global|Static)\s+)*"
-                             r"(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+\w+", re.I)
+                             r"(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+(\w+)", re.I)
 PROCEDURE_END = re.compile(r"^\s*End\s+(?:Sub|Function|Property)\b", re.I)
 
 
@@ -126,6 +130,29 @@ def local_names(lines: list[str]) -> set[str]:
             names.update(name.casefold() for name in re.findall(
                 r"(?:^|,)\s*(?:Optional\s+)?(?:ByVal\s+|ByRef\s+)?(?:ParamArray\s+)?(\w+)",
                 signature.group(1), re.I))
+    return names
+
+
+def component_names(lines: list[str], module_level: list[str]) -> set[str]:
+    """Names declared for the whole component whatever their visibility.
+
+    Every procedure name, and the constants, enums, enum members, types and
+    Declare statements at module level: a reference to one of them is a
+    reference to this component, never to another module's public name."""
+    names = {match.group(1).casefold() for line in lines
+             if (match := PROCEDURE_START.match(line))}
+    in_enum = False
+    for line in module_level:
+        if in_enum:
+            if re.match(r"^\s*End\s+Enum\b", line, re.I):
+                in_enum = False
+            elif member := re.match(r"^\s*([A-Za-z]\w*)\s*(?:=|$)", line):
+                names.add(member.group(1).casefold())
+            continue
+        match = PRIVATE_DECLARATION.match(line)
+        if match:
+            names.add(match.group(1).casefold())
+            in_enum = bool(re.match(r"^\s*(?:Private\s+)?Enum\b", line, re.I))
     return names
 
 
@@ -146,7 +173,8 @@ def scoped_names(lines: list[str]) -> list[set[str]]:
     if start is not None:
         spans.append((start, len(lines) - 1))
     inside = {index for first, last in spans for index in range(first, last + 1)}
-    module_level = local_names([line for index, line in enumerate(lines) if index not in inside])
+    outside = [line for index, line in enumerate(lines) if index not in inside]
+    module_level = local_names(outside) | component_names(lines, outside)
     scopes = [module_level] * len(lines)
     for first, last in spans:
         procedure = module_level | local_names(lines[first:last + 1])
@@ -248,7 +276,7 @@ def analyze(files: dict[str, str], facade: str) -> dict[str, Any]:
         scopes = scoped_names(lines[path])
         for number, line in enumerate(lines[path], start=1):
             locals_ = scopes[number - 1]
-            for qualifier, token in STATEMENT_START.findall(line):
+            for qualifier, token in STATEMENT_START.findall(line) + KEYWORD_WRITE.findall(line):
                 key = token.casefold()
                 owner = variables.get(key)
                 if owner is None or owner == path:

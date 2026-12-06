@@ -138,6 +138,42 @@ End Sub
         self.assertEqual(report["status"], "pass", report["findings"])
         self.assertEqual(report["dependencies"]["M_A"], [])
 
+    def test_a_private_procedure_shadows_a_foreign_public_name(self) -> None:
+        report = analyze(
+            M_A=module("M_A", "Public Sub M_A_Open()\n    Run\nEnd Sub\n"
+                              "Private Sub Run()\nEnd Sub\n"),
+            M_B=module("M_B", "Public Sub Run()\n    M_A_Open\nEnd Sub\n"))
+        self.assertEqual(report["status"], "pass", report["findings"])
+        self.assertEqual(report["dependencies"], {"M_A": [], "M_B": ["M_A"], "M_Leaf": []})
+
+    def test_private_constants_and_enum_members_shadow_foreign_public_names(self) -> None:
+        report = analyze(M_A=module("M_A", """
+    Private Const DP_LIMIT As Long = 7 'Own limit
+    Private Enum DP_Local
+        gDP_Value = 1 'Own member
+    End Enum
+Public Function M_A_Open() As Long
+    M_A_Open = DP_LIMIT + gDP_Value
+End Function
+"""))
+        self.assertEqual(report["status"], "pass", report["findings"])
+        self.assertEqual(report["dependencies"]["M_A"], [])
+
+    def test_loop_redim_and_erase_writes_are_reported(self) -> None:
+        report = analyze(M_A=module("M_A", """
+Public Sub M_A_Open()
+    For gDP_Value = 1 To 10
+    Next gDP_Value
+    For Each gDP_Value In Array(1)
+    Next gDP_Value
+    ReDim gDP_Value(1)
+    ReDim Preserve M_Leaf.gDP_Value(2)
+    Erase gDP_Value
+End Sub
+"""))
+        writes = [f for f in report["findings"] if "writes gDP_Value" in f]
+        self.assertEqual([f.split(":")[1] for f in writes], ["6", "8", "10", "11", "12"])
+
     def test_forms_and_classes_are_checked_for_writes_but_not_graphed(self) -> None:
         form = ('VERSION 5.00\r\nBegin {C62A69F0} UF_X\r\nEnd\r\nAttribute VB_Name = "UF_X"\r\n'
                 "Option Explicit\r\nPrivate Sub UserForm_Click()\r\n    gDP_Value = 1\r\n"
