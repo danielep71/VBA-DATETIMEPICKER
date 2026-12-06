@@ -133,7 +133,7 @@ release work only through an integration pull request.
 ### Release branches and pull-request types
 
 Work for the next release collects on `release/vX.Y.Z` (currently
-`release/v1.2.3`); `main` receives it only through an integration pull request.
+`release/v1.3.0`); `main` receives it only through an integration pull request.
 Four kinds of pull request follow from that:
 
 | Pull request | From → into | Issue reference | Merge method |
