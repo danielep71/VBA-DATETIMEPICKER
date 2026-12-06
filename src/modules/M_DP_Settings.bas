@@ -4767,7 +4767,7 @@ Private Function M_Settings_TryParseFirstDayOfWeek( _
 ' INITIALIZE
 '------------------------------------------------------------------------------
     'Enable fail-safe parsing
-        On Error GoTo ParseFail
+        On Error GoTo ErrorHandler
     'Initialize the parsed value to a deterministic failure state
         ParsedValue = 0
     'Initialize the function result to parsing failure
@@ -4808,13 +4808,13 @@ Private Function M_Settings_TryParseFirstDayOfWeek( _
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
-    'Exit before the fail-safe handler
+    'Exit before the error handler
         Exit Function
 
 '------------------------------------------------------------------------------
-' PARSE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
-ParseFail:
+ErrorHandler:
     'Suppress secondary cleanup errors
         On Error Resume Next
     'Reset the parsed value to a deterministic failure state

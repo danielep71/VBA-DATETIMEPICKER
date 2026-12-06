@@ -344,9 +344,10 @@ ErrorHandler:
         ErrorNumber = Err.Number
     'Capture the error description
         ErrorDescription = Err.Description
+    'Suppress rollback errors so the original error is raised
+        On Error Resume Next
     'Restore the captured settings when the state was changed
         If StateChanged Then
-            On Error Resume Next
             gDP_FirstDayOfWeek = OldFirstDay
             gDP_UseLocalNames = OldUseLocalNames
             gDP_ClockMode = OldClockMode
@@ -358,8 +359,9 @@ ErrorHandler:
             gDP_ShowGridIcon = OldShowGridIcon
             gDP_UseWinAPI = OldUseWinAPI
             gDP_EnableKeyboardShortcut = OldEnableKeyboard
-            On Error GoTo 0
         End If
+    'Restore normal error handling
+        On Error GoTo 0
     'Raise the original error with this procedure as the source
         Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
 

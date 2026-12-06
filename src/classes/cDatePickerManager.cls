@@ -426,8 +426,14 @@ Public Property Get Is_PickerLoaded() As Boolean
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Property
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 SafeExit:
-    'Clear any suppressed property error
+    'Clear the suppressed property error and keep the safe default
         Err.Clear
 
 End Property
@@ -494,8 +500,14 @@ Public Property Get PickerVisible() As Boolean
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Property
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 SafeExit:
-    'Clear any suppressed property error
+    'Clear the suppressed property error and keep the safe default
         Err.Clear
 
 End Property

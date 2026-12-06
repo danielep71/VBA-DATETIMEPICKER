@@ -312,7 +312,7 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
     'Set the safe default
         Set M_FormBridge_GetLoadedForm = Nothing
     'Enable safe-default lookup handling
-        On Error GoTo FailSafe
+        On Error GoTo ErrorHandler
     'Normalize the requested form name
         NormalizedFormName = VBA.Trim$(UserFormName)
 
@@ -340,7 +340,7 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
             'Clear any suppressed metadata-read error
             Err.Clear
             'Restore safe-default lookup handling
-            On Error GoTo FailSafe
+            On Error GoTo ErrorHandler
             'Check whether this loaded form matches the requested name
             If VBA.StrComp(FormTypeName, NormalizedFormName, vbTextCompare) = 0 Or _
                VBA.StrComp(FormRuntimeName, NormalizedFormName, vbTextCompare) = 0 Then
@@ -370,13 +370,13 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
 ExitProcedure:
     'Restore normal error handling
         On Error GoTo 0
-    'Exit before the fail-safe handler
+    'Exit before the error handler
         Exit Function
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
-FailSafe:
+ErrorHandler:
     'Return the safe default
         Set M_FormBridge_GetLoadedForm = Nothing
     'Restore normal error handling
