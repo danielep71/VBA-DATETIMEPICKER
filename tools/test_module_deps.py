@@ -188,6 +188,19 @@ End Sub
         self.assertIn("M_A, M_B", cycle[0])
         self.assertEqual(report["dependencies"]["M_C"], ["M_A"])
 
+    def test_an_enum_qualified_member_records_the_dependency(self) -> None:
+        report = analyze(
+            M_A=module("M_A", "Public Enum A_Mode\n    A_First = 0 'One\nEnd Enum\n"
+                              "Public Function M_A_Get() As Long\n    M_A_Get = B_Mode.B_First\n"
+                              "End Function\n"),
+            M_B=module("M_B", "Public Enum B_Mode\n    B_First = 0 'One\nEnd Enum\n"
+                              "Public Function M_B_Get() As Long\n    M_B_Get = A_Mode.A_First\n"
+                              "    Debug.Print Application.Name\nEnd Function\n"))
+        cycle = [f for f in report["findings"] if f.startswith("Module dependency cycle")]
+        self.assertEqual(len(cycle), 1)
+        self.assertIn("M_A -> M_B (src/modules/M_A.bas:", cycle[0])
+        self.assertEqual(report["dependencies"]["M_B"], ["M_A"])
+
     def test_forms_and_classes_are_checked_for_writes_but_not_graphed(self) -> None:
         form = ('VERSION 5.00\r\nBegin {C62A69F0} UF_X\r\nEnd\r\nAttribute VB_Name = "UF_X"\r\n'
                 "Option Explicit\r\nPrivate Sub UserForm_Click()\r\n    gDP_Value = 1\r\n"

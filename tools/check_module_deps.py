@@ -251,11 +251,13 @@ def analyze(files: dict[str, str], facade: str) -> dict[str, Any]:
         for number, line in enumerate(lines[path], start=1):
             own = declared | scopes[number - 1]
             for qualifier, token in TOKEN.findall(line):
+                target_path = by_name.get(qualifier.casefold()) if qualifier else None
+                if qualifier and target_path is None:
+                    # Not a module name: the qualifier itself (an enum, type or
+                    # variable name) is the reference; the member after it is not.
+                    token, qualifier = qualifier, ""
                 key = token.casefold()
-                if qualifier:
-                    target_path = by_name.get(qualifier.casefold())
-                    if target_path is None:
-                        continue
+                if target_path is not None:
                     candidates = [(p, k) for p, k in owners.get(key, []) if p == target_path]
                 else:
                     if key in own:
