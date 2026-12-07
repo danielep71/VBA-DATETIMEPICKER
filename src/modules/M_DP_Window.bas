@@ -242,7 +242,7 @@ Public Function M_Platform_ShouldUseWinAPI() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           PLATFORM SHOULD USE WINAPI
+'                          PLATFORM SHOULD USE WINAPI
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether optional DatePicker WinAPI styling should be enabled
@@ -409,11 +409,11 @@ Private Sub M_Window_RollbackStyle(ByVal hWndForm As Long, ByVal OriginalStyle A
             Exit Sub
         End If
     #If VBA7 Then
-        'Restore the style captured before the change
-            RestoreResult = SetWindowLongPtr(hWndForm, GWL_STYLE, OriginalStyle)
+    'Restore the style captured before the change
+        RestoreResult = SetWindowLongPtr(hWndForm, GWL_STYLE, OriginalStyle)
     #Else
-        'Restore the style captured before the change
-            RestoreResult = SetWindowLong(hWndForm, GWL_STYLE, OriginalStyle)
+    'Restore the style captured before the change
+        RestoreResult = SetWindowLong(hWndForm, GWL_STYLE, OriginalStyle)
     #End If
     'Report an unrecoverable window when the style cannot be put back
         If RestoreResult = 0 Then
@@ -443,7 +443,7 @@ Private Sub M_Window_RollbackStyle(ByVal hWndForm As Long, ByVal OriginalStyle A
             ApiResult = 0
         Else
             'Make the restored style visible in the frame
-                ApiResult = SetWindowPos(hWndForm, 0, 0, 0, 0, 0, WindowFlags)
+            ApiResult = SetWindowPos(hWndForm, 0, 0, 0, 0, 0, WindowFlags)
         End If
     'Report an unrecoverable window when the restored frame cannot be refreshed
         If ApiResult = 0 Then
@@ -470,10 +470,9 @@ End Sub
 Public Sub M_Window_Test_SetFaultInjection( _
     ByVal PrimaryFailurePoint As Long, _
     Optional ByVal RollbackFailurePoint As Long = 0)
-
 '
 '------------------------------------------------------------------------------
-'                    ARM WINDOW-STYLE FAULT INJECTION
+'                       ARM WINDOW-STYLE FAULT INJECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Arms a single forced failure inside the next borderless-styling call
@@ -542,7 +541,7 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
 
 '
 '------------------------------------------------------------------------------
-'                      REMOVE USERFORM TITLE BAR
+'                          REMOVE USERFORM TITLE BAR
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the borderless DatePicker window style, as one transaction that
@@ -653,14 +652,14 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
     #End If
 
     Dim Result                  As DP_WindowStyleResult  'Structured outcome
-    Dim PrimaryFault            As Long          'Armed primary failure point
-    Dim RollbackFault           As Long          'Armed rollback failure point
-    Dim WindowFlags             As Long          'SetWindowPos flags
-    Dim ApiResult               As Long          'Generic WinAPI Boolean-style result
-    Dim LastApiError            As Long          'WinAPI last-error code
-    Dim HandlerStep             As String        'Current handler step for diagnostics
-    Dim ErrorNumber             As Long          'Captured VBA error number
-    Dim ErrorDescription        As String        'Captured VBA error description
+    Dim PrimaryFault            As Long                  'Armed primary failure point
+    Dim RollbackFault           As Long                  'Armed rollback failure point
+    Dim WindowFlags             As Long                  'SetWindowPos flags
+    Dim ApiResult               As Long                  'Generic WinAPI Boolean-style result
+    Dim LastApiError            As Long                  'WinAPI last-error code
+    Dim HandlerStep             As String                'Current handler step for diagnostics
+    Dim ErrorNumber             As Long                  'Captured VBA error number
+    Dim ErrorDescription        As String                'Captured VBA error description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -716,11 +715,11 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             OriginalStyle = 0
         Else
             #If VBA7 Then
-                'Read the current window style
-                    OriginalStyle = GetWindowLongPtr(hWndForm, GWL_STYLE)
+            'Read the current window style
+            OriginalStyle = GetWindowLongPtr(hWndForm, GWL_STYLE)
             #Else
-                'Read the current window style
-                    OriginalStyle = GetWindowLong(hWndForm, GWL_STYLE)
+            'Read the current window style
+            OriginalStyle = GetWindowLong(hWndForm, GWL_STYLE)
             #End If
         End If
     'Abort before any change when the style cannot be read
@@ -761,11 +760,11 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             GoTo CleanExit
         End If
     #If VBA7 Then
-        'Write the updated window style
-            SetStyleResult = SetWindowLongPtr(hWndForm, GWL_STYLE, WindowStyle)
+    'Write the updated window style
+        SetStyleResult = SetWindowLongPtr(hWndForm, GWL_STYLE, WindowStyle)
     #Else
-        'Write the updated window style
-            SetStyleResult = SetWindowLong(hWndForm, GWL_STYLE, WindowStyle)
+    'Write the updated window style
+        SetStyleResult = SetWindowLong(hWndForm, GWL_STYLE, WindowStyle)
     #End If
     'Diagnose SetWindowLong failure when return is zero and LastError is non-zero
         If SetStyleResult = 0 Then
@@ -799,7 +798,7 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             ApiResult = 0
         Else
             'Force Windows to recalculate the frame
-                ApiResult = SetWindowPos(hWndForm, 0, 0, 0, 0, 0, WindowFlags)
+            ApiResult = SetWindowPos(hWndForm, 0, 0, 0, 0, 0, WindowFlags)
         End If
     'Recover when the frame could not be refreshed after the style was committed
         If ApiResult = 0 Then
@@ -825,7 +824,7 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             ApiResult = 0
         Else
             'Redraw menu bar and non-client elements
-                ApiResult = DrawMenuBar(hWndForm)
+            ApiResult = DrawMenuBar(hWndForm)
         End If
     'Recover when the redraw could not be completed after the style was committed
         If ApiResult = 0 Then
@@ -878,7 +877,7 @@ Public Sub M_Window_BeginUserFormDrag(ByVal TargetForm As Object)
 
 '
 '------------------------------------------------------------------------------
-'                       BEGIN USERFORM DRAG
+'                             BEGIN USERFORM DRAG
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts native Windows drag movement for a borderless UserForm
@@ -1113,7 +1112,7 @@ Public Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long
         Exit Function
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Capture the lookup error number
@@ -1140,10 +1139,9 @@ Public Sub M_Window_MoveFormToMouse( _
     Optional ByVal OffsetXPx As Long = 0, _
     Optional ByVal OffsetYPx As Long = 12, _
     Optional ByVal CenterOnMouse As Boolean = False)
-
 '
 '------------------------------------------------------------------------------
-'                           WINDOW MOVE FORM TO MOUSE
+'                          WINDOW MOVE FORM TO MOUSE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Moves a DatePicker UserForm near the current mouse position on Windows

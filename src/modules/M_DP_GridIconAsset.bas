@@ -63,7 +63,7 @@ Public Function M_GridIcon_EnsureEmbeddedIconFile() As String
 
 '
 '------------------------------------------------------------------------------
-'                       ENSURE EMBEDDED GRID ICON FILE
+'                        ENSURE EMBEDDED GRID ICON FILE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the path of the embedded DatePicker grid-icon PNG stored in the
@@ -193,7 +193,7 @@ Public Function M_GridIcon_EnsureEmbeddedIconFile() As String
         M_GridIcon_EnsureEmbeddedIconFile = IconPath
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release decoded byte-array storage
         Erase IconBytes
@@ -221,7 +221,7 @@ Private Function M_GridIcon_GetTempFolder() As String
 
 '
 '------------------------------------------------------------------------------
-'                           GET TEMP FOLDER
+'                               GET TEMP FOLDER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the current user's temporary folder
@@ -333,10 +333,9 @@ End Function
 Private Function M_GridIcon_CombinePath( _
     ByVal FolderPath As String, _
     ByVal FileName As String) As String
-
 '
 '------------------------------------------------------------------------------
-'                           COMBINE PATH
+'                                 COMBINE PATH
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Combines a folder path and file name using a Windows path separator
@@ -396,7 +395,7 @@ Private Function M_GridIcon_IconFileIsUsable(ByVal IconPath As String) As Boolea
 
 '
 '------------------------------------------------------------------------------
-'                         ICON FILE IS USABLE
+'                             ICON FILE IS USABLE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a candidate embedded grid-icon file appears usable
@@ -450,7 +449,7 @@ Private Function M_GridIcon_IconFileIsUsable(ByVal IconPath As String) As Boolea
 ' DECLARE
 '------------------------------------------------------------------------------
     Dim FileNumber             As Integer      'Free file number
-    Dim Signature(1 To 8)       As Byte         'PNG signature bytes
+    Dim Signature(1 To 8)      As Byte         'PNG signature bytes
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -520,10 +519,9 @@ End Function
 Private Sub M_GridIcon_WriteBytesToFile( _
     ByVal IconPath As String, _
     ByRef IconBytes() As Byte)
-
 '
 '------------------------------------------------------------------------------
-'                         WRITE BYTES TO FILE
+'                             WRITE BYTES TO FILE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes decoded embedded icon bytes to a binary file
@@ -648,7 +646,7 @@ Private Function M_GridIcon_ByteArrayLength(ByRef SourceBytes() As Byte) As Long
 
 '
 '------------------------------------------------------------------------------
-'                         BYTE ARRAY LENGTH
+'                              BYTE ARRAY LENGTH
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the number of bytes in a byte array
@@ -721,7 +719,7 @@ Private Function M_GridIcon_Base64LooksValid(ByVal EncodedText As String) As Boo
 
 '
 '==============================================================================
-'                         BASE64 LOOKS VALID
+'                              BASE64 LOOKS VALID
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Performs lightweight validation of an embedded Base64 payload
@@ -820,20 +818,20 @@ Private Function M_GridIcon_Base64LooksValid(ByVal EncodedText As String) As Boo
     'Loop through each Base64 character
         For CharIndex = 1 To TextLength
             'Read the current character
-                CurrentChar = VBA.Mid$(CleanText, CharIndex, 1)
+            CurrentChar = VBA.Mid$(CleanText, CharIndex, 1)
             'Validate the current character
-                Select Case CurrentChar
-                    Case "A" To "Z", "a" To "z", "0" To "9", "+", "/"
-                        'Valid non-padding Base64 character
-                    Case "="
-                        'Store the first padding position
-                            If PaddingPosition = 0 Then PaddingPosition = CharIndex
-                        'Reject padding before the final two characters
-                            If CharIndex < TextLength - 1 Then Exit Function
-                    Case Else
-                        'Reject unsupported characters
-                            Exit Function
-                End Select
+            Select Case CurrentChar
+                Case "A" To "Z", "a" To "z", "0" To "9", "+", "/"
+                'Valid non-padding Base64 character
+                Case "="
+                    'Store the first padding position
+                    If PaddingPosition = 0 Then PaddingPosition = CharIndex
+                    'Reject padding before the final two characters
+                    If CharIndex < TextLength - 1 Then Exit Function
+                Case Else
+                    'Reject unsupported characters
+                    Exit Function
+            End Select
         Next CharIndex
 
 '------------------------------------------------------------------------------
@@ -859,7 +857,7 @@ Private Function M_GridIcon_Base64LooksValid(ByVal EncodedText As String) As Boo
         Exit Function
 
 '------------------------------------------------------------------------------
-' SAFE EXIT
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SafeExit:
     'Return safe default on unexpected validation failure
@@ -871,7 +869,7 @@ Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
 
 '
 '------------------------------------------------------------------------------
-'                         EMBEDDED ICON BYTES
+'                             EMBEDDED ICON BYTES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Decodes the embedded Base64 PNG payload into a byte array
@@ -982,7 +980,7 @@ Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
         M_GridIcon_EmbeddedIconBytes = XmlNode.NodeTypedValue
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Release object references
         Set XmlNode = Nothing
@@ -1018,7 +1016,7 @@ Private Function M_GridIcon_NormalizeBase64(ByVal EncodedText As String) As Stri
 
 '
 '------------------------------------------------------------------------------
-'                         NORMALIZE BASE64 TEXT
+'                            NORMALIZE BASE64 TEXT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes whitespace and common copy/paste artifacts from Base64 text
@@ -1099,7 +1097,7 @@ Private Function M_GridIcon_EmbeddedIconBase64() As String
 
 '
 '------------------------------------------------------------------------------
-'                         EMBEDDED ICON BASE64
+'                             EMBEDDED ICON BASE64
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the embedded Base64 PNG payload used by the DatePicker grid icon

@@ -64,7 +64,7 @@ Public Sub M_KeyboardShortcut_Update()
 
 '
 '------------------------------------------------------------------------------
-'                         UPDATE KEYBOARD SHORTCUT
+'                           UPDATE KEYBOARD SHORTCUT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Registers or removes the DatePicker keyboard shortcut according to settings
@@ -170,7 +170,7 @@ Private Sub M_KeyboardShortcut_Register()
 
 '
 '------------------------------------------------------------------------------
-'                         REGISTER KEYBOARD SHORTCUT
+'                          REGISTER KEYBOARD SHORTCUT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Registers the DatePicker keyboard shortcut for the current Excel session
@@ -277,7 +277,7 @@ Public Sub M_KeyboardShortcut_Remove()
 
 '
 '------------------------------------------------------------------------------
-'                         REMOVE KEYBOARD SHORTCUT
+'                           REMOVE KEYBOARD SHORTCUT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores the DatePicker keyboard shortcut to Excel default handling
@@ -385,7 +385,6 @@ End Sub
 Public Function M_KeyboardShortcut_TryRemove( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                         REMOVE THE KEYBOARD SHORTCUT

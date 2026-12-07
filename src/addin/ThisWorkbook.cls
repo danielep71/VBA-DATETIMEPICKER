@@ -42,7 +42,7 @@ Private Sub Workbook_Open()
 
 '
 '------------------------------------------------------------------------------
-'                           WORKBOOK OPEN
+'                                WORKBOOK OPEN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts the DatePicker runtime, hides the demo worksheet, and preloads the
@@ -125,11 +125,11 @@ ErrorHandler:
 
 End Sub
 
-Private Sub Workbook_BeforeClose(Cancel As Boolean)
+Private Sub Workbook_BeforeClose(ByRef Cancel As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           WORKBOOK BEFORE CLOSE
+'                            WORKBOOK BEFORE CLOSE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Stops the DatePicker runtime and hides the demo worksheet before close
@@ -198,11 +198,11 @@ Private Sub Workbook_BeforeClose(Cancel As Boolean)
 
 End Sub
 
-Private Sub Workbook_BeforePrint(Cancel As Boolean)
+Private Sub Workbook_BeforePrint(ByRef Cancel As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                           WORKBOOK BEFORE PRINT
+'                            WORKBOOK BEFORE PRINT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears transient DatePicker UI before printing

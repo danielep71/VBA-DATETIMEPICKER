@@ -93,7 +93,7 @@ Private Function M_Timer_GetProcedureName() As String
 
 '
 '------------------------------------------------------------------------------
-'                         TIMER GET PROCEDURE NAME
+'                           TIMER GET PROCEDURE NAME
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the cached workbook-qualified DatePicker timer procedure name
@@ -156,9 +156,9 @@ Private Function M_Timer_GetProcedureName() As String
         If VBA.LenB(mDP_TimerProcedureName) = 0 _
         Or VBA.StrComp(mDP_TimerProcedureWorkbookName, CurrentWorkbookName, vbBinaryCompare) <> 0 Then
             'Build the workbook-qualified timer callback
-                mDP_TimerProcedureName = M_GetQualifiedMacroName(TIMER_TICK_PROCEDURE)
+            mDP_TimerProcedureName = M_GetQualifiedMacroName(TIMER_TICK_PROCEDURE)
             'Store the workbook name used for this cache entry
-                mDP_TimerProcedureWorkbookName = CurrentWorkbookName
+            mDP_TimerProcedureWorkbookName = CurrentWorkbookName
         End If
 
 '------------------------------------------------------------------------------
@@ -192,7 +192,6 @@ Private Function M_Timer_ApplySchedule( _
     ByVal LatestTime As Date, _
     ByVal ProcedureName As String, _
     ByVal ScheduleFlag As Boolean) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                        APPLY A TIMER SCHEDULING CALL
@@ -312,7 +311,6 @@ Private Sub M_Timer_RetainUnresolved( _
     ByVal EarliestTime As Date, _
     ByVal LatestTime As Date, _
     ByVal ProcedureName As String)
-
 '
 '------------------------------------------------------------------------------
 '                      RETAIN AN UNRESOLVED REGISTRATION
@@ -369,7 +367,7 @@ Private Sub M_Timer_ResolveUnresolved()
 
 '
 '------------------------------------------------------------------------------
-'                     RESOLVE AN UNRESOLVED REGISTRATION
+'                      RESOLVE AN UNRESOLVED REGISTRATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Drains the outstanding registration once it can no longer fire
@@ -422,7 +420,7 @@ Private Function M_Timer_TryDrainUnresolved() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                       TRY TO DRAIN THE REGISTRATION
+'                        TRY TO DRAIN THE REGISTRATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a fresh registration may be scheduled
@@ -503,7 +501,7 @@ Private Sub M_Timer_ReportRestartRefusal(ByVal EntryPoint As String)
 
 '
 '------------------------------------------------------------------------------
-'                        REPORT A RESTART REFUSAL
+'                           REPORT A RESTART REFUSAL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a diagnostic once while restarts are refused
@@ -561,7 +559,7 @@ Public Sub M_Timer_EnsureHealthy(ByVal EntryPoint As String)
 
 '
 '------------------------------------------------------------------------------
-'                        ENSURE THE LIVE CLOCK IS HEALTHY
+'                       ENSURE THE LIVE CLOCK IS HEALTHY
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   The only cross-module entry point to the timer health check
@@ -629,7 +627,7 @@ Private Sub M_Timer_CheckHealth(ByVal EntryPoint As String)
 
 '
 '------------------------------------------------------------------------------
-'                          CHECK TIMER HEALTH
+'                              CHECK TIMER HEALTH
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Repairs a live clock whose registration was dropped by Excel
@@ -733,7 +731,7 @@ Public Sub M_Timer_Test_ArmScheduleFault(ByVal ErrorNumber As Long)
 
 '
 '------------------------------------------------------------------------------
-'                      ARM A TIMER SCHEDULING FAULT
+'                         ARM A TIMER SCHEDULING FAULT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Makes the next scheduling or cancellation call fail deterministically
@@ -786,10 +784,9 @@ Public Sub M_Timer_Test_LastRegistration( _
     ByRef ScheduleFlag As Boolean, _
     ByRef ErrorNumber As Long, _
     ByRef CallCount As Long)
-
 '
 '------------------------------------------------------------------------------
-'                      READ THE LAST TIMER REGISTRATION
+'                       READ THE LAST TIMER REGISTRATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports exactly what the last scheduling call asked Excel for
@@ -893,7 +890,7 @@ Public Function M_Timer_Test_IsRunning() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                       REPORT THE LOGICAL TIMER STATE
+'                        REPORT THE LOGICAL TIMER STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether the timer is logically active
@@ -941,7 +938,7 @@ Public Sub M_Timer_Test_ExpireRegistration()
 
 '
 '------------------------------------------------------------------------------
-'                    EXPIRE THE RETAINED REGISTRATION
+'                       EXPIRE THE RETAINED REGISTRATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Backdates the retained delivery deadlines so expiry can be tested
@@ -996,7 +993,7 @@ Public Sub M_Timer_Test_Reset()
 
 '
 '------------------------------------------------------------------------------
-'                        RESET TIMER TEST STATE
+'                            RESET TIMER TEST STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the recorder, the injected fault and the barrier to a known state
@@ -1054,7 +1051,7 @@ Public Sub M_Timer_ApplyClockMode()
 
 '
 '==============================================================================
-'                           TIMER APPLY CLOCK MODE
+'                            TIMER APPLY CLOCK MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the current DatePicker clock mode to the already-loaded picker form
@@ -1212,7 +1209,7 @@ Public Sub M_Timer_Start()
 
 '
 '------------------------------------------------------------------------------
-'                           START TIMER
+'                                 START TIMER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts the DatePicker live footer clock timer
@@ -1359,7 +1356,7 @@ Public Sub M_Timer_Stop()
 
 '
 '------------------------------------------------------------------------------
-'                           STOP TIMER
+'                                  STOP TIMER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Stops the DatePicker live footer clock timer
@@ -1510,7 +1507,7 @@ Public Sub M_Timer_Tick_Impl()
 
 '
 '------------------------------------------------------------------------------
-'                           TIMER TICK
+'                                  TIMER TICK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Timer_Tick
@@ -1638,7 +1635,7 @@ ExitProcedure:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Capture the original error number before cleanup can alter Err
@@ -1685,7 +1682,6 @@ End Sub
 Public Function M_Timer_TryStop( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                           STOP THE TIMER, VERIFIED

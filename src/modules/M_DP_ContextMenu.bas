@@ -167,7 +167,7 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 
 '
 '------------------------------------------------------------------------------
-'                           RIGHT-CLICK MENU RE-ENSURE
+'                          RIGHT-CLICK MENU RE-ENSURE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores a missing DatePicker right-click entry just before Excel shows a
@@ -241,7 +241,7 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '------------------------------------------------------------------------------
     'Only the copy that owns the runtime may touch the shared right-click menus
         If Not M_Lease_IsOwner() Then
-        'Only a copy that held the lease may reclaim it, and only while it is free
+            'Only a copy that held the lease may reclaim it, and only while it is free
             If Not M_Lease_TryReclaimVanished(PROC_NAME) Then Exit Sub
         End If
     'Ensure settings are loaded before reading the right-click feature flag
@@ -282,7 +282,7 @@ Private Sub M_ContextMenu_Add()
 
 '
 '==============================================================================
-'                           ADD RIGHT-CLICK MENU
+'                             ADD RIGHT-CLICK MENU
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds DatePicker entries to the supported Excel right-click menus
@@ -497,7 +497,7 @@ Private Function M_ContextMenu_GetCommandBar(ByVal CommandBarName As String) As 
 
 '
 '------------------------------------------------------------------------------
-'                           GET COMMAND BAR
+'                               GET COMMAND BAR
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Safely resolves an Excel command bar by name
@@ -587,7 +587,7 @@ Private Function M_ContextMenu_GetCommandBars(ByVal CommandBarName As String) As
 
 '
 '------------------------------------------------------------------------------
-'                         GET ALL SAME-NAMED COMMAND BARS
+'                       GET ALL SAME-NAMED COMMAND BARS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns every Excel command bar that carries the requested name
@@ -707,7 +707,7 @@ Private Sub M_ContextMenu_TryAddToCommandBar(ByVal TargetCommandBar As CommandBa
 
 '
 '------------------------------------------------------------------------------
-'                      TRY TO ADD TO AN ADDITIONAL COMMAND BAR
+'                   TRY TO ADD TO AN ADDITIONAL COMMAND BAR
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds the DatePicker command to an additional same-named command bar without
@@ -784,7 +784,7 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 
 '
 '------------------------------------------------------------------------------
-'                           ADD TO COMMAND BAR
+'                              ADD TO COMMAND BAR
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds the DatePicker command to one Excel command bar
@@ -1016,54 +1016,54 @@ Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As Command
     'Loop backward through controls so deletion does not disturb pending indexes
         For Index = ControlCount To 1 Step -1
             'Reset the current control tag
-                ControlTag = vbNullString
+            ControlTag = vbNullString
             'Reset tag-read diagnostics
-                ReadErrNumber = 0
+            ReadErrNumber = 0
             'Reset tag-read diagnostic description
-                ReadErrDescription = vbNullString
+            ReadErrDescription = vbNullString
             'Clear any pending error before reading the tag
-                Err.Clear
+            Err.Clear
             'Read the current control tag
-                ControlTag = VBA.CStr(TargetCommandBar.Controls(Index).Tag)
+            ControlTag = VBA.CStr(TargetCommandBar.Controls(Index).Tag)
             'Capture tag-read error number
-                ReadErrNumber = Err.Number
+            ReadErrNumber = Err.Number
             'Capture tag-read error description
-                ReadErrDescription = Err.Description
+            ReadErrDescription = Err.Description
             'Clear any suppressed tag-read error
-                Err.Clear
+            Err.Clear
             'Write diagnostics only when tag read failed
-                If ReadErrNumber <> 0 Then
-                    Debug.Print PROC_NAME & _
-                        " | Step=ReadTag" & _
-                        " | Index=" & VBA.CStr(Index) & _
-                        " | Error=" & VBA.CStr(ReadErrNumber) & _
-                        " | " & ReadErrDescription
-                End If
+            If ReadErrNumber <> 0 Then
+                Debug.Print PROC_NAME & _
+                    " | Step=ReadTag" & _
+                    " | Index=" & VBA.CStr(Index) & _
+                    " | Error=" & VBA.CStr(ReadErrNumber) & _
+                    " | " & ReadErrDescription
+            End If
             'Delete DatePicker controls by stable tag
-                If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                    'Reset delete diagnostics
-                        DeleteErrNumber = 0
-                    'Reset delete diagnostic description
-                        DeleteErrDescription = vbNullString
-                    'Clear any pending error before deleting the control
-                        Err.Clear
-                    'Delete the matching DatePicker control
-                        TargetCommandBar.Controls(Index).Delete
-                    'Capture delete error number
-                        DeleteErrNumber = Err.Number
-                    'Capture delete error description
-                        DeleteErrDescription = Err.Description
-                    'Clear any suppressed delete error
-                        Err.Clear
-                    'Write diagnostics only when deletion failed
-                        If DeleteErrNumber <> 0 Then
-                            Debug.Print PROC_NAME & _
-                                " | Step=DeleteControl" & _
-                                " | Index=" & VBA.CStr(Index) & _
-                                " | Error=" & VBA.CStr(DeleteErrNumber) & _
-                                " | " & DeleteErrDescription
-                        End If
+            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
+                'Reset delete diagnostics
+                DeleteErrNumber = 0
+                'Reset delete diagnostic description
+                DeleteErrDescription = vbNullString
+                'Clear any pending error before deleting the control
+                Err.Clear
+                'Delete the matching DatePicker control
+                TargetCommandBar.Controls(Index).Delete
+                'Capture delete error number
+                DeleteErrNumber = Err.Number
+                'Capture delete error description
+                DeleteErrDescription = Err.Description
+                'Clear any suppressed delete error
+                Err.Clear
+                'Write diagnostics only when deletion failed
+                If DeleteErrNumber <> 0 Then
+                    Debug.Print PROC_NAME & _
+                        " | Step=DeleteControl" & _
+                        " | Index=" & VBA.CStr(Index) & _
+                        " | Error=" & VBA.CStr(DeleteErrNumber) & _
+                        " | " & DeleteErrDescription
                 End If
+            End If
         Next Index
 
 '------------------------------------------------------------------------------
@@ -1081,7 +1081,7 @@ Private Function M_ContextMenu_ContainsDatePicker(ByVal TargetCommandBar As Comm
 
 '
 '------------------------------------------------------------------------------
-'                           CONTAINS DATEPICKER CONTROL
+'                         CONTAINS DATEPICKER CONTROL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether one Excel command bar already contains a DatePicker control
@@ -1157,35 +1157,35 @@ Private Function M_ContextMenu_ContainsDatePicker(ByVal TargetCommandBar As Comm
     'Loop through command-bar controls
         For Each ControlItem In TargetCommandBar.Controls
             'Reset current control tag
-                ControlTag = vbNullString
+            ControlTag = vbNullString
             'Reset tag-read diagnostics
-                ReadErrNumber = 0
+            ReadErrNumber = 0
             'Reset tag-read diagnostic description
-                ReadErrDescription = vbNullString
+            ReadErrDescription = vbNullString
             'Suppress tag-read errors for unusual command-bar controls
-                On Error Resume Next
+            On Error Resume Next
             'Read the current control tag
-                ControlTag = VBA.CStr(ControlItem.Tag)
+            ControlTag = VBA.CStr(ControlItem.Tag)
             'Capture tag-read error number
-                ReadErrNumber = Err.Number
+            ReadErrNumber = Err.Number
             'Capture tag-read error description
-                ReadErrDescription = Err.Description
+            ReadErrDescription = Err.Description
             'Clear any suppressed tag-read error
-                Err.Clear
+            Err.Clear
             'Restore safe-default error handling
-                On Error GoTo ErrorHandler
+            On Error GoTo ErrorHandler
             'Write diagnostics only when tag read failed
-                If ReadErrNumber <> 0 Then
-                    Debug.Print PROC_NAME & _
-                        " | Step=ReadTag" & _
-                        " | Error=" & VBA.CStr(ReadErrNumber) & _
-                        " | " & ReadErrDescription
-                End If
+            If ReadErrNumber <> 0 Then
+                Debug.Print PROC_NAME & _
+                    " | Step=ReadTag" & _
+                    " | Error=" & VBA.CStr(ReadErrNumber) & _
+                    " | " & ReadErrDescription
+            End If
             'Return True when the DatePicker stable tag is found
-                If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                    M_ContextMenu_ContainsDatePicker = True
-                    Exit Function
-                End If
+            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
+                M_ContextMenu_ContainsDatePicker = True
+                Exit Function
+            End If
         Next ControlItem
 
 '------------------------------------------------------------------------------
@@ -1229,10 +1229,9 @@ Private Function M_ContextMenu_BarIsClean( _
     ByVal CommandBarName As String, _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'             ARE ALL SAME-NAMED COMMAND BARS FREE OF DATEPICKER CONTROLS
+'         ARE ALL SAME-NAMED COMMAND BARS FREE OF DATEPICKER CONTROLS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether any command bar with the given name still carries a
@@ -1328,7 +1327,6 @@ End Function
 Public Function M_ContextMenu_TryRemove( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                REMOVE THE CONTEXT MENU, VERIFIED ON BOTH BARS

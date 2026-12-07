@@ -301,6 +301,21 @@ Use only the categories needed by a release.
   **Fill Table Column** button on the demo sheet sits a few points lower, clear
   of the table ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
 
+- The VBA source follows the house layout more closely, with no change in
+  behavior:
+  - procedure titles are centered;
+  - statements sit 8 spaces in plus 4 per open block;
+  - blank lines around signatures and banners follow one rule;
+  - declaration groups are aligned;
+  - exit and error sections are named **EXIT PROCEDURE** and
+    **ERROR HANDLER**;
+  - `Case` labels no longer share a line with their statement;
+  - every `Select Case` has a `Case Else`;
+  - event `Cancel` parameters are declared `ByRef`.
+
+  This is the first of three layout passes
+  ([#278](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/278)).
+
 ### Fixed
 
 - `tools/Release.ps1` expects the thirteen static gates that `tools/check.py`

@@ -1036,7 +1036,7 @@ CleanExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Write unload-helper diagnostics without interrupting DP_Show
