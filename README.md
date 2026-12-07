@@ -16,6 +16,7 @@
 
 <br>
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17683/badge)](https://www.bestpractices.dev/projects/17683)
 [![Release](https://img.shields.io/github/v/release/danielep71/VBA-DATETIMEPICKER?style=flat-square&label=release&color=217346)](https://github.com/danielep71/VBA-DATETIMEPICKER/releases)
 [![Last commit](https://img.shields.io/github/last-commit/danielep71/VBA-DATETIMEPICKER/main?style=flat-square&label=last%20commit&color=217346)](https://github.com/danielep71/VBA-DATETIMEPICKER/commits/main)
 [![Downloads](https://img.shields.io/github/downloads/danielep71/VBA-DATETIMEPICKER/total?style=flat-square&label=downloads&color=217346)](https://github.com/danielep71/VBA-DATETIMEPICKER/releases)

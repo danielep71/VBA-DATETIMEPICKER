@@ -325,6 +325,13 @@ Use only the categories needed by a release.
   manifest, the `Option Private Module` rule for implementation modules and the
   facade dependency rule. README and INSTALLATION list `M_DP_Core` and the
   other `M_DP_*` modules, and describe the facade.
+- SECURITY names GitHub private vulnerability reporting, now enabled for the
+  repository, as the first private channel for vulnerability reports, with
+  email as the alternative
+  ([#273](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/273)).
+- README shows the OpenSSF Best Practices **passing** badge, linked to the
+  project's self-certification
+  ([#275](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/275)).
 
 ### Compatibility
 
