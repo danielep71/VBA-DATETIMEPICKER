@@ -85,11 +85,12 @@ thread.
 
 Use a private channel:
 
-1. Email **danielep71@gmail.com** with the subject:
+1. Use GitHub private vulnerability reporting: open the repository
+   **Security** tab and choose **Report a vulnerability**, or go directly to
+   <https://github.com/danielep71/VBA-DATETIMEPICKER/security/advisories/new>.
+   The report is visible only to you and the maintainer.
+2. Or email **danielep71@gmail.com** with the subject:
    **Private security report — VBA-DATETIMEPICKER**.
-2. If the repository **Security** page offers **Report a vulnerability**, you
-   may use it instead. GitHub private vulnerability reporting is not currently
-   enabled for this repository, so email is the channel that always works.
 
 Include the smallest amount of information needed to reproduce and assess the
 issue:
