@@ -640,26 +640,26 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
     Const FAULT_ROLLBACK_FRAME  As Long = 2     'Fail the rollback frame refresh
 
     #If VBA7 Then
-        Dim hWndForm            As LongPtr       'UserForm window handle
-        Dim OriginalStyle       As LongPtr       'Window style as found
-        Dim WindowStyle         As LongPtr       'Window style being written
-        Dim SetStyleResult      As LongPtr       'Previous window style returned by SetWindowLongPtr
+        Dim FormHwnd            As LongPtr              'UserForm window handle
+        Dim OriginalStyle       As LongPtr              'Window style as found
+        Dim WindowStyle         As LongPtr              'Window style being written
+        Dim SetStyleResult      As LongPtr              'Previous window style returned by SetWindowLongPtr
     #Else
-        Dim hWndForm            As Long          'UserForm window handle
-        Dim OriginalStyle       As Long          'Window style as found
-        Dim WindowStyle         As Long          'Window style being written
-        Dim SetStyleResult      As Long          'Previous window style returned by SetWindowLong
+        Dim FormHwnd            As Long                 'UserForm window handle
+        Dim OriginalStyle       As Long                 'Window style as found
+        Dim WindowStyle         As Long                 'Window style being written
+        Dim SetStyleResult      As Long                 'Previous window style returned by SetWindowLong
     #End If
 
-    Dim Result                  As DP_WindowStyleResult  'Structured outcome
-    Dim PrimaryFault            As Long                  'Armed primary failure point
-    Dim RollbackFault           As Long                  'Armed rollback failure point
-    Dim WindowFlags             As Long                  'SetWindowPos flags
-    Dim ApiResult               As Long                  'Generic WinAPI Boolean-style result
-    Dim LastApiError            As Long                  'WinAPI last-error code
-    Dim HandlerStep             As String                'Current handler step for diagnostics
-    Dim ErrorNumber             As Long                  'Captured VBA error number
-    Dim ErrorDescription        As String                'Captured VBA error description
+    Dim Result                  As DP_WindowStyleResult 'Structured outcome
+    Dim PrimaryFault            As Long                 'Armed primary failure point
+    Dim RollbackFault           As Long                 'Armed rollback failure point
+    Dim WindowFlags             As Long                 'SetWindowPos flags
+    Dim ApiResult               As Long                 'Generic WinAPI Boolean-style result
+    Dim LastApiError            As Long                 'WinAPI last-error code
+    Dim HandlerStep             As String               'Current handler step for diagnostics
+    Dim ErrorNumber             As Long                 'Captured VBA error number
+    Dim ErrorDescription        As String               'Captured VBA error description
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -697,9 +697,9 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
     'Track the current handler step
         HandlerStep = "Resolve form handle"
     'Resolve the native window behind the UserForm
-        hWndForm = M_Window_GetUserFormHwnd(Frm)
+        FormHwnd = M_Window_GetUserFormHwnd(Frm)
     'Exit when the window cannot be resolved
-        If hWndForm = 0 Then GoTo CleanExit
+        If FormHwnd = 0 Then GoTo CleanExit
 
 '------------------------------------------------------------------------------
 ' READ WINDOW STYLE
@@ -716,10 +716,10 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
         Else
             #If VBA7 Then
             'Read the current window style
-            OriginalStyle = GetWindowLongPtr(hWndForm, GWL_STYLE)
+            OriginalStyle = GetWindowLongPtr(FormHwnd, GWL_STYLE)
             #Else
             'Read the current window style
-            OriginalStyle = GetWindowLong(hWndForm, GWL_STYLE)
+            OriginalStyle = GetWindowLong(FormHwnd, GWL_STYLE)
             #End If
         End If
     'Abort before any change when the style cannot be read
@@ -761,10 +761,10 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
         End If
     #If VBA7 Then
     'Write the updated window style
-        SetStyleResult = SetWindowLongPtr(hWndForm, GWL_STYLE, WindowStyle)
+        SetStyleResult = SetWindowLongPtr(FormHwnd, GWL_STYLE, WindowStyle)
     #Else
     'Write the updated window style
-        SetStyleResult = SetWindowLong(hWndForm, GWL_STYLE, WindowStyle)
+        SetStyleResult = SetWindowLong(FormHwnd, GWL_STYLE, WindowStyle)
     #End If
     'Diagnose SetWindowLong failure when return is zero and LastError is non-zero
         If SetStyleResult = 0 Then
@@ -798,7 +798,7 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             ApiResult = 0
         Else
             'Force Windows to recalculate the frame
-            ApiResult = SetWindowPos(hWndForm, 0, 0, 0, 0, 0, WindowFlags)
+            ApiResult = SetWindowPos(FormHwnd, 0, 0, 0, 0, 0, WindowFlags)
         End If
     'Recover when the frame could not be refreshed after the style was committed
         If ApiResult = 0 Then
@@ -807,7 +807,7 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
                 " | Step=" & HandlerStep & _
                 " | Api=SetWindowPos" & _
                 " | LastError=" & VBA.CStr(LastApiError)
-            M_Window_RollbackStyle hWndForm, OriginalStyle, HandlerStep, _
+            M_Window_RollbackStyle FormHwnd, OriginalStyle, HandlerStep, _
                 LastApiError, RollbackFault, Result
             GoTo CleanExit
         End If
@@ -824,7 +824,7 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             ApiResult = 0
         Else
             'Redraw menu bar and non-client elements
-            ApiResult = DrawMenuBar(hWndForm)
+            ApiResult = DrawMenuBar(FormHwnd)
         End If
     'Recover when the redraw could not be completed after the style was committed
         If ApiResult = 0 Then
@@ -833,7 +833,7 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
                 " | Step=" & HandlerStep & _
                 " | Api=DrawMenuBar" & _
                 " | LastError=" & VBA.CStr(LastApiError)
-            M_Window_RollbackStyle hWndForm, OriginalStyle, HandlerStep, _
+            M_Window_RollbackStyle FormHwnd, OriginalStyle, HandlerStep, _
                 LastApiError, RollbackFault, Result
             GoTo CleanExit
         End If
@@ -1237,11 +1237,11 @@ Public Sub M_Window_MoveFormToMouse( _
     Dim MonitorInfoData         As MONITORINFO   'Nearest monitor information
 
     #If VBA7 Then
-        Dim hWndForm            As LongPtr       'UserForm window handle
-        Dim hMonitor            As LongPtr       'Nearest monitor handle
+        Dim FormHwnd            As LongPtr       'UserForm window handle
+        Dim MonitorHandle       As LongPtr       'Nearest monitor handle
     #Else
-        Dim hWndForm            As Long          'UserForm window handle
-        Dim hMonitor            As Long          'Nearest monitor handle
+        Dim FormHwnd            As Long          'UserForm window handle
+        Dim MonitorHandle       As Long          'Nearest monitor handle
     #End If
 
     Dim FormWidthPx             As Long          'Form width in pixels
@@ -1287,15 +1287,15 @@ Public Sub M_Window_MoveFormToMouse( _
 ' RESOLVE FORM HANDLE
 '------------------------------------------------------------------------------
     'Resolve the native UserForm window handle
-        hWndForm = M_Window_GetUserFormHwnd(Frm)
+        FormHwnd = M_Window_GetUserFormHwnd(Frm)
     'Exit if the form window handle is unavailable
-        If hWndForm = 0 Then Exit Sub
+        If FormHwnd = 0 Then Exit Sub
 
 '------------------------------------------------------------------------------
 ' READ FORM RECTANGLE
 '------------------------------------------------------------------------------
     'Exit if the form window rectangle cannot be read
-        If GetWindowRect(hWndForm, FormRect) = 0 Then Exit Sub
+        If GetWindowRect(FormHwnd, FormRect) = 0 Then Exit Sub
 
 '------------------------------------------------------------------------------
 ' CALCULATE FORM SIZE
@@ -1323,9 +1323,9 @@ Public Sub M_Window_MoveFormToMouse( _
 ' RESOLVE NEAREST MONITOR
 '------------------------------------------------------------------------------
     'Resolve the nearest monitor handle
-        hMonitor = MonitorFromRect(CursorRect, MONITOR_DEFAULTTONEAREST)
+        MonitorHandle = MonitorFromRect(CursorRect, MONITOR_DEFAULTTONEAREST)
     'Exit if the monitor handle is unavailable
-        If hMonitor = 0 Then Exit Sub
+        If MonitorHandle = 0 Then Exit Sub
 
 '------------------------------------------------------------------------------
 ' READ MONITOR WORK AREA
@@ -1333,7 +1333,7 @@ Public Sub M_Window_MoveFormToMouse( _
     'Initialize the monitor-info structure size
         MonitorInfoData.cbSize = Len(MonitorInfoData)
     'Exit if monitor information cannot be read
-        If GetMonitorInfo(hMonitor, MonitorInfoData) = 0 Then Exit Sub
+        If GetMonitorInfo(MonitorHandle, MonitorInfoData) = 0 Then Exit Sub
 
 '------------------------------------------------------------------------------
 ' CALCULATE WORK AREA SIZE
@@ -1394,7 +1394,7 @@ Public Sub M_Window_MoveFormToMouse( _
     'Clear the WinAPI last-error state before moving the form
         SetLastError 0
     'Move the form without resizing, changing z-order, or activating it
-        ApiResult = SetWindowPos(hWndForm, 0, TargetX, TargetY, 0, 0, MoveFlags)
+        ApiResult = SetWindowPos(FormHwnd, 0, TargetX, TargetY, 0, 0, MoveFlags)
     'Diagnose SetWindowPos return-code failure
         If ApiResult = 0 Then
             LastApiError = Err.LastDllError

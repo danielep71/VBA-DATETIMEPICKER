@@ -311,9 +311,11 @@ Use only the categories needed by a release.
     **ERROR HANDLER**;
   - `Case` labels no longer share a line with their statement;
   - every `Select Case` has a `Case Else`;
-  - event `Cancel` parameters are declared `ByRef`.
+  - event `Cancel` parameters are declared `ByRef`;
+  - local variables use PascalCase names, for example `ItemLabel` instead of
+    `Lbl_Item` and `FormHwnd` instead of `hWndForm`.
 
-  This is the first of three layout passes
+  These are the first two of three layout passes
   ([#278](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/278)).
 
 ### Fixed
