@@ -1050,7 +1050,7 @@ End Sub
 Public Sub M_Timer_ApplyClockMode()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            TIMER APPLY CLOCK MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -1107,7 +1107,7 @@ Public Sub M_Timer_ApplyClockMode()
 '
 ' UPDATED
 '   2026-05-06
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -1520,7 +1520,7 @@ Public Sub M_Timer_Tick_Impl()
 '   As documented on M_DatePicker.M_Timer_Tick
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Timer_Tick
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Timer_Tick

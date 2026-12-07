@@ -306,7 +306,7 @@ Private Sub M_Window_RollbackStyle(ByVal hWndForm As Long, ByVal OriginalStyle A
 
 '
 '------------------------------------------------------------------------------
-'                        ROLLBACK WINDOW STYLE
+'                            ROLLBACK WINDOW STYLE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores the window style captured before a committed change, after a later

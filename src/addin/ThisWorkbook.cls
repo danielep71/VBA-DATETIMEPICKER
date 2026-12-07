@@ -23,6 +23,32 @@ Option Explicit
 '   imported as a component. Keeping its code here makes the add-in buildable
 '   from tracked source only (RELEASING.md section 7, #211).
 '
+' INPUTS
+'   None at module level
+'
+' RETURNS
+'   Nothing at module level
+'
+' BEHAVIOR
+'   Workbook_Open hides the demo sheet, starts the runtime and preloads the
+'   picker form. Workbook_BeforeClose hides the demo sheet and stops the
+'   runtime. Workbook_BeforePrint closes the picker and removes the grid icons
+'
+' ERROR POLICY
+'   Every handler is best-effort: a failure never blocks opening, closing or
+'   printing, and no handler modifies Cancel
+'
+' DEPENDENCIES
+'   DP_DemoSheet_HideVeryHidden
+'   DP_Start
+'   DP_Preload
+'   DP_Stop
+'   DP_Close
+'   M_GridIcon_PurgeAll
+'
+' NOTES
+'   None
+'
 ' HOW IT IS USED
 '   tools/Build-Addin.ps1 writes everything after the Attribute lines into the
 '   new workbook's own ThisWorkbook module. Do not import this file in the VBE:

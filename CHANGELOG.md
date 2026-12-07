@@ -313,9 +313,13 @@ Use only the categories needed by a release.
   - every `Select Case` has a `Case Else`;
   - event `Cancel` parameters are declared `ByRef`;
   - local variables use PascalCase names, for example `ItemLabel` instead of
-    `Lbl_Item` and `FormHwnd` instead of `hWndForm`.
+    `Lbl_Item` and `FormHwnd` instead of `hWndForm`;
+  - every module and procedure has a documentation header: the nine fields
+    from PURPOSE to UPDATED, or a short form with at least PURPOSE and UPDATED
+    for a small private helper;
+    only the test module's own header keeps `=` banners.
 
-  These are the first two of three layout passes
+  These are the three layout passes
   ([#278](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/278)).
 
 ### Fixed
