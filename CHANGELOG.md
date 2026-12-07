@@ -329,6 +329,9 @@ Use only the categories needed by a release.
   repository, as the first private channel for vulnerability reports, with
   email as the alternative
   ([#273](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/273)).
+- README shows the OpenSSF Best Practices **passing** badge, linked to the
+  project's self-certification
+  ([#275](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/275)).
 
 ### Compatibility
 
