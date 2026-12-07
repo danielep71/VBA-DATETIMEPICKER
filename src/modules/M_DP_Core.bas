@@ -90,7 +90,7 @@ Public Sub Ribbon_ShowPicker_Impl(ByVal control As IRibbonControl)
 
 '
 '------------------------------------------------------------------------------
-'                           RIBBON SHOW PICKER
+'                              RIBBON SHOW PICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.Ribbon_ShowPicker
@@ -414,10 +414,9 @@ End Sub
 Public Function M_Ribbon_ResetShouldStart( _
     ByVal IsLeaseOwner As Boolean, _
     ByVal LeaseIsFree As Boolean) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                  DECIDE WHETHER RIBBON RESET STARTS OR REPAIRS
+'                DECIDE WHETHER RIBBON RESET STARTS OR REPAIRS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether the Ribbon Reset command starts the runtime or repairs it
@@ -468,10 +467,9 @@ Public Function M_Ribbon_LifecycleSucceeded( _
     ByVal ExpectedOperation As String, _
     ByVal ObservedOperation As String, _
     ByVal ObservedSucceeded As Boolean) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'               DECIDE WHETHER A RIBBON LIFECYCLE ACTION SUCCEEDED
+'              DECIDE WHETHER A RIBBON LIFECYCLE ACTION SUCCEEDED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether a Ribbon command may report success for the lifecycle
@@ -526,7 +524,6 @@ End Function
 Public Function M_DemoSheet_ResolveShowOnToggle( _
     ByVal ExistedBefore As Boolean, _
     ByVal VisibleBefore As Boolean) As Boolean
-
 '
 '------------------------------------------------------------------------------
 '                     RESOLVE THE DEMO SHEET TOGGLE ACTION
@@ -726,10 +723,9 @@ Private Sub Ribbon_ReportError( _
     ByVal ProcedureName As String, _
     ByVal ErrorNumber As Long, _
     ByVal ErrorDescription As String)
-
 '
 '------------------------------------------------------------------------------
-'                           REPORT RIBBON ERROR
+'                             REPORT RIBBON ERROR
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports Ribbon callback failures consistently
@@ -816,7 +812,7 @@ Public Sub DP_DemoSheet_HideVeryHidden()
 
 '
 '------------------------------------------------------------------------------
-'                       HIDE DEMO SHEET VERY HIDDEN
+'                         HIDE DEMO SHEET VERY HIDDEN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Hides the DatePicker demo worksheet using xlSheetVeryHidden
@@ -1337,7 +1333,7 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
         Exit Function
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Return the safe default
@@ -1349,10 +1345,9 @@ End Function
 
 Private Function DP_DemoSheet_GetSafeVisibleSheet( _
     ByVal DemoSheet As Excel.Worksheet) As Excel.Worksheet
-
 '
 '------------------------------------------------------------------------------
-'                       GET SAFE VISIBLE SHEET
+'                            GET SAFE VISIBLE SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns a visible non-demo worksheet that can remain visible while the demo
@@ -1407,12 +1402,12 @@ Private Function DP_DemoSheet_GetSafeVisibleSheet( _
     'Loop through worksheets in the workbook that owns the demo sheet
         For Each WS In DemoSheet.Parent.Worksheets
             'Return the first visible worksheet that is not the demo sheet
-                If Not WS Is DemoSheet Then
-                    If WS.Visible = xlSheetVisible Then
-                        Set DP_DemoSheet_GetSafeVisibleSheet = WS
-                        Exit Function
-                    End If
+            If Not WS Is DemoSheet Then
+                If WS.Visible = xlSheetVisible Then
+                    Set DP_DemoSheet_GetSafeVisibleSheet = WS
+                    Exit Function
                 End If
+            End If
         Next WS
 
 '------------------------------------------------------------------------------
@@ -1427,7 +1422,7 @@ Private Sub Ribbon_ReportInfo(ByVal MessageText As String)
 
 '
 '------------------------------------------------------------------------------
-'                           REPORT RIBBON INFO
+'                              REPORT RIBBON INFO
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Displays a standard informational message for successful Ribbon actions

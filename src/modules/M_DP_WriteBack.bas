@@ -399,7 +399,7 @@ Public Function M_WriteBack_Apply( _
     'Validate the requested write action
         Select Case iType
             Case DP_WriteAction_DatePicker
-                'Supported DatePicker write action
+            'Supported DatePicker write action
             Case Else
                 'Reject unsupported write actions
                 Err.Raise vbObjectError + 513, PROC_NAME, _
@@ -1503,7 +1503,7 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
     'Validate the requested write action
         Select Case iType
             Case DP_WriteAction_DatePicker
-                'Supported DatePicker write action
+            'Supported DatePicker write action
             Case Else
                 'Reject unsupported write actions
                 Err.Raise vbObjectError + 513, PROC_NAME, _
@@ -2840,7 +2840,7 @@ Private Function M_WriteBack_TryBulkWriteRange( _
         Exit Function
 
 '------------------------------------------------------------------------------
-' BULK WRITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 BulkWriteFail:
     'Suppress the bulk failure and let the caller fall back to cell-by-cell write
@@ -3052,7 +3052,7 @@ Private Function M_WriteBack_TryWriteCell( _
         Exit Function
 
 '------------------------------------------------------------------------------
-' WRITE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 WriteFail:
     'Capture the original error number

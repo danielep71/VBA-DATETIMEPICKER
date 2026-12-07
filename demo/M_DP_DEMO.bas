@@ -77,12 +77,12 @@ Option Explicit
 '------------------------------------------------------------------------------
 
     '-------------------------------SHEET--------------------------------------
-    Private Const DEMO_SHEET_NAME               As String = "DATE PICKER DEMO"  'Demo worksheet name
-    Private Const DEMO_TITLE                    As String = "Date / Time Picker" 'Title band caption (#88)
-    Private Const DEMO_SUBTITLE                 As String = "Demo"              'Subtitle band caption
-    Private Const START_SHEET_NAME              As String = "Start"             'Release demo start worksheet name
-    Private Const START_SUBTITLE                As String = "Start here"        'Start sheet subtitle band caption
-    Private Const START_PROJECT_URL             As String = "https://github.com/danielep71/VBA-DATETIMEPICKER" 'Project home
+    Private Const DEMO_SHEET_NAME               As String = "DATE PICKER DEMO"                                  'Demo worksheet name
+    Private Const DEMO_TITLE                    As String = "Date / Time Picker"                                'Title band caption (#88)
+    Private Const DEMO_SUBTITLE                 As String = "Demo"                                              'Subtitle band caption
+    Private Const START_SHEET_NAME              As String = "Start"                                             'Release demo start worksheet name
+    Private Const START_SUBTITLE                As String = "Start here"                                        'Start sheet subtitle band caption
+    Private Const START_PROJECT_URL             As String = "https://github.com/danielep71/VBA-DATETIMEPICKER"  'Project home
 
     '-------------------------------LAYOUT-------------------------------------
     Private Const DEMO_CONTENT_COLUMNS          As String = "C:K"               'Content columns
@@ -129,8 +129,8 @@ Option Explicit
     Private Const DEMO_WIDTH_FORMAT             As Double = 22                  'Format string column
 
     '-------------------------------FORMATS------------------------------------
-    Private Const DEMO_FORMAT_DATE              As String = "dd/mm/yyyy"        'Standard demo date format
-    Private Const DEMO_FORMAT_DATETIME          As String = "dd/mm/yyyy hh:mm:ss" 'Standard demo datetime format
+    Private Const DEMO_FORMAT_DATE              As String = "dd/mm/yyyy"            'Standard demo date format
+    Private Const DEMO_FORMAT_DATETIME          As String = "dd/mm/yyyy hh:mm:ss"   'Standard demo datetime format
 
 '
 '------------------------------------------------------------------------------
@@ -142,10 +142,9 @@ Option Explicit
 
 Public Sub DP_Demo_CreateDemoSheet( _
     Optional ByVal TargetWorkbook As Workbook = Nothing)
-
 '
 '------------------------------------------------------------------------------
-'                           CREATE DEMO SHEET
+'                              CREATE DEMO SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds or rebuilds the DatePicker demo worksheet in the target workbook
@@ -201,14 +200,14 @@ Public Sub DP_Demo_CreateDemoSheet( _
 '------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_DEMO.DP_Demo_CreateDemoSheet"
 
-    Dim Wb                  As Workbook                 'Resolved target workbook
-    Dim WS                  As Worksheet                'Demo worksheet
-    Dim FastModeState       As tDEMOFastModeState       'Saved Application-state snapshot
-    Dim ResolvedErrNumber   As Long                     'Number the operation must report
-    Dim ResolvedErrDescription As String                'Description the operation must report
-    Dim SavedErrNumber      As Long                     'Captured error number
-    Dim SavedErrDescription As String                   'Captured error description
-    Dim HandlerStep         As String                   'Current handler step for diagnostics
+    Dim Wb                      As Workbook             'Resolved target workbook
+    Dim WS                      As Worksheet            'Demo worksheet
+    Dim FastModeState           As tDEMOFastModeState   'Saved Application-state snapshot
+    Dim ResolvedErrNumber       As Long                 'Number the operation must report
+    Dim ResolvedErrDescription  As String               'Description the operation must report
+    Dim SavedErrNumber          As Long                 'Captured error number
+    Dim SavedErrDescription     As String               'Captured error description
+    Dim HandlerStep             As String               'Current handler step for diagnostics
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -292,16 +291,16 @@ Public Sub DP_Demo_CreateDemoSheet( _
         If Wb.Windows.Count > 0 Then
             'Suppress selection failures because cursor position is cosmetic and
             'must not fail a build that has already completed
-                On Error Resume Next
-                Wb.Activate
-                WS.Activate
-                WS.Range("D13").Select
-                Err.Clear
-                On Error GoTo CleanFail
+            On Error Resume Next
+            Wb.Activate
+            WS.Activate
+            WS.Range("D13").Select
+            Err.Clear
+            On Error GoTo CleanFail
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Suppress cleanup failures so they cannot mask a real error
@@ -336,7 +335,7 @@ CleanExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' CLEAN FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 CleanFail:
     'Capture the escaping error before any On Error statement resets Err
@@ -349,10 +348,9 @@ End Sub
 
 Public Function DP_Demo_EnsureDemoSheet( _
     Optional ByVal TargetWorkbook As Workbook = Nothing) As Worksheet
-
 '
 '------------------------------------------------------------------------------
-'                           ENSURE DEMO SHEET
+'                              ENSURE DEMO SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the demo worksheet, building it first when it does not exist
@@ -506,10 +504,9 @@ End Function
 Public Sub DP_Demo_CreateStartSheet( _
     Optional ByVal TargetWorkbook As Workbook = Nothing, _
     Optional ByVal BuildCaption As String = vbNullString)
-
 '
 '------------------------------------------------------------------------------
-'                           CREATE START SHEET
+'                              CREATE START SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds or rebuilds the Start worksheet of the release demo workbook and
@@ -636,7 +633,7 @@ Public Sub DP_Demo_CreateStartSheet( _
         End If
 
 '------------------------------------------------------------------------------
-' EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
         Exit Sub
 
@@ -652,10 +649,9 @@ End Sub
 
 Public Function DP_Demo_PrepareReleaseWorkbook( _
     Optional ByVal BuildCaption As String = vbNullString) As String
-
 '
 '------------------------------------------------------------------------------
-'                       PREPARE RELEASE WORKBOOK
+'                           PREPARE RELEASE WORKBOOK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the content of the release demo workbook in ActiveWorkbook: the demo
@@ -731,7 +727,7 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
         Exit Function
 
 '------------------------------------------------------------------------------
-' FAILED
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 Failed:
     'Return the error as text; never raise into the caller
@@ -752,7 +748,7 @@ Public Sub DP_Demo_FillTableColumn()
 
 '
 '------------------------------------------------------------------------------
-'                       DEMO FILL TABLE COLUMN
+'                            DEMO FILL TABLE COLUMN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Demo-sheet entry point for the explicit table-column fill
@@ -824,7 +820,7 @@ Private Sub DP_Demo_WriteInstructions(ByVal WS As Worksheet)
 
 '
 '------------------------------------------------------------------------------
-'                           WRITE INSTRUCTIONS
+'                              WRITE INSTRUCTIONS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the instruction block displayed above the demo sections
@@ -1083,7 +1079,7 @@ Private Sub DP_Demo_BuildFormatShowcaseSection(ByVal WS As Worksheet)
 
 '
 '------------------------------------------------------------------------------
-'                       BUILD FORMAT SHOWCASE SECTION
+'                        BUILD FORMAT SHOWCASE SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the number-format showcase section
@@ -1205,7 +1201,7 @@ Private Sub DP_Demo_BuildMultiCellSection(ByVal WS As Worksheet)
 
 '
 '------------------------------------------------------------------------------
-'                       BUILD MULTI-CELL SECTION
+'                           BUILD MULTI-CELL SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the multi-cell selection section
@@ -1474,10 +1470,9 @@ Private Sub DP_Demo_WriteFormatRow( _
     ByVal ScenarioText As String, _
     ByVal SampleValue As Date, _
     ByVal FormatText As String)
-
 '
 '------------------------------------------------------------------------------
-'                           WRITE FORMAT ROW
+'                               WRITE FORMAT ROW
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes one row of the number-format showcase
@@ -1541,10 +1536,9 @@ End Sub
 
 Private Function DP_Demo_ResolveTargetWorkbook( _
     ByVal TargetWorkbook As Workbook) As Workbook
-
 '
 '------------------------------------------------------------------------------
-'                       RESOLVE TARGET WORKBOOK
+'                           RESOLVE TARGET WORKBOOK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the workbook that should receive the demo sheet
@@ -1643,10 +1637,9 @@ End Function
 
 Private Function DP_Demo_TryGetDemoSheet( _
     ByVal Wb As Workbook) As Worksheet
-
 '
 '------------------------------------------------------------------------------
-'                       TRY GET DEMO SHEET
+'                              TRY GET DEMO SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the demo worksheet when it exists in the supplied workbook

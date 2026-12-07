@@ -59,10 +59,9 @@ Public Function M_DatePolicy_CanSelectDate( _
     ByVal CandidateDate As Date, _
     ByVal DisplayYear As Long, _
     ByVal DisplayMonth As Long) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                           CAN SELECT DATE
+'                               CAN SELECT DATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a candidate calendar date can be selected in the DatePicker
@@ -145,7 +144,6 @@ Public Function M_DatePolicy_CanSelectDate( _
     'Reject invalid display months
         If DisplayMonth < 1 Or DisplayMonth > 12 Then Exit Function
 
-
 '------------------------------------------------------------------------------
 ' NORMALIZE CANDIDATE DATE
 '------------------------------------------------------------------------------
@@ -187,7 +185,7 @@ Public Function M_DatePolicy_CanSelectDate( _
         Exit Function
 
 '------------------------------------------------------------------------------
-' SAFE EXIT
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SafeExit:
     'Return safe default on unexpected policy errors
@@ -199,7 +197,7 @@ Public Function M_HolidayPolicy_IsHolidayDate(ByVal CandidateDate As Date) As Bo
 
 '
 '------------------------------------------------------------------------------
-'                           IS HOLIDAY DATE
+'                               IS HOLIDAY DATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a candidate date is classified as a holiday by the optional
@@ -314,7 +312,7 @@ Public Function M_HolidayPolicy_IsHolidayDate(ByVal CandidateDate As Date) As Bo
         Exit Function
 
 '------------------------------------------------------------------------------
-' SAFE EXIT
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SafeExit:
     'Suppress callback or policy failures

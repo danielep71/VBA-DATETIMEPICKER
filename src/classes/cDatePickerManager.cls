@@ -147,7 +147,7 @@ Private Sub Class_Initialize()
 
 '
 '------------------------------------------------------------------------------
-'                           INITIALIZE MANAGER
+'                              INITIALIZE MANAGER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Initializes the DatePicker manager and hooks Excel Application events
@@ -288,7 +288,7 @@ Private Sub Class_Terminate()
 
 '
 '------------------------------------------------------------------------------
-'                           TERMINATE MANAGER
+'                              TERMINATE MANAGER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Releases the Application event hook and clears transient DatePicker UI
@@ -516,7 +516,7 @@ Public Property Get Is_Hooked() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS HOOKED
+'                                  IS HOOKED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the manager currently has an active Application event hook
@@ -580,7 +580,7 @@ Public Property Get Is_Busy() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS BUSY
+'                                   IS BUSY
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the manager is currently inside a guarded refresh or teardown
@@ -633,7 +633,7 @@ Public Sub Reset_DatePickerUI()
 
 '
 '------------------------------------------------------------------------------
-'                           RESET DATEPICKER UI
+'                             RESET DATEPICKER UI
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resets all transient DatePicker UI artifacts
@@ -692,7 +692,7 @@ Public Sub Reset_DatePickerUI()
         Exit Sub
 
 '------------------------------------------------------------------------------
-' CLEAN FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 CleanFail:
     'Write cleanup diagnostics without interrupting the caller
@@ -788,7 +788,7 @@ Public Sub Handle_SelectionChange(Optional ByVal vTarget As Variant)
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Suppress cleanup errors while releasing the guard
@@ -803,7 +803,7 @@ CleanExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Capture the error number
@@ -898,7 +898,6 @@ Public Sub Handle_WorksheetChange(Optional ByVal vTarget As Variant)
     'Exit if another refresh is already running
         If Not GuardWasEntered Then Exit Sub
 
-
 '------------------------------------------------------------------------------
 ' REFRESH UI
 '------------------------------------------------------------------------------
@@ -910,7 +909,7 @@ Public Sub Handle_WorksheetChange(Optional ByVal vTarget As Variant)
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Suppress cleanup errors while releasing the guard
@@ -925,7 +924,7 @@ CleanExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Capture the error number
@@ -952,7 +951,7 @@ Public Sub Handle_WorkbookContextChange()
 
 '
 '------------------------------------------------------------------------------
-'                           HANDLE WORKBOOK CONTEXT CHANGE
+'                        HANDLE WORKBOOK CONTEXT CHANGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reacts to workbook-level or sheet-level context changes
@@ -1028,7 +1027,7 @@ Public Sub Handle_WorkbookContextChange()
         Refresh_CurrentUI
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 CleanExit:
     'Suppress cleanup errors while releasing the guard
@@ -1043,7 +1042,7 @@ CleanExit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Capture the error number
@@ -1236,7 +1235,7 @@ Public Function Should_ShowGridIcon(Optional ByVal vTarget As Variant) As Boolea
 
 '
 '------------------------------------------------------------------------------
-'                           SHOULD SHOW DATEPICKER
+'                            SHOULD SHOW DATEPICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker entry point should be shown for a target cell
@@ -1332,7 +1331,7 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 
 '
 '------------------------------------------------------------------------------
-'                           REFRESH CURRENT UI
+'                              REFRESH CURRENT UI
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the manager's resolved-target DatePicker UI refresh policy
@@ -1438,7 +1437,7 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
         If Not TargetWasResolved Then
             Clear_AllDatePickerUI True, False
             'Exit after unresolved-target cleanup
-                Exit Sub
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -1465,79 +1464,79 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
     'Close the picker when the current policy does not keep it open
         If Not KeepPickerOpen Then
             'Reset close diagnostics
-                CloseErrNumber = 0
+            CloseErrNumber = 0
             'Reset close diagnostic description
-                CloseErrDescription = vbNullString
+            CloseErrDescription = vbNullString
             'Suppress close errors while capturing diagnostics
-                On Error Resume Next
+            On Error Resume Next
             'Close the DatePicker form
-                DP_Close_Impl
+            DP_Close_Impl
             'Capture picker-close error number
-                CloseErrNumber = Err.Number
+            CloseErrNumber = Err.Number
             'Capture picker-close error description
-                CloseErrDescription = Err.Description
+            CloseErrDescription = Err.Description
             'Clear any suppressed picker-close error
-                Err.Clear
+            Err.Clear
             'Restore refresh error handling
-                On Error GoTo FailSafe
+            On Error GoTo FailSafe
             'Log picker-close failure without interrupting refresh flow
+            If CloseErrNumber <> 0 Then
+                Debug.Print PROC_NAME & _
+                    " | Step=DP_Close" & _
+                    " | Target=" & TargetAddress & _
+                    " | Error=" & VBA.CStr(CloseErrNumber) & _
+                    " | " & CloseErrDescription
+            End If
+    'Otherwise refresh the open picker from the same resolved target cell
+        Else
+            'Reset bridge diagnostics
+            BridgeErrNumber = 0
+            'Reset bridge diagnostic description
+            BridgeErrDescription = vbNullString
+            'Suppress bridge errors while capturing diagnostics
+            On Error Resume Next
+            'Refresh the visible picker from the resolved target cell
+            M_FormBridge_RefreshFromCell TargetCell
+            'Capture form-bridge error number
+            BridgeErrNumber = Err.Number
+            'Capture form-bridge error description
+            BridgeErrDescription = Err.Description
+            'Clear any suppressed form-bridge error
+            Err.Clear
+            'Restore refresh error handling
+            On Error GoTo FailSafe
+            'Log form-bridge failure without interrupting Excel event flow
+            If BridgeErrNumber <> 0 Then
+                Debug.Print PROC_NAME & _
+                    " | Step=M_FormBridge_RefreshFromCell" & _
+                    " | Target=" & TargetAddress & _
+                    " | Error=" & VBA.CStr(BridgeErrNumber) & _
+                    " | " & BridgeErrDescription
+                'Reset close diagnostics
+                CloseErrNumber = 0
+                'Reset close diagnostic description
+                CloseErrDescription = vbNullString
+                'Suppress close errors while capturing diagnostics
+                On Error Resume Next
+                'Close the picker to avoid stale visible form state
+                DP_Close_Impl
+                'Capture picker-close error number
+                CloseErrNumber = Err.Number
+                'Capture picker-close error description
+                CloseErrDescription = Err.Description
+                'Clear any suppressed picker-close error
+                Err.Clear
+                'Restore refresh error handling
+                On Error GoTo FailSafe
+                'Log picker-close failure after bridge failure
                 If CloseErrNumber <> 0 Then
                     Debug.Print PROC_NAME & _
-                        " | Step=DP_Close" & _
+                        " | Step=DP_CloseAfterBridgeFailure" & _
                         " | Target=" & TargetAddress & _
                         " | Error=" & VBA.CStr(CloseErrNumber) & _
                         " | " & CloseErrDescription
                 End If
-    'Otherwise refresh the open picker from the same resolved target cell
-        Else
-            'Reset bridge diagnostics
-                BridgeErrNumber = 0
-            'Reset bridge diagnostic description
-                BridgeErrDescription = vbNullString
-            'Suppress bridge errors while capturing diagnostics
-                On Error Resume Next
-            'Refresh the visible picker from the resolved target cell
-                M_FormBridge_RefreshFromCell TargetCell
-            'Capture form-bridge error number
-                BridgeErrNumber = Err.Number
-            'Capture form-bridge error description
-                BridgeErrDescription = Err.Description
-            'Clear any suppressed form-bridge error
-                Err.Clear
-            'Restore refresh error handling
-                On Error GoTo FailSafe
-            'Log form-bridge failure without interrupting Excel event flow
-                If BridgeErrNumber <> 0 Then
-                    Debug.Print PROC_NAME & _
-                        " | Step=M_FormBridge_RefreshFromCell" & _
-                        " | Target=" & TargetAddress & _
-                        " | Error=" & VBA.CStr(BridgeErrNumber) & _
-                        " | " & BridgeErrDescription
-                    'Reset close diagnostics
-                        CloseErrNumber = 0
-                    'Reset close diagnostic description
-                        CloseErrDescription = vbNullString
-                    'Suppress close errors while capturing diagnostics
-                        On Error Resume Next
-                    'Close the picker to avoid stale visible form state
-                        DP_Close_Impl
-                    'Capture picker-close error number
-                        CloseErrNumber = Err.Number
-                    'Capture picker-close error description
-                        CloseErrDescription = Err.Description
-                    'Clear any suppressed picker-close error
-                        Err.Clear
-                    'Restore refresh error handling
-                        On Error GoTo FailSafe
-                    'Log picker-close failure after bridge failure
-                        If CloseErrNumber <> 0 Then
-                            Debug.Print PROC_NAME & _
-                                " | Step=DP_CloseAfterBridgeFailure" & _
-                                " | Target=" & TargetAddress & _
-                                " | Error=" & VBA.CStr(CloseErrNumber) & _
-                                " | " & CloseErrDescription
-                        End If
-                End If
+            End If
         End If
 
 '------------------------------------------------------------------------------
@@ -1552,13 +1551,13 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
         End If
 
 '------------------------------------------------------------------------------
-' NORMAL EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
     'Exit after successful refresh
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Capture the error number
@@ -1792,12 +1791,11 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-
 Private Function Should_ShowGridIcon_ForCell(ByVal TargetCell As Excel.Range) As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           SHOULD SHOW FOR CELL
+'                             SHOULD SHOW FOR CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies DatePicker in-grid icon gating to one resolved worksheet cell
@@ -1896,7 +1894,7 @@ Private Function Is_CellDateValue(ByVal TargetCell As Excel.Range) As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS CELL DATE VALUE
+'                              IS CELL DATE VALUE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a cell contains a date-like value
@@ -1995,14 +1993,14 @@ Private Function Is_CellDateValue(ByVal TargetCell As Excel.Range) As Boolean
     'Test only string values through locale-aware date parsing
         If CellType = vbString Then
             'Trim the cell text once
-                CellText = VBA.Trim$(VBA.CStr(CellValue))
+            CellText = VBA.Trim$(VBA.CStr(CellValue))
             'Exit when the string is blank after trimming
-                If VBA.Len(CellText) = 0 Then Exit Function
+            If VBA.Len(CellText) = 0 Then Exit Function
             'Recognize non-empty strings that parse as dates
-                If VBA.IsDate(CellText) Then
-                    Is_CellDateValue = True
-                    Exit Function
-                End If
+            If VBA.IsDate(CellText) Then
+                Is_CellDateValue = True
+                Exit Function
+            End If
         End If
 
 '------------------------------------------------------------------------------
@@ -2026,7 +2024,7 @@ Private Function Is_CellDateFormatted(ByVal TargetCell As Excel.Range) As Boolea
 
 '
 '------------------------------------------------------------------------------
-'                           IS CELL DATE FORMATTED
+'                            IS CELL DATE FORMATTED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a cell uses a date/time-like number format
@@ -2101,12 +2099,12 @@ Private Function Is_CellDateFormatted(ByVal TargetCell As Excel.Range) As Boolea
             If Not VBA.IsNull(FormatValue) Then
                 If Not VBA.IsEmpty(FormatValue) Then
                     'Convert the invariant format to text
-                        FormatCode = VBA.CStr(FormatValue)
+                    FormatCode = VBA.CStr(FormatValue)
                     'Return True when the invariant format looks date/time-like
-                        If Is_DateFormatString(FormatCode) Then
-                            Is_CellDateFormatted = True
-                            Exit Function
-                        End If
+                    If Is_DateFormatString(FormatCode) Then
+                        Is_CellDateFormatted = True
+                        Exit Function
+                    End If
                 End If
             End If
         End If
@@ -2121,14 +2119,14 @@ Private Function Is_CellDateFormatted(ByVal TargetCell As Excel.Range) As Boolea
             If Not VBA.IsNull(LocalFormatValue) Then
                 If Not VBA.IsEmpty(LocalFormatValue) Then
                     'Convert the localized format to text
-                        LocalFormatCode = VBA.CStr(LocalFormatValue)
+                    LocalFormatCode = VBA.CStr(LocalFormatValue)
                     'Return True when the localized format looks date/time-like
-                        If VBA.Len(LocalFormatCode) > 0 Then
-                            If Is_DateFormatString(LocalFormatCode) Then
-                                Is_CellDateFormatted = True
-                                Exit Function
-                            End If
+                    If VBA.Len(LocalFormatCode) > 0 Then
+                        If Is_DateFormatString(LocalFormatCode) Then
+                            Is_CellDateFormatted = True
+                            Exit Function
                         End If
+                    End If
                 End If
             End If
         End If
@@ -2154,7 +2152,7 @@ Private Function Is_DateFormatString(ByVal FormatCode As String) As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS DATE FORMAT STRING
+'                            IS DATE FORMAT STRING
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether an Excel number-format code appears date/time-like
@@ -2335,7 +2333,7 @@ Private Function Normalize_FormatCodeForDateScan(ByVal FormatCode As String) As 
 
 '
 '------------------------------------------------------------------------------
-'                    NORMALIZE FORMAT CODE FOR DATE SCAN
+'                     NORMALIZE FORMAT CODE FOR DATE SCAN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes number-format sections that create false positives in date scanning
@@ -2403,56 +2401,56 @@ Private Function Normalize_FormatCodeForDateScan(ByVal FormatCode As String) As 
     'Loop through each character in the format code
         For Index = 1 To VBA.Len(FormatCode)
             'Read the current character
-                CurChar = VBA.Mid$(FormatCode, Index, 1)
+            CurChar = VBA.Mid$(FormatCode, Index, 1)
             'Skip escaped character payload
-                If EscapedNext Then
-                    EscapedNext = False
+            If EscapedNext Then
+                EscapedNext = False
             'Skip layout character payload
-                ElseIf SkipNext Then
-                    SkipNext = False
+            ElseIf SkipNext Then
+                SkipNext = False
             'Backslash escapes the next literal character
-                ElseIf CurChar = "\" Then
-                    EscapedNext = True
+            ElseIf CurChar = "\" Then
+                EscapedNext = True
             'Underscore reserves space equal to the next character
-                ElseIf CurChar = "_" Then
-                    SkipNext = True
+            ElseIf CurChar = "_" Then
+                SkipNext = True
             'Asterisk repeats the next character as fill
-                ElseIf CurChar = "*" Then
-                    SkipNext = True
+            ElseIf CurChar = "*" Then
+                SkipNext = True
             'Double quote toggles quoted literal mode
-                ElseIf CurChar = """" Then
-                    InQuotes = Not InQuotes
+            ElseIf CurChar = """" Then
+                InQuotes = Not InQuotes
             'Ignore quoted literal content
-                ElseIf InQuotes Then
-                    'Do nothing
+            ElseIf InQuotes Then
+            'Do nothing
             'Opening bracket starts bracketed section capture
-                ElseIf CurChar = "[" Then
-                    InBrackets = True
-                    BracketText = vbNullString
+            ElseIf CurChar = "[" Then
+                InBrackets = True
+                BracketText = vbNullString
             'Closing bracket ends bracketed section capture
-                ElseIf CurChar = "]" Then
-                    InBrackets = False
-                    'Normalize the bracket payload
-                        BracketToken = VBA.LCase$(VBA.Trim$(BracketText))
-                    'Preserve elapsed-time hour tokens
-                        If BracketToken = "h" Or BracketToken = "hh" Then
-                            OutputText = OutputText & "h"
-                    'Preserve elapsed-time minute tokens
-                        ElseIf BracketToken = "m" Or BracketToken = "mm" Then
-                            OutputText = OutputText & "m"
-                    'Preserve elapsed-time second tokens
-                        ElseIf BracketToken = "s" Or BracketToken = "ss" Then
-                            OutputText = OutputText & "s"
-                    End If
-                    'Clear the bracket payload
-                        BracketText = vbNullString
-            'Capture bracketed section content
-                ElseIf InBrackets Then
-                    BracketText = BracketText & CurChar
-            'Retain visible scan character
-                Else
-                    OutputText = OutputText & CurChar
+            ElseIf CurChar = "]" Then
+                InBrackets = False
+                'Normalize the bracket payload
+                BracketToken = VBA.LCase$(VBA.Trim$(BracketText))
+                'Preserve elapsed-time hour tokens
+                If BracketToken = "h" Or BracketToken = "hh" Then
+                    OutputText = OutputText & "h"
+                'Preserve elapsed-time minute tokens
+                ElseIf BracketToken = "m" Or BracketToken = "mm" Then
+                    OutputText = OutputText & "m"
+                'Preserve elapsed-time second tokens
+                ElseIf BracketToken = "s" Or BracketToken = "ss" Then
+                    OutputText = OutputText & "s"
                 End If
+                'Clear the bracket payload
+                BracketText = vbNullString
+            'Capture bracketed section content
+            ElseIf InBrackets Then
+                BracketText = BracketText & CurChar
+            'Retain visible scan character
+            Else
+                OutputText = OutputText & CurChar
+            End If
         Next Index
 
 '------------------------------------------------------------------------------
@@ -2488,10 +2486,9 @@ End Function
 Private Function Resolve_TargetCell( _
     ByRef TargetCell As Excel.Range, _
     Optional ByVal vTarget As Variant) As Boolean
-
 '
 '------------------------------------------------------------------------------
-'                           RESOLVE TARGET CELL
+'                             RESOLVE TARGET CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves one worksheet cell from an optional event target or from ActiveCell
@@ -2561,11 +2558,11 @@ Private Function Resolve_TargetCell( _
         ElseIf VBA.IsObject(vTarget) Then
             Set TargetObject = vTarget
             'Reject a missing object target
-                If TargetObject Is Nothing Then Exit Function
+            If TargetObject Is Nothing Then Exit Function
             'Reject object targets that are not Excel ranges
-                If Not TypeOf TargetObject Is Excel.Range Then Exit Function
+            If Not TypeOf TargetObject Is Excel.Range Then Exit Function
             'Use the explicit Excel range target
-                Set TargetCell = TargetObject
+            Set TargetCell = TargetObject
     'Treat Empty as no explicit target supplied
         ElseIf VBA.IsEmpty(vTarget) Then
             If Not Try_GetActiveCell(TargetCell) Then Exit Function
@@ -2614,7 +2611,7 @@ Private Function Try_GetActiveCell(ByRef TargetCell As Excel.Range) As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           TRY GET ACTIVE CELL
+'                             TRY GET ACTIVE CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Safely resolves Application.ActiveCell
@@ -2678,6 +2675,7 @@ Private Function Try_GetActiveCell(ByRef TargetCell As Excel.Range) As Boolean
 '------------------------------------------------------------------------------
     'Normalize and validate the resolved active cell
         If Not Normalize_TargetCell(TargetCell) Then Exit Function
+
 '------------------------------------------------------------------------------
 ' SUCCESS
 '------------------------------------------------------------------------------
@@ -2707,7 +2705,7 @@ Private Function Normalize_TargetCell(ByRef TargetCell As Excel.Range) As Boolea
 
 '
 '------------------------------------------------------------------------------
-'                           NORMALIZE TARGET CELL
+'                            NORMALIZE TARGET CELL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates and normalizes a resolved DatePicker target range
@@ -2802,29 +2800,29 @@ Private Function Normalize_TargetCell(ByRef TargetCell As Excel.Range) As Boolea
     'Handle targets whose first physical cell belongs to a merged range
         If FirstCell.MergeCells Then
             'Resolve the merge area from the first physical cell
-                Set MergeArea = FirstCell.MergeArea
+            Set MergeArea = FirstCell.MergeArea
             'Accept one physical cell inside the merged range
-                If TargetCellCount = 1 Then
-                    Set TargetCell = MergeArea.Cells(1, 1)
-                    Normalize_TargetCell = True
-                    Exit Function
-                End If
-            'Reject targets on a different worksheet
-                If Not TargetCell.Worksheet Is MergeArea.Worksheet Then Exit Function
-            'Test whether the supplied target is exactly the full merge area
-                IsFullMergeArea = _
-                    (TargetCell.Row = MergeArea.Row) And _
-                    (TargetCell.Column = MergeArea.Column) And _
-                    (TargetCell.Rows.CountLarge = MergeArea.Rows.CountLarge) And _
-                    (TargetCell.Columns.CountLarge = MergeArea.Columns.CountLarge)
-            'Reject partial merged ranges
-                If Not IsFullMergeArea Then Exit Function
-            'Normalize the full merged range to its top-left cell
+            If TargetCellCount = 1 Then
                 Set TargetCell = MergeArea.Cells(1, 1)
-            'Signal successful target normalization
                 Normalize_TargetCell = True
-            'Exit after merged-cell normalization
                 Exit Function
+            End If
+            'Reject targets on a different worksheet
+            If Not TargetCell.Worksheet Is MergeArea.Worksheet Then Exit Function
+            'Test whether the supplied target is exactly the full merge area
+            IsFullMergeArea = _
+                (TargetCell.Row = MergeArea.Row) And _
+                (TargetCell.Column = MergeArea.Column) And _
+                (TargetCell.Rows.CountLarge = MergeArea.Rows.CountLarge) And _
+                (TargetCell.Columns.CountLarge = MergeArea.Columns.CountLarge)
+            'Reject partial merged ranges
+            If Not IsFullMergeArea Then Exit Function
+            'Normalize the full merged range to its top-left cell
+            Set TargetCell = MergeArea.Cells(1, 1)
+            'Signal successful target normalization
+            Normalize_TargetCell = True
+            'Exit after merged-cell normalization
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------
@@ -2879,7 +2877,7 @@ Private Function Is_UserFormLoaded(ByVal FormName As String) As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS USERFORM LOADED
+'                              IS USERFORM LOADED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a named UserForm is currently loaded
@@ -2954,25 +2952,25 @@ Private Function Is_UserFormLoaded(ByVal FormName As String) As Boolean
     'Loop through currently loaded UserForms
         For Each CurForm In VBA.UserForms
             'Reset current form metadata
-                CurTypeName = vbNullString
+            CurTypeName = vbNullString
             'Reset current runtime name
-                CurRuntimeName = vbNullString
+            CurRuntimeName = vbNullString
             'Suppress metadata-read errors for unusual transient form states
-                On Error Resume Next
+            On Error Resume Next
             'Capture the form class name
-                CurTypeName = VBA.TypeName(CurForm)
+            CurTypeName = VBA.TypeName(CurForm)
             'Capture the form runtime name
-                CurRuntimeName = VBA.CStr(CurForm.Name)
+            CurRuntimeName = VBA.CStr(CurForm.Name)
             'Clear any suppressed metadata error
-                Err.Clear
+            Err.Clear
             'Restore safe-default error handling
-                On Error GoTo ErrorHandler
+            On Error GoTo ErrorHandler
             'Return True when either the class name or runtime name matches
-                If VBA.StrComp(CurTypeName, NormalizedFormName, vbTextCompare) = 0 Or _
-                   VBA.StrComp(CurRuntimeName, NormalizedFormName, vbTextCompare) = 0 Then
-                    Is_UserFormLoaded = True
-                    Exit Function
-                End If
+            If VBA.StrComp(CurTypeName, NormalizedFormName, vbTextCompare) = 0 Or _
+               VBA.StrComp(CurRuntimeName, NormalizedFormName, vbTextCompare) = 0 Then
+                Is_UserFormLoaded = True
+                Exit Function
+            End If
         Next CurForm
 
 '------------------------------------------------------------------------------
@@ -3000,7 +2998,7 @@ Private Function Is_UserFormVisible(ByVal FormName As String) As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS USERFORM VISIBLE
+'                             IS USERFORM VISIBLE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a named loaded UserForm is visible
@@ -3080,36 +3078,36 @@ Private Function Is_UserFormVisible(ByVal FormName As String) As Boolean
     'Loop through currently loaded UserForms
         For Each CurForm In VBA.UserForms
             'Reset current form metadata
-                CurTypeName = vbNullString
+            CurTypeName = vbNullString
             'Reset current runtime name
-                CurRuntimeName = vbNullString
+            CurRuntimeName = vbNullString
             'Reset current visibility state
-                CurIsVisible = False
+            CurIsVisible = False
             'Reset current match flag
-                IsMatchingForm = False
+            IsMatchingForm = False
             'Suppress metadata-read errors for unusual transient form states
-                On Error Resume Next
+            On Error Resume Next
             'Capture the form class name
-                CurTypeName = VBA.TypeName(CurForm)
+            CurTypeName = VBA.TypeName(CurForm)
             'Capture the form runtime name
-                CurRuntimeName = VBA.CStr(CurForm.Name)
+            CurRuntimeName = VBA.CStr(CurForm.Name)
             'Capture the form visibility state
-                CurIsVisible = VBA.CBool(CurForm.Visible)
+            CurIsVisible = VBA.CBool(CurForm.Visible)
             'Clear any suppressed metadata error
-                Err.Clear
+            Err.Clear
             'Restore safe-default error handling
-                On Error GoTo ErrorHandler
+            On Error GoTo ErrorHandler
             'Test whether either the class name or runtime name matches
-                IsMatchingForm = _
-                    (VBA.StrComp(CurTypeName, NormalizedFormName, vbTextCompare) = 0) Or _
-                    (VBA.StrComp(CurRuntimeName, NormalizedFormName, vbTextCompare) = 0)
+            IsMatchingForm = _
+                (VBA.StrComp(CurTypeName, NormalizedFormName, vbTextCompare) = 0) Or _
+                (VBA.StrComp(CurRuntimeName, NormalizedFormName, vbTextCompare) = 0)
             'Return True as soon as a visible matching instance is found
-                If IsMatchingForm Then
-                    If CurIsVisible Then
-                        Is_UserFormVisible = True
-                        Exit Function
-                    End If
+            If IsMatchingForm Then
+                If CurIsVisible Then
+                    Is_UserFormVisible = True
+                    Exit Function
                 End If
+            End If
         Next CurForm
 
 '------------------------------------------------------------------------------
@@ -3144,7 +3142,7 @@ Private Function Try_BeginBusy() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           TRY BEGIN BUSY
+'                                TRY BEGIN BUSY
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to enter the manager re-entrancy guard
@@ -3204,7 +3202,7 @@ Private Sub Release_Busy()
 
 '
 '------------------------------------------------------------------------------
-'                           RELEASE BUSY
+'                                 RELEASE BUSY
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Leaves the manager re-entrancy guard
@@ -3256,10 +3254,9 @@ End Sub
 Private Sub mExcelApp_SheetSelectionChange( _
     ByVal Sh As Object, _
     ByVal Target As Excel.Range)
-
 '
 '------------------------------------------------------------------------------
-'                           APP SHEET SELECTION CHANGE
+'                          APP SHEET SELECTION CHANGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles Excel sheet-selection changes
@@ -3363,10 +3360,9 @@ End Sub
 Private Sub mExcelApp_SheetChange( _
     ByVal Sh As Object, _
     ByVal Target As Excel.Range)
-
 '
 '------------------------------------------------------------------------------
-'                           APP SHEET CHANGE
+'                               APP SHEET CHANGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles Excel worksheet content changes
@@ -3471,11 +3467,10 @@ End Sub
 Private Sub mExcelApp_SheetBeforeRightClick( _
     ByVal Sh As Object, _
     ByVal Target As Excel.Range, _
-    Cancel As Boolean)
-
+    ByRef Cancel As Boolean)
 '
 '------------------------------------------------------------------------------
-'                           APP SHEET BEFORE RIGHT-CLICK
+'                         APP SHEET BEFORE RIGHT-CLICK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores a missing DatePicker right-click entry before Excel shows the
@@ -3567,7 +3562,7 @@ Private Sub mExcelApp_NewWorkbook(ByVal Wb As Excel.Workbook)
 
 '
 '------------------------------------------------------------------------------
-'                           APP NEW WORKBOOK
+'                               APP NEW WORKBOOK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles new workbook creation
@@ -3661,11 +3656,10 @@ End Sub
 
 Private Sub mExcelApp_WorkbookBeforePrint( _
     ByVal Wb As Excel.Workbook, _
-    Cancel As Boolean)
-
+    ByRef Cancel As Boolean)
 '
 '------------------------------------------------------------------------------
-'                           APP WORKBOOK BEFORE PRINT
+'                          APP WORKBOOK BEFORE PRINT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears DatePicker UI before printing
@@ -3772,8 +3766,7 @@ End Sub
 Private Sub mExcelApp_WorkbookBeforeSave( _
     ByVal Wb As Excel.Workbook, _
     ByVal SaveAsUI As Boolean, _
-    Cancel As Boolean)
-
+    ByRef Cancel As Boolean)
 '
 '------------------------------------------------------------------------------
 '                           APP WORKBOOK BEFORE SAVE
@@ -3892,11 +3885,10 @@ End Sub
 
 Private Sub mExcelApp_WorkbookBeforeClose( _
     ByVal Wb As Excel.Workbook, _
-    Cancel As Boolean)
-
+    ByRef Cancel As Boolean)
 '
 '------------------------------------------------------------------------------
-'                           APP WORKBOOK BEFORE CLOSE
+'                          APP WORKBOOK BEFORE CLOSE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears DatePicker UI before workbook close
@@ -4011,10 +4003,9 @@ End Sub
 Private Sub mExcelApp_WindowResize( _
     ByVal Wb As Excel.Workbook, _
     ByVal Wn As Excel.Window)
-
 '
 '------------------------------------------------------------------------------
-'                           APP WINDOW RESIZE
+'                              APP WINDOW RESIZE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears worksheet-level DatePicker artifacts after Excel window resizing
@@ -4124,10 +4115,9 @@ End Sub
 Private Sub mExcelApp_WindowActivate( _
     ByVal Wb As Excel.Workbook, _
     ByVal Wn As Excel.Window)
-
 '
 '------------------------------------------------------------------------------
-'                           APP WINDOW ACTIVATE
+'                             APP WINDOW ACTIVATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Refreshes DatePicker UI when an Excel window is activated
@@ -4234,10 +4224,9 @@ End Sub
 Private Sub mExcelApp_WindowDeactivate( _
     ByVal Wb As Excel.Workbook, _
     ByVal Wn As Excel.Window)
-
 '
 '------------------------------------------------------------------------------
-'                           APP WINDOW DEACTIVATE
+'                            APP WINDOW DEACTIVATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes worksheet-level DatePicker artifacts when an Excel window is
@@ -4348,7 +4337,7 @@ Private Sub mExcelApp_SheetActivate(ByVal Sh As Object)
 
 '
 '------------------------------------------------------------------------------
-'                           APP SHEET ACTIVATE
+'                              APP SHEET ACTIVATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles worksheet or chart-sheet activation
@@ -4454,7 +4443,7 @@ Private Sub mExcelApp_WorkbookActivate(ByVal Wb As Excel.Workbook)
 
 '
 '------------------------------------------------------------------------------
-'                           APP WORKBOOK ACTIVATE
+'                            APP WORKBOOK ACTIVATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles workbook activation

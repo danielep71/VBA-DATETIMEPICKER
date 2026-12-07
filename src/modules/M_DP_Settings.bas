@@ -393,7 +393,7 @@ Private Function M_Settings_ValidateNamespace( _
                         "The settings namespace cannot contain the character " & _
                         VBA.Mid$(Normalized, CharIndex, 1) & "."
                 Case Else
-                    'Accept every other character
+            'Accept every other character
             End Select
         Next CharIndex
 
@@ -3278,7 +3278,7 @@ Private Function M_Settings_TryParseBoolean( _
         Exit Function
 
 '------------------------------------------------------------------------------
-' PARSE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 ParseFail:
     'Suppress secondary cleanup errors
@@ -3577,7 +3577,7 @@ Private Function M_Settings_TryParseLong( _
         Exit Function
 
 '------------------------------------------------------------------------------
-' PARSE FAIL
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 ParseFail:
     'Suppress secondary cleanup errors

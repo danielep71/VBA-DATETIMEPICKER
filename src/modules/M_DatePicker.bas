@@ -1704,7 +1704,6 @@ Public Function M_Settings_GetHolidayCallback() As String
 
 End Function
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -2521,7 +2520,6 @@ Public Function DP_FillTableColumn( _
 
 End Function
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -2534,7 +2532,7 @@ Public Sub M_Timer_Tick()
 
 '
 '------------------------------------------------------------------------------
-'                           TIMER TICK
+'                                  TIMER TICK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles one DatePicker live footer clock timer callback
@@ -2590,7 +2588,6 @@ Public Sub M_Timer_Tick()
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -2603,7 +2600,7 @@ Public Sub M_GridIcon_PurgeAll()
 
 '
 '------------------------------------------------------------------------------
-'                         PURGE ALL GRID ICONS
+'                             PURGE ALL GRID ICONS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes DatePicker-owned canonical and pending grid-icon Shapes from every
@@ -2645,7 +2642,6 @@ Public Sub M_GridIcon_PurgeAll()
         M_DP_GridIcon.M_GridIcon_PurgeAll_Impl
 
 End Sub
-
 
 '
 '------------------------------------------------------------------------------
@@ -2709,7 +2705,6 @@ Public Sub M_Settings_UseLocalNames(ByVal UseLocalDayNames As Boolean)
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -2722,7 +2717,7 @@ Public Sub Ribbon_ShowPicker(ByVal control As IRibbonControl)
 
 '
 '------------------------------------------------------------------------------
-'                           RIBBON SHOW PICKER
+'                              RIBBON SHOW PICKER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Opens or refreshes the Date / Time Picker from a Ribbon button

@@ -67,10 +67,9 @@ Option Private Module
 Public Function M_Caption_GetMonth( _
     ByVal MonthNumber As Long, _
     ByVal UseLocalNames As Boolean) As String
-
 '
 '------------------------------------------------------------------------------
-'                           GET MONTH CAPTION
+'                              GET MONTH CAPTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the display caption for a month number
@@ -155,10 +154,9 @@ End Function
 Public Function M_Caption_GetDate( _
     ByVal DateValue As Date, _
     ByVal UseLocalNames As Boolean) As String
-
 '
 '------------------------------------------------------------------------------
-'                           GET DATE CAPTION
+'                               GET DATE CAPTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the display caption for a DatePicker date value
@@ -273,7 +271,7 @@ Public Function M_Caption_GetEnglishMonthShort(ByVal MonthNumber As Long) As Str
 
 '
 '------------------------------------------------------------------------------
-'                           GET ENGLISH MONTH SHORT CAPTION
+'                       GET ENGLISH MONTH SHORT CAPTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the fixed-English abbreviated month caption for a month number
@@ -351,6 +349,8 @@ Public Function M_Caption_GetEnglishMonthShort(ByVal MonthNumber As Long) As Str
                 M_Caption_GetEnglishMonthShort = "NOV"
             Case 12
                 M_Caption_GetEnglishMonthShort = "DEC"
+            Case Else
+    'No other value: MonthNumber is validated above
         End Select
 
 End Function
@@ -359,7 +359,7 @@ Public Function M_Caption_GetEnglishMonthFull(ByVal MonthNumber As Long) As Stri
 
 '
 '------------------------------------------------------------------------------
-'                           GET ENGLISH MONTH FULL CAPTION
+'                        GET ENGLISH MONTH FULL CAPTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the fixed-English full month caption for a month number
@@ -413,18 +413,32 @@ Public Function M_Caption_GetEnglishMonthFull(ByVal MonthNumber As Long) As Stri
 '------------------------------------------------------------------------------
     'Return the fixed-English full caption for the requested month
         Select Case MonthNumber
-            Case 1: M_Caption_GetEnglishMonthFull = "JANUARY"
-            Case 2: M_Caption_GetEnglishMonthFull = "FEBRUARY"
-            Case 3: M_Caption_GetEnglishMonthFull = "MARCH"
-            Case 4: M_Caption_GetEnglishMonthFull = "APRIL"
-            Case 5: M_Caption_GetEnglishMonthFull = "MAY"
-            Case 6: M_Caption_GetEnglishMonthFull = "JUNE"
-            Case 7: M_Caption_GetEnglishMonthFull = "JULY"
-            Case 8: M_Caption_GetEnglishMonthFull = "AUGUST"
-            Case 9: M_Caption_GetEnglishMonthFull = "SEPTEMBER"
-            Case 10: M_Caption_GetEnglishMonthFull = "OCTOBER"
-            Case 11: M_Caption_GetEnglishMonthFull = "NOVEMBER"
-            Case 12: M_Caption_GetEnglishMonthFull = "DECEMBER"
+            Case 1
+                M_Caption_GetEnglishMonthFull = "JANUARY"
+            Case 2
+                M_Caption_GetEnglishMonthFull = "FEBRUARY"
+            Case 3
+                M_Caption_GetEnglishMonthFull = "MARCH"
+            Case 4
+                M_Caption_GetEnglishMonthFull = "APRIL"
+            Case 5
+                M_Caption_GetEnglishMonthFull = "MAY"
+            Case 6
+                M_Caption_GetEnglishMonthFull = "JUNE"
+            Case 7
+                M_Caption_GetEnglishMonthFull = "JULY"
+            Case 8
+                M_Caption_GetEnglishMonthFull = "AUGUST"
+            Case 9
+                M_Caption_GetEnglishMonthFull = "SEPTEMBER"
+            Case 10
+                M_Caption_GetEnglishMonthFull = "OCTOBER"
+            Case 11
+                M_Caption_GetEnglishMonthFull = "NOVEMBER"
+            Case 12
+                M_Caption_GetEnglishMonthFull = "DECEMBER"
+            Case Else
+    'No other value: MonthNumber is validated above
         End Select
 
 End Function

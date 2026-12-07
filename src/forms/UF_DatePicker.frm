@@ -163,7 +163,6 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-
     '--------------------------------FORM--------------------------------------
     Private Const DP_FORM_CAPTION                       As String = "Date / Time Picker" 'UserForm caption; matches DP_MSGBOX_TITLE (#88)
     Private Const DP_FORM_WIDTH                         As Single = 223                  'Borderless UserForm width
@@ -262,33 +261,33 @@ Option Explicit
     Private Const DP_FOOTER_TODAY_ICON_REL_LEFT         As Single = DP_FOOTER_GROUP_LEFT_REL_LEFT + DP_FOOTER_GROUP_ICON_OFFSET_LEFT       'Today icon relative left
     Private Const DP_FOOTER_TODAY_CAPTION_REL_LEFT      As Single = DP_FOOTER_GROUP_LEFT_REL_LEFT + DP_FOOTER_GROUP_TEXT_OFFSET_LEFT       'Today caption relative left
     Private Const DP_FOOTER_TODAY_VALUE_REL_LEFT        As Single = DP_FOOTER_GROUP_LEFT_REL_LEFT + DP_FOOTER_GROUP_TEXT_OFFSET_LEFT       'Today value relative left
-    Private Const DP_FOOTER_TODAY_CAPTION_TOP           As Single = 10                   'Today caption top
-    Private Const DP_FOOTER_TODAY_CAPTION_WIDTH         As Single = DP_FOOTER_GROUP_TEXT_WIDTH 'Today caption width
-    Private Const DP_FOOTER_TODAY_CAPTION_HEIGHT        As Single = 16                   'Today caption height
-    Private Const DP_FOOTER_TODAY_VALUE_TOP             As Single = 30                   'Today value top
-    Private Const DP_FOOTER_TODAY_VALUE_WIDTH           As Single = DP_FOOTER_GROUP_TEXT_WIDTH 'Today value width
-    Private Const DP_FOOTER_TODAY_VALUE_HEIGHT          As Single = 16                   'Today value height
-    Private Const DP_FOOTER_TODAY_HALO_REL_LEFT         As Single = DP_FOOTER_GROUP_LEFT_REL_LEFT 'Today halo relative left
-    Private Const DP_FOOTER_TODAY_HALO_WIDTH            As Single = DP_FOOTER_GROUP_WIDTH 'Today halo width
+    Private Const DP_FOOTER_TODAY_CAPTION_TOP           As Single = 10                                                                     'Today caption top
+    Private Const DP_FOOTER_TODAY_CAPTION_WIDTH         As Single = DP_FOOTER_GROUP_TEXT_WIDTH                                             'Today caption width
+    Private Const DP_FOOTER_TODAY_CAPTION_HEIGHT        As Single = 16                                                                     'Today caption height
+    Private Const DP_FOOTER_TODAY_VALUE_TOP             As Single = 30                                                                     'Today value top
+    Private Const DP_FOOTER_TODAY_VALUE_WIDTH           As Single = DP_FOOTER_GROUP_TEXT_WIDTH                                             'Today value width
+    Private Const DP_FOOTER_TODAY_VALUE_HEIGHT          As Single = 16                                                                     'Today value height
+    Private Const DP_FOOTER_TODAY_HALO_REL_LEFT         As Single = DP_FOOTER_GROUP_LEFT_REL_LEFT                                          'Today halo relative left
+    Private Const DP_FOOTER_TODAY_HALO_WIDTH            As Single = DP_FOOTER_GROUP_WIDTH                                                  'Today halo width
 
     '--------------------------FOOTER RIGHT: TIME------------------------------
     Private Const DP_FOOTER_TIME_ICON_REL_LEFT          As Single = DP_FOOTER_GROUP_RIGHT_REL_LEFT + DP_FOOTER_GROUP_ICON_OFFSET_LEFT      'Time icon relative left
     Private Const DP_FOOTER_TIME_CAPTION_REL_LEFT       As Single = DP_FOOTER_GROUP_RIGHT_REL_LEFT + DP_FOOTER_GROUP_TEXT_OFFSET_LEFT      'Time caption relative left
     Private Const DP_FOOTER_TIME_VALUE_REL_LEFT         As Single = DP_FOOTER_GROUP_RIGHT_REL_LEFT + DP_FOOTER_GROUP_TEXT_OFFSET_LEFT      'Time value relative left
-    Private Const DP_FOOTER_TIME_CAPTION_TOP            As Single = 10                   'Time caption top
-    Private Const DP_FOOTER_TIME_CAPTION_WIDTH          As Single = 66                   'Time caption width
-    Private Const DP_FOOTER_TIME_CAPTION_HEIGHT         As Single = 16                   'Time caption height
-    Private Const DP_FOOTER_TIME_VALUE_TOP              As Single = 30                   'Time value top
-    Private Const DP_FOOTER_TIME_VALUE_WIDTH            As Single = 66                   'Time value width
-    Private Const DP_FOOTER_TIME_VALUE_HEIGHT           As Single = 16                   'Time value height
-    Private Const DP_FOOTER_TIME_HALO_REL_LEFT          As Single = DP_FOOTER_GROUP_RIGHT_REL_LEFT 'Time halo relative left
-    Private Const DP_FOOTER_TIME_HALO_WIDTH             As Single = 88                   'Time halo width
+    Private Const DP_FOOTER_TIME_CAPTION_TOP            As Single = 10                                                                     'Time caption top
+    Private Const DP_FOOTER_TIME_CAPTION_WIDTH          As Single = 66                                                                     'Time caption width
+    Private Const DP_FOOTER_TIME_CAPTION_HEIGHT         As Single = 16                                                                     'Time caption height
+    Private Const DP_FOOTER_TIME_VALUE_TOP              As Single = 30                                                                     'Time value top
+    Private Const DP_FOOTER_TIME_VALUE_WIDTH            As Single = 66                                                                     'Time value width
+    Private Const DP_FOOTER_TIME_VALUE_HEIGHT           As Single = 16                                                                     'Time value height
+    Private Const DP_FOOTER_TIME_HALO_REL_LEFT          As Single = DP_FOOTER_GROUP_RIGHT_REL_LEFT                                         'Time halo relative left
+    Private Const DP_FOOTER_TIME_HALO_WIDTH             As Single = 88                                                                     'Time halo width
 
     '-----------------------------FOOTER HOVER---------------------------------
-    Private Const DP_FOOTER_HALO_TOP                    As Single = 7                    'Footer halo top
-    Private Const DP_FOOTER_HALO_HEIGHT                 As Single = DP_FOOTER_GROUP_HEIGHT 'Footer halo height
-    Private Const DP_FOOTER_HALO_BACK_COLOR             As Long = DP_HEADER_HOVER_BACK_COLOR 'Footer halo background
-    Private Const DP_FOOTER_HOVER_FORE_COLOR            As Long = vbWhite                'Footer hover foreground
+    Private Const DP_FOOTER_HALO_TOP                    As Single = 7                           'Footer halo top
+    Private Const DP_FOOTER_HALO_HEIGHT                 As Single = DP_FOOTER_GROUP_HEIGHT      'Footer halo height
+    Private Const DP_FOOTER_HALO_BACK_COLOR             As Long = DP_HEADER_HOVER_BACK_COLOR    'Footer halo background
+    Private Const DP_FOOTER_HOVER_FORE_COLOR            As Long = vbWhite                       'Footer hover foreground
 
     '-----------------------------FOOTER ICONS---------------------------------
     Private Const DP_FOOTER_ICON_FONT_NAME              As String = "Segoe MDL2 Assets"  'Footer icon font
@@ -316,10 +315,10 @@ Option Explicit
     Private Const DP_FOOTER_SETTINGS_ICON_CODEPOINT     As Long = &HE713                 'Segoe MDL2 settings glyph
     Private Const DP_FOOTER_SETTINGS_ICON_CAPTION       As String = "Settings"           'Settings tooltip
 
-    Private Const DP_FOOTER_SETTINGS_HALO_REL_LEFT      As Single = 184                  'Settings halo relative left
-    Private Const DP_FOOTER_SETTINGS_HALO_WIDTH         As Single = 30                   'Settings halo width
-    Private Const DP_FOOTER_SETTINGS_HALO_TOP           As Single = DP_FOOTER_HALO_TOP    'Settings halo top
-    Private Const DP_FOOTER_SETTINGS_HALO_HEIGHT        As Single = DP_FOOTER_HALO_HEIGHT 'Settings halo height
+    Private Const DP_FOOTER_SETTINGS_HALO_REL_LEFT      As Single = 184                     'Settings halo relative left
+    Private Const DP_FOOTER_SETTINGS_HALO_WIDTH         As Single = 30                      'Settings halo width
+    Private Const DP_FOOTER_SETTINGS_HALO_TOP           As Single = DP_FOOTER_HALO_TOP      'Settings halo top
+    Private Const DP_FOOTER_SETTINGS_HALO_HEIGHT        As Single = DP_FOOTER_HALO_HEIGHT   'Settings halo height
 
     '-----------------------------PICKER PANEL---------------------------------
     Private Const DP_PICKER_PANEL_NAME                  As String = "Fra_PickerPanel"    'Picker panel frame name
@@ -347,23 +346,23 @@ Option Explicit
     Private Const DP_PICKER_ITEM_HOVER_BORDER_COLOR     As Long = &HC8C8C8               'Picker item hover border
 
     '----------------------------SETTINGS PANEL--------------------------------
-    Private Const DP_SETTINGS_PANEL_NAME                As String = "Fra_Settings"       'Settings panel frame name
-    Private Const DP_SETTINGS_PANEL_BACK_COLOR          As Long = vbWhite                'Settings panel background
-    Private Const DP_SETTINGS_TITLE_CAPTION             As String = "SETTINGS"           'Settings title caption
-    Private Const DP_SETTINGS_TITLE_TOP                 As Single = 10                   'Settings title top
-    Private Const DP_SETTINGS_TITLE_LEFT                As Single = 0                    'Settings title left
-    Private Const DP_SETTINGS_TITLE_WIDTH               As Single = DP_PICKER_PANEL_WIDTH 'Settings title width
-    Private Const DP_SETTINGS_TITLE_HEIGHT              As Single = 18                   'Settings title height
+    Private Const DP_SETTINGS_PANEL_NAME                As String = "Fra_Settings"          'Settings panel frame name
+    Private Const DP_SETTINGS_PANEL_BACK_COLOR          As Long = vbWhite                   'Settings panel background
+    Private Const DP_SETTINGS_TITLE_CAPTION             As String = "SETTINGS"              'Settings title caption
+    Private Const DP_SETTINGS_TITLE_TOP                 As Single = 10                      'Settings title top
+    Private Const DP_SETTINGS_TITLE_LEFT                As Single = 0                       'Settings title left
+    Private Const DP_SETTINGS_TITLE_WIDTH               As Single = DP_PICKER_PANEL_WIDTH   'Settings title width
+    Private Const DP_SETTINGS_TITLE_HEIGHT              As Single = 18                      'Settings title height
 
     '-------------------------SETTINGS HEADER ICONS----------------------------
-    Private Const DP_SETTINGS_HEADER_ICON_FONT_NAME     As String = "Segoe MDL2 Assets"  'Settings header icon font
-    Private Const DP_SETTINGS_HEADER_ICON_TOP           As Single = 7                    'Settings header icon top
-    Private Const DP_SETTINGS_HEADER_ICON_WIDTH         As Single = 16                   'Settings header icon width
-    Private Const DP_SETTINGS_HEADER_ICON_HEIGHT        As Single = 16                   'Settings header icon height
-    Private Const DP_SETTINGS_HEADER_ICON_FORE_COLOR    As Long = &H808080               'Settings header icon foreground
-    Private Const DP_SETTINGS_HEADER_ICON_HOVER_FORE_COLOR As Long = DP_HEADER_BACK_COLOR 'Settings header hover foreground
-    Private Const DP_SETTINGS_HEADER_ICON_HOVER_BACK_COLOR As Long = &HF2F2F2             'Settings header hover background
-    Private Const DP_SETTINGS_HEADER_ICON_HOVER_BORDER_COLOR As Long = &HD9D9D9           'Settings header hover border
+    Private Const DP_SETTINGS_HEADER_ICON_FONT_NAME             As String = "Segoe MDL2 Assets" 'Settings header icon font
+    Private Const DP_SETTINGS_HEADER_ICON_TOP                   As Single = 7                   'Settings header icon top
+    Private Const DP_SETTINGS_HEADER_ICON_WIDTH                 As Single = 16                  'Settings header icon width
+    Private Const DP_SETTINGS_HEADER_ICON_HEIGHT                As Single = 16                  'Settings header icon height
+    Private Const DP_SETTINGS_HEADER_ICON_FORE_COLOR            As Long = &H808080              'Settings header icon foreground
+    Private Const DP_SETTINGS_HEADER_ICON_HOVER_FORE_COLOR      As Long = DP_HEADER_BACK_COLOR  'Settings header hover foreground
+    Private Const DP_SETTINGS_HEADER_ICON_HOVER_BACK_COLOR      As Long = &HF2F2F2              'Settings header hover background
+    Private Const DP_SETTINGS_HEADER_ICON_HOVER_BORDER_COLOR    As Long = &HD9D9D9              'Settings header hover border
 
     Private Const DP_SETTINGS_SAVE_LEFT                 As Single = 176                  'Save icon left
     Private Const DP_SETTINGS_SAVE_WIDTH                As Single = 18                   'Save icon width
@@ -395,40 +394,40 @@ Option Explicit
     Private Const DP_SETTINGS_PAGE_INTEGRATION_INDEX    As Long = 2                      'Integration settings page index
     Private Const DP_SETTINGS_PAGE_COUNT                As Long = 3                      'Settings page count
 
-    Private Const DP_SETTINGS_PAGE_DISPLAY_CAPTION      As String = "Display Settings"   'Display settings page caption
-    Private Const DP_SETTINGS_PAGE_BEHAVIOR_CAPTION     As String = "Behavior Settings"  'Behavior settings page caption
-    Private Const DP_SETTINGS_PAGE_INTEGRATION_CAPTION  As String = "Integration Settings" 'Integration settings page caption
+    Private Const DP_SETTINGS_PAGE_DISPLAY_CAPTION      As String = "Display Settings"      'Display settings page caption
+    Private Const DP_SETTINGS_PAGE_BEHAVIOR_CAPTION     As String = "Behavior Settings"     'Behavior settings page caption
+    Private Const DP_SETTINGS_PAGE_INTEGRATION_CAPTION  As String = "Integration Settings"  'Integration settings page caption
 
     '--------------------------SETTINGS FAKE TABS------------------------------
-    Private Const DP_SETTINGS_TAB_DISPLAY_NAME          As String = "Lbl_SettingsTabDisplay" 'Display tab label name
-    Private Const DP_SETTINGS_TAB_BEHAVIOR_NAME         As String = "Lbl_SettingsTabBehavior" 'Behavior tab label name
-    Private Const DP_SETTINGS_TAB_INTEGRATION_NAME      As String = "Lbl_SettingsTabIntegration" 'Integration tab label name
-    Private Const DP_SETTINGS_TAB_LEFT                  As Single = 7                    'Settings tab left
-    Private Const DP_SETTINGS_TAB_TOP                   As Single = 32                   'Settings tab top
-    Private Const DP_SETTINGS_TAB_HEIGHT                As Single = 18                   'Settings tab height
-    Private Const DP_SETTINGS_TAB_GAP                   As Single = 1                    'Settings tab gap
-    Private Const DP_SETTINGS_TAB_DISPLAY_WIDTH         As Single = 60                   'Display tab width
-    Private Const DP_SETTINGS_TAB_BEHAVIOR_WIDTH        As Single = 66                   'Behavior tab width
-    Private Const DP_SETTINGS_TAB_INTEGRATION_WIDTH     As Single = 76                   'Integration tab width
-    Private Const DP_SETTINGS_TAB_DISPLAY_CAPTION       As String = "Display"            'Display tab caption
-    Private Const DP_SETTINGS_TAB_BEHAVIOR_CAPTION      As String = "Behavior"           'Behavior tab caption
-    Private Const DP_SETTINGS_TAB_INTEGRATION_CAPTION   As String = "Integration"        'Integration tab caption
-    Private Const DP_SETTINGS_TAB_NORMAL_BACK_COLOR     As Long = &HF2F2F2               'Inactive tab background
-    Private Const DP_SETTINGS_TAB_SELECTED_BACK_COLOR   As Long = vbWhite                'Active tab background
-    Private Const DP_SETTINGS_TAB_BORDER_COLOR          As Long = &HD9D9D9               'Tab border
-    Private Const DP_SETTINGS_TAB_NORMAL_FORE_COLOR     As Long = vbButtonText           'Inactive tab foreground
-    Private Const DP_SETTINGS_TAB_SELECTED_FORE_COLOR   As Long = DP_HEADER_BACK_COLOR   'Active tab foreground
+    Private Const DP_SETTINGS_TAB_DISPLAY_NAME          As String = "Lbl_SettingsTabDisplay"        'Display tab label name
+    Private Const DP_SETTINGS_TAB_BEHAVIOR_NAME         As String = "Lbl_SettingsTabBehavior"       'Behavior tab label name
+    Private Const DP_SETTINGS_TAB_INTEGRATION_NAME      As String = "Lbl_SettingsTabIntegration"    'Integration tab label name
+    Private Const DP_SETTINGS_TAB_LEFT                  As Single = 7                               'Settings tab left
+    Private Const DP_SETTINGS_TAB_TOP                   As Single = 32                              'Settings tab top
+    Private Const DP_SETTINGS_TAB_HEIGHT                As Single = 18                              'Settings tab height
+    Private Const DP_SETTINGS_TAB_GAP                   As Single = 1                               'Settings tab gap
+    Private Const DP_SETTINGS_TAB_DISPLAY_WIDTH         As Single = 60                              'Display tab width
+    Private Const DP_SETTINGS_TAB_BEHAVIOR_WIDTH        As Single = 66                              'Behavior tab width
+    Private Const DP_SETTINGS_TAB_INTEGRATION_WIDTH     As Single = 76                              'Integration tab width
+    Private Const DP_SETTINGS_TAB_DISPLAY_CAPTION       As String = "Display"                       'Display tab caption
+    Private Const DP_SETTINGS_TAB_BEHAVIOR_CAPTION      As String = "Behavior"                      'Behavior tab caption
+    Private Const DP_SETTINGS_TAB_INTEGRATION_CAPTION   As String = "Integration"                   'Integration tab caption
+    Private Const DP_SETTINGS_TAB_NORMAL_BACK_COLOR     As Long = &HF2F2F2                          'Inactive tab background
+    Private Const DP_SETTINGS_TAB_SELECTED_BACK_COLOR   As Long = vbWhite                           'Active tab background
+    Private Const DP_SETTINGS_TAB_BORDER_COLOR          As Long = &HD9D9D9                          'Tab border
+    Private Const DP_SETTINGS_TAB_NORMAL_FORE_COLOR     As Long = vbButtonText                      'Inactive tab foreground
+    Private Const DP_SETTINGS_TAB_SELECTED_FORE_COLOR   As Long = DP_HEADER_BACK_COLOR              'Active tab foreground
 
     '----------------------SETTINGS DISPLAY PAGE CONTROLS----------------------
-    Private Const DP_SETTINGS_FIRSTDAY_LABEL_LEFT       As Single = 8                    'First-day label left
-    Private Const DP_SETTINGS_FIRSTDAY_LABEL_TOP        As Single = 6                    'First-day label top
-    Private Const DP_SETTINGS_FIRSTDAY_LABEL_WIDTH      As Single = 82                   'First-day label width
-    Private Const DP_SETTINGS_FIRSTDAY_LABEL_HEIGHT     As Single = 14                   'First-day label height
+    Private Const DP_SETTINGS_FIRSTDAY_LABEL_LEFT       As Single = 8                       'First-day label left
+    Private Const DP_SETTINGS_FIRSTDAY_LABEL_TOP        As Single = 6                       'First-day label top
+    Private Const DP_SETTINGS_FIRSTDAY_LABEL_WIDTH      As Single = 82                      'First-day label width
+    Private Const DP_SETTINGS_FIRSTDAY_LABEL_HEIGHT     As Single = 14                      'First-day label height
     Private Const DP_SETTINGS_FIRSTDAY_LABEL_CAPTION    As String = "First day of the week" 'First-day label caption
-    Private Const DP_SETTINGS_FIRSTDAY_COMBO_LEFT       As Single = 96                   'First-day ComboBox left
-    Private Const DP_SETTINGS_FIRSTDAY_COMBO_TOP        As Single = 3                    'First-day ComboBox top
-    Private Const DP_SETTINGS_FIRSTDAY_COMBO_WIDTH      As Single = 84                   'First-day ComboBox width
-    Private Const DP_SETTINGS_FIRSTDAY_COMBO_HEIGHT     As Single = 16                   'First-day ComboBox height
+    Private Const DP_SETTINGS_FIRSTDAY_COMBO_LEFT       As Single = 96                      'First-day ComboBox left
+    Private Const DP_SETTINGS_FIRSTDAY_COMBO_TOP        As Single = 3                       'First-day ComboBox top
+    Private Const DP_SETTINGS_FIRSTDAY_COMBO_WIDTH      As Single = 84                      'First-day ComboBox width
+    Private Const DP_SETTINGS_FIRSTDAY_COMBO_HEIGHT     As Single = 16                      'First-day ComboBox height
 
     Private Const DP_SETTINGS_CHECKBOX_LEFT             As Single = 8                    'Settings CheckBox left
     Private Const DP_SETTINGS_CHECKBOX_WIDTH            As Single = 178                  'Settings CheckBox width
@@ -444,12 +443,12 @@ Option Explicit
 
     '--------------------------SETTINGS BEHAVIOR PAGE--------------------------
     Private Const DP_SETTINGS_CHECK_ALLOW_OUTSIDE_CAPTION As String = "Allow outside-month selection" 'Outside-month CheckBox caption
-    Private Const DP_SETTINGS_CHECK_CLOSE_AFTER_CAPTION As String = "Close after selection" 'Close-after-selection CheckBox caption
+    Private Const DP_SETTINGS_CHECK_CLOSE_AFTER_CAPTION   As String = "Close after selection"         'Close-after-selection CheckBox caption
 
     '-------------------------SETTINGS INTEGRATION PAGE------------------------
-    Private Const DP_SETTINGS_CHECK_RIGHT_CLICK_CAPTION As String = "Right-click menu"   'Right-click CheckBox caption
-    Private Const DP_SETTINGS_CHECK_IN_GRID_ICON_CAPTION As String = "In-grid icon"      'In-grid icon CheckBox caption
-    Private Const DP_SETTINGS_CHECK_WINAPI_STYLE_CAPTION As String = "Use WinAPI styling" 'WinAPI styling CheckBox caption
+    Private Const DP_SETTINGS_CHECK_RIGHT_CLICK_CAPTION     As String = "Right-click menu"      'Right-click CheckBox caption
+    Private Const DP_SETTINGS_CHECK_IN_GRID_ICON_CAPTION    As String = "In-grid icon"          'In-grid icon CheckBox caption
+    Private Const DP_SETTINGS_CHECK_WINAPI_STYLE_CAPTION    As String = "Use WinAPI styling"    'WinAPI styling CheckBox caption
 
     '-----------------------------DATE BOUNDS----------------------------------
     Private Const DP_YEAR_PANEL_MAX_START               As Long = 9988                   'DP_MAX_YEAR - DP_PICKER_ITEM_COUNT + 1
@@ -457,7 +456,6 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PRIVATE VARIABLES
 '------------------------------------------------------------------------------
-
     '-----------------------------EVENT HOOKS----------------------------------
     Private mDayLabelHooks                              As Collection                   'Runtime day-label event hooks
     Private mHeaderLabelHooks                           As Collection                   'Runtime header-label event hooks
@@ -517,7 +515,7 @@ Private Sub UserForm_Initialize()
 
 '
 '------------------------------------------------------------------------------
-'                           INITIALIZE USERFORM
+'                             INITIALIZE USERFORM
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Initializes the DatePicker UserForm runtime layout and controls
@@ -639,17 +637,17 @@ Private Sub UserForm_Initialize()
     'native style could not be applied or restored
         If WindowResult.RecoveryRequired Then
             'Record the actionable detail before unwinding
-                Debug.Print PROC_NAME & _
-                    " | Window recovery required | FailedStep=" & WindowResult.FailedStep & _
-                    " | LastApiError=" & VBA.CStr(WindowResult.LastApiError)
+            Debug.Print PROC_NAME & _
+                " | Window recovery required | FailedStep=" & WindowResult.FailedStep & _
+                " | LastApiError=" & VBA.CStr(WindowResult.LastApiError)
             'Fail the load. Initialize cannot safely unload the instance it is
             'still constructing, so aborting here is what keeps the unknown-state
             'window from ever being shown
-                Err.Raise vbObjectError + 640, PROC_NAME, _
-                    "DatePicker window styling left the native window in no known " & _
-                    "good state and the form was not loaded. FailedStep=" & _
-                    WindowResult.FailedStep & "; LastApiError=" & _
-                    VBA.CStr(WindowResult.LastApiError)
+            Err.Raise vbObjectError + 640, PROC_NAME, _
+                "DatePicker window styling left the native window in no known " & _
+                "good state and the form was not loaded. FailedStep=" & _
+                WindowResult.FailedStep & "; LastApiError=" & _
+                VBA.CStr(WindowResult.LastApiError)
         End If
 
 '------------------------------------------------------------------------------
@@ -671,7 +669,7 @@ Private Sub UserForm_Activate()
 
 '
 '------------------------------------------------------------------------------
-'                           ACTIVATE USERFORM
+'                              ACTIVATE USERFORM
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one-time post-show initialization for the DatePicker UserForm
@@ -768,22 +766,22 @@ Private Sub UserForm_Activate()
     'interactive in a state nothing can describe
         If WindowResult.RecoveryRequired Then
             'Record the actionable detail before unwinding
-                Debug.Print PROC_NAME & _
-                    " | Window recovery required | FailedStep=" & WindowResult.FailedStep & _
-                    " | LastApiError=" & VBA.CStr(WindowResult.LastApiError)
+            Debug.Print PROC_NAME & _
+                " | Window recovery required | FailedStep=" & WindowResult.FailedStep & _
+                " | LastApiError=" & VBA.CStr(WindowResult.LastApiError)
             'Consume the one-time activation guard first. A re-entrant Activate
             'raised during teardown exits at the guard above, so the unload below
             'cannot drive a recursive activate/unload loop
-                mHasActivated = True
+            mHasActivated = True
             'Suppress teardown errors: the window is already in an unknown state
             'and a failed unload must not replace that diagnostic with its own
-                On Error Resume Next
+            On Error Resume Next
             'Remove the form rather than continuing post-show initialization
-                Unload Me
+            Unload Me
             'Clear any suppressed teardown error
-                Err.Clear
+            Err.Clear
             'Exit because this instance is terminating
-                Exit Sub
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -988,10 +986,9 @@ Private Sub UserForm_MouseMove( _
     ByVal Shift As Integer, _
     ByVal X As Single, _
     ByVal Y As Single)
-
 '
 '------------------------------------------------------------------------------
-'                           USERFORM MOUSE MOVE
+'                             USERFORM MOUSE MOVE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes active hover formatting when the mouse moves over the UserForm
@@ -1089,7 +1086,7 @@ Private Sub UserForm_MouseMove( _
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Suppress any secondary cleanup errors
@@ -1113,7 +1110,7 @@ Private Sub UserForm_Terminate()
 
 '
 '------------------------------------------------------------------------------
-'                           TERMINATE USERFORM
+'                              TERMINATE USERFORM
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Releases runtime references held by the DatePicker UserForm
@@ -1256,7 +1253,7 @@ Private Sub UF_Form_Format()
 
 '
 '------------------------------------------------------------------------------
-'                           FORMAT DATEPICKER FORM
+'                            FORMAT DATEPICKER FORM
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the standard visual formatting to the existing UF_DatePicker
@@ -1372,7 +1369,7 @@ Public Sub UF_Form_BeginDrag()
 
 '
 '------------------------------------------------------------------------------
-'                           BEGIN FORM DRAG
+'                               BEGIN FORM DRAG
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts UserForm movement from a custom DatePicker drag surface
@@ -1433,7 +1430,7 @@ Private Sub UF_Form_ApplyEffectiveSize(ByVal TargetFormHeight As Single)
 
 '
 '------------------------------------------------------------------------------
-'                         APPLY EFFECTIVE FORM SIZE
+'                          APPLY EFFECTIVE FORM SIZE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the DatePicker UserForm outer size for the selected layout and
@@ -1507,7 +1504,7 @@ Private Sub UF_Form_ApplyEffectiveSize(ByVal TargetFormHeight As Single)
                 .Height = TargetFormHeight
             End With
             'Exit because no native-title-bar compensation is required
-                Exit Sub
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -1541,7 +1538,6 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
-
 
 Private Sub UF_DisplayPeriod_Initialize( _
     Optional ByVal InitialDate As Date = 0)
@@ -1709,14 +1705,14 @@ Private Sub UF_KeyboardDate_Initialize(ByVal InitialDate As Date)
     'Use the selected date when one exists
         If gDP_HasSelectedDate Then
             'Resolve the selected date as the keyboard navigation date
-                EffectiveDate = VBA.DateValue(gDP_SelectedDate)
+            EffectiveDate = VBA.DateValue(gDP_SelectedDate)
         Else
             'Use the current system date when no explicit initial date is supplied
-                If InitialDate = 0 Then
-                    EffectiveDate = VBA.Date
-                Else
-                    EffectiveDate = VBA.DateValue(InitialDate)
-                End If
+            If InitialDate = 0 Then
+                EffectiveDate = VBA.Date
+            Else
+                EffectiveDate = VBA.DateValue(InitialDate)
+            End If
         End If
 
 '------------------------------------------------------------------------------
@@ -1746,7 +1742,7 @@ Private Sub UF_KeyboardDate_MoveDays(ByVal DayOffset As Long)
 
 '
 '------------------------------------------------------------------------------
-'                           MOVE KEYBOARD DATE BY DAYS
+'                          MOVE KEYBOARD DATE BY DAYS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Moves the keyboard-selected DatePicker date by a number of days
@@ -1815,14 +1811,14 @@ Private Sub UF_KeyboardDate_MoveDays(ByVal DayOffset As Long)
     'Initialize keyboard date to the first displayed day when missing
         If Not mHasKeyboardDate Then
             'Resolve the first day of the displayed month
-                EffectiveBaseDate = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
+            EffectiveBaseDate = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
             'Store the keyboard navigation date
-                mKeyboardDate = EffectiveBaseDate
+            mKeyboardDate = EffectiveBaseDate
             'Mark keyboard navigation as initialized
-                mHasKeyboardDate = True
+            mHasKeyboardDate = True
         Else
             'Use the current keyboard date as the movement base
-                EffectiveBaseDate = VBA.DateValue(mKeyboardDate)
+            EffectiveBaseDate = VBA.DateValue(mKeyboardDate)
         End If
 
 '------------------------------------------------------------------------------
@@ -1852,7 +1848,7 @@ Private Sub UF_KeyboardDate_MoveMonths(ByVal MonthOffset As Long)
 
 '
 '------------------------------------------------------------------------------
-'                           MOVE KEYBOARD DATE BY MONTHS
+'                         MOVE KEYBOARD DATE BY MONTHS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Moves the keyboard-selected DatePicker date by a number of months
@@ -1923,14 +1919,14 @@ Private Sub UF_KeyboardDate_MoveMonths(ByVal MonthOffset As Long)
     'Initialize keyboard date to the first displayed day when missing
         If Not mHasKeyboardDate Then
             'Resolve the first day of the displayed month
-                EffectiveBaseDate = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
+            EffectiveBaseDate = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
             'Store the keyboard navigation date
-                mKeyboardDate = EffectiveBaseDate
+            mKeyboardDate = EffectiveBaseDate
             'Mark keyboard navigation as initialized
-                mHasKeyboardDate = True
+            mHasKeyboardDate = True
         Else
             'Use the current keyboard date as the movement base
-                EffectiveBaseDate = VBA.DateValue(mKeyboardDate)
+            EffectiveBaseDate = VBA.DateValue(mKeyboardDate)
         End If
 
 '------------------------------------------------------------------------------
@@ -2166,7 +2162,6 @@ ErrorHandler:
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -2179,7 +2174,7 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 
 '
 '------------------------------------------------------------------------------
-'                           HANDLE LABEL ACTION
+'                             HANDLE LABEL ACTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles click actions raised by DatePicker header labels, day labels, footer
@@ -2280,123 +2275,126 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 
             Case "PREV_MONTH"
                 'Track the current handler step
-                    HandlerStep = "Move previous month"
+                HandlerStep = "Move previous month"
                 'Move to the previous displayed month
-                    UF_Header_MoveMonth -1
+                UF_Header_MoveMonth -1
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "NEXT_MONTH"
                 'Track the current handler step
-                    HandlerStep = "Move next month"
+                HandlerStep = "Move next month"
                 'Move to the next displayed month
-                    UF_Header_MoveMonth 1
+                UF_Header_MoveMonth 1
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "PREV_YEAR"
                 'Track the current handler step
-                    HandlerStep = "Move previous year"
+                HandlerStep = "Move previous year"
                 'Move or scroll to the previous year range
-                    UF_Header_MoveYear -1
+                UF_Header_MoveYear -1
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "NEXT_YEAR"
                 'Track the current handler step
-                    HandlerStep = "Move next year"
+                HandlerStep = "Move next year"
                 'Move or scroll to the next year range
-                    UF_Header_MoveYear 1
+                UF_Header_MoveYear 1
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "SHOW_MONTH_PANEL"
                 'Track the current handler step
-                    HandlerStep = "Show month picker panel"
+                HandlerStep = "Show month picker panel"
                 'Show the month picker panel
-                    UF_PickerPanel_ShowMonths
+                UF_PickerPanel_ShowMonths
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "SHOW_YEAR_PANEL"
                 'Track the current handler step
-                    HandlerStep = "Show year picker panel"
+                HandlerStep = "Show year picker panel"
                 'Show the year picker panel
-                    UF_PickerPanel_ShowYears
+                UF_PickerPanel_ShowYears
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "WRITE_NOW"
                 'Track the current handler step
-                    HandlerStep = "Write now"
+                HandlerStep = "Write now"
                 'Write today with the current system time
-                    DP_Now_Impl
+                DP_Now_Impl
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "WRITE_TODAY"
                 'Track the current handler step
-                    HandlerStep = "Write today"
+                HandlerStep = "Write today"
                 'Write today without time
-                    DP_Today_Impl
+                DP_Today_Impl
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "SHOW_SETTINGS"
                 'Track the current handler step
-                    HandlerStep = "Show settings panel"
+                HandlerStep = "Show settings panel"
                 'Show the settings panel
-                    UF_Settings_Show
+                UF_Settings_Show
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "HIDE_SETTINGS"
                 'Track the current handler step
-                    HandlerStep = "Hide settings panel"
+                HandlerStep = "Hide settings panel"
                 'Hide the settings panel
-                    UF_SettingsPanel_Hide
+                UF_SettingsPanel_Hide
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "SAVE_SETTINGS"
                 'Track the current handler step
-                    HandlerStep = "Save settings"
+                HandlerStep = "Save settings"
                 'Save settings from the settings panel
-                    UF_SettingsPanel_Save
+                UF_SettingsPanel_Save
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "SHOW_SETTINGS_DISPLAY"
                 'Track the current handler step
-                    HandlerStep = "Show Display Settings page"
+                HandlerStep = "Show Display Settings page"
                 'Show the Display Settings page
-                    UF_SettingsPanel_SelectPage 0
+                UF_SettingsPanel_SelectPage 0
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "SHOW_SETTINGS_BEHAVIOR"
                 'Track the current handler step
-                    HandlerStep = "Show Behavior Settings page"
+                HandlerStep = "Show Behavior Settings page"
                 'Show the Behavior Settings page
-                    UF_SettingsPanel_SelectPage 1
+                UF_SettingsPanel_SelectPage 1
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "SHOW_SETTINGS_INTEGRATION"
                 'Track the current handler step
-                    HandlerStep = "Show Integration Settings page"
+                HandlerStep = "Show Integration Settings page"
                 'Show the Integration Settings page
-                    UF_SettingsPanel_SelectPage 2
+                UF_SettingsPanel_SelectPage 2
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
 
             Case "CLOSE_PICKER", "CLOSE"
                 'Track the current handler step
-                    HandlerStep = "Close picker"
+                HandlerStep = "Close picker"
                 'Close the DatePicker
-                    DP_Close_Impl
+                DP_Close_Impl
                 'Exit after routing the action
-                    Exit Sub
+                Exit Sub
+
+            Case Else
+    'Fall through to the day-label and picker-item handlers below
 
         End Select
 
@@ -2406,42 +2404,42 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
     'Handle day-label click actions
         If VBA.Left$(RoutedAction, VBA.Len(DAY_PICKED_PREFIX)) = DAY_PICKED_PREFIX Then
             'Track the current handler step
-                HandlerStep = "Extract day index"
+            HandlerStep = "Extract day index"
             'Extract the raw day-cell index
-                RawItemIndex = VBA.Mid$(RoutedAction, VBA.Len(DAY_PICKED_PREFIX) + 1)
+            RawItemIndex = VBA.Mid$(RoutedAction, VBA.Len(DAY_PICKED_PREFIX) + 1)
             'Reject empty or non-digit day-cell indexes
-                If VBA.Len(RawItemIndex) = 0 Or RawItemIndex Like "*[!0-9]*" Then
-                    Err.Raise vbObjectError + 514, PROC_NAME, "Day cell index must be numeric"
-                End If
+            If VBA.Len(RawItemIndex) = 0 Or RawItemIndex Like "*[!0-9]*" Then
+                Err.Raise vbObjectError + 514, PROC_NAME, "Day cell index must be numeric"
+            End If
             'Track the current handler step
-                HandlerStep = "Parse day index"
+            HandlerStep = "Parse day index"
             'Parse the clicked day-cell index
-                ItemIndex = VBA.CLng(RawItemIndex)
+            ItemIndex = VBA.CLng(RawItemIndex)
             'Reject invalid day-cell indexes
-                If ItemIndex < 1 Or ItemIndex > DP_DAY_LABEL_COUNT Then
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Day cell index must be between 1 and " & VBA.CStr(DP_DAY_LABEL_COUNT)
-                End If
+            If ItemIndex < 1 Or ItemIndex > DP_DAY_LABEL_COUNT Then
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Day cell index must be between 1 and " & VBA.CStr(DP_DAY_LABEL_COUNT)
+            End If
             'Track the current handler step
-                HandlerStep = "Validate cached day-cell date"
+            HandlerStep = "Validate cached day-cell date"
             'Reject day cells with no cached date
-                If Not mDayCellHasDate(ItemIndex) Then
-                    Err.Raise vbObjectError + 516, PROC_NAME, _
-                        "Clicked day cell does not have a cached date"
-                End If
+            If Not mDayCellHasDate(ItemIndex) Then
+                Err.Raise vbObjectError + 516, PROC_NAME, _
+                    "Clicked day cell does not have a cached date"
+            End If
             'Resolve the selected date from the cached day-cell date
-                SelectedDate = VBA.DateValue(mDayCellDates(ItemIndex))
+            SelectedDate = VBA.DateValue(mDayCellDates(ItemIndex))
             'Track the current handler step
-                HandlerStep = "Validate selectable date"
+            HandlerStep = "Validate selectable date"
             'Accept the selected date only if it is selectable
-                If M_DatePolicy_CanSelectDate(SelectedDate, mDisplayYear, mDisplayMonth) Then
-                    'Track the current handler step
-                        HandlerStep = "Select date"
-                    'Delegate write-back to the companion module
-                        M_Picker_SelectDate SelectedDate
-                End If
+            If M_DatePolicy_CanSelectDate(SelectedDate, mDisplayYear, mDisplayMonth) Then
+                'Track the current handler step
+                HandlerStep = "Select date"
+                'Delegate write-back to the companion module
+                M_Picker_SelectDate SelectedDate
+            End If
             'Exit after handling the day click
-                Exit Sub
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -2510,35 +2508,35 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 ' APPLY MONTH SELECTION
 '------------------------------------------------------------------------------
                 'Track the current handler step
-                    HandlerStep = "Apply month selection"
+                HandlerStep = "Apply month selection"
                 'Store the selected month
-                    SelectedValue = ItemIndex
+                SelectedValue = ItemIndex
                 'Reject unsupported selected months
-                    If SelectedValue < 1 Or SelectedValue > 12 Then
-                        Err.Raise vbObjectError + 522, PROC_NAME, _
-                            "Selected month must be between 1 and 12"
-                    End If
+                If SelectedValue < 1 Or SelectedValue > 12 Then
+                    Err.Raise vbObjectError + 522, PROC_NAME, _
+                        "Selected month must be between 1 and 12"
+                End If
                 'Reject invalid display year state
-                    If mDisplayYear < DP_MIN_YEAR Or mDisplayYear > DP_MAX_YEAR Then
-                        Err.Raise vbObjectError + 523, PROC_NAME, _
-                            "mDisplayYear is outside the supported DatePicker range"
-                    End If
+                If mDisplayYear < DP_MIN_YEAR Or mDisplayYear > DP_MAX_YEAR Then
+                    Err.Raise vbObjectError + 523, PROC_NAME, _
+                        "mDisplayYear is outside the supported DatePicker range"
+                End If
                 'Store the selected month
-                    mDisplayMonth = SelectedValue
+                mDisplayMonth = SelectedValue
                 'Initialize keyboard date to the first day of the selected display month
-                    mKeyboardDate = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
+                mKeyboardDate = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
                 'Mark keyboard navigation date as available
-                    mHasKeyboardDate = True
+                mHasKeyboardDate = True
                 'Hide the picker panel
-                    Fra_PickerPanel.Visible = False
+                Fra_PickerPanel.Visible = False
                 'Clear picker-panel mode
-                    mPickerPanelMode = PICKER_MODE_NONE
+                mPickerPanelMode = PICKER_MODE_NONE
                 'Clear picker-panel hover state
-                    mHoveredPickerItemIndex = 0
+                mHoveredPickerItemIndex = 0
                 'Refresh the calendar grid
-                    UF_DayGrid_Populate mDisplayYear, mDisplayMonth
+                UF_DayGrid_Populate mDisplayYear, mDisplayMonth
                 'Exit after applying month selection
-                    Exit Sub
+                Exit Sub
 
             Case PICKER_MODE_YEARS
 
@@ -2546,67 +2544,67 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 ' APPLY YEAR SELECTION
 '------------------------------------------------------------------------------
                 'Track the current handler step
-                    HandlerStep = "Ensure picker cache"
+                HandlerStep = "Ensure picker cache"
                 'Ensure cached picker-panel references are available
-                    UF_PickerPanel_EnsureCache
+                UF_PickerPanel_EnsureCache
                 'Retrieve the selected picker text label
-                    Set Lbl_SelectedItem = mPickerTextLabels(ItemIndex)
+                Set Lbl_SelectedItem = mPickerTextLabels(ItemIndex)
                 'Reject a missing selected picker item label
-                    If Lbl_SelectedItem Is Nothing Then
-                        Err.Raise vbObjectError + 524, PROC_NAME, _
-                            "Cached picker text label is missing for item " & VBA.CStr(ItemIndex)
-                    End If
+                If Lbl_SelectedItem Is Nothing Then
+                    Err.Raise vbObjectError + 524, PROC_NAME, _
+                        "Cached picker text label is missing for item " & VBA.CStr(ItemIndex)
+                End If
                 'Track the current handler step
-                    HandlerStep = "Read selected year tag"
+                HandlerStep = "Read selected year tag"
                 'Read the selected year value from the cached picker item Tag
-                    RawTagValue = VBA.Trim$(VBA.CStr(Lbl_SelectedItem.Tag))
+                RawTagValue = VBA.Trim$(VBA.CStr(Lbl_SelectedItem.Tag))
                 'Reject an empty year picker Tag
-                    If VBA.Len(RawTagValue) = 0 Then
-                        Err.Raise vbObjectError + 525, PROC_NAME, _
-                            "Selected year picker item does not contain a value"
-                    End If
+                If VBA.Len(RawTagValue) = 0 Then
+                    Err.Raise vbObjectError + 525, PROC_NAME, _
+                        "Selected year picker item does not contain a value"
+                End If
                 'Reject non-digit year picker Tag values
-                    If RawTagValue Like "*[!0-9]*" Then
-                        Err.Raise vbObjectError + 526, PROC_NAME, _
-                            "Selected year picker item Tag must contain a numeric year"
-                    End If
+                If RawTagValue Like "*[!0-9]*" Then
+                    Err.Raise vbObjectError + 526, PROC_NAME, _
+                        "Selected year picker item Tag must contain a numeric year"
+                End If
                 'Track the current handler step
-                    HandlerStep = "Parse selected year"
+                HandlerStep = "Parse selected year"
                 'Parse the selected year
-                    SelectedValue = VBA.CLng(RawTagValue)
+                SelectedValue = VBA.CLng(RawTagValue)
                 'Reject unsupported selected years
-                    If SelectedValue < DP_MIN_YEAR Or SelectedValue > DP_MAX_YEAR Then
-                        Err.Raise vbObjectError + 527, PROC_NAME, _
-                            "Selected year must be between " & VBA.CStr(DP_MIN_YEAR) & " and " & VBA.CStr(DP_MAX_YEAR)
-                    End If
+                If SelectedValue < DP_MIN_YEAR Or SelectedValue > DP_MAX_YEAR Then
+                    Err.Raise vbObjectError + 527, PROC_NAME, _
+                        "Selected year must be between " & VBA.CStr(DP_MIN_YEAR) & " and " & VBA.CStr(DP_MAX_YEAR)
+                End If
                 'Reject invalid display month state
-                    If mDisplayMonth < 1 Or mDisplayMonth > 12 Then
-                        Err.Raise vbObjectError + 528, PROC_NAME, _
-                            "mDisplayMonth must be between 1 and 12 before applying year selection"
-                    End If
+                If mDisplayMonth < 1 Or mDisplayMonth > 12 Then
+                    Err.Raise vbObjectError + 528, PROC_NAME, _
+                        "mDisplayMonth must be between 1 and 12 before applying year selection"
+                End If
                 'Track the current handler step
-                    HandlerStep = "Apply year selection"
+                HandlerStep = "Apply year selection"
                 'Store the selected year
-                    mDisplayYear = SelectedValue
+                mDisplayYear = SelectedValue
                 'Initialize keyboard date to the first day of the selected display period
-                    mKeyboardDate = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
+                mKeyboardDate = VBA.DateSerial(mDisplayYear, mDisplayMonth, 1)
                 'Mark keyboard navigation date as available
-                    mHasKeyboardDate = True
+                mHasKeyboardDate = True
                 'Hide the picker panel
-                    Fra_PickerPanel.Visible = False
+                Fra_PickerPanel.Visible = False
                 'Clear picker-panel mode
-                    mPickerPanelMode = PICKER_MODE_NONE
+                mPickerPanelMode = PICKER_MODE_NONE
                 'Clear picker-panel hover state
-                    mHoveredPickerItemIndex = 0
+                mHoveredPickerItemIndex = 0
                 'Refresh the calendar grid
-                    UF_DayGrid_Populate mDisplayYear, mDisplayMonth
+                UF_DayGrid_Populate mDisplayYear, mDisplayMonth
                 'Exit after applying year selection
-                    Exit Sub
+                Exit Sub
 
             Case Else
                 'Reject unsupported picker panel modes
-                    Err.Raise vbObjectError + 529, PROC_NAME, _
-                        "mPickerPanelMode must be 1 for months or 2 for years"
+                Err.Raise vbObjectError + 529, PROC_NAME, _
+                    "mPickerPanelMode must be 1 for months or 2 for years"
 
         End Select
 
@@ -2639,7 +2637,7 @@ Private Sub UF_Header_Build()
 
 '
 '------------------------------------------------------------------------------
-'                           CREATE HEADER SECTION
+'                            CREATE HEADER SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates the DatePicker header banner and related header controls
@@ -2681,6 +2679,7 @@ Private Sub UF_Header_Build()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME     As String = "UF_DatePicker.UF_Header_Build"
+
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
@@ -2718,7 +2717,7 @@ Private Sub UF_Header_BuildBanner()
 
 '
 '------------------------------------------------------------------------------
-'                           CREATE HEADER BANNER
+'                             CREATE HEADER BANNER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and formats the DatePicker header background banner
@@ -2811,7 +2810,7 @@ Private Sub UF_Header_BuildLabels()
 
 '
 '------------------------------------------------------------------------------
-'                           CREATE HEADER LABELS
+'                             CREATE HEADER LABELS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and formats the clickable labels displayed on the DatePicker header
@@ -3758,7 +3757,7 @@ Public Sub UF_Header_HoverApply(ByVal LabelName As String)
 
 '
 '------------------------------------------------------------------------------
-'                           APPLY HEADER CLICKABLE HOVER
+'                         APPLY HEADER CLICKABLE HOVER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies hover formatting to one clickable DatePicker header label
@@ -3854,11 +3853,11 @@ Public Sub UF_Header_HoverApply(ByVal LabelName As String)
                 TargetLabelName = "Lbl_HeaderSettings"
             Case Else
                 'Remove previous header hover state when moving over neutral header surfaces
-                    If VBA.Len(mHoveredHeaderLabelName) <> 0 Then
-                        UF_Header_HoverReset
-                    End If
+                If VBA.Len(mHoveredHeaderLabelName) <> 0 Then
+                    UF_Header_HoverReset
+                End If
                 'Exit because neutral header labels do not receive hover styling
-                    Exit Sub
+                Exit Sub
         End Select
 
 '------------------------------------------------------------------------------
@@ -3962,7 +3961,7 @@ Private Sub UF_Header_HoverReset()
 
 '
 '------------------------------------------------------------------------------
-'                           RESET HEADER CLICKABLE HOVER
+'                         RESET HEADER CLICKABLE HOVER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes hover formatting from the currently highlighted clickable header
@@ -4230,7 +4229,7 @@ Private Sub UF_DayGrid_Build()
 
 '
 '------------------------------------------------------------------------------
-'                           CREATE DAY LABELS GRID
+'                            CREATE DAY LABELS GRID
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and formats the 42 paired day cells used by the DatePicker calendar
@@ -4320,99 +4319,99 @@ Private Sub UF_DayGrid_Build()
     'Loop through the full calendar grid
         For Index = 1 To DP_DAY_LABEL_COUNT
             'Calculate the zero-based row index
-                RowIndex = (Index - 1) \ DP_DAY_LABELS_PER_ROW
+            RowIndex = (Index - 1) \ DP_DAY_LABELS_PER_ROW
             'Calculate the zero-based column index
-                ColIndex = (Index - 1) Mod DP_DAY_LABELS_PER_ROW
+            ColIndex = (Index - 1) Mod DP_DAY_LABELS_PER_ROW
 
             'Calculate the day text label left position
-                TextLeft = DP_DAY_GRID_START_LEFT + DP_DAY_LABEL_HORIZONTAL_STEP * ColIndex
+            TextLeft = DP_DAY_GRID_START_LEFT + DP_DAY_LABEL_HORIZONTAL_STEP * ColIndex
             'Calculate the day text label top position
-                TextTop = DP_DAY_GRID_START_TOP + DP_DAY_LABEL_VERTICAL_STEP * RowIndex
+            TextTop = DP_DAY_GRID_START_TOP + DP_DAY_LABEL_VERTICAL_STEP * RowIndex
 
             'Center the larger background cell horizontally around the text label
-                CellLeft = TextLeft - ((DP_DAY_CELL_WIDTH - DP_DAY_LABEL_WIDTH) / 2)
+            CellLeft = TextLeft - ((DP_DAY_CELL_WIDTH - DP_DAY_LABEL_WIDTH) / 2)
             'Center the larger background cell vertically around the text label
-                CellTop = TextTop - ((DP_DAY_CELL_HEIGHT - DP_DAY_LABEL_HEIGHT) / 2)
+            CellTop = TextTop - ((DP_DAY_CELL_HEIGHT - DP_DAY_LABEL_HEIGHT) / 2)
 
             'Build the runtime day text label name
-                TextControlName = "Lbl_Day" & VBA.CStr(Index)
+            TextControlName = "Lbl_Day" & VBA.CStr(Index)
             'Build the runtime day background label name
-                BgControlName = "Lbl_DayBg" & VBA.CStr(Index)
+            BgControlName = "Lbl_DayBg" & VBA.CStr(Index)
 
             'Build the action name routed by both day labels
-                ActionName = "DAY_PICKED_" & VBA.CStr(Index)
+            ActionName = "DAY_PICKED_" & VBA.CStr(Index)
 
 '------------------------------------------------------------------------------
 ' CREATE / FORMAT BACKGROUND LABEL
 '------------------------------------------------------------------------------
             'Create or retrieve the day background label
-                Set Lbl_DayBg = UF_Ensure_Label(BgControlName)
+            Set Lbl_DayBg = UF_Ensure_Label(BgControlName)
             'Cache the day background label for fast reuse
-                Set mDayBackLabels(Index) = Lbl_DayBg
+            Set mDayBackLabels(Index) = Lbl_DayBg
             'Apply layout and visual properties to the day background label
-                With Lbl_DayBg
-                    .Caption = vbNullString
-                    .Left = CellLeft
-                    .Top = CellTop
-                    .Width = DP_DAY_CELL_WIDTH
-                    .Height = DP_DAY_CELL_HEIGHT
-                    .BackStyle = fmBackStyleOpaque
-                    .BackColor = DP_DAY_NORMAL_BACK_COLOR
-                    .ForeColor = DP_DAY_NORMAL_FORE_COLOR
-                    .BorderStyle = fmBorderStyleNone
-                    .BorderColor = DP_DAY_NORMAL_BACK_COLOR
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .TextAlign = fmTextAlignCenter
-                    .WordWrap = False
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_DayBg
+                .Caption = vbNullString
+                .Left = CellLeft
+                .Top = CellTop
+                .Width = DP_DAY_CELL_WIDTH
+                .Height = DP_DAY_CELL_HEIGHT
+                .BackStyle = fmBackStyleOpaque
+                .BackColor = DP_DAY_NORMAL_BACK_COLOR
+                .ForeColor = DP_DAY_NORMAL_FORE_COLOR
+                .BorderStyle = fmBorderStyleNone
+                .BorderColor = DP_DAY_NORMAL_BACK_COLOR
+                .SpecialEffect = fmSpecialEffectFlat
+                .TextAlign = fmTextAlignCenter
+                .WordWrap = False
+                .Enabled = True
+                .Visible = True
+            End With
             'Create the background-label event hook
-                Set LabelHook = New cDatePickerLabelHook
+            Set LabelHook = New cDatePickerLabelHook
             'Connect the day background label to its routed action
-                LabelHook.Initialize Me, Lbl_DayBg, ActionName, "DAY"
+            LabelHook.Initialize Me, Lbl_DayBg, ActionName, "DAY"
             'Store the hook so that its events remain alive
-                mDayLabelHooks.Add LabelHook, BgControlName
+            mDayLabelHooks.Add LabelHook, BgControlName
 
 '------------------------------------------------------------------------------
 ' CREATE / FORMAT TEXT LABEL
 '------------------------------------------------------------------------------
             'Create or retrieve the day text label
-                Set Lbl_Day = UF_Ensure_Label(TextControlName)
+            Set Lbl_Day = UF_Ensure_Label(TextControlName)
             'Cache the day text label for fast reuse
-                Set mDayTextLabels(Index) = Lbl_Day
+            Set mDayTextLabels(Index) = Lbl_Day
             'Apply layout and visual properties to the day text label
-                With Lbl_Day
-                    .Caption = VBA.CStr(Index)
-                    .Left = TextLeft
-                    .Top = TextTop
-                    .Width = DP_DAY_LABEL_WIDTH
-                    .Height = DP_DAY_LABEL_HEIGHT
-                    .BackStyle = fmBackStyleTransparent
-                    .BackColor = DP_DAY_NORMAL_BACK_COLOR
-                    .ForeColor = DP_DAY_NORMAL_FORE_COLOR
-                    .BorderStyle = fmBorderStyleNone
-                    .BorderColor = DP_DAY_NORMAL_BACK_COLOR
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .TextAlign = fmTextAlignCenter
-                    .WordWrap = False
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_Day
+                .Caption = VBA.CStr(Index)
+                .Left = TextLeft
+                .Top = TextTop
+                .Width = DP_DAY_LABEL_WIDTH
+                .Height = DP_DAY_LABEL_HEIGHT
+                .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_DAY_NORMAL_BACK_COLOR
+                .ForeColor = DP_DAY_NORMAL_FORE_COLOR
+                .BorderStyle = fmBorderStyleNone
+                .BorderColor = DP_DAY_NORMAL_BACK_COLOR
+                .SpecialEffect = fmSpecialEffectFlat
+                .TextAlign = fmTextAlignCenter
+                .WordWrap = False
+                .Enabled = True
+                .Visible = True
+            End With
             'Create the text-label event hook
-                Set LabelHook = New cDatePickerLabelHook
+            Set LabelHook = New cDatePickerLabelHook
             'Connect the day text label to its routed action
-                LabelHook.Initialize Me, Lbl_Day, ActionName, "DAY"
+            LabelHook.Initialize Me, Lbl_Day, ActionName, "DAY"
             'Store the hook so that its events remain alive
-                mDayLabelHooks.Add LabelHook, TextControlName
+            mDayLabelHooks.Add LabelHook, TextControlName
 
 '------------------------------------------------------------------------------
 ' RESTORE LAYERING
 '------------------------------------------------------------------------------
             'Move the background label behind the text label
-                Lbl_DayBg.ZOrder 1
+            Lbl_DayBg.ZOrder 1
             'Move the text label to the front
-                Lbl_Day.ZOrder 0
+            Lbl_Day.ZOrder 0
 
         Next Index
 
@@ -4492,9 +4491,9 @@ Private Sub UF_DayGrid_BuildIndexMap()
     'Loop through all day-cell indexes
         For Index = 1 To DP_DAY_LABEL_COUNT
             'Map the day text label to the day-cell index
-                mDayCellIndexMap.Add "Lbl_Day" & VBA.CStr(Index), Index
+            mDayCellIndexMap.Add "Lbl_Day" & VBA.CStr(Index), Index
             'Map the day background label to the day-cell index
-                mDayCellIndexMap.Add "Lbl_DayBg" & VBA.CStr(Index), Index
+            mDayCellIndexMap.Add "Lbl_DayBg" & VBA.CStr(Index), Index
         Next Index
 
 End Sub
@@ -4503,7 +4502,7 @@ Private Sub UF_DayGrid_EnsureCache()
 
 '
 '------------------------------------------------------------------------------
-'                           ENSURE DAY GRID CACHE
+'                            ENSURE DAY GRID CACHE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Ensures the day-grid label cache is populated
@@ -4563,45 +4562,45 @@ Private Sub UF_DayGrid_EnsureCache()
     'Loop through all day cells
         For Index = 1 To DP_DAY_LABEL_COUNT
             'Build the runtime day text label name
-                TextControlName = "Lbl_Day" & VBA.CStr(Index)
+            TextControlName = "Lbl_Day" & VBA.CStr(Index)
             'Build the runtime day background label name
-                BgControlName = "Lbl_DayBg" & VBA.CStr(Index)
+            BgControlName = "Lbl_DayBg" & VBA.CStr(Index)
 
 '------------------------------------------------------------------------------
 ' RESOLVE DAY TEXT LABEL
 '------------------------------------------------------------------------------
             'Resolve the cached day text label when missing
+            If mDayTextLabels(Index) Is Nothing Then
+                'Suppress missing-control lookup errors
+                On Error Resume Next
+                'Resolve the day text label from the UserForm controls collection
+                Set mDayTextLabels(Index) = Me.Controls(TextControlName)
+                'Restore controlled error handling
+                On Error GoTo ErrorHandler
+                'Reject unresolved day text label
                 If mDayTextLabels(Index) Is Nothing Then
-                    'Suppress missing-control lookup errors
-                        On Error Resume Next
-                    'Resolve the day text label from the UserForm controls collection
-                        Set mDayTextLabels(Index) = Me.Controls(TextControlName)
-                    'Restore controlled error handling
-                        On Error GoTo ErrorHandler
-                    'Reject unresolved day text label
-                        If mDayTextLabels(Index) Is Nothing Then
-                            Err.Raise vbObjectError + 513, PROC_NAME, _
-                                "Unable to resolve expected day text label " & TextControlName
-                        End If
+                    Err.Raise vbObjectError + 513, PROC_NAME, _
+                        "Unable to resolve expected day text label " & TextControlName
                 End If
+            End If
 
 '------------------------------------------------------------------------------
 ' RESOLVE DAY BACKGROUND LABEL
 '------------------------------------------------------------------------------
             'Resolve the cached day background label when missing
+            If mDayBackLabels(Index) Is Nothing Then
+                'Suppress missing-control lookup errors
+                On Error Resume Next
+                'Resolve the day background label from the UserForm controls collection
+                Set mDayBackLabels(Index) = Me.Controls(BgControlName)
+                'Restore controlled error handling
+                On Error GoTo ErrorHandler
+                'Reject unresolved day background label
                 If mDayBackLabels(Index) Is Nothing Then
-                    'Suppress missing-control lookup errors
-                        On Error Resume Next
-                    'Resolve the day background label from the UserForm controls collection
-                        Set mDayBackLabels(Index) = Me.Controls(BgControlName)
-                    'Restore controlled error handling
-                        On Error GoTo ErrorHandler
-                    'Reject unresolved day background label
-                        If mDayBackLabels(Index) Is Nothing Then
-                            Err.Raise vbObjectError + 514, PROC_NAME, _
-                                "Unable to resolve expected day background label " & BgControlName
-                        End If
+                    Err.Raise vbObjectError + 514, PROC_NAME, _
+                        "Unable to resolve expected day background label " & BgControlName
                 End If
+            End If
         Next Index
 
 '------------------------------------------------------------------------------
@@ -4623,7 +4622,7 @@ Private Sub UF_DayGrid_EnsureFonts()
 
 '
 '------------------------------------------------------------------------------
-'                           ENSURE DAY GRID FONTS
+'                            ENSURE DAY GRID FONTS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates cached font objects used by the DatePicker day grid
@@ -4692,16 +4691,16 @@ Private Sub UF_DayGrid_EnsureFonts()
     'Create the normal day font when missing
         If mDayFontNormal Is Nothing Then
             'Create a clean normal day font object
-                Set mDayFontNormal = CreateObject("StdFont")
+            Set mDayFontNormal = CreateObject("StdFont")
             'Configure the normal day font
-                With mDayFontNormal
-                    .Name = DP_FORM_FONT_NAME
-                    .Size = DP_FORM_FONT_SIZE
-                    .Bold = False
-                    .Italic = False
-                    .Underline = False
-                    .Strikethrough = False
-                End With
+            With mDayFontNormal
+                .Name = DP_FORM_FONT_NAME
+                .Size = DP_FORM_FONT_SIZE
+                .Bold = False
+                .Italic = False
+                .Underline = False
+                .Strikethrough = False
+            End With
         End If
 
 '------------------------------------------------------------------------------
@@ -4710,16 +4709,16 @@ Private Sub UF_DayGrid_EnsureFonts()
     'Create the weekend day font when missing
         If mDayFontWeekend Is Nothing Then
             'Create a clean weekend day font object
-                Set mDayFontWeekend = CreateObject("StdFont")
+            Set mDayFontWeekend = CreateObject("StdFont")
             'Configure the weekend day font
-                With mDayFontWeekend
-                    .Name = DP_FORM_FONT_NAME
-                    .Size = DP_FORM_FONT_SIZE
-                    .Bold = True
-                    .Italic = False
-                    .Underline = False
-                    .Strikethrough = False
-                End With
+            With mDayFontWeekend
+                .Name = DP_FORM_FONT_NAME
+                .Size = DP_FORM_FONT_SIZE
+                .Bold = True
+                .Italic = False
+                .Underline = False
+                .Strikethrough = False
+            End With
         End If
 
 '------------------------------------------------------------------------------
@@ -4956,7 +4955,7 @@ Private Sub UF_DayGrid_ClearCache()
 
 '
 '------------------------------------------------------------------------------
-'                           CLEAR DAY GRID CACHE
+'                             CLEAR DAY GRID CACHE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears cached day-grid label references
@@ -5012,9 +5011,9 @@ Private Sub UF_DayGrid_ClearCache()
     'Loop through all cached day cells
         For Index = 1 To DP_DAY_LABEL_COUNT
             'Clear the cached day text label
-                Set mDayTextLabels(Index) = Nothing
+            Set mDayTextLabels(Index) = Nothing
             'Clear the cached day background label
-                Set mDayBackLabels(Index) = Nothing
+            Set mDayBackLabels(Index) = Nothing
         Next Index
     'Release the day-cell index map
         Set mDayCellIndexMap = Nothing
@@ -5026,7 +5025,6 @@ Private Sub UF_DayGrid_ClearCache()
         On Error GoTo 0
 
 End Sub
-
 
 '
 '------------------------------------------------------------------------------
@@ -5215,7 +5213,7 @@ Private Sub UF_DayCell_RefreshVisibleDate(ByVal TargetDate As Date)
 
 '
 '------------------------------------------------------------------------------
-'                    REFRESH VISIBLE DAY CELL BY DATE
+'                       REFRESH VISIBLE DAY CELL BY DATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Re-applies date-driven visual state to one visible day cell matching a date
@@ -5279,15 +5277,15 @@ Private Sub UF_DayCell_RefreshVisibleDate(ByVal TargetDate As Date)
     'Loop through the visible calendar grid
         For Index = 1 To DP_DAY_LABEL_COUNT
             'Evaluate only populated cached day cells
-                If mDayCellHasDate(Index) Then
-                    'Resolve the cached cell date without time
-                        CellDateOnly = VBA.DateValue(mDayCellDates(Index))
-                    'Refresh the matching day cell
-                        If CellDateOnly = TargetDateOnly Then
-                            UF_DayCell_ApplyDateStateByIndex Index, mDayCellDates(Index)
-                            Exit Sub
-                        End If
+            If mDayCellHasDate(Index) Then
+                'Resolve the cached cell date without time
+                CellDateOnly = VBA.DateValue(mDayCellDates(Index))
+                'Refresh the matching day cell
+                If CellDateOnly = TargetDateOnly Then
+                    UF_DayCell_ApplyDateStateByIndex Index, mDayCellDates(Index)
+                    Exit Sub
                 End If
+            End If
         Next Index
 
 '------------------------------------------------------------------------------
@@ -5935,7 +5933,7 @@ Clean_Exit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Suppress secondary cleanup errors
@@ -5959,7 +5957,7 @@ Private Function UF_DayCell_GetIndexFromLabelName(ByVal LabelName As String) As 
 
 '
 '------------------------------------------------------------------------------
-'                   GET DAY CELL INDEX FROM LABEL NAME
+'                      GET DAY CELL INDEX FROM LABEL NAME
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the day-cell index from a DatePicker day label name
@@ -6042,7 +6040,7 @@ Private Function UF_DayCell_GetIndexFromLabelName(ByVal LabelName As String) As 
         Exit Function
 
 '------------------------------------------------------------------------------
-' SAFE EXIT
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SafeExit:
     'Return zero for missing, unsupported, or invalid label mappings
@@ -6062,7 +6060,7 @@ Private Sub UF_Footer_Build()
 
 '
 '------------------------------------------------------------------------------
-'                           CREATE FOOTER SECTION
+'                            CREATE FOOTER SECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates the DatePicker footer divider, footer banner, footer labels, and
@@ -6982,7 +6980,7 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
 
 '
 '------------------------------------------------------------------------------
-'                           APPLY FOOTER HOVER
+'                              APPLY FOOTER HOVER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies hover formatting to one footer action group
@@ -7099,58 +7097,58 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
 
             Case "WRITE_TODAY"
                 'Today requires icon, caption, value, and halo
-                    RequiresTextLabels = True
+                RequiresTextLabels = True
                 'Suppress lookup errors so missing labels can be reported consistently
-                    On Error Resume Next
+                On Error Resume Next
                 'Retrieve the Today halo
-                    Set Lbl_Halo = Me.Controls("Lbl_TodayHalo")
+                Set Lbl_Halo = Me.Controls("Lbl_TodayHalo")
                 'Retrieve the Today icon
-                    Set Lbl_Icon = Me.Controls("Lbl_TodayIcon")
+                Set Lbl_Icon = Me.Controls("Lbl_TodayIcon")
                 'Retrieve the Today caption
-                    Set Lbl_Caption = Me.Controls("Lbl_TodayCaption")
+                Set Lbl_Caption = Me.Controls("Lbl_TodayCaption")
                 'Retrieve the Today value
-                    Set Lbl_Value = Me.Controls("Lbl_Today")
+                Set Lbl_Value = Me.Controls("Lbl_Today")
                 'Clear suppressed lookup errors
-                    Err.Clear
+                Err.Clear
                 'Restore controlled error handling
-                    On Error GoTo ErrorHandler
+                On Error GoTo ErrorHandler
 
             Case "WRITE_NOW"
                 'Time requires icon, caption, value, and halo
-                    RequiresTextLabels = True
+                RequiresTextLabels = True
                 'Suppress lookup errors so missing labels can be reported consistently
-                    On Error Resume Next
+                On Error Resume Next
                 'Retrieve the Time halo
-                    Set Lbl_Halo = Me.Controls("Lbl_TimeHalo")
+                Set Lbl_Halo = Me.Controls("Lbl_TimeHalo")
                 'Retrieve the Time icon
-                    Set Lbl_Icon = Me.Controls("Lbl_TimeIcon")
+                Set Lbl_Icon = Me.Controls("Lbl_TimeIcon")
                 'Retrieve the Time caption
-                    Set Lbl_Caption = Me.Controls("Lbl_TimeCaption")
+                Set Lbl_Caption = Me.Controls("Lbl_TimeCaption")
                 'Retrieve the Time value
-                    Set Lbl_Value = Me.Controls("Lbl_Time")
+                Set Lbl_Value = Me.Controls("Lbl_Time")
                 'Clear suppressed lookup errors
-                    Err.Clear
+                Err.Clear
                 'Restore controlled error handling
-                    On Error GoTo ErrorHandler
+                On Error GoTo ErrorHandler
 
             Case "SHOW_SETTINGS"
                 'Settings requires only icon and halo
-                    RequiresTextLabels = False
+                RequiresTextLabels = False
                 'Suppress lookup errors so missing labels can be reported consistently
-                    On Error Resume Next
+                On Error Resume Next
                 'Retrieve the Settings halo
-                    Set Lbl_Halo = Me.Controls("Lbl_SettingsHalo")
+                Set Lbl_Halo = Me.Controls("Lbl_SettingsHalo")
                 'Retrieve the Settings icon
-                    Set Lbl_Icon = Me.Controls("Lbl_SettingsIcon")
+                Set Lbl_Icon = Me.Controls("Lbl_SettingsIcon")
                 'Clear suppressed lookup errors
-                    Err.Clear
+                Err.Clear
                 'Restore controlled error handling
-                    On Error GoTo ErrorHandler
+                On Error GoTo ErrorHandler
 
             Case Else
                 'Reject unsupported footer actions
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Unsupported footer action: " & ActionName
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Unsupported footer action: " & ActionName
 
         End Select
 
@@ -7170,15 +7168,15 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
     'Reject missing text labels when required
         If RequiresTextLabels Then
             'Reject a missing footer caption
-                If Lbl_Caption Is Nothing Then
-                    Err.Raise vbObjectError + 518, PROC_NAME, _
-                        "Footer caption label is missing for action " & ActionName
-                End If
+            If Lbl_Caption Is Nothing Then
+                Err.Raise vbObjectError + 518, PROC_NAME, _
+                    "Footer caption label is missing for action " & ActionName
+            End If
             'Reject a missing footer value
-                If Lbl_Value Is Nothing Then
-                    Err.Raise vbObjectError + 519, PROC_NAME, _
-                        "Footer value label is missing for action " & ActionName
-                End If
+            If Lbl_Value Is Nothing Then
+                Err.Raise vbObjectError + 519, PROC_NAME, _
+                    "Footer value label is missing for action " & ActionName
+            End If
         End If
 
 '------------------------------------------------------------------------------
@@ -7272,7 +7270,7 @@ Private Sub UF_Footer_HoverReset()
 
 '
 '------------------------------------------------------------------------------
-'                           RESET FOOTER HOVER
+'                              RESET FOOTER HOVER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes hover formatting from the currently highlighted footer action group
@@ -7358,33 +7356,33 @@ Private Sub UF_Footer_HoverReset()
 
             Case "WRITE_TODAY"
                 'Retrieve the Today halo
-                    Set Lbl_Halo = Me.Controls("Lbl_TodayHalo")
+                Set Lbl_Halo = Me.Controls("Lbl_TodayHalo")
                 'Retrieve the Today icon
-                    Set Lbl_Icon = Me.Controls("Lbl_TodayIcon")
+                Set Lbl_Icon = Me.Controls("Lbl_TodayIcon")
                 'Retrieve the Today caption
-                    Set Lbl_Caption = Me.Controls("Lbl_TodayCaption")
+                Set Lbl_Caption = Me.Controls("Lbl_TodayCaption")
                 'Retrieve the Today value
-                    Set Lbl_Value = Me.Controls("Lbl_Today")
+                Set Lbl_Value = Me.Controls("Lbl_Today")
 
             Case "WRITE_NOW"
                 'Retrieve the Time halo
-                    Set Lbl_Halo = Me.Controls("Lbl_TimeHalo")
+                Set Lbl_Halo = Me.Controls("Lbl_TimeHalo")
                 'Retrieve the Time icon
-                    Set Lbl_Icon = Me.Controls("Lbl_TimeIcon")
+                Set Lbl_Icon = Me.Controls("Lbl_TimeIcon")
                 'Retrieve the Time caption
-                    Set Lbl_Caption = Me.Controls("Lbl_TimeCaption")
+                Set Lbl_Caption = Me.Controls("Lbl_TimeCaption")
                 'Retrieve the Time value
-                    Set Lbl_Value = Me.Controls("Lbl_Time")
+                Set Lbl_Value = Me.Controls("Lbl_Time")
 
             Case "SHOW_SETTINGS"
                 'Retrieve the Settings halo
-                    Set Lbl_Halo = Me.Controls("Lbl_SettingsHalo")
+                Set Lbl_Halo = Me.Controls("Lbl_SettingsHalo")
                 'Retrieve the Settings icon
-                    Set Lbl_Icon = Me.Controls("Lbl_SettingsIcon")
+                Set Lbl_Icon = Me.Controls("Lbl_SettingsIcon")
 
             Case Else
                 'Ignore unsupported stale footer actions
-                    GoTo Clean_Exit
+                GoTo Clean_Exit
 
         End Select
 
@@ -7458,7 +7456,7 @@ Private Function UF_Footer_ActionFromLabelName(ByVal LabelName As String) As Str
 
 '
 '------------------------------------------------------------------------------
-'                       GET FOOTER ACTION FROM LABEL NAME
+'                      GET FOOTER ACTION FROM LABEL NAME
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the footer action associated with a footer label name
@@ -7536,6 +7534,9 @@ Private Function UF_Footer_ActionFromLabelName(ByVal LabelName As String) As Str
                 UF_Footer_ActionFromLabelName = "SHOW_SETTINGS"
                 Exit Function
 
+            Case Else
+    'Fall through to the empty fallback below
+
         End Select
 
 '------------------------------------------------------------------------------
@@ -7545,7 +7546,6 @@ Private Function UF_Footer_ActionFromLabelName(ByVal LabelName As String) As Str
         UF_Footer_ActionFromLabelName = vbNullString
 
 End Function
-
 
 '
 '------------------------------------------------------------------------------
@@ -7819,7 +7819,7 @@ Private Sub UF_PickerPanel_EnsureCache()
 
 '
 '------------------------------------------------------------------------------
-'                           ENSURE PICKER PANEL CACHE
+'                          ENSURE PICKER PANEL CACHE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Ensures the picker-panel label cache is populated
@@ -7910,51 +7910,51 @@ Private Sub UF_PickerPanel_EnsureCache()
     'Loop through all picker-panel items
         For Index = 1 To DP_PICKER_ITEM_COUNT
             'Build the runtime picker text label name
-                TextControlName = "Lbl_MonthYear" & VBA.CStr(Index)
+            TextControlName = "Lbl_MonthYear" & VBA.CStr(Index)
             'Build the runtime picker background label name
-                BgControlName = "Lbl_MonthYearBg" & VBA.CStr(Index)
+            BgControlName = "Lbl_MonthYearBg" & VBA.CStr(Index)
 
 '------------------------------------------------------------------------------
 ' RESOLVE PICKER TEXT LABEL
 '------------------------------------------------------------------------------
             'Resolve the cached picker-panel text label when missing
-                If mPickerTextLabels(Index) Is Nothing Then
-                    'Suppress missing-control lookup errors
-                        On Error Resume Next
-                    'Resolve the picker-panel text label from the frame controls collection
-                        Set mPickerTextLabels(Index) = Fra_PickerPanel.Controls(TextControlName)
-                    'Clear any suppressed lookup error
-                        Err.Clear
-                    'Restore controlled error handling
-                        On Error GoTo ErrorHandler
+            If mPickerTextLabels(Index) Is Nothing Then
+                'Suppress missing-control lookup errors
+                On Error Resume Next
+                'Resolve the picker-panel text label from the frame controls collection
+                Set mPickerTextLabels(Index) = Fra_PickerPanel.Controls(TextControlName)
+                'Clear any suppressed lookup error
+                Err.Clear
+                'Restore controlled error handling
+                On Error GoTo ErrorHandler
 
-                    'Reject unresolved picker-panel text label
-                        If mPickerTextLabels(Index) Is Nothing Then
-                            Err.Raise vbObjectError + 515, PROC_NAME, _
-                                "Unable to resolve expected picker-panel text label " & TextControlName
-                        End If
+                'Reject unresolved picker-panel text label
+                If mPickerTextLabels(Index) Is Nothing Then
+                    Err.Raise vbObjectError + 515, PROC_NAME, _
+                        "Unable to resolve expected picker-panel text label " & TextControlName
                 End If
+            End If
 
 '------------------------------------------------------------------------------
 ' RESOLVE PICKER BACKGROUND LABEL
 '------------------------------------------------------------------------------
             'Resolve the cached picker-panel background label when missing
-                If mPickerBackLabels(Index) Is Nothing Then
-                    'Suppress missing-control lookup errors
-                        On Error Resume Next
-                    'Resolve the picker-panel background label from the frame controls collection
-                        Set mPickerBackLabels(Index) = Fra_PickerPanel.Controls(BgControlName)
-                    'Clear any suppressed lookup error
-                        Err.Clear
-                    'Restore controlled error handling
-                        On Error GoTo ErrorHandler
+            If mPickerBackLabels(Index) Is Nothing Then
+                'Suppress missing-control lookup errors
+                On Error Resume Next
+                'Resolve the picker-panel background label from the frame controls collection
+                Set mPickerBackLabels(Index) = Fra_PickerPanel.Controls(BgControlName)
+                'Clear any suppressed lookup error
+                Err.Clear
+                'Restore controlled error handling
+                On Error GoTo ErrorHandler
 
-                    'Reject unresolved picker-panel background label
-                        If mPickerBackLabels(Index) Is Nothing Then
-                            Err.Raise vbObjectError + 516, PROC_NAME, _
-                                "Unable to resolve expected picker-panel background label " & BgControlName
-                        End If
+                'Reject unresolved picker-panel background label
+                If mPickerBackLabels(Index) Is Nothing Then
+                    Err.Raise vbObjectError + 516, PROC_NAME, _
+                        "Unable to resolve expected picker-panel background label " & BgControlName
                 End If
+            End If
         Next Index
 
 '------------------------------------------------------------------------------
@@ -8030,9 +8030,9 @@ Private Sub UF_PickerPanel_ClearCache()
     'Loop through all cached picker-panel items
         For Index = 1 To DP_PICKER_ITEM_COUNT
             'Clear the cached picker-panel text label
-                Set mPickerTextLabels(Index) = Nothing
+            Set mPickerTextLabels(Index) = Nothing
             'Clear the cached picker-panel background label
-                Set mPickerBackLabels(Index) = Nothing
+            Set mPickerBackLabels(Index) = Nothing
         Next Index
 
 '------------------------------------------------------------------------------
@@ -8175,71 +8175,71 @@ Private Sub UF_PickerPanel_ShowMonths()
     'Loop through the month picker items
         For Index = 1 To DP_PICKER_ITEM_COUNT
             'Retrieve the cached picker item text label
-                Set Lbl_Item = mPickerTextLabels(Index)
+            Set Lbl_Item = mPickerTextLabels(Index)
             'Retrieve the cached picker item background label
-                Set Lbl_ItemBg = mPickerBackLabels(Index)
+            Set Lbl_ItemBg = mPickerBackLabels(Index)
             'Reject a missing picker item text label
-                If Lbl_Item Is Nothing Then
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Cached picker text label is missing for index " & VBA.CStr(Index)
-                End If
+            If Lbl_Item Is Nothing Then
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Cached picker text label is missing for index " & VBA.CStr(Index)
+            End If
             'Reject a missing picker item background label
-                If Lbl_ItemBg Is Nothing Then
-                    Err.Raise vbObjectError + 516, PROC_NAME, _
-                        "Cached picker background label is missing for index " & VBA.CStr(Index)
-                End If
+            If Lbl_ItemBg Is Nothing Then
+                Err.Raise vbObjectError + 516, PROC_NAME, _
+                    "Cached picker background label is missing for index " & VBA.CStr(Index)
+            End If
             'Resolve the three-letter month caption
-                MonthCaption = VBA.UCase$(VBA.Left$(M_Caption_GetMonth(Index, gDP_UseLocalNames), 3))
+            MonthCaption = VBA.UCase$(VBA.Left$(M_Caption_GetMonth(Index, gDP_UseLocalNames), 3))
 
 '------------------------------------------------------------------------------
 ' APPLY MONTH TEXT STATE
 '------------------------------------------------------------------------------
             'Apply the month caption and value
-                With Lbl_Item
-                    .Caption = MonthCaption
-                    .Tag = VBA.CStr(Index)
-                    .Left = Lbl_ItemBg.Left
-                    .Top = Lbl_ItemBg.Top + DP_PICKER_ITEM_TEXT_TOP_OFFSET
-                    .Width = Lbl_ItemBg.Width
-                    .Height = DP_PICKER_ITEM_TEXT_HEIGHT
-                    .BackStyle = fmBackStyleTransparent
-                    .ForeColor = DP_PICKER_ITEM_FORE_COLOR
-                    .BorderStyle = fmBorderStyleNone
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .TextAlign = fmTextAlignCenter
-                    .WordWrap = False
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_Item
+                .Caption = MonthCaption
+                .Tag = VBA.CStr(Index)
+                .Left = Lbl_ItemBg.Left
+                .Top = Lbl_ItemBg.Top + DP_PICKER_ITEM_TEXT_TOP_OFFSET
+                .Width = Lbl_ItemBg.Width
+                .Height = DP_PICKER_ITEM_TEXT_HEIGHT
+                .BackStyle = fmBackStyleTransparent
+                .ForeColor = DP_PICKER_ITEM_FORE_COLOR
+                .BorderStyle = fmBorderStyleNone
+                .SpecialEffect = fmSpecialEffectFlat
+                .TextAlign = fmTextAlignCenter
+                .WordWrap = False
+                .Enabled = True
+                .Visible = True
+            End With
 
 '------------------------------------------------------------------------------
 ' APPLY MONTH BACKGROUND STATE
 '------------------------------------------------------------------------------
             'Fully reset the picker item background
-                With Lbl_ItemBg
-                    .Caption = vbNullString
-                    .Tag = VBA.CStr(Index)
-                    .BackStyle = fmBackStyleOpaque
-                    .BackColor = DP_PICKER_ITEM_BACK_COLOR
-                    .BorderStyle = fmBorderStyleSingle
-                    .BorderColor = DP_PICKER_ITEM_BORDER_COLOR
-                    .SpecialEffect = fmSpecialEffectFlat
-                    .Enabled = True
-                    .Visible = True
-                End With
+            With Lbl_ItemBg
+                .Caption = vbNullString
+                .Tag = VBA.CStr(Index)
+                .BackStyle = fmBackStyleOpaque
+                .BackColor = DP_PICKER_ITEM_BACK_COLOR
+                .BorderStyle = fmBorderStyleSingle
+                .BorderColor = DP_PICKER_ITEM_BORDER_COLOR
+                .SpecialEffect = fmSpecialEffectFlat
+                .Enabled = True
+                .Visible = True
+            End With
 
 '------------------------------------------------------------------------------
 ' APPLY SELECTED MONTH STATE
 '------------------------------------------------------------------------------
             'Highlight the currently displayed month
-                If Index = mDisplayMonth Then
-                    With Lbl_ItemBg
-                        .BackColor = DP_DAY_SELECTED_BACK_COLOR
-                        .BorderColor = DP_DAY_SELECTED_BACK_COLOR
-                    End With
-                    'Apply selected-month text formatting
-                        Lbl_Item.ForeColor = DP_DAY_SELECTED_FORE_COLOR
-                End If
+            If Index = mDisplayMonth Then
+                With Lbl_ItemBg
+                    .BackColor = DP_DAY_SELECTED_BACK_COLOR
+                    .BorderColor = DP_DAY_SELECTED_BACK_COLOR
+                End With
+                'Apply selected-month text formatting
+                Lbl_Item.ForeColor = DP_DAY_SELECTED_FORE_COLOR
+            End If
         Next Index
 
 '------------------------------------------------------------------------------
@@ -8744,11 +8744,11 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
     'Rebuild missing cached references only when needed
         If CacheRefreshRequired Then
             'Ensure cached picker-panel references are available
-                UF_PickerPanel_EnsureCache
+            UF_PickerPanel_EnsureCache
             'Retrieve the cached picker item background label after cache refresh
-                Set Lbl_ItemBg = mPickerBackLabels(ItemIndex)
+            Set Lbl_ItemBg = mPickerBackLabels(ItemIndex)
             'Retrieve the cached picker item text label after cache refresh
-                Set Lbl_Item = mPickerTextLabels(ItemIndex)
+            Set Lbl_Item = mPickerTextLabels(ItemIndex)
         End If
 
 '------------------------------------------------------------------------------
@@ -8775,13 +8775,13 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
     'Resolve whether the hovered year item is currently selected
         If mPickerPanelMode = PICKER_MODE_YEARS Then
             'Read the picker item Tag safely
-                RawTagValue = VBA.Trim$(VBA.CStr(Lbl_Item.Tag))
+            RawTagValue = VBA.Trim$(VBA.CStr(Lbl_Item.Tag))
             'Evaluate numeric year tags only
-                If VBA.Len(RawTagValue) <> 0 Then
-                    If Not RawTagValue Like "*[!0-9]*" Then
-                        IsSelected = (VBA.CLng(RawTagValue) = mDisplayYear)
-                    End If
+            If VBA.Len(RawTagValue) <> 0 Then
+                If Not RawTagValue Like "*[!0-9]*" Then
+                    IsSelected = (VBA.CLng(RawTagValue) = mDisplayYear)
                 End If
+            End If
         End If
 
 '------------------------------------------------------------------------------
@@ -8790,17 +8790,17 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
     'Preserve selected-item formatting when hovering the selected item
         If IsSelected Then
             'Apply selected picker-item background formatting
-                With Lbl_ItemBg
-                    .BackColor = DP_DAY_SELECTED_BACK_COLOR
-                    .BorderColor = DP_DAY_SELECTED_BACK_COLOR
-                    .SpecialEffect = fmSpecialEffectFlat
-                End With
+            With Lbl_ItemBg
+                .BackColor = DP_DAY_SELECTED_BACK_COLOR
+                .BorderColor = DP_DAY_SELECTED_BACK_COLOR
+                .SpecialEffect = fmSpecialEffectFlat
+            End With
             'Apply selected picker-item text formatting
-                Lbl_Item.ForeColor = DP_DAY_SELECTED_FORE_COLOR
+            Lbl_Item.ForeColor = DP_DAY_SELECTED_FORE_COLOR
             'Store the current hovered picker item index
-                mHoveredPickerItemIndex = ItemIndex
+            mHoveredPickerItemIndex = ItemIndex
             'Exit after applying selected hover state
-                Exit Sub
+            Exit Sub
         End If
 
 '------------------------------------------------------------------------------
@@ -8938,11 +8938,11 @@ Private Sub UF_PickerPanel_HoverReset()
     'Rebuild missing cached references only when needed
         If CacheRefreshRequired Then
             'Ensure cached picker-panel references are available
-                UF_PickerPanel_EnsureCache
+            UF_PickerPanel_EnsureCache
             'Retrieve the cached picker item background label after cache refresh
-                Set Lbl_ItemBg = mPickerBackLabels(HoveredIndex)
+            Set Lbl_ItemBg = mPickerBackLabels(HoveredIndex)
             'Retrieve the cached picker item text label after cache refresh
-                Set Lbl_Item = mPickerTextLabels(HoveredIndex)
+            Set Lbl_Item = mPickerTextLabels(HoveredIndex)
         End If
 
 '------------------------------------------------------------------------------
@@ -8963,13 +8963,13 @@ Private Sub UF_PickerPanel_HoverReset()
     'Resolve whether the hovered year item is currently selected
         If mPickerPanelMode = PICKER_MODE_YEARS Then
             'Read the picker item Tag safely
-                RawTagValue = VBA.Trim$(VBA.CStr(Lbl_Item.Tag))
+            RawTagValue = VBA.Trim$(VBA.CStr(Lbl_Item.Tag))
             'Evaluate numeric year tags only
-                If VBA.Len(RawTagValue) <> 0 Then
-                    If Not RawTagValue Like "*[!0-9]*" Then
-                        IsSelected = (VBA.CLng(RawTagValue) = mDisplayYear)
-                    End If
+            If VBA.Len(RawTagValue) <> 0 Then
+                If Not RawTagValue Like "*[!0-9]*" Then
+                    IsSelected = (VBA.CLng(RawTagValue) = mDisplayYear)
                 End If
+            End If
         End If
 
 '------------------------------------------------------------------------------
@@ -9011,11 +9011,11 @@ Private Sub UF_PickerPanel_HoverReset()
                 .BorderColor = DP_DAY_SELECTED_BACK_COLOR
             End With
             'Apply selected picker-item text formatting
-                Lbl_Item.ForeColor = DP_DAY_SELECTED_FORE_COLOR
+            Lbl_Item.ForeColor = DP_DAY_SELECTED_FORE_COLOR
         End If
 
 '------------------------------------------------------------------------------
-' CLEAN EXIT
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 Clean_Exit:
     'Clear the current hovered picker item index
@@ -9024,7 +9024,7 @@ Clean_Exit:
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Suppress secondary cleanup errors
@@ -9117,19 +9117,19 @@ Private Function UF_PickerPanel_ItemIndexFromLabelName(ByVal LabelName As String
     'Resolve indexes from picker background labels first
         If VBA.Left$(EffectiveName, VBA.Len(BG_PREFIX)) = BG_PREFIX Then
             'Extract the raw numeric suffix
-                RawIndex = VBA.Mid$(EffectiveName, VBA.Len(BG_PREFIX) + 1)
+            RawIndex = VBA.Mid$(EffectiveName, VBA.Len(BG_PREFIX) + 1)
             'Return zero when the suffix is empty
-                If VBA.Len(RawIndex) = 0 Then Exit Function
+            If VBA.Len(RawIndex) = 0 Then Exit Function
             'Return zero when the suffix is not strictly numeric
-                If RawIndex Like "*[!0-9]*" Then Exit Function
+            If RawIndex Like "*[!0-9]*" Then Exit Function
             'Parse the picker item index
-                ParsedIndex = VBA.CLng(RawIndex)
+            ParsedIndex = VBA.CLng(RawIndex)
             'Return zero when the index is outside the supported picker range
-                If ParsedIndex < 1 Or ParsedIndex > DP_PICKER_ITEM_COUNT Then Exit Function
+            If ParsedIndex < 1 Or ParsedIndex > DP_PICKER_ITEM_COUNT Then Exit Function
             'Return the validated picker item index
-                UF_PickerPanel_ItemIndexFromLabelName = ParsedIndex
+            UF_PickerPanel_ItemIndexFromLabelName = ParsedIndex
             'Exit after resolving the background label
-                Exit Function
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------
@@ -9138,19 +9138,19 @@ Private Function UF_PickerPanel_ItemIndexFromLabelName(ByVal LabelName As String
     'Resolve indexes from picker text labels
         If VBA.Left$(EffectiveName, VBA.Len(TEXT_PREFIX)) = TEXT_PREFIX Then
             'Extract the raw numeric suffix
-                RawIndex = VBA.Mid$(EffectiveName, VBA.Len(TEXT_PREFIX) + 1)
+            RawIndex = VBA.Mid$(EffectiveName, VBA.Len(TEXT_PREFIX) + 1)
             'Return zero when the suffix is empty
-                If VBA.Len(RawIndex) = 0 Then Exit Function
+            If VBA.Len(RawIndex) = 0 Then Exit Function
             'Return zero when the suffix is not strictly numeric
-                If RawIndex Like "*[!0-9]*" Then Exit Function
+            If RawIndex Like "*[!0-9]*" Then Exit Function
             'Parse the picker item index
-                ParsedIndex = VBA.CLng(RawIndex)
+            ParsedIndex = VBA.CLng(RawIndex)
             'Return zero when the index is outside the supported picker range
-                If ParsedIndex < 1 Or ParsedIndex > DP_PICKER_ITEM_COUNT Then Exit Function
+            If ParsedIndex < 1 Or ParsedIndex > DP_PICKER_ITEM_COUNT Then Exit Function
             'Return the validated picker item index
-                UF_PickerPanel_ItemIndexFromLabelName = ParsedIndex
+            UF_PickerPanel_ItemIndexFromLabelName = ParsedIndex
             'Exit after resolving the text label
-                Exit Function
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------
@@ -9166,14 +9166,13 @@ Private Function UF_PickerPanel_ItemIndexFromLabelName(ByVal LabelName As String
         Exit Function
 
 '------------------------------------------------------------------------------
-' SAFE EXIT
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SafeExit:
     'Return zero for malformed or oversized numeric suffixes
         UF_PickerPanel_ItemIndexFromLabelName = 0
 
 End Function
-
 
 '
 '------------------------------------------------------------------------------
@@ -9187,7 +9186,7 @@ Private Sub UF_Settings_Show()
 
 '
 '------------------------------------------------------------------------------
-'                           SHOW SETTINGS
+'                                SHOW SETTINGS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the in-form DatePicker settings panel
@@ -9270,12 +9269,12 @@ Private Sub UF_Settings_Show()
     'Hide the picker panel when it exists and is a frame
         If Not ExistingControl Is Nothing Then
             'Use the picker panel only when the resolved control is a frame
-                If VBA.TypeName(ExistingControl) = "Frame" Then
-                    'Store the picker panel reference
-                        Set Fra_PickerPanel = ExistingControl
-                    'Hide the picker panel before showing settings
-                        Fra_PickerPanel.Visible = False
-                End If
+            If VBA.TypeName(ExistingControl) = "Frame" Then
+                'Store the picker panel reference
+                Set Fra_PickerPanel = ExistingControl
+                'Hide the picker panel before showing settings
+                Fra_PickerPanel.Visible = False
+            End If
         End If
     'Clear picker-panel mode
         mPickerPanelMode = 0
@@ -9895,7 +9894,7 @@ Private Sub UF_SettingsPanel_Show()
 
 '
 '------------------------------------------------------------------------------
-'                           SHOW SETTINGS PANEL
+'                             SHOW SETTINGS PANEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the reusable settings panel inside the DatePicker form
@@ -9970,9 +9969,9 @@ Private Sub UF_SettingsPanel_Show()
     'Build the settings panel if it has not been created yet
         If ExistingControl Is Nothing Then
             'Build the reusable in-form settings panel
-                UF_SettingsPanel_Build
+            UF_SettingsPanel_Build
             'Retrieve the newly built settings panel
-                Set ExistingControl = Me.Controls(DP_SETTINGS_PANEL_NAME)
+            Set ExistingControl = Me.Controls(DP_SETTINGS_PANEL_NAME)
         End If
     'Reject a missing settings panel after build
         If ExistingControl Is Nothing Then
@@ -10041,12 +10040,12 @@ Private Sub UF_SettingsPanel_Show()
     'Hide the picker panel when available and valid
         If Not ExistingControl Is Nothing Then
             'Hide only when the resolved control is the expected frame
-                If VBA.TypeName(ExistingControl) = "Frame" Then
-                    'Use the picker panel reference
-                        Set Fra_PickerPanel = ExistingControl
-                    'Hide the picker panel before showing settings
-                        Fra_PickerPanel.Visible = False
-                End If
+            If VBA.TypeName(ExistingControl) = "Frame" Then
+                'Use the picker panel reference
+                Set Fra_PickerPanel = ExistingControl
+                'Hide the picker panel before showing settings
+                Fra_PickerPanel.Visible = False
+            End If
         End If
     'Clear picker-panel mode
         mPickerPanelMode = 0
@@ -10064,8 +10063,10 @@ Private Sub UF_SettingsPanel_Show()
 '------------------------------------------------------------------------------
 ' SHOW SETTINGS PANEL
 '------------------------------------------------------------------------------
-    'Show the settings panel and move it in front of the day grid
-        Fra_Settings.Visible = True: Fra_Settings.ZOrder 0
+    'Show the settings panel
+        Fra_Settings.Visible = True
+    'Move the settings panel in front of the day grid
+        Fra_Settings.ZOrder 0
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -10400,7 +10401,7 @@ Private Sub UF_SettingsPanel_Hide()
 
 '
 '------------------------------------------------------------------------------
-'                           HIDE SETTINGS PANEL
+'                             HIDE SETTINGS PANEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Hides the reusable settings panel
@@ -10494,7 +10495,7 @@ Public Sub UF_SettingsPanel_HoverApply(ByVal LabelName As String)
 
 '
 '------------------------------------------------------------------------------
-'                       APPLY SETTINGS-PANEL HOVER
+'                          APPLY SETTINGS-PANEL HOVER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies hover formatting to the settings-panel header action labels
@@ -10576,19 +10577,19 @@ Public Sub UF_SettingsPanel_HoverApply(ByVal LabelName As String)
 
             Case "LBL_SETTINGSSAVE"
                 'Store the canonical Save label name
-                    TargetLabelName = "Lbl_SettingsSave"
+                TargetLabelName = "Lbl_SettingsSave"
 
             Case "LBL_SETTINGSCLOSE"
                 'Store the canonical Close label name
-                    TargetLabelName = "Lbl_SettingsClose"
+                TargetLabelName = "Lbl_SettingsClose"
 
             Case Else
                 'Remove previous settings hover state when moving over neutral settings surfaces
-                    If VBA.Len(mHoveredSettingsPanelLabelName) <> 0 Then
-                        UF_SettingsPanel_HoverReset
-                    End If
+                If VBA.Len(mHoveredSettingsPanelLabelName) <> 0 Then
+                    UF_SettingsPanel_HoverReset
+                End If
                 'Exit because neutral settings labels do not receive hover styling
-                    Exit Sub
+                Exit Sub
 
         End Select
 
@@ -10698,7 +10699,7 @@ Private Sub UF_SettingsPanel_HoverReset()
 
 '
 '------------------------------------------------------------------------------
-'                       RESET SETTINGS-PANEL HOVER
+'                          RESET SETTINGS-PANEL HOVER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes hover formatting from the active settings-panel header action label
@@ -10799,7 +10800,7 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
 
 '
 '------------------------------------------------------------------------------
-'                       REFRESH SETTINGS PANEL VALUES
+'                        REFRESH SETTINGS PANEL VALUES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Refreshes the values shown inside Fra_Settings
@@ -11076,7 +11077,6 @@ ErrorHandler:
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -11088,10 +11088,9 @@ End Sub
 Private Sub UF_SettingsTabs_Build( _
     ByVal ParentFrame As MSForms.Frame, _
     ByVal BodyFont As Object)
-
 '
 '------------------------------------------------------------------------------
-'                           BUILD SETTINGS TABS
+'                             BUILD SETTINGS TABS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates the label-based tab strip used by the settings panel
@@ -11331,7 +11330,7 @@ Private Sub UF_SettingsPanel_SelectPage(ByVal PageIndex As Long)
 
 '
 '------------------------------------------------------------------------------
-'                           SELECT SETTINGS PAGE
+'                             SELECT SETTINGS PAGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Selects one settings MultiPage page through the label-based tab strip
@@ -11494,10 +11493,9 @@ End Sub
 
 Private Sub UF_SettingsTabs_RefreshVisualState( _
     Optional ByVal ActivePageIndex As Long = -1)
-
 '
 '------------------------------------------------------------------------------
-'                       REFRESH SETTINGS TAB VISUAL STATE
+'                      REFRESH SETTINGS TAB VISUAL STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Refreshes the selected / unselected formatting of the fake settings tabs
@@ -11735,7 +11733,6 @@ End Sub
 Private Sub UF_SettingsTab_ApplyVisualState( _
     ByVal TabLabel As MSForms.Label, _
     ByVal IsSelected As Boolean)
-
 '
 '------------------------------------------------------------------------------
 '                       APPLY SETTINGS TAB VISUAL STATE
@@ -11844,10 +11841,9 @@ Private Sub UF_SettingsPage_BackgroundBuild( _
     ByVal ParentMultiPage As MSForms.MultiPage, _
     ByVal PageIndex As Long, _
     ByVal BackgroundName As String)
-
 '
 '------------------------------------------------------------------------------
-'                       BUILD SETTINGS PAGE BACKGROUND
+'                        BUILD SETTINGS PAGE BACKGROUND
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates a white background label inside a settings MultiPage page
@@ -11994,7 +11990,6 @@ Private Sub UF_SettingsCheckBox_Format( _
     ByVal CaptionText As String, _
     ByVal ControlLeft As Single, _
     ByVal ControlTop As Single)
-
 '
 '------------------------------------------------------------------------------
 '                           FORMAT SETTINGS CHECKBOX
@@ -12123,7 +12118,7 @@ Private Function UF_SettingsCheckBoxFont_Create() As Object
 
 '
 '------------------------------------------------------------------------------
-'                       CREATE SETTINGS CHECKBOX FONT
+'                        CREATE SETTINGS CHECKBOX FONT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates a fresh StdFont object for one settings CheckBox
@@ -12258,7 +12253,7 @@ Public Sub UF_DP_AfterSuccessfulSelection(ByVal SelectedDate As Date)
 
 '
 '------------------------------------------------------------------------------
-'                           AFTER SUCCESSFUL SELECTION
+'                          AFTER SUCCESSFUL SELECTION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Synchronizes the open DatePicker form after a successful date write-back
@@ -12403,7 +12398,7 @@ Public Sub UF_DP_AfterSuccessfulSelection(ByVal SelectedDate As Date)
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Suppress secondary cleanup errors
@@ -12661,7 +12656,7 @@ Public Sub UF_DP_RefreshSettings()
 
 '
 '------------------------------------------------------------------------------
-'                       REFRESH SETTINGS-DEPENDENT CAPTIONS
+'                     REFRESH SETTINGS-DEPENDENT CAPTIONS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Refreshes DatePicker captions affected by saved display settings
@@ -12841,7 +12836,7 @@ Public Sub UF_DP_UpdateLiveClock()
 
 '
 '------------------------------------------------------------------------------
-'                           UPDATE LIVE CLOCK
+'                              UPDATE LIVE CLOCK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Updates the DatePicker footer time caption
@@ -12905,20 +12900,20 @@ Public Sub UF_DP_UpdateLiveClock()
     'Restore the cached Time label reference only when missing
         If mLbl_Time Is Nothing Then
             'Suppress lookup errors while resolving the Time value label
-                On Error Resume Next
+            On Error Resume Next
             'Retrieve the Time value label
-                Set ExistingControl = Me.Controls("Lbl_Time")
+            Set ExistingControl = Me.Controls("Lbl_Time")
             'Clear any suppressed lookup error
-                Err.Clear
+            Err.Clear
             'Restore fail-safe error handling
-                On Error GoTo FailSafe
+            On Error GoTo FailSafe
 
             'Exit when the Time value label is not available
-                If ExistingControl Is Nothing Then Exit Sub
+            If ExistingControl Is Nothing Then Exit Sub
             'Exit when the resolved control is not a label
-                If VBA.TypeName(ExistingControl) <> "Label" Then Exit Sub
+            If VBA.TypeName(ExistingControl) <> "Label" Then Exit Sub
             'Cache the resolved Time value label
-                Set mLbl_Time = ExistingControl
+            Set mLbl_Time = ExistingControl
         End If
 
 '------------------------------------------------------------------------------
@@ -12936,7 +12931,7 @@ Public Sub UF_DP_UpdateLiveClock()
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Suppress timer-update failures
@@ -12950,7 +12945,6 @@ FailSafe:
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -12959,12 +12953,11 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-
 Private Function UF_Ensure_Label(ByVal ControlName As String) As MSForms.Label
 
 '
 '------------------------------------------------------------------------------
-'                               ENSURE LABEL
+'                                 ENSURE LABEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an existing MSForms.Label control or creates it if missing
@@ -13046,14 +13039,14 @@ Private Function UF_Ensure_Label(ByVal ControlName As String) As MSForms.Label
     'Reuse the existing control when it is available
         If Not ExistingControl Is Nothing Then
             'Reject an existing non-label control with the same name
-                If VBA.TypeName(ExistingControl) <> "Label" Then
-                    Err.Raise vbObjectError + 514, PROC_NAME, _
-                        "Control '" & EffectiveName & "' already exists but is not an MSForms.Label"
-                End If
+            If VBA.TypeName(ExistingControl) <> "Label" Then
+                Err.Raise vbObjectError + 514, PROC_NAME, _
+                    "Control '" & EffectiveName & "' already exists but is not an MSForms.Label"
+            End If
             'Return the existing label
-                Set UF_Ensure_Label = ExistingControl
+            Set UF_Ensure_Label = ExistingControl
             'Exit after returning the existing label
-                Exit Function
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------
@@ -13093,10 +13086,9 @@ End Function
 Private Function UF_Ensure_FrameLabel( _
     ByVal ParentFrame As MSForms.Frame, _
     ByVal ControlName As String) As MSForms.Label
-
 '
 '------------------------------------------------------------------------------
-'                           ENSURE FRAME LABEL
+'                              ENSURE FRAME LABEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an existing MSForms.Label inside a frame or creates it if missing
@@ -13188,16 +13180,16 @@ Private Function UF_Ensure_FrameLabel( _
     'Reuse the existing control when it is available
         If Not ExistingControl Is Nothing Then
             'Reject an existing non-label control with the same name
-                If VBA.TypeName(ExistingControl) <> "Label" Then
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Control '" & EffectiveName & "' already exists but is not an MSForms.Label"
-                End If
+            If VBA.TypeName(ExistingControl) <> "Label" Then
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Control '" & EffectiveName & "' already exists but is not an MSForms.Label"
+            End If
             'Use the existing label
-                Set Lbl = ExistingControl
+            Set Lbl = ExistingControl
             'Return the existing label
-                Set UF_Ensure_FrameLabel = Lbl
+            Set UF_Ensure_FrameLabel = Lbl
             'Exit after returning the existing label
-                Exit Function
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------
@@ -13237,10 +13229,9 @@ End Function
 Private Function UF_Ensure_FrameMultiPage( _
     ByVal ParentFrame As MSForms.Frame, _
     ByVal ControlName As String) As MSForms.MultiPage
-
 '
 '------------------------------------------------------------------------------
-'                           ENSURE FRAME MULTIPAGE
+'                            ENSURE FRAME MULTIPAGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an existing MSForms.MultiPage inside a frame or creates it if missing
@@ -13330,16 +13321,16 @@ Private Function UF_Ensure_FrameMultiPage( _
     'Reuse the existing control when it is available
         If Not ExistingControl Is Nothing Then
             'Reject an existing non-MultiPage control with the same name
-                If VBA.TypeName(ExistingControl) <> "MultiPage" Then
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Control '" & EffectiveName & "' already exists but is not an MSForms.MultiPage"
-                End If
+            If VBA.TypeName(ExistingControl) <> "MultiPage" Then
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Control '" & EffectiveName & "' already exists but is not an MSForms.MultiPage"
+            End If
             'Use the existing MultiPage
-                Set Mp = ExistingControl
+            Set Mp = ExistingControl
             'Return the existing MultiPage
-                Set UF_Ensure_FrameMultiPage = Mp
+            Set UF_Ensure_FrameMultiPage = Mp
             'Exit after returning the existing MultiPage
-                Exit Function
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------
@@ -13379,10 +13370,9 @@ End Function
 Private Function UF_Ensure_PageLabel( _
     ByVal ParentPage As MSForms.Page, _
     ByVal ControlName As String) As MSForms.Label
-
 '
 '------------------------------------------------------------------------------
-'                           ENSURE PAGE LABEL
+'                              ENSURE PAGE LABEL
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an existing MSForms.Label inside a MultiPage page or creates it if
@@ -13475,16 +13465,16 @@ Private Function UF_Ensure_PageLabel( _
     'Reuse the existing control when it is available
         If Not ExistingControl Is Nothing Then
             'Reject an existing non-label control with the same name
-                If VBA.TypeName(ExistingControl) <> "Label" Then
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Control '" & EffectiveName & "' already exists but is not an MSForms.Label"
-                End If
+            If VBA.TypeName(ExistingControl) <> "Label" Then
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Control '" & EffectiveName & "' already exists but is not an MSForms.Label"
+            End If
             'Use the existing label
-                Set Lbl = ExistingControl
+            Set Lbl = ExistingControl
             'Return the existing label
-                Set UF_Ensure_PageLabel = Lbl
+            Set UF_Ensure_PageLabel = Lbl
             'Exit after returning the existing label
-                Exit Function
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------
@@ -13524,10 +13514,9 @@ End Function
 Private Function UF_Ensure_PageComboBox( _
     ByVal ParentPage As MSForms.Page, _
     ByVal ControlName As String) As MSForms.ComboBox
-
 '
 '------------------------------------------------------------------------------
-'                           ENSURE PAGE COMBOBOX
+'                             ENSURE PAGE COMBOBOX
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an existing MSForms.ComboBox inside a MultiPage page or creates it if
@@ -13620,16 +13609,16 @@ Private Function UF_Ensure_PageComboBox( _
     'Reuse the existing control when it is available
         If Not ExistingControl Is Nothing Then
             'Reject an existing non-ComboBox control with the same name
-                If VBA.TypeName(ExistingControl) <> "ComboBox" Then
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Control '" & EffectiveName & "' already exists but is not an MSForms.ComboBox"
-                End If
+            If VBA.TypeName(ExistingControl) <> "ComboBox" Then
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Control '" & EffectiveName & "' already exists but is not an MSForms.ComboBox"
+            End If
             'Use the existing ComboBox
-                Set Cbo = ExistingControl
+            Set Cbo = ExistingControl
             'Return the existing ComboBox
-                Set UF_Ensure_PageComboBox = Cbo
+            Set UF_Ensure_PageComboBox = Cbo
             'Exit after returning the existing ComboBox
-                Exit Function
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------
@@ -13669,10 +13658,9 @@ End Function
 Private Function UF_Ensure_PageCheckBox( _
     ByVal ParentPage As MSForms.Page, _
     ByVal ControlName As String) As MSForms.CheckBox
-
 '
 '------------------------------------------------------------------------------
-'                           ENSURE PAGE CHECKBOX
+'                             ENSURE PAGE CHECKBOX
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an existing MSForms.CheckBox inside a MultiPage page or creates it if
@@ -13765,16 +13753,16 @@ Private Function UF_Ensure_PageCheckBox( _
     'Reuse the existing control when it is available
         If Not ExistingControl Is Nothing Then
             'Reject an existing non-CheckBox control with the same name
-                If VBA.TypeName(ExistingControl) <> "CheckBox" Then
-                    Err.Raise vbObjectError + 515, PROC_NAME, _
-                        "Control '" & EffectiveName & "' already exists but is not an MSForms.CheckBox"
-                End If
+            If VBA.TypeName(ExistingControl) <> "CheckBox" Then
+                Err.Raise vbObjectError + 515, PROC_NAME, _
+                    "Control '" & EffectiveName & "' already exists but is not an MSForms.CheckBox"
+            End If
             'Use the existing CheckBox
-                Set Chk = ExistingControl
+            Set Chk = ExistingControl
             'Return the existing CheckBox
-                Set UF_Ensure_PageCheckBox = Chk
+            Set UF_Ensure_PageCheckBox = Chk
             'Exit after returning the existing CheckBox
-                Exit Function
+            Exit Function
         End If
 
 '------------------------------------------------------------------------------

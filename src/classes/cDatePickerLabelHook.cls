@@ -149,7 +149,7 @@ Public Property Get IsInitialized() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           IS INITIALIZED
+'                                IS INITIALIZED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the hook has been successfully initialized and is ready
@@ -191,7 +191,7 @@ Public Property Get HoverMode() As String
 
 '
 '------------------------------------------------------------------------------
-'                           HOVER MODE
+'                                  HOVER MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the normalized hover mode assigned to this hook
@@ -231,7 +231,7 @@ Public Property Get ActionName() As String
 
 '
 '------------------------------------------------------------------------------
-'                           ACTION NAME
+'                                 ACTION NAME
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the normalized click action name assigned to this hook
@@ -270,7 +270,7 @@ Public Property Get LabelName() As String
 
 '
 '------------------------------------------------------------------------------
-'                           LABEL NAME
+'                                  LABEL NAME
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the Name of the hooked MSForms.Label
@@ -323,7 +323,7 @@ Public Sub Initialize( _
     Optional ByVal DragEnabled As Boolean = False)
 '
 '------------------------------------------------------------------------------
-'                           INITIALIZE LABEL HOOK
+'                            INITIALIZE LABEL HOOK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Connects one runtime-created MSForms.Label to this generic DatePicker event
@@ -561,7 +561,7 @@ Private Sub mLabel_Click()
 
 '
 '------------------------------------------------------------------------------
-'                           LABEL CLICK
+'                                 LABEL CLICK
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Routes the label click event to the owner form
@@ -700,10 +700,9 @@ Private Sub mLabel_MouseDown( _
     ByVal Shift As Integer, _
     ByVal X As Single, _
     ByVal Y As Single)
-
 '
 '------------------------------------------------------------------------------
-'                           LABEL MOUSE DOWN
+'                               LABEL MOUSE DOWN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts optional UserForm drag behavior from a runtime-created label
@@ -776,7 +775,7 @@ Private Sub mLabel_MouseDown( _
         CallByName mOwnerForm, "UF_Form_BeginDrag", VbMethod
 
 '------------------------------------------------------------------------------
-' SAFE EXIT
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 SafeExit:
     'Clear any suppressed drag-routing error
@@ -786,10 +785,9 @@ End Sub
 
 Private Sub mLabel_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, _
     ByVal X As Single, ByVal Y As Single)
-
 '
 '------------------------------------------------------------------------------
-'                           LABEL MOUSE MOVE
+'                               LABEL MOUSE MOVE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Routes label hover behavior to the owner form
@@ -926,7 +924,7 @@ Private Sub mLabel_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, _
         Exit Sub
 
 '------------------------------------------------------------------------------
-' FAIL-SAFE
+' ERROR HANDLER
 '------------------------------------------------------------------------------
 FailSafe:
     'Write hover diagnostics without interrupting the UserForm.
@@ -945,7 +943,7 @@ Private Sub Class_Terminate()
 
 '
 '------------------------------------------------------------------------------
-'                           TERMINATE CLASS
+'                               TERMINATE CLASS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Releases references held by the label hook
