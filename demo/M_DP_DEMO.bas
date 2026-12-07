@@ -92,7 +92,6 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-
     '-------------------------------SHEET--------------------------------------
     Private Const DEMO_SHEET_NAME               As String = "DATE PICKER DEMO"                                  'Demo worksheet name
     Private Const DEMO_TITLE                    As String = "Date / Time Picker"                                'Title band caption (#88)
@@ -148,6 +147,7 @@ Option Explicit
     '-------------------------------FORMATS------------------------------------
     Private Const DEMO_FORMAT_DATE              As String = "dd/mm/yyyy"            'Standard demo date format
     Private Const DEMO_FORMAT_DATETIME          As String = "dd/mm/yyyy hh:mm:ss"   'Standard demo datetime format
+
 
 '
 '------------------------------------------------------------------------------
@@ -721,6 +721,7 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Return any failure as text instead of raising
         On Error GoTo Failed
     'Resolve the workbook being prepared
         Set Wb = DP_Demo_ResolveTargetWorkbook(Nothing)
@@ -747,6 +748,11 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
         Wb.Worksheets(DEMO_SHEET_NAME).Visible = xlSheetVeryHidden
     'Report success
         DP_Demo_PrepareReleaseWorkbook = "OK"
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
 
 '------------------------------------------------------------------------------
@@ -755,6 +761,7 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
 Failed:
     'Return the error as text; never raise into the caller
         DP_Demo_PrepareReleaseWorkbook = "ERROR " & VBA.CStr(Err.Number) & ": " & Err.Description
+    'Clear the reported error
         Err.Clear
 
 End Function

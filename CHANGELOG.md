@@ -321,6 +321,14 @@ Use only the categories needed by a release.
 
   These are the three layout passes
   ([#278](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/278)).
+- Procedures whose exit and error paths sat outside the house sections now
+  have an **INITIALIZE**, an **EXIT PROCEDURE** with an explicit exit, and an
+  **ERROR HANDLER**, with no change in behavior. Four helpers that report
+  through out parameters (`M_ContextMenu_BarIsClean`, `M_ContextMenu_TryRemove`,
+  `M_KeyboardShortcut_TryRemove`, `M_Timer_TryStop`) get the full layout.
+  Procedures that arm their handler after a guard on purpose, or share one exit
+  between the normal and error paths, keep that structure
+  ([#282](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/282)).
 
 ### Fixed
 

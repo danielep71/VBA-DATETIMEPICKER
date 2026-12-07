@@ -323,6 +323,10 @@ Private Sub TST_DP_Preflight()
             mTST_DP_DirtyDetail = "Dirty start: " & Detail & _
                 ". Results describe an environment this run did not establish."
         End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
     'Exit after a completed preflight
         Exit Sub
 
@@ -711,6 +715,10 @@ Public Sub TST_DP_RunAll()
         On Error GoTo 0
     'Run the standard non-disruptive regression pack without UI smoke
         TST_DP_RunAllInternal False
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
     'Exit before the setup handler
         Exit Sub
 
@@ -764,14 +772,10 @@ Public Sub TST_DP_RunAll_WithUISmoke()
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
-' RESET HARNESS STATE
+' INITIALIZE
 '------------------------------------------------------------------------------
     'Reset module-level counters and object references before the run
         TST_DP_ResetHarnessState
-
-'------------------------------------------------------------------------------
-' RESOLVE HOST WORKBOOK
-'------------------------------------------------------------------------------
     'Report a setup failure with the conditions that caused it
         On Error GoTo SetupFailed
     'Resolve the workbook that will receive the result and scratch sheets
@@ -807,6 +811,10 @@ Public Sub TST_DP_RunAll_WithUISmoke()
         On Error GoTo 0
     'Run the regression pack with the UI smoke suite included
         TST_DP_RunAllInternal True
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
     'Exit before the setup handler
         Exit Sub
 
@@ -7241,7 +7249,7 @@ Private Sub TST_DP_RunSuite_ContextMenuCoverage()
             TargetBarCount, CleanAfterRemove
 
 '------------------------------------------------------------------------------
-' RESTORE
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Restore the setting and the registration it implies
@@ -7448,7 +7456,7 @@ Private Sub TST_DP_RunSuite_ContextMenuResync()
             0, TST_DP_ContextMenuControlCount()
 
 '------------------------------------------------------------------------------
-' RESTORE
+' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
     'Own the runtime again, then restore the setting and its registration
@@ -8961,11 +8969,15 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
     Dim ArmedCalls              As Long             'Call count of the armed timer registration
 
 '------------------------------------------------------------------------------
-' INITIALIZE AND CAPTURE CALLER STATE
+' INITIALIZE
 '------------------------------------------------------------------------------
     'Name the suite and route failures to the suite handler
         mTST_DP_CurrentSuite = "LifecycleTransaction"
         On Error GoTo SuiteFail
+
+'------------------------------------------------------------------------------
+' CAPTURE CALLER STATE
+'------------------------------------------------------------------------------
     'Capture the caller's events and integration settings
         SavedEvents = Excel.Application.EnableEvents
         SavedShowGrid = M_Settings_GetShowGridIcon()
@@ -15513,6 +15525,9 @@ Private Sub TST_DP_RecordResult( _
     'Restore normal error handling
         On Error GoTo 0
 
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
     'Exit after successful recording
         Exit Sub
 
