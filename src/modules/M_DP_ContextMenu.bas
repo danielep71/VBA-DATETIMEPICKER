@@ -1275,52 +1275,85 @@ Private Function M_ContextMenu_BarIsClean( _
 '   2026-11-21
 '------------------------------------------------------------------------------
 
-    Dim TargetBars As Collection
-    Dim TargetCommandBar As Variant
-    Dim ControlItem As CommandBarControl
-    Dim ControlTag As String
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim TargetBars          As Collection           'Command bars carrying the name
+    Dim TargetCommandBar    As Variant              'Current command bar
+    Dim ControlItem         As CommandBarControl    'Current control on the bar
+    Dim ControlTag          As String               'Tag of the current control
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report any unexpected failure through the out parameters
+        On Error GoTo Failed
+    'Start with no reported failure
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    Set TargetBars = M_ContextMenu_GetCommandBars(CommandBarName)
-    If TargetBars.Count = 0 Then
-        ErrorNumber = vbObjectError + 2715
-        ErrorDescription = "Command bar could not be resolved: " & CommandBarName
+'------------------------------------------------------------------------------
+' RESOLVE COMMAND BARS
+'------------------------------------------------------------------------------
+    'Resolve every command bar carrying the name
+        Set TargetBars = M_ContextMenu_GetCommandBars(CommandBarName)
+    'Report a name that resolves to no command bar
+        If TargetBars.Count = 0 Then
+            ErrorNumber = vbObjectError + 2715
+            ErrorDescription = "Command bar could not be resolved: " & CommandBarName
+            Set TargetBars = Nothing
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' SCAN FOR DATEPICKER CONTROLS
+'------------------------------------------------------------------------------
+    'Report the first DatePicker control left on any of the bars
+        For Each TargetCommandBar In TargetBars
+            For Each ControlItem In TargetCommandBar.Controls
+                ControlTag = VBA.CStr(ControlItem.Tag)
+                If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
+                    ErrorNumber = vbObjectError + 2716
+                    ErrorDescription = "DatePicker control remained on command bar: " & _
+                        CommandBarName & " (index " & VBA.CStr(TargetCommandBar.Index) & ")"
+                    Set ControlItem = Nothing
+                    Set TargetCommandBar = Nothing
+                    Set TargetBars = Nothing
+                    Exit Function
+                End If
+            Next ControlItem
+        Next TargetCommandBar
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Every bar is clean
+        M_ContextMenu_BarIsClean = True
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release object references
+        Set ControlItem = Nothing
+        Set TargetCommandBar = Nothing
         Set TargetBars = Nothing
+    'Exit before the error handler
         Exit Function
-    End If
 
-    For Each TargetCommandBar In TargetBars
-        For Each ControlItem In TargetCommandBar.Controls
-            ControlTag = VBA.CStr(ControlItem.Tag)
-            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                ErrorNumber = vbObjectError + 2716
-                ErrorDescription = "DatePicker control remained on command bar: " & _
-                    CommandBarName & " (index " & VBA.CStr(TargetCommandBar.Index) & ")"
-                Set ControlItem = Nothing
-                Set TargetCommandBar = Nothing
-                Set TargetBars = Nothing
-                Exit Function
-            End If
-        Next ControlItem
-    Next TargetCommandBar
-
-    M_ContextMenu_BarIsClean = True
-    Set ControlItem = Nothing
-    Set TargetCommandBar = Nothing
-    Set TargetBars = Nothing
-    Exit Function
-
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Set ControlItem = Nothing
-    Set TargetCommandBar = Nothing
-    Set TargetBars = Nothing
-    Err.Clear
-    M_ContextMenu_BarIsClean = False
+    'Report the failure through the out parameters
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Release object references
+        Set ControlItem = Nothing
+        Set TargetCommandBar = Nothing
+        Set TargetBars = Nothing
+    'Clear the error and report the bar as not clean
+        Err.Clear
+        M_ContextMenu_BarIsClean = False
 
 End Function
 
@@ -1370,40 +1403,70 @@ Public Function M_ContextMenu_TryRemove( _
 '   2026-11-21
 '------------------------------------------------------------------------------
 
-    Dim LocalErrNumber As Long
-    Dim LocalErrDescription As String
-    Dim CellClean As Boolean
-    Dim ListClean As Boolean
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim LocalErrNumber      As Long         'Failure number from one bar check
+    Dim LocalErrDescription As String       'Failure description from one bar check
+    Dim CellClean           As Boolean      'True when the Cell bars are clean
+    Dim ListClean           As Boolean      'True when the List Range Popup bars are clean
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report any unexpected failure through the out parameters
+        On Error GoTo Failed
+    'Start with no reported failure
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    M_ContextMenu_Remove
+'------------------------------------------------------------------------------
+' REMOVE MENU ENTRIES
+'------------------------------------------------------------------------------
+    'Remove the DatePicker entries from every context menu
+        M_ContextMenu_Remove
 
-    CellClean = M_ContextMenu_BarIsClean( _
-        "Cell", LocalErrNumber, LocalErrDescription)
-    If Not CellClean Then
-        ErrorNumber = LocalErrNumber
-        ErrorDescription = LocalErrDescription
-    End If
+'------------------------------------------------------------------------------
+' VERIFY REMOVAL
+'------------------------------------------------------------------------------
+    'Verify the Cell bars and keep their failure
+        CellClean = M_ContextMenu_BarIsClean( _
+            "Cell", LocalErrNumber, LocalErrDescription)
+        If Not CellClean Then
+            ErrorNumber = LocalErrNumber
+            ErrorDescription = LocalErrDescription
+        End If
+    'Verify the List Range Popup bars; keep their failure only when none is reported
+        LocalErrNumber = 0
+        LocalErrDescription = VBA.vbNullString
+        ListClean = M_ContextMenu_BarIsClean( _
+            "List Range Popup", LocalErrNumber, LocalErrDescription)
+        If Not ListClean And ErrorNumber = 0 Then
+            ErrorNumber = LocalErrNumber
+            ErrorDescription = LocalErrDescription
+        End If
 
-    LocalErrNumber = 0
-    LocalErrDescription = VBA.vbNullString
-    ListClean = M_ContextMenu_BarIsClean( _
-        "List Range Popup", LocalErrNumber, LocalErrDescription)
-    If Not ListClean And ErrorNumber = 0 Then
-        ErrorNumber = LocalErrNumber
-        ErrorDescription = LocalErrDescription
-    End If
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Report success only when both bar families are clean
+        M_ContextMenu_TryRemove = (CellClean And ListClean)
 
-    M_ContextMenu_TryRemove = (CellClean And ListClean)
-    Exit Function
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
 
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Err.Clear
-    M_ContextMenu_TryRemove = False
+    'Report the failure through the out parameters
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Clear the error and report the removal as failed
+        Err.Clear
+        M_ContextMenu_TryRemove = False
 
 End Function

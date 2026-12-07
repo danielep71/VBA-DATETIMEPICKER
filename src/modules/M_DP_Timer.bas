@@ -1727,29 +1727,58 @@ Public Function M_Timer_TryStop( _
 '   2026-11-21
 '------------------------------------------------------------------------------
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report any failure through the out parameters
+        On Error GoTo Failed
+    'Start with no reported failure
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    M_Timer_Stop
-    If mDP_TimerIsRunning Then
-        ErrorNumber = vbObjectError + 2711
-        ErrorDescription = "Timer remained logically active after stop"
+'------------------------------------------------------------------------------
+' STOP TIMER
+'------------------------------------------------------------------------------
+    'Stop the timer
+        M_Timer_Stop
+
+'------------------------------------------------------------------------------
+' VERIFY STOP
+'------------------------------------------------------------------------------
+    'Report a timer that still believes it is running
+        If mDP_TimerIsRunning Then
+            ErrorNumber = vbObjectError + 2711
+            ErrorDescription = "Timer remained logically active after stop"
+            Exit Function
+        End If
+    'Report a cancellation that could not be confirmed
+        If mDP_TimerUnresolved Then
+            ErrorNumber = vbObjectError + 2712
+            ErrorDescription = "Timer cancellation is unresolved; the retained callback may still fire"
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The timer is stopped and resolved
+        M_Timer_TryStop = True
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
-    End If
-    If mDP_TimerUnresolved Then
-        ErrorNumber = vbObjectError + 2712
-        ErrorDescription = "Timer cancellation is unresolved; the retained callback may still fire"
-        Exit Function
-    End If
 
-    M_Timer_TryStop = True
-    Exit Function
-
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Err.Clear
-    M_Timer_TryStop = False
+    'Report the failure through the out parameters
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Clear the error and report the stop as failed
+        Err.Clear
+        M_Timer_TryStop = False
 
 End Function

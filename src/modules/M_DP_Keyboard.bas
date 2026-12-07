@@ -433,18 +433,37 @@ Public Function M_KeyboardShortcut_TryRemove( _
 '   2026-11-21
 '------------------------------------------------------------------------------
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report any failure through the out parameters
+        On Error GoTo Failed
+    'Start with no reported failure
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    Excel.Application.OnKey DP_KEYBOARD_SHORTCUT_KEY
-    M_KeyboardShortcut_TryRemove = True
-    Exit Function
+'------------------------------------------------------------------------------
+' REMOVE SHORTCUT
+'------------------------------------------------------------------------------
+    'Remove the shortcut binding and report success
+        Excel.Application.OnKey DP_KEYBOARD_SHORTCUT_KEY
+        M_KeyboardShortcut_TryRemove = True
 
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Err.Clear
-    M_KeyboardShortcut_TryRemove = False
+    'Report the failure through the out parameters
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Clear the error and report the removal as failed
+        Err.Clear
+        M_KeyboardShortcut_TryRemove = False
 
 End Function

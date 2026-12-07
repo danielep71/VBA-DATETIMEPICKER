@@ -570,8 +570,14 @@ Public Property Get Is_Hooked() As Boolean
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Property
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 SafeExit:
-    'Clear any suppressed property error
+    'Clear the suppressed error and keep the safe default
         Err.Clear
 
 End Property
