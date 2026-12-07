@@ -225,7 +225,7 @@ Option Explicit
 Private Sub TST_DP_Preflight()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              HARNESS PREFLIGHT
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -274,7 +274,7 @@ Private Sub TST_DP_Preflight()
 '
 ' UPDATED
 '   2026-08-22
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -341,16 +341,45 @@ End Sub
 Private Sub TST_DP_ReportSetupFailure(ByVal EntryPoint As String)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             REPORT SETUP FAILURE
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports a failure that happened before the run could start.
 '
+' WHY THIS EXISTS
 '   Setup runs outside the run's own fatal handler, so an error here would
 '   otherwise reach the user as an unhandled VBE dialog naming a method rather
 '   than a cause. Nothing has been recorded at this point and there may be no
 '   result sheet, so the report goes to the Immediate window and a message box.
-'==============================================================================
+'
+' INPUTS
+'   EntryPoint
+'     Name of the entry point whose setup failed. It prefixes each Immediate
+'     window line
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Captures the error number and description first, prints the failure and the
+'   host workbook description to the Immediate window, then shows the same
+'   detail in a critical message box
+'
+' ERROR POLICY
+'   Never raises. Reporting errors are suppressed and cleared
+'
+' DEPENDENCIES
+'   TST_DP_DescribeHostWorkbook
+'   VBA.MsgBox
+'
+' NOTES
+'   Reads the failure from Err, so it is called from the entry point's setup
+'   handler before anything clears Err
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -387,14 +416,42 @@ End Sub
 Public Sub TST_DP_ReportEnvironment()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              REPORT ENVIRONMENT
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Prints the host workbook conditions that decide whether the harness can set
-'   itself up. Run it from the Immediate window when a run fails during setup.
+'   itself up
 '
-'   It resolves the host the same way a run does and writes nothing.
-'==============================================================================
+' WHY THIS EXISTS
+'   Lets the operator inspect those conditions from the Immediate window when a
+'   run fails during setup, without starting another run
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Resolves the host exactly as a run does, prints its description, then
+'   releases the module-level host reference. It writes nothing to the workbook
+'
+' ERROR POLICY
+'   Never raises. Diagnostic errors are suppressed and cleared
+'
+' DEPENDENCIES
+'   TST_DP_GetHostWorkbook
+'   TST_DP_DescribeHostWorkbook
+'
+' NOTES
+'   Run it from the Immediate window:
+'
+'       TST_DP_ReportEnvironment
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' REPORT
@@ -415,16 +472,21 @@ End Sub
 Private Sub TST_DP_ReportDirtyStart()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              REPORT DIRTY START
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports a refused run without writing anything to the workbook.
 '
+' WHY THIS EXISTS
 '   The result sheet cannot be used here. Building it is a mutation, and a run
 '   that has just decided the environment is not its own must not mutate it.
 '   Building that template over a previous run's leftovers is the failure this
 '   whole path exists to prevent.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' REPORT AND REFUSE
@@ -452,12 +514,46 @@ End Sub
 Private Function TST_DP_DescribeHostWorkbook() As String
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            DESCRIBE HOST WORKBOOK
-'==============================================================================
-'   Describes the conditions that stop a worksheet being added, so a setup
-'   failure names its cause instead of surfacing a bare 1004.
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Describes the host workbook conditions that can stop a worksheet being
+'   added
+'
+' WHY THIS EXISTS
+'   So a setup failure names its cause instead of surfacing a bare 1004
+'
+' INPUTS
+'   None. Reads mTST_DP_HostWorkbook and the scratch-sheet Add counters
+'
+' RETURNS
+'   One line naming the host, IsAddin, ProtectStructure, ReadOnly, the
+'   worksheet and sheet counts, whether the result and scratch sheets exist,
+'   and the scratch Add counters and cleanup note
+'
+'   "no host workbook was resolved" when no host is set
+'
+' BEHAVIOR
+'   Sets a safe default, returns the no-host text when no host is set,
+'   otherwise builds the description from the host workbook and the
+'   module-level scratch Add state
+'
+' ERROR POLICY
+'   Never raises. Errors are suppressed and cleared. If building the
+'   description raises, that statement is skipped and an empty string is
+'   returned
+'
+' DEPENDENCIES
+'   TST_DP_SheetExists
+'   Excel object model
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -503,12 +599,16 @@ Private Function TST_DP_SheetExists( _
     ByVal Book As Excel.Workbook, _
     ByVal SheetName As String) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                 SHEET EXISTS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether a worksheet of the given name exists in the workbook,
 '   without creating it and without raising when it does not.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -536,7 +636,7 @@ End Function
 Public Sub TST_DP_RunAll()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                           RUN ALL REGRESSION TESTS
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -576,7 +676,7 @@ Public Sub TST_DP_RunAll()
 '
 ' UPDATED
 '   2026-08-22
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -626,7 +726,7 @@ End Sub
 Public Sub TST_DP_RunAll_WithUISmoke()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            RUN ALL WITH UI SMOKE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -661,7 +761,7 @@ Public Sub TST_DP_RunAll_WithUISmoke()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESET HARNESS STATE
@@ -730,7 +830,7 @@ End Sub
 Public Function TST_DP_HolidayCallback(ByVal CandidateDate As Date) As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            TEST HOLIDAY CALLBACK
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -762,7 +862,7 @@ Public Function TST_DP_HolidayCallback(ByVal CandidateDate As Date) As Boolean
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN RESULT
@@ -776,7 +876,7 @@ End Function
 Public Function TST_DP_HolidayCallbackNonBoolean(ByVal CandidateDate As Date) As String
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                      TEST NON-BOOLEAN HOLIDAY CALLBACK
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -810,7 +910,7 @@ Public Function TST_DP_HolidayCallbackNonBoolean(ByVal CandidateDate As Date) As
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN NON-BOOLEAN RESULT
@@ -823,7 +923,7 @@ End Function
 Public Function TST_DP_HolidayCallbackError(ByVal CandidateDate As Date) As Variant
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                      TEST ERROR-VALUE HOLIDAY CALLBACK
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -857,7 +957,7 @@ Public Function TST_DP_HolidayCallbackError(ByVal CandidateDate As Date) As Vari
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN ERROR VALUE
@@ -922,7 +1022,7 @@ End Function
 Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                               RUN ALL INTERNAL
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -970,7 +1070,7 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -1268,7 +1368,7 @@ End Sub
 Private Sub TST_DP_ResetHarnessState()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             RESET HARNESS STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -1299,7 +1399,7 @@ Private Sub TST_DP_ResetHarnessState()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESET COUNTERS
@@ -1338,7 +1438,7 @@ End Sub
 Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                RUN SUITE SAFE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -1373,7 +1473,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -1573,7 +1673,7 @@ End Sub
 Private Sub TST_DP_RunSuite_Environment()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              ENVIRONMENT SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -1610,7 +1710,7 @@ Private Sub TST_DP_RunSuite_Environment()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1673,7 +1773,7 @@ End Sub
 Private Sub TST_DP_RunSuite_Settings()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                SETTINGS SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -1705,7 +1805,7 @@ Private Sub TST_DP_RunSuite_Settings()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2045,9 +2145,9 @@ End Sub
 Private Sub TST_DP_RunSuite_SettingsSaveResolution()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                        SETTINGS SAVE RESOLUTION SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves a settings-panel save preserves an explicitly disabled keyboard
 '   shortcut, including when right-click and the grid icon are also disabled
@@ -2061,6 +2161,38 @@ Private Sub TST_DP_RunSuite_SettingsSaveResolution()
 '   This suite drives M_Settings_ResolveKeyboardShortcutOnSave, which is the
 '   same code the UserForm save handler executes, rather than the setters
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs these cases in order:
+'     - Sweeps all eight inputs of the save resolver and asserts the keyboard
+'       setting is preserved
+'     - Asserts the former fallback case resolves to False
+'     - Disables all three entry paths through the real setters, then asserts a
+'       save and a persistence round trip keep them disabled
+'     - Asserts M_KeyboardShortcut_Update leaves the shortcut disabled
+'     - Asserts an explicit opt-in still enables the shortcut
+'
+' ERROR POLICY
+'   Records a suite-level failure and continues
+'
+'   On every path, sets right-click, grid icon and keyboard shortcut back to
+'   enabled for the suites that follow
+'
+' DEPENDENCIES
+'   M_Settings_ResolveKeyboardShortcutOnSave
+'   M_Settings_SetShowRightClick / M_Settings_GetShowRightClick
+'   M_Settings_SetShowGridIcon / M_Settings_GetShowGridIcon
+'   M_Settings_SetEnableKeyboardShortcut
+'   M_Settings_GetEnableKeyboardShortcut
+'   M_Settings_Save
+'   M_Settings_Load
+'   M_KeyboardShortcut_Update
+'
 ' NOTES
 '   Application.OnKey has no read-back API and the component tracks no
 '   registration flag, so the registration criterion is asserted through the
@@ -2069,7 +2201,7 @@ Private Sub TST_DP_RunSuite_SettingsSaveResolution()
 '
 ' UPDATED
 '   2026-08-25
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -2086,6 +2218,7 @@ Private Sub TST_DP_RunSuite_SettingsSaveResolution()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         mTST_DP_CurrentSuite = "SettingsSaveResolution"
 
@@ -2212,7 +2345,7 @@ End Sub
 Private Sub TST_DP_RunSuite_SettingsNamespace()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          SUITE: SETTINGS NAMESPACE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -2224,6 +2357,12 @@ Private Sub TST_DP_RunSuite_SettingsNamespace()
 '   that never run at the same time can still overwrite each other's preferences,
 '   and loading is itself a write boundary because M_Settings_Load persists the
 '   values it normalizes
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Writes distinct values under two temporary namespaces, reads each back, and
@@ -2253,7 +2392,7 @@ Private Sub TST_DP_RunSuite_SettingsNamespace()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -2273,6 +2412,7 @@ Private Sub TST_DP_RunSuite_SettingsNamespace()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         mTST_DP_CurrentSuite = "SettingsNamespace"
         AppNameA = DP_SETTINGS_APP_NAME & "__TST_DP_NS_A"
@@ -2374,15 +2514,20 @@ End Sub
 Private Function TST_DP_RegistryAppExists( _
     ByVal ApplicationName As String) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         REGISTRY APPLICATION EXISTS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether a VBA registry application key still exists.
 '
+' WHY THIS EXISTS
 '   GetAllSettings returns an unassigned Variant when the application key is
 '   absent, and an array when it exists, so it detects an empty leftover key that
 '   a value lookup cannot.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -2409,20 +2554,26 @@ Private Sub TST_DP_DeleteNamespaceProbe( _
     ByVal ApplicationName As String, _
     ByVal SectionName As String)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          DELETE NAMESPACE PROBE KEY
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Removes a temporary registry namespace the suite created.
 '
+' WHY THIS EXISTS
 '   DeleteSetting is called with the application name alone. Passing a section as
 '   well deletes only that section and leaves an empty application key behind,
 '   which is a leak the old check could not see: it looked for the value, and the
 '   value was gone.
 '
+' ERROR POLICY
 '   A leftover key is counted as a cleanup failure rather than left for the next
 '   run, because the suite's whole point is that persisted state does not leak
 '   between deployments.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DELETE
@@ -2449,7 +2600,7 @@ End Sub
 Private Sub TST_DP_RunSuite_DatePolicy()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              DATE POLICY SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -2481,7 +2632,7 @@ Private Sub TST_DP_RunSuite_DatePolicy()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2554,7 +2705,7 @@ End Sub
 Private Sub TST_DP_RunSuite_HolidayPolicy()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             HOLIDAY POLICY SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -2589,7 +2740,7 @@ Private Sub TST_DP_RunSuite_HolidayPolicy()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2673,7 +2824,7 @@ End Sub
 Private Sub TST_DP_RunSuite_Captions()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                CAPTIONS SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -2712,7 +2863,7 @@ Private Sub TST_DP_RunSuite_Captions()
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2839,9 +2990,9 @@ End Sub
 Private Sub TST_DP_RunSuite_DateGrid()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                               DATE GRID SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the calendar-grid date rules the form takes from M_DP_DateGrid
 '
@@ -2879,7 +3030,7 @@ Private Sub TST_DP_RunSuite_DateGrid()
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -3083,9 +3234,9 @@ End Sub
 Private Sub TST_DP_RunSuite_FormKeys()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                               FORM KEYS SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the keyboard map the form takes from M_DP_FormKeys
 '
@@ -3115,7 +3266,7 @@ Private Sub TST_DP_RunSuite_FormKeys()
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -3253,9 +3404,9 @@ End Sub
 Private Sub TST_DP_RunSuite_FormLayout()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              FORM LAYOUT SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the calendar-grid geometry the form takes from M_DP_FormLayout
 '
@@ -3288,7 +3439,7 @@ Private Sub TST_DP_RunSuite_FormLayout()
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -3343,9 +3494,9 @@ End Sub
 Private Sub TST_DP_RunSuite_SettingsPanelSave()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          SETTINGS PANEL SAVE SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the real settings-panel save without the form
 '
@@ -3390,7 +3541,7 @@ Private Sub TST_DP_RunSuite_SettingsPanelSave()
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -3559,7 +3710,7 @@ End Sub
 Private Sub TST_DP_RunSuite_FormBridge()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              FORM BRIDGE SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -3594,7 +3745,7 @@ Private Sub TST_DP_RunSuite_FormBridge()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -4604,14 +4755,21 @@ End Function
 Private Function TST_DP_CountWriteAddressesForTest( _
     ByVal AddressList As String) As Long
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                   COUNT STRUCTURED WRITE ADDRESSES (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Counts the comma-space-delimited addresses in a DP_WriteResult structured
-'   address field. The #51 fixture uses ordinary worksheet addresses that contain
-'   no commas, so this is an independent count of retained entries rather than a
-'   call back into production cap logic.
-'==============================================================================
+'   address field
+'
+' NOTES
+'   The #51 fixture uses ordinary worksheet addresses that contain no commas,
+'   so this is an independent count of retained entries rather than a call back
+'   into production cap logic.
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
     Dim Parts As Variant
 
@@ -5614,7 +5772,7 @@ End Sub
 Private Sub TST_DP_RunSuite_GridIcon()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                               GRID ICON SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -5653,7 +5811,7 @@ Private Sub TST_DP_RunSuite_GridIcon()
 '
 ' UPDATED
 '   2026-08-30
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -6115,7 +6273,7 @@ Private Function TST_DP_AddNamedShapeForTest( _
     ByVal ShapeName As String, _
     ByVal AlternativeTextValue As String) As Excel.Shape
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                    ADD A NAMED SHAPE FOR OWNERSHIP TESTS
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -6157,7 +6315,7 @@ Private Function TST_DP_AddNamedShapeForTest( _
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -6186,7 +6344,7 @@ End Function
 Private Sub TST_DP_CloseProbeWorkbook(ByRef ProbeWorkbook As Excel.Workbook)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                           CLOSE THE PROBE WORKBOOK
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -6220,7 +6378,7 @@ Private Sub TST_DP_CloseProbeWorkbook(ByRef ProbeWorkbook As Excel.Workbook)
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' CLOSE THE WORKBOOK
@@ -6244,7 +6402,7 @@ End Sub
 Private Function TST_DP_WorkbookIsOpen(ByVal WorkbookName As String) As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                               WORKBOOK IS OPEN
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -6276,7 +6434,7 @@ Private Function TST_DP_WorkbookIsOpen(ByVal WorkbookName As String) As Boolean
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -6315,9 +6473,14 @@ Private Function TST_DP_AddStaleSheetForTest( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal DesiredName As String) As Excel.Worksheet
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '        ADD THE STALE-REFERENCE WORKSHEET, TOLERATING THE ADD ANOMALY
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Adds and names the worksheet used by the GridIcon stale-reference cases,
+'   tolerating the Worksheets.Add anomaly
+'
+' WHY THIS EXISTS
 '   Worksheets.Add has been observed to report 1004 while nevertheless leaving a
 '   new worksheet in the workbook. TST_DP_PrepareScratchSheet already treats that
 '   as a partial success, because every occurrence leaked a sheet that preflight
@@ -6329,13 +6492,43 @@ Private Function TST_DP_AddStaleSheetForTest( _
 '   handler tried to delete by a name nothing had been given yet, and an unnamed
 '   worksheet was left in the host workbook.
 '
+' INPUTS
+'   HostWorkbook
+'     Workbook that receives the new worksheet
+'
+'   DesiredName
+'     Name to give the new worksheet. A sheet already holding it is deleted
+'     first
+'
+' RETURNS
+'   The new worksheet. It is assigned before the rename, so a caller whose
+'   rename fails still holds the reference needed to delete it by identity
+'
+' BEHAVIOR
 '   This routine applies the same discipline as the scratch path: snapshot, add,
 '   and on a raised Add adopt the worksheet if and only if exactly one new one
 '   appeared. Anything else re-raises the original failure.
 '
-'   The worksheet is returned before it is renamed as well as after, so a caller
-'   whose rename fails still holds the reference needed to delete it by identity.
-'==============================================================================
+' ERROR POLICY
+'   Raises vbObjectError + 2406 when the Add fails and zero or several new
+'   worksheets appeared. The message carries the original Add error
+'
+'   A failure while deleting the previous sheet or renaming propagates to the
+'   caller, after the worksheet has been returned
+'
+' DEPENDENCIES
+'   TST_DP_FindNewWorksheets
+'   TST_DP_RecordInfo
+'   TST_DP_DeleteWorksheetIfExists
+'   Excel object model
+'
+' NOTES
+'   TST_DP_PrepareScratchSheet applies the same partial-success rule to the
+'   scratch worksheet
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -6419,15 +6612,20 @@ End Function
 Private Sub TST_DP_DeleteWorksheetByReference( _
     ByRef Candidate As Excel.Worksheet)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                    DELETE A WORKSHEET BY IDENTITY (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Deletes a worksheet through the reference held for it, which is the only way
 '   to remove one whose rename never completed. A name-based delete cannot see a
 '   leftover called SheetNN.
 '
+' ERROR POLICY
 '   Best-effort by design: this runs on failure paths where nothing may raise.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DELETE
@@ -6448,7 +6646,7 @@ End Sub
 Private Sub TST_DP_RunSuite_Manager()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                MANAGER SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -6484,7 +6682,7 @@ Private Sub TST_DP_RunSuite_Manager()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -6909,9 +7107,9 @@ End Sub
 Private Sub TST_DP_RunSuite_ContextMenuCoverage()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         CONTEXT MENU COVERAGE SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates that the right-click entry is registered on, and removed from,
 '   every Excel command bar that carries a supported name
@@ -6952,7 +7150,7 @@ Private Sub TST_DP_RunSuite_ContextMenuCoverage()
 '
 ' UPDATED
 '   2026-10-01
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -7072,9 +7270,9 @@ End Sub
 Private Sub TST_DP_RunSuite_ContextMenuResync()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          CONTEXT MENU RESYNC SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates M_ContextMenu_EnsureForRightClick, which restores a missing
 '   right-click entry before Excel shows a cell context menu (#113)
@@ -7129,7 +7327,7 @@ Private Sub TST_DP_RunSuite_ContextMenuResync()
 '
 ' UPDATED
 '   2026-10-03
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -7282,7 +7480,7 @@ End Sub
 Private Sub TST_DP_RunSuite_LifecyclePair()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             LIFECYCLE PAIR SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -7325,7 +7523,7 @@ Private Sub TST_DP_RunSuite_LifecyclePair()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -7427,7 +7625,7 @@ End Sub
 Private Sub TST_DP_RunSuite_ProviderLease()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            SUITE: PROVIDER LEASE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -7439,6 +7637,12 @@ Private Sub TST_DP_RunSuite_ProviderLease()
 '   resources under the same fixed identifiers, and either one's teardown removes
 '   the other's. Teardown is the more dangerous half: refusing a second provider
 '   at startup protects nothing while its DP_Stop still dismantles the owner
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Exercises acquisition, idempotent re-acquisition, ownership reporting and
@@ -7470,7 +7674,7 @@ Private Sub TST_DP_RunSuite_ProviderLease()
 '
 ' UPDATED
 '   2026-08-23
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -7486,6 +7690,7 @@ Private Sub TST_DP_RunSuite_ProviderLease()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         mTST_DP_CurrentSuite = "ProviderLease"
 
@@ -7574,9 +7779,9 @@ End Sub
 Private Sub TST_DP_RunSuite_StopWithoutOwnership()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         STOP WITHOUT OWNERSHIP SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates that DP_Stop, for a project that does not own the provider lease,
 '   never reports a refusal and touches nothing, and that a vanished lease is
@@ -7620,7 +7825,7 @@ Private Sub TST_DP_RunSuite_StopWithoutOwnership()
 '
 ' UPDATED
 '   2026-10-01
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -7734,11 +7939,15 @@ End Sub
 Private Function TST_DP_LeaseBarExistsForTest() As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          LEASE BAR EXISTS FOR TEST
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether a provider lease bar exists, whatever it carries.
-'==============================================================================
+'
+' UPDATED
+'   2026-10-01
+'------------------------------------------------------------------------------
 
     Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__"
 
@@ -7756,9 +7965,9 @@ End Function
 Private Sub TST_DP_RunSuite_RuntimeAdmission()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                           RUNTIME ADMISSION SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves every supported and callback-driven entry path refuses to act while
 '   another provider holds the lease, and succeeds idempotently while this
@@ -7772,6 +7981,12 @@ Private Sub TST_DP_RunSuite_RuntimeAdmission()
 '   This suite exercises the public paths themselves, so a future change that
 '   removes an admission call fails here rather than in a user's session
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Plants the state a second provider sees - the lease exists, this project
 '   cannot prove it owns it - then drives each entry path and asserts that no
@@ -7782,6 +7997,20 @@ Private Sub TST_DP_RunSuite_RuntimeAdmission()
 '   and leaves the owner's right-click entries, grid icon and lease untouched.
 '   With no lease at all they save silently and take nothing. As the owner they
 '   still apply at once (#194)
+'
+' ERROR POLICY
+'   Records a suite-level failure and continues
+'
+'   On every path, leaves the run owning the lease, restores the three
+'   integration settings as the owner, and re-enables refusal reporting
+'
+' DEPENDENCIES
+'   DP_Show, DP_Preload, DP_Start, DP_Stop, DP_RepairRuntime
+'   M_Lease_TryAcquire, M_Lease_IsOwner
+'   M_Lease_Test_SilenceRefusalReport
+'   M_Settings_* integration getters and setters
+'   M_Picker_EnsureManager
+'   TST_DP_ReadLeaseOwnerForTest, TST_DP_ForceClearLeaseForTest
 '
 ' NOTES
 '   Refusal reporting is silenced for the duration. Application.DisplayAlerts
@@ -7800,7 +8029,7 @@ Private Sub TST_DP_RunSuite_RuntimeAdmission()
 '
 ' UPDATED
 '   2026-11-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -7821,6 +8050,7 @@ Private Sub TST_DP_RunSuite_RuntimeAdmission()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         mTST_DP_CurrentSuite = "RuntimeAdmission"
 
@@ -8190,20 +8420,26 @@ End Sub
 Private Function TST_DP_PlantGridIconForTest() As Long
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                           PLANT GRID ICON FOR TEST
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Leaves exactly one tracked, hidden DatePicker grid icon on the scratch sheet
 '   and returns how many grid icons the host workbook holds.
 '
+' WHY THIS EXISTS
 '   It stands in for the icon an owning runtime already has, so a suite can
 '   prove whether a later call removed it. It uses the component's own
 '   pre-creation path, which creates nothing while the grid-icon setting is
 '   disabled; the caller enables the setting first.
 '
+' NOTES
 '   ScreenUpdating is raised around creation for the reason the PreCreateHidden
 '   suite records, then returned to the harness run state.
-'==============================================================================
+'
+' UPDATED
+'   2026-11-15
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PLANT
@@ -8223,15 +8459,20 @@ End Function
 Private Function TST_DP_IsPickerFormLoadedForTest() As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                       IS THE PICKER FORM LOADED (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether the DatePicker UserForm is currently loaded.
 '
+' WHY THIS EXISTS
 '   M_FormBridge_GetLoadedForm is Private to the production module, so this
 '   suite enumerates the VBA UserForms collection instead. That collection holds
 '   only loaded forms, which is exactly the question being asked.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -8260,17 +8501,22 @@ End Function
 Private Function TST_DP_IsPickerFormVisibleForTest() As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                       IS A PICKER FORM VISIBLE (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether any loaded DatePicker instance is actually visible.
 '
+' WHY THIS EXISTS
 '   Presence in VBA.UserForms is not the same question. A Load that raises from
 '   UserForm_Initialize leaves an orphaned instance in that collection which the
 '   project cannot reach by name, so "loaded" over-reports. Visibility is the
 '   property that matters for #47: the contract is that a window in no known good
 '   state is never presented to the user.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -8301,16 +8547,21 @@ End Function
 Private Sub TST_DP_UnloadAllPickerFormsForTest()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                     UNLOAD EVERY PICKER INSTANCE (TEST)
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Removes every DatePicker instance in VBA.UserForms, including one orphaned
 '   by a Load that raised from UserForm_Initialize.
 '
+' WHY THIS EXISTS
 '   Unload UF_DatePicker only reaches the default instance. An orphan left by a
 '   failed Load survives that call and would otherwise leak into later suites,
 '   so this walks the collection by index in reverse and unloads what it finds.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -8336,16 +8587,41 @@ End Sub
 Private Function TST_DP_ReadLeaseOwnerForTest() As String
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          READ LEASE OWNER FOR TEST
-'==============================================================================
-'   Reads the lease marker directly, so the suite can assert on the workbook
-'   state rather than on the routine under test.
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the lease owner token from the lease marker directly
 '
+' WHY THIS EXISTS
+'   So the suite can assert on the workbook state rather than on the routine
+'   under test
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The marker control's Parameter, which holds the owner token. An empty
+'   string when the lease bar or the marker is absent
+'
+' BEHAVIOR
+'   Resolves the lease command bar by name, then returns the Parameter of the
+'   first control whose Tag is the marker tag
+'
+' ERROR POLICY
+'   Never raises. Probe errors are suppressed and cleared
+'
+' DEPENDENCIES
+'   Excel.Application.CommandBars
+'
+' NOTES
 '   The bar name and marker tag are duplicated from M_DP_Lease, where they are
 '   Private. They are fixed identifiers that cannot drift without this suite
 '   failing.
-'==============================================================================
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -8387,15 +8663,20 @@ End Function
 Private Sub TST_DP_ForceClearLeaseForTest()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          FORCE CLEAR LEASE FOR TEST
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Removes the lease bar outright, standing in for an owner's clean shutdown.
 '
+' WHY THIS EXISTS
 '   This exists only because a suite cannot load a second VBA project to release
 '   a lease it does not own. Production code never deletes a lease it cannot
 '   prove it owns; this deliberately does, which is why it lives in the harness.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -8424,7 +8705,7 @@ End Sub
 Private Sub TST_DP_RunSuite_RepairRuntime()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             REPAIR RUNTIME SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -8481,7 +8762,7 @@ Private Sub TST_DP_RunSuite_RepairRuntime()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -8568,12 +8849,20 @@ End Sub
 Private Sub TST_DP_Lifecycle_ForceCleanForTest()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                     FORCE CLEAN LIFECYCLE STATE FOR TEST
-'==============================================================================
-'   Establishes a deterministic blank DatePicker runtime between #50 fault cases.
-'   This is harness-only cleanup and may use the explicit force-clear lease helper.
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Establishes a deterministic blank DatePicker runtime between #50 fault
+'   cases.
+'
+' NOTES
+'   This is harness-only cleanup and may use the explicit force-clear lease
+'   helper.
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
     On Error Resume Next
     M_Lifecycle_Test_ArmFault VBA.vbNullString, 0
@@ -8595,11 +8884,25 @@ End Sub
 Private Sub TST_DP_RunSuite_LifecycleTransaction()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         LIFECYCLE TRANSACTION SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves #50 transactional startup, shutdown, repair, and lease-release rules
+'
+' WHY THIS EXISTS
+'   Release used to clear the local ownership token whether or not the lease
+'   bar was deleted, so a failed teardown left a lease no project could
+'   release, and every guarded entry point refused (#50)
+'
+'   The suite arms each fault point through the M_Lifecycle_Test_* hooks, so
+'   every boundary runs deterministically
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Exercises every post-mutation startup fault point, pre-owned startup failure,
@@ -8611,6 +8914,15 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '   Captures intentionally injected errors locally, records assertion failures,
 '   and restores a clean owned runtime for following suites
 '
+' DEPENDENCIES
+'   DP_Start, DP_Stop, DP_RepairRuntime
+'   M_Lifecycle_Test_* fault injection and read-back
+'   M_Timer_Start, M_Timer_Stop, M_Timer_Test_*
+'   M_Lease_IsOwner
+'   M_Settings_* getters and setters
+'   M_GridIcon_PurgeAll
+'   TST_DP_Lifecycle_ForceCleanForTest
+'
 ' NOTES
 '   The suite contains no package-certification claim. It is source-host evidence
 '   only. Each release's certification issue (#122 for v1.2.3) remains the
@@ -8618,50 +8930,54 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '
 ' UPDATED
 '   2026-09-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
-    Const INJECT_BASE As Long = vbObjectError + 3600
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const INJECT_BASE           As Long = vbObjectError + 3600  'Base of the injected error numbers
 
-    Dim StartupFaults As Variant
-    Dim StopFaults As Variant
-    Dim RepairFaults As Variant
-    Dim FaultIndex As Long
-    Dim FaultName As String
-    Dim StepName As String
-    Dim InjectedError As Long
-    Dim EscapedError As Long
-    Dim LeaseToken As String
-    Dim TraceText As String
-    Dim SavedEvents As Boolean
-    Dim SavedShowGrid As Boolean
-    Dim SavedShowRightClick As Boolean
-    Dim SavedKeyboard As Boolean
-    Dim SavedClockMode As DP_ClockMode
-    Dim OwnedShape As Excel.Shape
-    Dim ArmedEarliest As Date
-    Dim ArmedLatest As Date
-    Dim ArmedProcedure As String
-    Dim ArmedSchedule As Boolean
-    Dim ArmedError As Long
-    Dim ArmedCalls As Long
+    Dim StartupFaults           As Variant          'Startup fault points to inject
+    Dim StopFaults              As Variant          'Shutdown fault points to inject
+    Dim RepairFaults            As Variant          'Repair fault points to inject
+    Dim FaultIndex              As Long             'Current fault point index
+    Dim FaultName               As String           'Current fault point name
+    Dim StepName                As String           'Cleanup step named by the fault point
+    Dim InjectedError           As Long             'Error number armed for the fault point
+    Dim EscapedError            As Long             'Error number that reached the suite
+    Dim LeaseToken              As String           'Lease token before the operation
+    Dim TraceText               As String           'Lifecycle trace of the last operation
+    Dim SavedEvents             As Boolean          'Application.EnableEvents on entry
+    Dim SavedShowGrid           As Boolean          'Grid-icon setting on entry
+    Dim SavedShowRightClick     As Boolean          'Right-click setting on entry
+    Dim SavedKeyboard           As Boolean          'Keyboard shortcut setting on entry
+    Dim SavedClockMode          As DP_ClockMode     'Clock mode on entry
+    Dim OwnedShape              As Excel.Shape      'Owned grid shape planted on the protected sheet
+    Dim ArmedEarliest           As Date             'Earliest time of the armed timer registration
+    Dim ArmedLatest             As Date             'Latest time of the armed timer registration
+    Dim ArmedProcedure          As String           'Procedure of the armed timer registration
+    Dim ArmedSchedule           As Boolean          'Schedule flag of the armed timer registration
+    Dim ArmedError              As Long             'Error of the armed timer registration
+    Dim ArmedCalls              As Long             'Call count of the armed timer registration
 
 '------------------------------------------------------------------------------
 ' INITIALIZE AND CAPTURE CALLER STATE
 '------------------------------------------------------------------------------
+    'Name the suite and route failures to the suite handler
         mTST_DP_CurrentSuite = "LifecycleTransaction"
         On Error GoTo SuiteFail
-
+    'Capture the caller's events and integration settings
         SavedEvents = Excel.Application.EnableEvents
         SavedShowGrid = M_Settings_GetShowGridIcon()
         SavedShowRightClick = M_Settings_GetShowRightClick()
         SavedKeyboard = M_Settings_GetEnableKeyboardShortcut()
         SavedClockMode = M_Settings_GetClockMode()
-
+    'Enable every integration and use the static clock mode
         M_Settings_SetShowGridIcon True
         M_Settings_SetShowRightClick True
         M_Settings_SetEnableKeyboardShortcut True
         M_Settings_SetClockMode DP_ClockMode_Static
-
+    'Select a dated cell on the scratch sheet
         TST_DP_ActivateWorksheetForTest mTST_DP_ScratchSheet
         mTST_DP_ScratchSheet.Range("D5").Value = VBA.DateSerial(2026, 9, 5)
         mTST_DP_ScratchSheet.Range("D5").NumberFormat = "dd/mm/yyyy"
@@ -8670,6 +8986,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '------------------------------------------------------------------------------
 ' FRESH START: EVERY POST-MUTATION BOUNDARY ROLLS BACK
 '------------------------------------------------------------------------------
+    'List every post-mutation startup fault point
         StartupFaults = Array( _
             "Start.AfterAdmission", _
             "Start.AfterManager", _
@@ -8677,16 +8994,16 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
             "Start.AfterKeyboard", _
             "Start.AfterGrid", _
             "Start.AfterRefresh")
-
+    'Inject each fault point into a fresh start
         For FaultIndex = LBound(StartupFaults) To UBound(StartupFaults)
             FaultName = VBA.CStr(StartupFaults(FaultIndex))
             InjectedError = INJECT_BASE + FaultIndex
-
+            'Start from a blank runtime with caller events disabled, then arm the fault
             TST_DP_Lifecycle_ForceCleanForTest
             Excel.Application.EnableEvents = False
             M_Lifecycle_Test_Reset True
             M_Lifecycle_Test_ArmFault FaultName, InjectedError
-
+            'Run the start and capture the error that escapes it
             EscapedError = 0
             On Error Resume Next
             Err.Clear
@@ -8694,9 +9011,9 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
             EscapedError = Err.Number
             Err.Clear
             On Error GoTo SuiteFail
-
+            'Read the trace of the failed start
             TraceText = M_Lifecycle_Test_LastTrace()
-
+            'The rollback keeps the primary error and leaves nothing behind
             TST_DP_AssertEqualsLong "Fresh start preserves primary error | " & FaultName, _
                 InjectedError, EscapedError
             TST_DP_AssertEqualsLong "Diagnostic primary error matches | " & FaultName, _
@@ -8736,15 +9053,16 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '------------------------------------------------------------------------------
 ' PRE-OWNED START FAILURE MUST NOT RELEASE THE EXISTING RUNTIME
 '------------------------------------------------------------------------------
+    'Start a runtime this project already owns
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
         DP_Start
         LeaseToken = TST_DP_ReadLeaseOwnerForTest()
-
+    'Arm a startup fault for the repeated start
         M_Lifecycle_Test_Reset True
         InjectedError = INJECT_BASE + 20
         M_Lifecycle_Test_ArmFault "Start.AfterContextMenu", InjectedError
-
+    'Run the repeated start and capture the error that escapes it
         EscapedError = 0
         On Error Resume Next
         Err.Clear
@@ -8752,7 +9070,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
         EscapedError = Err.Number
         Err.Clear
         On Error GoTo SuiteFail
-
+    'The pre-owned runtime and its lease survive the failed start
         TST_DP_AssertEqualsLong "Repeated start preserves its primary error", _
             InjectedError, EscapedError
         TST_DP_AssertTrue "Repeated start classifies lease as pre-owned", _
@@ -8770,13 +9088,14 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
         TST_DP_AssertTrue "Repeated start records preserved pre-owned runtime", _
             VBA.InStr(1, M_Lifecycle_Test_LastTrace(), _
                 "PreOwnedRuntime=PRESERVED", vbBinaryCompare) > 0
-
+    'Stop the runtime before the next case
         M_Lifecycle_Test_Reset True
         DP_Stop
 
 '------------------------------------------------------------------------------
 ' SHUTDOWN: EVERY CRITICAL BOUNDARY CONTINUES, RETAINS, THEN RETRIES
 '------------------------------------------------------------------------------
+    'List every critical shutdown fault point
         StopFaults = Array( _
             "Cleanup.Manager", _
             "Cleanup.Timer", _
@@ -8786,22 +9105,22 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
             "Cleanup.Keyboard", _
             "Cleanup.EnableEvents", _
             "Cleanup.Lease")
-
+    'Inject each fault point into a stop
         For FaultIndex = LBound(StopFaults) To UBound(StopFaults)
             FaultName = VBA.CStr(StopFaults(FaultIndex))
             StepName = VBA.Mid$(FaultName, VBA.Len("Cleanup.") + 1)
             InjectedError = INJECT_BASE + 40 + FaultIndex
-
+            'Start an owned runtime and record its lease token
             TST_DP_Lifecycle_ForceCleanForTest
             Excel.Application.EnableEvents = False
             DP_Start
             LeaseToken = TST_DP_ReadLeaseOwnerForTest()
-
+            'Arm the fault, stop, and read the trace
             M_Lifecycle_Test_Reset True
             M_Lifecycle_Test_ArmFault FaultName, InjectedError
             DP_Stop
             TraceText = M_Lifecycle_Test_LastTrace()
-
+            'The faulted stop continues, retains the lease and reports the step
             TST_DP_AssertEqualsString "Stop operation is observable | " & StepName, _
                 "DP_Stop", M_Lifecycle_Test_LastOperation()
             TST_DP_AssertFalse "Faulted stop is not successful | " & StepName, _
@@ -8822,7 +9141,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
                 VBA.InStr(1, TraceText, StepName & "=FAIL", vbBinaryCompare) > 0
             TST_DP_AssertTrue "Fault trace reaches lease decision | " & StepName, _
                 VBA.InStr(1, TraceText, "Lease=", vbBinaryCompare) > 0
-
+            'Only a lease-only fault leaves the teardown critical-clean
             If VBA.StrComp(StepName, "Lease", vbBinaryCompare) = 0 Then
                 TST_DP_AssertTrue "Lease-only fault follows critical-clean teardown", _
                     M_Lifecycle_Test_LastCriticalClean()
@@ -8830,7 +9149,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
                 TST_DP_AssertFalse "Pre-lease critical fault marks teardown unclean | " & StepName, _
                     M_Lifecycle_Test_LastCriticalClean()
             End If
-
+            'A retry without the fault releases the lease
             M_Lifecycle_Test_Reset True
             DP_Stop
             TST_DP_AssertTrue "Retry stop succeeds | " & StepName, _
@@ -8844,15 +9163,16 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '------------------------------------------------------------------------------
 ' VERIFIED LEASE DELETE FAILURE RETAINS BOTH LIVE LEASE AND LOCAL PROOF
 '------------------------------------------------------------------------------
+    'Start an owned runtime and record its lease token
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
         DP_Start
         LeaseToken = TST_DP_ReadLeaseOwnerForTest()
-
+    'Fail the verified lease deletion during stop
         M_Lifecycle_Test_Reset True
         M_Lifecycle_Test_ArmFault "Lease.Delete", INJECT_BASE + 70
         DP_Stop
-
+    'The live lease and the local proof of ownership both survive
         TST_DP_AssertTrue "Lease-delete fault follows critical-clean teardown", _
             M_Lifecycle_Test_LastCriticalClean()
         TST_DP_AssertEqualsLong "Lease-delete fault counts one cleanup failure", _
@@ -8863,7 +9183,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
             M_Lifecycle_Test_HasLocalOwnerToken()
         TST_DP_AssertEqualsString "Lease-delete fault retains exact live lease", _
             LeaseToken, TST_DP_ReadLeaseOwnerForTest()
-
+    'A retry without the fault releases the lease
         M_Lifecycle_Test_Reset True
         DP_Stop
         TST_DP_AssertTrue "Lease-delete retry releases cleanly", _
@@ -8872,29 +9192,29 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '------------------------------------------------------------------------------
 ' COMPOUND FAILURE: MANAGER CLEANUP FAULT + REAL #27 UNRESOLVED TIMER
 '------------------------------------------------------------------------------
+    'Start an owned runtime
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
         DP_Start
-
+    'Arm a timer registration and capture it
         M_Timer_Stop
         M_Timer_Test_Reset
         M_Timer_Start
         M_Timer_Test_LastRegistration ArmedEarliest, ArmedLatest, ArmedProcedure, _
             ArmedSchedule, ArmedError, ArmedCalls
-
+    'Leave the timer registration unresolved
         M_Timer_Test_ArmScheduleFault 1004
         M_Timer_Stop
         TST_DP_AssertTrue "Compound setup creates unresolved timer registration", _
             M_Timer_Test_IsUnresolved()
-
-    'Keep the unresolved retry failing when the lifecycle timer cleanup reaches it.
-    'Cleanup.Manager is injected too, so Class_Terminate cannot consume this timer fault first.
+    'Keep the unresolved retry failing when the lifecycle timer cleanup reaches it
+    'Cleanup.Manager is injected too, so Class_Terminate cannot consume this timer fault first
         M_Timer_Test_ArmScheduleFault 1004
         M_Lifecycle_Test_Reset True
         M_Lifecycle_Test_ArmFault "Cleanup.Manager", INJECT_BASE + 80
         DP_Stop
         TraceText = M_Lifecycle_Test_LastTrace()
-
+    'Both failures are recorded, cleanup continues and the lease is kept
         TST_DP_AssertEqualsLong "Compound cleanup records two independent failures", _
             2, M_Lifecycle_Test_LastCleanupFailureCount()
         TST_DP_AssertTrue "Compound trace records manager failure", _
@@ -8906,7 +9226,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
         TST_DP_AssertFalse "Compound failure retains lease", _
             M_Lifecycle_Test_LastLeaseReleased()
         TST_DP_AssertTrue "Compound failure retains ownership", M_Lease_IsOwner()
-
+    'Clear the timer fault and retry the stop
         TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
         M_Timer_Test_ArmScheduleFault 0
         M_Timer_Test_Reset
@@ -8918,21 +9238,22 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '------------------------------------------------------------------------------
 ' NATURAL #53 GRID FAILURE: OWNED SHAPE ON PROTECTED SHEET
 '------------------------------------------------------------------------------
+    'Start an owned runtime with no grid icons
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
         DP_Start
         M_GridIcon_PurgeAll
-
+    'Plant an owned grid shape and protect its sheet
         Set OwnedShape = TST_DP_AddNamedShapeForTest( _
             mTST_DP_ScratchSheet, _
             DP_GRID_ICON_NAME, _
             "DatePicker Grid Entry Point | dp-owner-v1=20200101010101-00000000-DEADBEEF")
         mTST_DP_ScratchSheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True
-
+    'Stop and read the trace
         M_Lifecycle_Test_Reset True
         DP_Stop
         TraceText = M_Lifecycle_Test_LastTrace()
-
+    'The protected shape fails cleanup and blocks the lease release
         TST_DP_AssertTrue "Protected owned grid shape is reported as cleanup failure", _
             VBA.InStr(1, TraceText, "Grid=FAIL", vbBinaryCompare) > 0
         TST_DP_AssertEqualsLong "Protected grid case counts one cleanup failure", _
@@ -8942,7 +9263,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
         TST_DP_AssertTrue "Protected owned grid keeps lease ownership", M_Lease_IsOwner()
         TST_DP_AssertEqualsLong "Protected owned grid shape remains in place", _
             1, TST_DP_CountNamedShapes(mTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
-
+    'Unprotect the sheet and retry the stop
         mTST_DP_ScratchSheet.Unprotect
         Set OwnedShape = Nothing
         M_Lifecycle_Test_Reset True
@@ -8955,11 +9276,12 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '------------------------------------------------------------------------------
 ' REPAIR PREPARE FAILURE REFUSES TO REBUILD OVER INCOMPLETE CLEANUP
 '------------------------------------------------------------------------------
+    'Start an owned runtime and record its lease token
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
         DP_Start
         LeaseToken = TST_DP_ReadLeaseOwnerForTest()
-
+    'Fail the grid cleanup that repair runs first
         M_Lifecycle_Test_Reset True
         M_Lifecycle_Test_ArmFault "Cleanup.Grid", INJECT_BASE + 90
         EscapedError = 0
@@ -8969,7 +9291,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
         EscapedError = Err.Number
         Err.Clear
         On Error GoTo SuiteFail
-
+    'Repair refuses to rebuild and keeps the lease
         TST_DP_AssertTrue "Repair prepare failure raises to caller", EscapedError <> 0
         TST_DP_AssertEqualsString "Repair prepare operation is observable", _
             "DP_RepairRuntime", M_Lifecycle_Test_LastOperation()
@@ -8986,7 +9308,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
             Excel.Application.EnableEvents
         TST_DP_AssertTrue "Repair does not rebuild manager over incomplete cleanup", _
             (gDP_Manager Is Nothing)
-
+    'A retry without the fault rebuilds the runtime
         M_Lifecycle_Test_Reset True
         DP_RepairRuntime
         TST_DP_AssertTrue "Repair retry succeeds after cleanup is available", _
@@ -8997,21 +9319,22 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 '------------------------------------------------------------------------------
 ' REPAIR: EVERY POST-MUTATION REBUILD FAULT CLEANS AGAIN AND RETAINS LEASE
 '------------------------------------------------------------------------------
+    'List every post-mutation repair fault point
         RepairFaults = Array( _
             "Repair.AfterManager", _
             "Repair.AfterContextMenu", _
             "Repair.AfterKeyboard", _
             "Repair.AfterRefresh")
-
+    'Inject each fault point into a repair
         For FaultIndex = LBound(RepairFaults) To UBound(RepairFaults)
             FaultName = VBA.CStr(RepairFaults(FaultIndex))
             InjectedError = INJECT_BASE + 100 + FaultIndex
-
+            'Start an owned runtime and record its lease token
             TST_DP_Lifecycle_ForceCleanForTest
             Excel.Application.EnableEvents = False
             DP_Start
             LeaseToken = TST_DP_ReadLeaseOwnerForTest()
-
+            'Arm the fault, repair, and capture the error that escapes it
             M_Lifecycle_Test_Reset True
             M_Lifecycle_Test_ArmFault FaultName, InjectedError
             EscapedError = 0
@@ -9021,7 +9344,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
             EscapedError = Err.Number
             Err.Clear
             On Error GoTo SuiteFail
-
+            'The rollback keeps the primary error and the lease
             TST_DP_AssertEqualsLong "Repair preserves rebuild primary error | " & FaultName, _
                 InjectedError, EscapedError
             TST_DP_AssertEqualsLong "Repair diagnostic keeps primary error | " & FaultName, _
@@ -9050,7 +9373,7 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
                 Excel.Application.EnableEvents
             TST_DP_AssertTrue "Faulted repair leaves no partial manager | " & FaultName, _
                 (gDP_Manager Is Nothing)
-
+            'A retry without the fault rebuilds the runtime
             M_Lifecycle_Test_Reset True
             DP_RepairRuntime
             TST_DP_AssertTrue "Repair retry succeeds | " & FaultName, _
@@ -9063,23 +9386,25 @@ Private Sub TST_DP_RunSuite_LifecycleTransaction()
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
 SuiteExit:
+    'Never let restoration raise back into the suite handler
         On Error Resume Next
+    'Release the sheet, the shape, the timer faults and the runtime
         If Not mTST_DP_ScratchSheet Is Nothing Then mTST_DP_ScratchSheet.Unprotect
         Set OwnedShape = Nothing
         TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
         M_Timer_Test_ArmScheduleFault 0
         M_Timer_Test_Reset
         TST_DP_Lifecycle_ForceCleanForTest
-
+    'Restore the caller's integration settings and events
         M_Settings_SetShowGridIcon SavedShowGrid
         M_Settings_SetShowRightClick SavedShowRightClick
         M_Settings_SetEnableKeyboardShortcut SavedKeyboard
         M_Settings_SetClockMode SavedClockMode
         Excel.Application.EnableEvents = SavedEvents
-
-    'Restore a normal owned runtime for the suites that follow.
+    'Restore a normal owned runtime for the suites that follow
         DP_Start
         Excel.Application.EnableEvents = SavedEvents
+    'Clear any suppressed restoration error and exit
         Err.Clear
         On Error GoTo 0
         Exit Sub
@@ -9088,6 +9413,7 @@ SuiteExit:
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 SuiteFail:
+    'Record the failure and restore state regardless
         TST_DP_RecordFail "LifecycleTransaction suite failed", _
             "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
         Err.Clear
@@ -9098,9 +9424,9 @@ End Sub
 Private Sub TST_DP_RunSuite_Timer()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                 TIMER SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates live-clock registration identity, cancellation, the unresolved
 '   registration barrier and its drains, scheduling failure, and dropped-tick
@@ -9165,7 +9491,7 @@ Private Sub TST_DP_RunSuite_Timer()
 '
 ' UPDATED
 '   2026-09-01
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -9543,9 +9869,9 @@ Private Sub TST_DP_CancelRegistrationForTest( _
     ByVal EarliestTime As Date, _
     ByVal ProcedureName As String)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                  CANCEL A REGISTRATION LEFT ARMED BY A TEST
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Cancels an Application.OnTime registration directly, bypassing the production
 '   scheduling path
@@ -9586,7 +9912,7 @@ Private Sub TST_DP_CancelRegistrationForTest( _
 '
 ' UPDATED
 '   2026-08-30
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' CANCEL THE REGISTRATION
@@ -9611,7 +9937,7 @@ End Sub
 Private Sub TST_DP_RunSuite_PreCreateHidden()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                           PRE-CREATE HIDDEN SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -9664,7 +9990,7 @@ Private Sub TST_DP_RunSuite_PreCreateHidden()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -10195,9 +10521,9 @@ End Sub
 Private Sub TST_DP_RunSuite_RibbonReset()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              RIBBON RESET SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the decisions the Ribbon Reset command makes: whether to start or
 '   repair, and whether the operation it ran may be reported as a success
@@ -10239,7 +10565,7 @@ Private Sub TST_DP_RunSuite_RibbonReset()
 '
 ' UPDATED
 '   2026-10-01
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -10345,9 +10671,9 @@ End Sub
 Private Sub TST_DP_RunSuite_CallbackResolution()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          CALLBACK RESOLUTION SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves Excel resolves every callback name registered with it to the
 '   M_DatePicker facade, and that each facade wrapper reaches its
@@ -10411,7 +10737,7 @@ Private Sub TST_DP_RunSuite_CallbackResolution()
 '
 ' UPDATED
 '   2026-12-06
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -10734,9 +11060,9 @@ Private Function TST_DP_RunCallbackForTest( _
     ByVal ProcedureName As String, _
     ByVal PassRibbonControl As Boolean) As String
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                      RUN A CALLBACK THE WAY EXCEL DOES
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one facade callback through Excel.Application.Run with the
 '   workbook-qualified name production registers
@@ -10773,7 +11099,7 @@ Private Function TST_DP_RunCallbackForTest( _
 '
 ' UPDATED
 '   2026-11-21
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -10813,9 +11139,9 @@ Private Function TST_DP_InsertValuesMatch( _
     ByVal RibbonValue As Variant, _
     ByVal MacroValue As Variant) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             INSERT VALUES MATCH
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether two cell values written by Insert Today / Insert Now and by
 '   the macro they mirror are the same write
@@ -10852,7 +11178,7 @@ Private Function TST_DP_InsertValuesMatch( _
 '
 ' UPDATED
 '   2026-12-06
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -10894,9 +11220,9 @@ End Function
 Private Sub TST_DP_RunSuite_DemoFastMode()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             DEMO FAST MODE SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the demo builder's fast-mode entry and exit as a transaction, and
 '   the button-grid specification contract of DEMO_Btn_AddGrid
@@ -10966,7 +11292,7 @@ Private Sub TST_DP_RunSuite_DemoFastMode()
 '
 ' UPDATED
 '   2026-11-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -11471,9 +11797,9 @@ End Sub
 Private Sub TST_DP_RunSuite_DemoBuilder()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              DEMO BUILDER SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the contracts of the demo-builder helpers M_DP_DEMO composes the
 '   demo from: argument validation and error sources, band headers, input-cell
@@ -11525,7 +11851,7 @@ Private Sub TST_DP_RunSuite_DemoBuilder()
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -11953,12 +12279,16 @@ Private Function TST_DP_ReadWindowStyle(ByVal WindowHandle As Long) As Long
 #End If
 
 '
-'==============================================================================
-'                        READ NATIVE WINDOW STYLE
-'==============================================================================
+'------------------------------------------------------------------------------
+'                           READ NATIVE WINDOW STYLE
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reads a window's style directly, so the window-style suite can verify native
 '   state without asking the routine under test what it did.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' READ STYLE
@@ -11985,9 +12315,9 @@ End Function
 Private Sub TST_DP_RunSuite_WindowRecovery()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            WINDOW RECOVERY SUITE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves the UserForm acts on DP_WindowStyleResult instead of discarding it
 '
@@ -12002,6 +12332,35 @@ Private Sub TST_DP_RunSuite_WindowRecovery()
 '   injection the WindowStyle suite uses, then loads the form and asserts what
 '   the form actually did
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs these cases in order:
+'     - A clean styling call loads the form
+'     - A primary failure whose rollback succeeds still loads the form
+'     - A failure that needs recovery fails the load and presents no visible
+'       form
+'     - The armed fault is consumed, so the next load succeeds
+'     - With WinAPI styling disabled the form still loads
+'
+' ERROR POLICY
+'   Records a suite-level failure and continues
+'
+'   On every path, disarms fault injection, unloads every picker form instance
+'   and restores the WinAPI setting
+'
+' DEPENDENCIES
+'   UF_DatePicker
+'   M_Window_Test_SetFaultInjection
+'   M_Settings_GetUseWinAPI / M_Settings_SetUseWinAPI
+'   TST_DP_IsPickerFormLoadedForTest
+'   TST_DP_IsPickerFormVisibleForTest
+'   TST_DP_UnloadAllPickerFormsForTest
+'
 ' NOTES
 '   Fault injection is one-shot. UserForm_Initialize consumes the armed fault, so
 '   these cases exercise the initialization call site
@@ -12013,7 +12372,7 @@ Private Sub TST_DP_RunSuite_WindowRecovery()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -12027,6 +12386,7 @@ Private Sub TST_DP_RunSuite_WindowRecovery()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         mTST_DP_CurrentSuite = "WindowRecovery"
 
@@ -12144,7 +12504,7 @@ End Sub
 Private Sub TST_DP_RunSuite_WindowStyle()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             SUITE: WINDOW STYLE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -12158,6 +12518,12 @@ Private Sub TST_DP_RunSuite_WindowStyle()
 '
 '   Without deterministic coverage, the rollback this issue exists to add would
 '   never execute outside a real defect
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Loads the picker form, resolves its native window, then drives every failure
@@ -12195,7 +12561,7 @@ Private Sub TST_DP_RunSuite_WindowStyle()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -12227,6 +12593,7 @@ Private Sub TST_DP_RunSuite_WindowStyle()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         mTST_DP_CurrentSuite = "WindowStyle"
         PriorUseWinAPI = gDP_UseWinAPI
@@ -12431,7 +12798,7 @@ End Sub
 Private Sub TST_DP_RunSuite_HarnessSelfCheck()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          SUITE: HARNESS SELF CHECK
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -12442,6 +12809,12 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
 '   #15 gates a release on these run states. A state that has never been observed
 '   to occur is not evidence of anything, and FAIL_CLEANUP and FAIL_DIRTY_START
 '   are both states a passing run never reaches on its own
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Drives TST_DP_ResolveRunState across every outcome, forces one cleanup step
@@ -12481,7 +12854,7 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -12515,6 +12888,7 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         mTST_DP_CurrentSuite = "HarnessSelfCheck"
 
@@ -12731,7 +13105,7 @@ End Sub
 Private Sub TST_DP_ErrorScope_CalleeDisarms()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                     ERROR SCOPE CALLEE - DISARMS ITSELF
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -12765,7 +13139,7 @@ Private Sub TST_DP_ErrorScope_CalleeDisarms()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' SUPPRESS AND RESTORE LOCAL ERROR STATE
@@ -12784,7 +13158,7 @@ End Sub
 Private Sub TST_DP_ErrorScope_CalleeResumes()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                   ERROR SCOPE CALLEE - LEAVES OERN ACTIVE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -12817,7 +13191,7 @@ Private Sub TST_DP_ErrorScope_CalleeResumes()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' SUPPRESS AND RETURN
@@ -12835,7 +13209,7 @@ End Sub
 Private Sub TST_DP_ErrorScope_SelfDisarmAndRaise()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                  ERROR SCOPE PROBE - SELF DISARM THEN RAISE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -12868,7 +13242,7 @@ Private Sub TST_DP_ErrorScope_SelfDisarmAndRaise()
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' ARM, DISARM, RAISE
@@ -12899,7 +13273,7 @@ End Sub
 Private Function TST_DP_ErrorScope_SelfRearmAndRaise() As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                  ERROR SCOPE PROBE - SELF REARM THEN RAISE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -12932,7 +13306,7 @@ Private Function TST_DP_ErrorScope_SelfRearmAndRaise() As Boolean
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -12980,7 +13354,7 @@ End Function
 Private Function TST_DP_ErrorScope_CallerAfterCalleeDisarms() As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '              ERROR SCOPE PROBE - CALLER AFTER A CALLEE DISARMS
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -13015,7 +13389,7 @@ Private Function TST_DP_ErrorScope_CallerAfterCalleeDisarms() As Boolean
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' ARM, CALL, RAISE
@@ -13051,7 +13425,7 @@ End Function
 Private Function TST_DP_ErrorScope_CallerAfterCalleeResumes() As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '             ERROR SCOPE PROBE - CALLER AFTER A CALLEE SUPPRESSES
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -13086,7 +13460,7 @@ Private Function TST_DP_ErrorScope_CallerAfterCalleeResumes() As Boolean
 '
 ' UPDATED
 '   2026-08-27
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' ARM, CALL, RAISE
@@ -13122,7 +13496,7 @@ End Function
 Private Sub TST_DP_RunSuite_UISmoke()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                UI SMOKE SUITE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -13159,7 +13533,7 @@ Private Sub TST_DP_RunSuite_UISmoke()
 '
 ' UPDATED
 '   2026-08-22
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -13246,9 +13620,9 @@ Private Function TST_DP_FormServiceError( _
     Optional ByRef DisplayYear As Long, _
     Optional ByRef DisplayMonth As Long) As Long
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                   RUN A FORM SERVICE AND CAPTURE ITS ERROR
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one named call into the form services and returns the error it
 '   raised, or 0
@@ -13285,7 +13659,7 @@ Private Function TST_DP_FormServiceError( _
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -13381,9 +13755,9 @@ Private Sub TST_DP_AssertFormKey( _
     ByVal ExpectedCommand As DP_FormKeyCommand, _
     ByVal ExpectedAmount As Long)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          ASSERT A FORM KEY COMMAND
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves one key press and asserts its command and amount
 '
@@ -13421,7 +13795,7 @@ Private Sub TST_DP_AssertFormKey( _
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -13450,9 +13824,9 @@ End Sub
 Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                      READ THE SETTINGS THE PANEL SHOWS
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current settings state as the values the panel saves
 '
@@ -13479,7 +13853,7 @@ Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -13513,9 +13887,9 @@ Private Function TST_DP_SettingsPanelValuesEqual( _
     ByRef Actual As DP_SettingsPanelValues, _
     ByRef Expected As DP_SettingsPanelValues) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                        COMPARE SETTINGS-PANEL VALUES
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when two sets of panel values match in every field
 '
@@ -13546,7 +13920,7 @@ Private Function TST_DP_SettingsPanelValuesEqual( _
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
@@ -13569,9 +13943,9 @@ End Function
 Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanelChanges) As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                       DETECT ANY SETTINGS-PANEL CHANGE
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a save reported at least one changed setting
 '
@@ -13600,7 +13974,7 @@ Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanel
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
@@ -13624,9 +13998,9 @@ End Function
 Private Function TST_DP_SettingsPanelCommitError(ByRef Values As DP_SettingsPanelValues) As Long
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '               RUN A SETTINGS-PANEL SAVE AND CAPTURE ITS ERROR
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Commits panel values and returns the error the save raised, or 0
 '
@@ -13654,7 +14028,7 @@ Private Function TST_DP_SettingsPanelCommitError(ByRef Values As DP_SettingsPane
 '
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -13704,13 +14078,21 @@ End Function
 Private Sub TST_DP_ExpectError_FirstDayToTextInvalid()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '               EXPECT ERROR: FIRST-DAY TEXT CONVERSION INVALID
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Settings_FirstDayOfWeekToText raises for an invalid
+'   first-day value. A missing error is recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13730,6 +14112,7 @@ Private Sub TST_DP_ExpectError_FirstDayToTextInvalid()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Invalid first-day conversion raises", Err.Description
         Err.Clear
 
@@ -13738,13 +14121,21 @@ End Sub
 Private Sub TST_DP_ExpectError_SetFirstDayBlank()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                    EXPECT ERROR: SET FIRST DAY BLANK TEXT
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Settings_SetFirstDayOfWeekText raises for blank text. A
+'   missing error is recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13756,6 +14147,7 @@ Private Sub TST_DP_ExpectError_SetFirstDayBlank()
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
+    'Record a failure when no error was raised
         TST_DP_RecordFail "Blank first-day text raises", "No error was raised"
         Exit Sub
 
@@ -13763,6 +14155,7 @@ Private Sub TST_DP_ExpectError_SetFirstDayBlank()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Blank first-day text raises", Err.Description
         Err.Clear
 
@@ -13771,13 +14164,21 @@ End Sub
 Private Sub TST_DP_ExpectError_SetFirstDayInvalidText()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                 EXPECT ERROR: SET FIRST DAY UNSUPPORTED TEXT
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Settings_SetFirstDayOfWeekText raises for an unsupported day
+'   name. A missing error is recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13789,6 +14190,7 @@ Private Sub TST_DP_ExpectError_SetFirstDayInvalidText()
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
+    'Record a failure when no error was raised
         TST_DP_RecordFail "Unsupported first-day text raises", "No error was raised"
         Exit Sub
 
@@ -13796,6 +14198,7 @@ Private Sub TST_DP_ExpectError_SetFirstDayInvalidText()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Unsupported first-day text raises", Err.Description
         Err.Clear
 
@@ -13804,13 +14207,21 @@ End Sub
 Private Sub TST_DP_ExpectError_SetInvalidClockMode()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                       EXPECT ERROR: INVALID CLOCK MODE
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Settings_SetClockMode raises for an unsupported clock mode.
+'   A missing error is recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13822,6 +14233,7 @@ Private Sub TST_DP_ExpectError_SetInvalidClockMode()
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
+    'Record a failure when no error was raised
         TST_DP_RecordFail "Unsupported clock mode raises", "No error was raised"
         Exit Sub
 
@@ -13829,6 +14241,7 @@ Private Sub TST_DP_ExpectError_SetInvalidClockMode()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Unsupported clock mode raises", Err.Description
         Err.Clear
 
@@ -13837,13 +14250,21 @@ End Sub
 Private Sub TST_DP_ExpectError_SetInvalidSizeMode()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                       EXPECT ERROR: INVALID SIZE MODE
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Settings_SetSizeMode raises for an unsupported size mode. A
+'   missing error is recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13855,6 +14276,7 @@ Private Sub TST_DP_ExpectError_SetInvalidSizeMode()
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
+    'Record a failure when no error was raised
         TST_DP_RecordFail "Unsupported size mode raises", "No error was raised"
         Exit Sub
 
@@ -13862,6 +14284,7 @@ Private Sub TST_DP_ExpectError_SetInvalidSizeMode()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Unsupported size mode raises", Err.Description
         Err.Clear
 
@@ -13870,13 +14293,21 @@ End Sub
 Private Sub TST_DP_ExpectError_EnglishMonthShortInvalid()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                  EXPECT ERROR: ENGLISH MONTH SHORT INVALID
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Caption_GetEnglishMonthShort raises for month 13. A missing
+'   error is recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13888,6 +14319,7 @@ Private Sub TST_DP_ExpectError_EnglishMonthShortInvalid()
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
+    'Record a failure when no error was raised
         TST_DP_RecordFail "Invalid short English month raises", "No error was raised"
         Exit Sub
 
@@ -13895,6 +14327,7 @@ Private Sub TST_DP_ExpectError_EnglishMonthShortInvalid()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Invalid short English month raises", Err.Description
         Err.Clear
 
@@ -13903,13 +14336,21 @@ End Sub
 Private Sub TST_DP_ExpectError_EnglishMonthFullInvalid()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                   EXPECT ERROR: ENGLISH MONTH FULL INVALID
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Caption_GetEnglishMonthFull raises for month 0. A missing
+'   error is recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13921,6 +14362,7 @@ Private Sub TST_DP_ExpectError_EnglishMonthFullInvalid()
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
+    'Record a failure when no error was raised
         TST_DP_RecordFail "Invalid full English month raises", "No error was raised"
         Exit Sub
 
@@ -13928,6 +14370,7 @@ Private Sub TST_DP_ExpectError_EnglishMonthFullInvalid()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Invalid full English month raises", Err.Description
         Err.Clear
 
@@ -13936,13 +14379,21 @@ End Sub
 Private Sub TST_DP_ExpectError_GetMonthInvalid()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                     EXPECT ERROR: GETMONTH INVALID INPUT
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Caption_GetMonth raises for month 99. A missing error is
+'   recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13954,6 +14405,7 @@ Private Sub TST_DP_ExpectError_GetMonthInvalid()
 '------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
 '------------------------------------------------------------------------------
+    'Record a failure when no error was raised
         TST_DP_RecordFail "Invalid GetMonth input raises", "No error was raised"
         Exit Sub
 
@@ -13961,6 +14413,7 @@ Private Sub TST_DP_ExpectError_GetMonthInvalid()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Invalid GetMonth input raises", Err.Description
         Err.Clear
 
@@ -13969,13 +14422,21 @@ End Sub
 Private Sub TST_DP_ExpectError_SelectDateZero()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                     EXPECT ERROR: SELECT DATE ZERO VALUE
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Picker_SelectDate raises for a zero date. A missing error is
+'   recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Route the expected error to its handler
         On Error GoTo ExpectedError
 
 '------------------------------------------------------------------------------
@@ -13995,6 +14456,7 @@ Private Sub TST_DP_ExpectError_SelectDateZero()
 ' EXPECTED ERROR
 '------------------------------------------------------------------------------
 ExpectedError:
+    'Record the expected error as a pass
         TST_DP_RecordPass "Zero date raises in M_Picker_SelectDate", Err.Description
         Err.Clear
 
@@ -14141,12 +14603,16 @@ End Sub
 Private Sub TST_DP_ReleaseScratchArrayFormula()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                        RELEASE SCRATCH ARRAY FORMULA
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Clears the array formula used by the failed-address expectation, so a failed
 '   assertion cannot leave an unwritable block on the scratch sheet.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RELEASE ARRAY FORMULA
@@ -14166,22 +14632,53 @@ Private Sub TST_DP_AssertWriteResultBalances( _
     ByVal TestName As String, _
     ByRef Result As DP_WriteResult)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         ASSERT WRITE RESULT BALANCES
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Asserts the accounting invariant every completed write result must satisfy:
 '
 '       AttemptedCount = WrittenCount + LockedSkippedCount
 '                      + FormulaSkippedCount + FailedCount
 '
+' WHY THIS EXISTS
 '   Every cell increments exactly one term, so the invariant holds by
 '   construction rather than by arithmetic. A term that stops being incremented
 '   exactly once shows up here.
-'==============================================================================
+'
+' INPUTS
+'   TestName
+'     Name recorded for the assertion
+'
+'   Result
+'     Completed write result to check
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Records a pass listing every term when the invariant holds, otherwise a
+'   failure listing every term
+'
+' ERROR POLICY
+'   No local handler. An error propagates to the calling suite
+'
+' DEPENDENCIES
+'   DP_WriteResult
+'   TST_DP_RecordPass
+'   TST_DP_RecordFail
+'
+' NOTES
+'   Result is ByRef because VBA cannot pass a user-defined type ByVal
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' ASSERT THE INVARIANT
 '------------------------------------------------------------------------------
+    'Record a pass when the invariant holds, otherwise a failure
         If Result.AttemptedCount = Result.WrittenCount + Result.LockedSkippedCount + _
             Result.FormulaSkippedCount + Result.FailedCount Then
             TST_DP_RecordPass TestName, _
@@ -14518,12 +15015,16 @@ End Sub
 Private Sub TST_DP_ReleaseScratchProtection()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          RELEASE SCRATCH PROTECTION
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Unprotects the scratch sheet and restores the default locked state, so a
 '   protection-based test cannot leave the sheet unusable for later suites.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RELEASE PROTECTION
@@ -14624,40 +15125,69 @@ End Sub
 Private Sub TST_DP_AssertTrue(ByVal TestName As String, ByVal Condition As Boolean)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                 ASSERT TRUE
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records a pass when Condition is True, otherwise a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
-    If Condition Then
-        TST_DP_RecordPass TestName, vbNullString
-    Else
-        TST_DP_RecordFail TestName, "Expected True but received False"
-    End If
+'------------------------------------------------------------------------------
+' ASSERT
+'------------------------------------------------------------------------------
+    'Record the outcome of the condition
+        If Condition Then
+            TST_DP_RecordPass TestName, vbNullString
+        Else
+            TST_DP_RecordFail TestName, "Expected True but received False"
+        End If
 
 End Sub
 
 Private Sub TST_DP_AssertFalse(ByVal TestName As String, ByVal Condition As Boolean)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                 ASSERT FALSE
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records a pass when Condition is False, otherwise a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
-    If Not Condition Then
-        TST_DP_RecordPass TestName, vbNullString
-    Else
-        TST_DP_RecordFail TestName, "Expected False but received True"
-    End If
+'------------------------------------------------------------------------------
+' ASSERT
+'------------------------------------------------------------------------------
+    'Record the outcome of the negated condition
+        If Not Condition Then
+            TST_DP_RecordPass TestName, vbNullString
+        Else
+            TST_DP_RecordFail TestName, "Expected False but received True"
+        End If
 
 End Sub
 
 Private Sub TST_DP_AssertBooleanResult(ByVal TestName As String, ByVal BooleanValue As Boolean)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            ASSERT BOOLEAN RESULT
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records a pass carrying a Boolean value, without asserting either polarity
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
+'------------------------------------------------------------------------------
+' RECORD
+'------------------------------------------------------------------------------
     'Record the result and the Boolean value without asserting a specific polarity
         TST_DP_RecordPass TestName, "Value=" & VBA.CStr(BooleanValue)
 
@@ -14668,17 +15198,28 @@ Private Sub TST_DP_AssertEqualsLong( _
     ByVal ExpectedValue As Long, _
     ByVal ActualValue As Long)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              ASSERT EQUALS LONG
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records a pass when two Long values are equal, otherwise a failure naming
+'   both
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
-    If ExpectedValue = ActualValue Then
-        TST_DP_RecordPass TestName, "Value=" & VBA.CStr(ActualValue)
-    Else
-        TST_DP_RecordFail TestName, _
-            "Expected " & VBA.CStr(ExpectedValue) & _
-            " but received " & VBA.CStr(ActualValue)
-    End If
+'------------------------------------------------------------------------------
+' ASSERT
+'------------------------------------------------------------------------------
+    'Record whether the two values are equal
+        If ExpectedValue = ActualValue Then
+            TST_DP_RecordPass TestName, "Value=" & VBA.CStr(ActualValue)
+        Else
+            TST_DP_RecordFail TestName, _
+                "Expected " & VBA.CStr(ExpectedValue) & _
+                " but received " & VBA.CStr(ActualValue)
+        End If
 
 End Sub
 
@@ -14687,16 +15228,27 @@ Private Sub TST_DP_AssertEqualsString( _
     ByVal ExpectedValue As String, _
     ByVal ActualValue As String)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             ASSERT EQUALS STRING
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records a pass when two strings are equal under binary comparison,
+'   otherwise a failure naming both
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
-    If VBA.StrComp(ExpectedValue, ActualValue, vbBinaryCompare) = 0 Then
-        TST_DP_RecordPass TestName, "Value=" & ActualValue
-    Else
-        TST_DP_RecordFail TestName, _
-            "Expected [" & ExpectedValue & "] but received [" & ActualValue & "]"
-    End If
+'------------------------------------------------------------------------------
+' ASSERT
+'------------------------------------------------------------------------------
+    'Record whether the two strings are equal under binary comparison
+        If VBA.StrComp(ExpectedValue, ActualValue, vbBinaryCompare) = 0 Then
+            TST_DP_RecordPass TestName, "Value=" & ActualValue
+        Else
+            TST_DP_RecordFail TestName, _
+                "Expected [" & ExpectedValue & "] but received [" & ActualValue & "]"
+        End If
 
 End Sub
 
@@ -14705,18 +15257,29 @@ Private Sub TST_DP_AssertDateEquals( _
     ByVal ExpectedDate As Date, _
     ByVal ActualDate As Date)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              ASSERT DATE EQUALS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records a pass when two dates hold the same serial value, otherwise a
+'   failure naming both
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
-    If VBA.CDbl(ExpectedDate) = VBA.CDbl(ActualDate) Then
-        TST_DP_RecordPass TestName, _
-            "Value=" & VBA.Format$(ActualDate, "yyyy-mm-dd hh:nn:ss")
-    Else
-        TST_DP_RecordFail TestName, _
-            "Expected " & VBA.Format$(ExpectedDate, "yyyy-mm-dd hh:nn:ss") & _
-            " but received " & VBA.Format$(ActualDate, "yyyy-mm-dd hh:nn:ss")
-    End If
+'------------------------------------------------------------------------------
+' ASSERT
+'------------------------------------------------------------------------------
+    'Record whether the two dates hold the same serial value
+        If VBA.CDbl(ExpectedDate) = VBA.CDbl(ActualDate) Then
+            TST_DP_RecordPass TestName, _
+                "Value=" & VBA.Format$(ActualDate, "yyyy-mm-dd hh:nn:ss")
+        Else
+            TST_DP_RecordFail TestName, _
+                "Expected " & VBA.Format$(ExpectedDate, "yyyy-mm-dd hh:nn:ss") & _
+                " but received " & VBA.Format$(ActualDate, "yyyy-mm-dd hh:nn:ss")
+        End If
 
 End Sub
 
@@ -14725,16 +15288,25 @@ Private Sub TST_DP_AssertCellDateEquals( _
     ByVal ExpectedDate As Date, _
     ByVal TargetCell As Excel.Range)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                           ASSERT CELL DATE EQUALS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that a cell holds a date equal to the expected date. A missing cell
+'   or a non-date value is recorded as a failure
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
     'Reject a missing cell reference
         If TargetCell Is Nothing Then
             TST_DP_RecordFail TestName, "TargetCell is Nothing"
             Exit Sub
         End If
-
     'Reject a non-date cell value
         If Not VBA.IsDate(TargetCell.Value) Then
             TST_DP_RecordFail TestName, _
@@ -14742,6 +15314,9 @@ Private Sub TST_DP_AssertCellDateEquals( _
             Exit Sub
         End If
 
+'------------------------------------------------------------------------------
+' ASSERT
+'------------------------------------------------------------------------------
     'Delegate to the date equality assertion
         TST_DP_AssertDateEquals TestName, ExpectedDate, VBA.CDate(TargetCell.Value)
 
@@ -14758,22 +15333,42 @@ End Sub
 Private Sub TST_DP_RecordPass(ByVal TestName As String, ByVal Details As String)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                 RECORD PASS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records a PASS result for the current suite
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
-    TST_DP_RecordResult TST_DP_PASS_TEXT, mTST_DP_CurrentSuite, TestName, Details
+'------------------------------------------------------------------------------
+' RECORD
+'------------------------------------------------------------------------------
+    'Record a PASS row for the current suite
+        TST_DP_RecordResult TST_DP_PASS_TEXT, mTST_DP_CurrentSuite, TestName, Details
 
 End Sub
 
 Private Sub TST_DP_RecordFail(ByVal TestName As String, ByVal Details As String)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                 RECORD FAIL
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records a FAIL result for the current suite
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
-    TST_DP_RecordResult TST_DP_FAIL_TEXT, mTST_DP_CurrentSuite, TestName, Details
+'------------------------------------------------------------------------------
+' RECORD
+'------------------------------------------------------------------------------
+    'Record a FAIL row for the current suite
+        TST_DP_RecordResult TST_DP_FAIL_TEXT, mTST_DP_CurrentSuite, TestName, Details
 
 End Sub
 
@@ -14782,11 +15377,21 @@ Private Sub TST_DP_RecordInfo( _
     ByVal TestName As String, _
     ByVal Details As String)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                 RECORD INFO
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Records an INFO result for the given suite
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
-    TST_DP_RecordResult TST_DP_INFO_TEXT, SuiteName, TestName, Details
+'------------------------------------------------------------------------------
+' RECORD
+'------------------------------------------------------------------------------
+    'Record an INFO row for the given suite
+        TST_DP_RecordResult TST_DP_INFO_TEXT, SuiteName, TestName, Details
 
 End Sub
 
@@ -14796,7 +15401,7 @@ Private Sub TST_DP_RecordResult( _
     ByVal TestName As String, _
     ByVal Details As String)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                RECORD RESULT
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -14841,7 +15446,7 @@ Private Sub TST_DP_RecordResult( _
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -14935,7 +15540,7 @@ End Sub
 Private Sub TST_DP_CheckCleanupStep(ByVal StepName As String)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              CHECK CLEANUP STEP
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -14977,7 +15582,7 @@ Private Sub TST_DP_CheckCleanupStep(ByVal StepName As String)
 '
 ' UPDATED
 '   2026-08-22
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -15041,7 +15646,7 @@ End Sub
 Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapshot)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              VERIFY FINAL STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -15129,7 +15734,7 @@ Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapsh
 '
 ' UPDATED
 '   2026-08-22
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -15273,7 +15878,7 @@ End Sub
 Private Function TST_DP_ResolveRunState() As String
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              RESOLVE RUN STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -15322,7 +15927,7 @@ Private Function TST_DP_ResolveRunState() As String
 '
 ' UPDATED
 '   2026-08-22
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESOLVE STATE
@@ -15360,7 +15965,7 @@ End Function
 Private Sub TST_DP_WriteSummary()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                WRITE SUMMARY
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -15390,9 +15995,12 @@ Private Sub TST_DP_WriteSummary()
 '   TST_DP_RecordInfo
 '   mTST_DP_ResultSheet
 '
+' NOTES
+'   None
+'
 ' UPDATED
 '   2026-11-15
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' WRITE IMMEDIATE WINDOW SUMMARY
@@ -15475,7 +16083,7 @@ End Sub
 Private Function TST_DP_GetHostWorkbook() As Excel.Workbook
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              GET HOST WORKBOOK
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -15499,7 +16107,7 @@ Private Function TST_DP_GetHostWorkbook() As Excel.Workbook
 '
 ' UPDATED
 '   2026-05-26
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -15547,7 +16155,7 @@ End Function
 Private Sub TST_DP_PrepareResultSheet(ByVal HostWorkbook As Excel.Workbook)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             PREPARE RESULT SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -15573,7 +16181,7 @@ Private Sub TST_DP_PrepareResultSheet(ByVal HostWorkbook As Excel.Workbook)
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESOLVE RESULT SHEET
@@ -15610,9 +16218,9 @@ End Sub
 Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          PREPARE SCRATCH WORKSHEET
-'==============================================================================
+'------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and initializes the worksheet the regression suites write to
 '
@@ -15695,7 +16303,7 @@ Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
 '
 ' UPDATED
 '   2026-08-23
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -15975,14 +16583,19 @@ Private Function TST_DP_AnySheetNameExists( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal SheetName As String) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            ANY SHEET NAME EXISTS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether any sheet of that name exists, of any type.
 '
+' WHY THIS EXISTS
 '   Worksheets and chart sheets share one name namespace, so a worksheet-only
 '   lookup can report a name free while a rename to it still fails.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16015,14 +16628,19 @@ End Function
 Private Function TST_DP_WorksheetReferenceIsLive( _
     ByVal Candidate As Excel.Worksheet) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         WORKSHEET REFERENCE IS LIVE
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether a worksheet reference still points at a sheet that exists.
 '
+' WHY THIS EXISTS
 '   "Not Candidate Is Nothing" tests the variable, not the object. A reference to
 '   a deleted worksheet passes that test and raises on use.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16054,12 +16672,44 @@ Private Function TST_DP_WorksheetSnapshotContains( _
     ByVal Snapshot As Collection, _
     ByVal Candidate As Excel.Worksheet) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         WORKSHEET SNAPSHOT CONTAINS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether a worksheet was present in an identity snapshot, comparing
 '   with Is rather than by name.
-'==============================================================================
+'
+' WHY THIS EXISTS
+'   A rename would make a pre-existing worksheet look new to a comparison by
+'   name
+'
+' INPUTS
+'   Snapshot
+'     Worksheets captured before an operation
+'
+'   Candidate
+'     Worksheet to look for
+'
+' RETURNS
+'   True when Candidate is in Snapshot. False otherwise, including when either
+'   is Nothing
+'
+' BEHAVIOR
+'   Compares Candidate with each snapshot entry using Is and stops at the first
+'   match
+'
+' ERROR POLICY
+'   Never raises. Errors are suppressed and cleared
+'
+' DEPENDENCIES
+'   Excel object model
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16100,14 +16750,46 @@ Private Function TST_DP_FindNewWorksheets( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal Snapshot As Collection) As Collection
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             FIND NEW WORKSHEETS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Returns the worksheets present now that were not in the snapshot.
 '
+' WHY THIS EXISTS
+'   Worksheets.Add can report a failure and still leave a worksheet behind.
+'   That worksheet can be found only by identity, because it carries no name
+'   the caller chose
+'
+' INPUTS
+'   HostWorkbook
+'     Workbook to scan
+'
+'   Snapshot
+'     Worksheets captured before the operation
+'
+' RETURNS
+'   A collection of the worksheets absent from the snapshot. It is empty, never
+'   Nothing, when there are none or HostWorkbook is Nothing
+'
+' BEHAVIOR
+'   Walks HostWorkbook.Worksheets and keeps each worksheet the snapshot does
+'   not contain. Nothing is deleted
+'
+' ERROR POLICY
+'   Never raises. Errors are suppressed and cleared
+'
+' DEPENDENCIES
+'   TST_DP_WorksheetSnapshotContains
+'   Excel object model
+'
+' NOTES
 '   The caller decides what to do with them. One candidate can be attributed to
 '   the failed call; two or more cannot.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16146,7 +16828,7 @@ End Function
 Private Sub TST_DP_ActivateWorksheetForTest(ByVal TargetSheet As Excel.Worksheet)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         ACTIVATE WORKSHEET FOR TEST
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16173,9 +16855,15 @@ Private Sub TST_DP_ActivateWorksheetForTest(ByVal TargetSheet As Excel.Worksheet
 ' ERROR POLICY
 '   Raises a descriptive runtime error if activation cannot be completed
 '
+' DEPENDENCIES
+'   Excel object model
+'
+' NOTES
+'   Leaves Application.EnableEvents False. The caller restores event state
+'
 ' UPDATED
 '   2026-05-26
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16263,7 +16951,7 @@ End Sub
 Private Sub TST_DP_DeleteScratchSheet()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             DELETE SCRATCH SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16288,7 +16976,7 @@ Private Sub TST_DP_DeleteScratchSheet()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DELETE AND RELEASE
@@ -16306,7 +16994,7 @@ Private Sub TST_DP_DeleteWorksheetIfExists( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal SheetName As String)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          DELETE WORKSHEET IF EXISTS
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16336,7 +17024,7 @@ Private Sub TST_DP_DeleteWorksheetIfExists( _
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16524,7 +17212,7 @@ End Sub
 Private Sub TST_DP_CaptureApplicationState(ByRef Snapshot As TRegDPApplicationSnapshot)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          CAPTURE APPLICATION STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16543,7 +17231,7 @@ Private Sub TST_DP_CaptureApplicationState(ByRef Snapshot As TRegDPApplicationSn
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' CAPTURE APPLICATION STATE
@@ -16564,7 +17252,7 @@ End Sub
 Private Sub TST_DP_PrepareApplicationForRun()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         PREPARE APPLICATION FOR RUN
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16583,7 +17271,7 @@ Private Sub TST_DP_PrepareApplicationForRun()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' SET HARNESS APPLICATION STATE
@@ -16598,7 +17286,7 @@ End Sub
 Private Sub TST_DP_RestoreApplicationState(ByRef Snapshot As TRegDPApplicationSnapshot)
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                          RESTORE APPLICATION STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16613,7 +17301,7 @@ Private Sub TST_DP_RestoreApplicationState(ByRef Snapshot As TRegDPApplicationSn
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESTORE APPLICATION STATE
@@ -16634,25 +17322,31 @@ End Sub
 Private Sub TST_DP_ResetDatePickerArtifacts()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                   RESET DATEPICKER ARTIFACTS (SETUP ONLY)
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Clears transient DatePicker UI artifacts before a run, so the run starts from
 '   a known state.
 '
+' ERROR POLICY
 '   Blanket error suppression is acceptable here and only here. This runs before
 '   the run, where the goal is to reach a usable starting state rather than to
 '   account for anything. Teardown does not use it: each cleanup operation is
 '   invoked and checked individually, because a composite step that swallows its
 '   own errors cannot report which operation failed, or that any did.
 '
+' NOTES
 '   It also claims the provider lease. That is deliberate and is the one place
 '   the harness overrides the #37 ownership guard: the lease lives for the Excel
 '   process while the token proving ownership lives in VBA module state, so any
 '   re-import strands a lease that no project can release. A regression run is a
 '   single-provider environment, and a genuine two-provider session is a manual
 '   validation case that this pack cannot construct anyway.
-'==============================================================================
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RESET ARTIFACTS
@@ -16688,20 +17382,26 @@ End Sub
 Private Function TST_DP_ContextMenuControlCount() As Long
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                         COUNT CONTEXT MENU CONTROLS
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Counts the DatePicker's own controls left on the Excel context menus.
 '
+' BEHAVIOR
 '   Every bar named "Cell" or "List Range Popup" is counted, not only the first
 '   one a name lookup returns: Excel has a separate "Cell" bar for Page Layout
 '   view, and an entry left there is just as much a leak (#114).
 '
+' NOTES
 '   The tag is duplicated here rather than read from M_DP_ContextMenu, where it
 '   is a Private constant. It is documented as a stable legacy identifier that
 '   cannot be renamed for backward compatibility, so duplicating it is safe in a
 '   way that duplicating an ordinary constant would not be.
-'==============================================================================
+'
+' UPDATED
+'   2026-11-28
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16744,12 +17444,16 @@ End Function
 Private Function TST_DP_IsContextMenuBarForTest(ByVal Bar As Object) As Boolean
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                       IS A DATEPICKER CONTEXT MENU BAR
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Reports whether a command bar carries one of the names the DatePicker
 '   registers on. An unreadable name is not a match.
-'==============================================================================
+'
+' UPDATED
+'   2026-10-01
+'------------------------------------------------------------------------------
 
     Dim BarName             As String       'Name read from the bar
 
@@ -16770,12 +17474,16 @@ Private Function TST_DP_MenuCaptionOnBarForTest( _
     ByVal Bar As Object, _
     ByVal MenuTag As String) As String
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                      READ THE TAGGED CONTROL'S CAPTION
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Returns the caption of the first control on one command bar that carries
 '   the given tag, or an empty string when there is none or it cannot be read.
-'==============================================================================
+'
+' UPDATED
+'   2026-10-01
+'------------------------------------------------------------------------------
 
     Dim Ctl                 As Object       'Current command bar control
     Dim CtlTag              As String       'Tag read from the control
@@ -16799,12 +17507,16 @@ Private Function TST_DP_CountMenuTagOnBarForTest( _
     ByVal Bar As Object, _
     ByVal MenuTag As String) As Long
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                       COUNT TAGGED CONTROLS ON ONE BAR
-'==============================================================================
+'------------------------------------------------------------------------------
+' PURPOSE
 '   Counts the controls on one command bar that carry the given tag. An
 '   unreadable control is not counted.
-'==============================================================================
+'
+' UPDATED
+'   2026-10-01
+'------------------------------------------------------------------------------
 
     Dim Ctl                 As Object       'Current command bar control
     Dim CtlTag              As String       'Tag read from the control
@@ -16827,7 +17539,7 @@ End Function
 Private Sub TST_DP_RestoreManagerState()
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                            RESTORE MANAGER STATE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16852,7 +17564,7 @@ Private Sub TST_DP_RestoreManagerState()
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RELEASE CURRENT MANAGER
@@ -16885,7 +17597,7 @@ Private Function TST_DP_ShapeExists( _
     ByVal TargetSheet As Excel.Worksheet, _
     ByVal ShapeName As String) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                                 SHAPE EXISTS
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16900,7 +17612,7 @@ Private Function TST_DP_ShapeExists( _
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16929,7 +17641,7 @@ Private Function TST_DP_ShapeIsVisible( _
     ByVal TargetSheet As Excel.Worksheet, _
     ByVal ShapeName As String) As Boolean
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                               SHAPE IS VISIBLE
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -16944,7 +17656,7 @@ Private Function TST_DP_ShapeIsVisible( _
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -16975,22 +17687,45 @@ Private Function TST_DP_CountNamedShapes( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal ShapeName As String) As Long
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                              COUNT NAMED SHAPES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts all shapes with a given name across all worksheets in a workbook
 '
+' WHY THIS EXISTS
+'   The grid-icon suites assert how many icon shapes the host workbook holds,
+'   and an icon can sit on any worksheet
+'
 ' INPUTS
-'   HostWorkbook - workbook to search
-'   ShapeName    - shape name to count
+'   HostWorkbook
+'     Workbook to search
+'
+'   ShapeName
+'     Shape name to count
 '
 ' RETURNS
 '   Total count of matching shapes; 0 when the workbook is Nothing
 '
+' BEHAVIOR
+'   Walks every shape on every worksheet and counts exact, case-sensitive name
+'   matches
+'
+' ERROR POLICY
+'   Errors while enumerating one worksheet's shapes are suppressed, so that
+'   worksheet is counted as far as it could be read. Other errors propagate
+'
+' DEPENDENCIES
+'   Excel object model
+'
+' NOTES
+'   A newly created shape that is not yet rendered can raise E_INVALIDARG
+'   during For Each on some Excel builds, which is why the inner loop
+'   suppresses errors
+'
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -17048,7 +17783,7 @@ End Function
 Private Function TST_DP_QualifiedMacroName(ByVal MacroName As String) As String
 
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                             QUALIFIED MACRO NAME
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -17090,7 +17825,7 @@ Private Function TST_DP_QualifiedMacroName(ByVal MacroName As String) As String
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
@@ -17198,7 +17933,7 @@ Public Sub TST_DP_ApplyFailConditionalFormat( _
     ByVal WS As Excel.Worksheet, _
     ByVal TargetRange As Excel.Range)
 '
-'==============================================================================
+'------------------------------------------------------------------------------
 '                        APPLY FAIL CONDITIONAL FORMAT
 '------------------------------------------------------------------------------
 ' PURPOSE
@@ -17239,7 +17974,7 @@ Public Sub TST_DP_ApplyFailConditionalFormat( _
 '
 ' UPDATED
 '   2026-05-14
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE

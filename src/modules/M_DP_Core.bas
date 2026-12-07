@@ -103,7 +103,7 @@ Public Sub Ribbon_ShowPicker_Impl(ByVal control As IRibbonControl)
 '   As documented on M_DatePicker.Ribbon_ShowPicker
 '
 ' RETURNS
-'   As documented on M_DatePicker.Ribbon_ShowPicker
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.Ribbon_ShowPicker

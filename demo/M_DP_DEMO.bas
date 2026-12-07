@@ -2,8 +2,8 @@ Attribute VB_Name = "M_DP_DEMO"
 Option Explicit
 
 '
-'==============================================================================
-' M_DP_DEMO
+'------------------------------------------------------------------------------
+' MODULE: M_DP_DEMO
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the DatePicker demo worksheet from code, so the demo surface can be
@@ -24,6 +24,44 @@ Option Explicit
 '   This module removes both. The demo is now composed from the M_DEMO_BUILDER
 '   primitives into a caller-supplied workbook, which means the add-in can build
 '   it into whatever the user has open
+'
+' INPUTS
+'   None at module level
+'
+' RETURNS
+'   Nothing at module level
+'
+' BEHAVIOR
+'   Builds the demo worksheet, and in the release demo workbook a Start sheet,
+'   from the M_DEMO_BUILDER primitives into the target workbook. An existing
+'   sheet is rebuilt in place rather than duplicated
+'
+' ERROR POLICY
+'   The builders raise a descriptive runtime error to the caller.
+'   DP_Demo_PrepareReleaseWorkbook returns errors as text instead, and
+'   DP_Demo_FillTableColumn reports them in a message box because a worksheet
+'   button reaches it
+'
+' DEPENDENCIES
+'   M_DEMO_BUILDER
+'     DEMO_FastMode_Begin / DEMO_FastMode_End
+'     DEMO_Sheet_BuildTemplate
+'     DEMO_Write_BandHeader
+'     DEMO_Format_Labels
+'     DEMO_Format_InputCell
+'     DEMO_Format_OutputCell
+'     DEMO_SetRangeBorder
+'     DEMO_Create_TableSection
+'     DEMO_Table_AppendRow
+'
+' NOTES
+'   Sample dates are literal rather than derived from the current date. The
+'   Format Showcase section demonstrates how specific number formats render, and
+'   a shifting sample would make the rendered values inconsistent with the format
+'   strings beside them
+'
+'   The locale-dependent long-date sample renders in the user's Excel language.
+'   That is intentional: it demonstrates the UseLocalNames setting
 '
 ' PUBLIC SURFACE
 '   - DP_Demo_CreateDemoSheet
@@ -47,30 +85,9 @@ Option Explicit
 '   ActiveWorkbook, never ThisWorkbook. In the .xlam, ThisWorkbook is the
 '   add-in, which cannot hold a demo sheet
 '
-' DEPENDENCIES
-'   M_DEMO_BUILDER
-'     DEMO_FastMode_Begin / DEMO_FastMode_End
-'     DEMO_Sheet_BuildTemplate
-'     DEMO_Write_BandHeader
-'     DEMO_Format_Labels
-'     DEMO_Format_InputCell
-'     DEMO_Format_OutputCell
-'     DEMO_SetRangeBorder
-'     DEMO_Create_TableSection
-'     DEMO_Table_AppendRow
-'
-' NOTES
-'   Sample dates are literal rather than derived from the current date. The
-'   Format Showcase section demonstrates how specific number formats render, and
-'   a shifting sample would make the rendered values inconsistent with the format
-'   strings beside them
-'
-'   The locale-dependent long-date sample renders in the user's Excel language.
-'   That is intentional: it demonstrates the UseLocalNames setting
-'
 ' UPDATED
 '   2026-12-05
-'==============================================================================
+'------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
@@ -542,6 +559,9 @@ Public Sub DP_Demo_CreateStartSheet( _
 '   DEMO_Sheet_BuildTemplate
 '   DEMO_SetRangeBorder
 '
+' NOTES
+'   None
+'
 ' UPDATED
 '   2026-11-15
 '------------------------------------------------------------------------------
@@ -684,6 +704,9 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
 ' DEPENDENCIES
 '   DP_Demo_CreateDemoSheet
 '   DP_Demo_CreateStartSheet
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-11-15
