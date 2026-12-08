@@ -1287,8 +1287,9 @@ flowchart TD
 | `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels |
 | `customUI.xml` | Optional RibbonX layout, with its relationship part and images |
-| `M_cDP_Test.bas` | Regression harness |
+| `M_cDP_Test.bas` | Regression harness; needs the production source only |
 | `M_DEMO_BUILDER.bas` / `M_DP_DEMO.bas` | Source-built demo workbook/worksheet |
+| `M_DEMO_TEST.bas` | Demo-builder regression suites, run by the harness when imported |
 
 The manager, form and label hooks are deliberately separated so that high-frequency worksheet event handling does not become entangled with calendar rendering or dynamic label plumbing.
 
@@ -1390,6 +1391,18 @@ Optional regression module:
 ```text
 test/M_cDP_Test.bas
 ```
+
+It needs the production source only. The demo-builder suites, `DemoFastMode`
+and `DemoBuilder`, are in a separate module that needs the harness and the
+two `demo/` modules:
+
+```text
+demo/test/M_DEMO_TEST.bas
+```
+
+The harness runs them when that module is imported. Without it, the run
+records "Demo suites not run" and dispatches two suites fewer. Both release
+packages include it.
 
 Primary runners:
 
@@ -1546,7 +1559,9 @@ VBA-DATETIMEPICKER/
 │  └─ README.md
 ├─ demo/
 │  ├─ M_DEMO_BUILDER.bas
-│  └─ M_DP_DEMO.bas
+│  ├─ M_DP_DEMO.bas
+│  └─ test/
+│     └─ M_DEMO_TEST.bas   (demo regression suites; needs test/ and demo/)
 ├─ dist/
 │  └─ README.md
 ├─ docs/

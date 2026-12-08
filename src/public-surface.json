@@ -3751,7 +3751,8 @@
       "kind": "Sub",
       "classification": "internal",
       "channels": [
-        "test-harness"
+        "test-harness",
+        "demo"
       ],
       "signatures": [
         "Sub M_DemoSheet_RequireDemoPackage(Optional ByVal ProbeName As String = DP_DEMO_PROBE_MACRO)"
