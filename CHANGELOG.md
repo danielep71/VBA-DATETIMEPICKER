@@ -329,6 +329,19 @@ Use only the categories needed by a release.
   Procedures that arm their handler after a guard on purpose, or share one exit
   between the normal and error paths, keep that structure
   ([#282](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/282)).
+- The regression harness `test/M_cDP_Test.bas` no longer needs `demo/`. It
+  builds its own `TST_DP_RESULTS` sheet: same bands, columns and frozen rows,
+  without the demo-only hidden columns, tab colour and window settings. The
+  `DemoFastMode` and `DemoBuilder` suites moved to the new module
+  `demo/test/M_DEMO_TEST.bas`. The harness runs them by name when that module
+  is imported, and records "Demo suites not run" when it is not. Both release
+  packages import it, so their runs keep all 41 suites. `DemoBuilder` now builds
+  one template sheet itself, the build every harness run used to do, and holds
+  the installed-demo probe check that was in `RibbonDemo`. A new
+  `core-harness` configuration in `tools/vba-projects.json` (production source
+  and harness, without `demo/`) is checked like the others and can be run with
+  `tools/Certify-Excel.cmd -Configuration core-harness`
+  ([#35](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/35)).
 
 ### Fixed
 

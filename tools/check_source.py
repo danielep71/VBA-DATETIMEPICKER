@@ -33,6 +33,7 @@ REQUIRED = {
     "src/classes/cDatePickerLabelHook.cls", "src/forms/UF_DatePicker.frm",
     "src/forms/UF_DatePicker.frx", "src/ribbon/customUI.xml",
     "test/M_cDP_Test.bas", "demo/M_DEMO_BUILDER.bas", "demo/M_DP_DEMO.bas",
+    "demo/test/M_DEMO_TEST.bas",
 }
 
 

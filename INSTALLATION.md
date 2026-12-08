@@ -107,9 +107,10 @@ components above:
 |---|---|
 | `src/ribbon/customUI.xml`, `_rels/`, `images/` | Optional RibbonX package parts; not VBE modules. Copy into the package's `customUI/` folder, and point the package's root relationship at `customUI/customUI.xml` with the Office 2007 extensibility type (see [RELEASING.md](RELEASING.md#7-build-release-artifacts)) |
 | `src/addin/ThisWorkbook.cls` | The published add-in's `ThisWorkbook` code: hides the demo sheet, starts and preloads the picker on open, stops it before close, and clears the picker and grid icons before printing. A build input for the add-in package, copied into the workbook's own `ThisWorkbook` module by `tools/Build-Addin.cmd`. Do not import it: **File → Import** would create a class named `ThisWorkbook1`. For your own workbook, use the lifecycle hooks shown in README instead |
-| `test/M_cDP_Test.bas` | Regression harness |
+| `test/M_cDP_Test.bas` | Regression harness. Needs the production source only |
 | `demo/M_DP_DEMO.bas` | Demonstration sheet. Optional: needed only for the Ribbon **Demo** command |
-| `demo/M_DEMO_BUILDER.bas` | Demonstration builder, **required by `M_DP_DEMO` and, independently, by the regression harness** |
+| `demo/M_DEMO_BUILDER.bas` | Demonstration builder, required by `M_DP_DEMO` |
+| `demo/test/M_DEMO_TEST.bas` | Demo regression suites (`DemoFastMode`, `DemoBuilder`). Optional: import it with the harness and both `demo/` modules to test the demo too |
 
 > [!IMPORTANT]
 > The twenty-six `src/` components above compile on their own. The Ribbon
@@ -123,20 +124,21 @@ components above:
 >
 > ~~~text
 > M_DP_DEMO.bas     ->  M_DEMO_BUILDER.bas
-> M_cDP_Test.bas    ->  production source, M_DEMO_BUILDER.bas
+> M_cDP_Test.bas    ->  production source
+> M_DEMO_TEST.bas   ->  M_cDP_Test.bas, M_DEMO_BUILDER.bas, production source
 > M_DP_Core.bas     ..> M_DP_DEMO.bas (by name, at run time only)
+> M_cDP_Test.bas    ..> M_DEMO_TEST.bas, M_DP_DEMO.bas (by name, at run time only)
 > ~~~
 >
-> The regression harness needs `M_DEMO_BUILDER.bas` in its own right: it
-> builds its result sheet through `DEMO_Sheet_BuildTemplate`, exercises the
-> fast-mode transaction through `DEMO_FastMode_Begin`, `DEMO_FastMode_End`,
-> `DEMO_FastMode_Test_ArmFault`, `DEMO_FastMode_ResolveFailure` and
-> `tDEMOFastModeState`, and checks the button grid through `DEMO_Btn_AddGrid`,
-> `DEMO_DEMOButton_NotAssigned`, `DEMO_COLOR_BUTTON_PRIMARY_FILL` and
-> `DEMO_COLOR_BUTTON_SECONDARY_FILL`. Its Ribbon demo checks run the demo
-> package by name, as production does. Decoupling the harness from the demo
-> builder is tracked as
-> [#35](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/35).
+> The regression harness compiles and runs with the production source alone
+> ([#35](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/35)): it
+> builds its own result sheet, and its Ribbon demo checks run the demo
+> package by name, as production does. The demo-builder suites live in
+> `demo/test/M_DEMO_TEST.bas`. The harness asks for that module by name and
+> runs its suites when it is imported; without it, the run records an INFO
+> row, "Demo suites not run", and dispatches two suites fewer. Import order
+> for a full regression project: `src/`, `test/M_cDP_Test.bas`, the two
+> `demo/` modules, then `demo/test/M_DEMO_TEST.bas`.
 
 > [!CAUTION]
 > A `.frm` and its `.frx` companion are one logical component. Keep them in

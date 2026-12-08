@@ -15,7 +15,7 @@
   "untracked_components": "Document modules (ThisWorkbook, worksheet modules) live inside the Office packages and cannot be imported as components. Their procedures are not globally callable, so they cannot satisfy an unqualified call, and calls made from them are not analyzed. The add-in's ThisWorkbook code is tracked as src/addin/ThisWorkbook.cls and listed under document_modules: tools/Build-Addin.ps1 writes it into the package's workbook module, and the import tools never import it as a component.",
   "configurations": {
     "packaged-hosts": {
-      "description": "Components of both release packages: DATETIMEPICKER.vX.Y.Z.xlam and the demo .xlsm (production, demo builder and regression harness).",
+      "description": "Components of both release packages: DATETIMEPICKER.vX.Y.Z.xlam and the demo .xlsm (production, demo builder, regression harness and the demo test package).",
       "gating": true,
       "modules": [
         "src/modules/M_DatePicker.bas",
@@ -46,12 +46,52 @@
         "src/forms/UF_DatePicker.frm",
         "demo/M_DP_DEMO.bas",
         "demo/M_DEMO_BUILDER.bas",
-        "test/M_cDP_Test.bas"
+        "test/M_cDP_Test.bas",
+        "demo/test/M_DEMO_TEST.bas"
       ],
       "document_modules": [
         "src/addin/ThisWorkbook.cls"
       ],
       "ribbon": "src/ribbon/customUI.xml"
+    },
+    "core-harness": {
+      "description": "Production source with the core regression harness and without demo/: the harness compiles and runs on its own, reaching the demo package and the demo test package only by name (#35).",
+      "gating": true,
+      "optional_macro_targets": [
+        "DP_Demo_EnsureDemoSheet",
+        "DP_Demo_IsInstalled",
+        "DEMO_TST_IsInstalled",
+        "DEMO_TST_RunSuite"
+      ],
+      "modules": [
+        "src/modules/M_DatePicker.bas",
+        "src/modules/M_DP_Core.bas",
+        "src/modules/M_DP_Shared.bas",
+        "src/modules/M_DP_Captions.bas",
+        "src/modules/M_DP_DatePolicy.bas",
+        "src/modules/M_DP_MacroNames.bas",
+        "src/modules/M_DP_Window.bas",
+        "src/modules/M_DP_Timer.bas",
+        "src/modules/M_DP_ContextMenu.bas",
+        "src/modules/M_DP_Keyboard.bas",
+        "src/modules/M_DP_GridIcon.bas",
+        "src/modules/M_DP_GridIconAsset.bas",
+        "src/modules/M_DP_Settings.bas",
+        "src/modules/M_DP_SettingsApply.bas",
+        "src/modules/M_DP_WriteBack.bas",
+        "src/modules/M_DP_Lease.bas",
+        "src/modules/M_DP_Runtime.bas",
+        "src/modules/M_DP_Picker.bas",
+        "src/modules/M_DP_FormBridge.bas",
+        "src/modules/M_DP_DateGrid.bas",
+        "src/modules/M_DP_FormKeys.bas",
+        "src/modules/M_DP_FormLayout.bas",
+        "src/modules/M_DP_SettingsPanel.bas",
+        "src/classes/cDatePickerManager.cls",
+        "src/classes/cDatePickerLabelHook.cls",
+        "src/forms/UF_DatePicker.frm",
+        "test/M_cDP_Test.bas"
+      ]
     },
     "embedded-minimum": {
       "description": "Smallest compilable embedded import documented in INSTALLATION.md: production source alone. It reaches the demo package only by name (#86).",

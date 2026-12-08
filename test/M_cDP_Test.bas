@@ -53,7 +53,6 @@ Option Explicit
 '   M_DP_SettingsPanel
 '   cDatePickerManager
 '   UF_DatePicker
-'   M_DEMO_BUILDER
 '   Excel object model
 '
 ' NOTES
@@ -84,8 +83,13 @@ Option Explicit
 '   still compile and are kept where the outcome is not asserted, so the suite
 '   covers both call forms.
 '
+'   This module needs src/ only. The demo-builder suites, DemoFastMode and
+'   DemoBuilder, live in demo/test/M_DEMO_TEST.bas and run when that module is
+'   imported; the harness reaches them by name (#35). TST_DP_GetScratchSheet
+'   and the assertion helpers they call are Public for that reason
+'
 ' UPDATED
-'   2026-12-05
+'   2026-12-07
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -107,6 +111,10 @@ Option Explicit
     Private Const TST_DP_STATE_DIRTY_START  As String = "FAIL_DIRTY_START"      'The run began in an environment a previous run left behind
     Private Const TST_DP_MODULE_NAME        As String = "M_cDP_Test"            'This module name for callback resolution
 
+    'Demo test package, reached only by name so this module compiles without demo/ (#35)
+    Private Const TST_DP_DEMO_TEST_PROBE    As String = "DEMO_TST_IsInstalled"  'Answers True when demo/test/M_DEMO_TEST.bas is imported
+    Private Const TST_DP_DEMO_TEST_RUNNER   As String = "DEMO_TST_RunSuite"     'Runs one demo suite by name
+
     'Result sheet layout
     Private Const TST_DP_RESULT_FIRST_ROW   As Long = 5                                             'First result data row on the result sheet
     Private Const TST_DP_STATUS_BAR_TEXT    As String = "Running DatePicker regression tests..."    'Status bar text the run displays
@@ -120,6 +128,14 @@ Option Explicit
     Private Const TST_DP_COL_DETAILS        As Long = 8                                             'Details column index
     Private Const TST_DP_COL_SUMMARY_LABEL  As Long = 10                                            'Summary label column index
     Private Const TST_DP_COL_SUMMARY_VALUE  As Long = 11                                            'Summary value column index
+
+    'Result sheet title bands
+    Private Const TST_DP_RESULT_TITLE       As String = "DATE PICKER"   'Result sheet title text
+    Private Const TST_DP_RESULT_SUBTITLE    As String = "Test Sheet"    'Result sheet subtitle text
+    Private Const TST_DP_TITLE_FILL         As Long = 0                 'Black - title band fill
+    Private Const TST_DP_TITLE_FONT         As Long = &HC0FF&           'Amber, RGB(255, 192, 0) - title text
+    Private Const TST_DP_SUBTITLE_FILL      As Long = 6568980           'Dark blue - subtitle band fill
+    Private Const TST_DP_SUBTITLE_FONT      As Long = &HFFFFFF          'White - subtitle text
 
     'Conditional formatting
     Private Const TST_DP_FAIL_BACK_COLOR    As Long = 192                       'FAIL cell background color
@@ -667,7 +683,7 @@ Public Sub TST_DP_RunAll()
 ' DEPENDENCIES
 '   TST_DP_RunAllInternal
 '   TST_DP_Preflight
-'   DEMO_Sheet_BuildTemplate
+'   TST_DP_BuildResultSheet
 '   TST_DP_GetHostWorkbook
 '
 ' NOTES
@@ -679,7 +695,7 @@ Public Sub TST_DP_RunAll()
 '   presents
 '
 ' UPDATED
-'   2026-08-22
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -699,14 +715,9 @@ Public Sub TST_DP_RunAll()
             TST_DP_ReportDirtyStart
             Exit Sub
         End If
-    'Build the result sheet template before the run
-    'Name the target workbook explicitly. DEMO_Sheet_BuildTemplate defaults
-    'TargetWorkbook to ThisWorkbook, which is the host only when the component
-    'runs embedded. Loaded as an .xlam, ThisWorkbook is the add-in, so the result
-    'sheet was built somewhere other than the workbook the run then reads it from,
-    'and TST_DP_PrepareResultSheet failed with error 9 before the first suite
-        DEMO_Sheet_BuildTemplate TST_DP_RESULT_SHEET_NAME, "DATE PICKER", _
-            "Test Sheet", , TST_DP_RESULT_FIRST_ROW, mTST_DP_HostWorkbook
+    'Build the result sheet in the host workbook, which is not ThisWorkbook when
+    'the component runs as an .xlam
+        TST_DP_BuildResultSheet mTST_DP_HostWorkbook
 
 '------------------------------------------------------------------------------
 ' RUN TESTS
@@ -760,7 +771,7 @@ Public Sub TST_DP_RunAll_WithUISmoke()
 '
 ' DEPENDENCIES
 '   TST_DP_RunAllInternal
-'   DEMO_Sheet_BuildTemplate
+'   TST_DP_BuildResultSheet
 '   TST_DP_GetHostWorkbook
 '
 ' NOTES
@@ -768,7 +779,7 @@ Public Sub TST_DP_RunAll_WithUISmoke()
 '   separately from the Macro dialog
 '
 ' UPDATED
-'   2026-05-14
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -795,14 +806,9 @@ Public Sub TST_DP_RunAll_WithUISmoke()
 '------------------------------------------------------------------------------
 ' BUILD RESULT SHEET TEMPLATE
 '------------------------------------------------------------------------------
-    'Build the result sheet template before the run
-    'Name the target workbook explicitly. DEMO_Sheet_BuildTemplate defaults
-    'TargetWorkbook to ThisWorkbook, which is the host only when the component
-    'runs embedded. Loaded as an .xlam, ThisWorkbook is the add-in, so the result
-    'sheet was built somewhere other than the workbook the run then reads it from,
-    'and TST_DP_PrepareResultSheet failed with error 9 before the first suite
-        DEMO_Sheet_BuildTemplate TST_DP_RESULT_SHEET_NAME, "DATE PICKER", _
-            "Test Sheet", , TST_DP_RESULT_FIRST_ROW, mTST_DP_HostWorkbook
+    'Build the result sheet in the host workbook, which is not ThisWorkbook when
+    'the component runs as an .xlam
+        TST_DP_BuildResultSheet mTST_DP_HostWorkbook
 
 '------------------------------------------------------------------------------
 ' RUN TESTS
@@ -1060,6 +1066,7 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
 '
 ' DEPENDENCIES
 '   All TST_DP_RunSuite_* routines
+'   TST_DP_DemoTestPackageInstalled
 '   TST_DP_CaptureSettings
 '   TST_DP_CaptureApplicationState
 '   TST_DP_PrepareApplicationForRun
@@ -1076,8 +1083,12 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
 '   Application events are disabled during the run to reduce interference from
 '   workbook-level event handlers in the host workbook
 '
+'   DemoFastMode and DemoBuilder run only when demo/test/M_DEMO_TEST.bas is
+'   imported. Without it the run records an INFO row and dispatches two suites
+'   fewer
+'
 ' UPDATED
-'   2026-05-14
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1223,11 +1234,19 @@ Private Sub TST_DP_RunAllInternal(ByVal IncludeUISmoke As Boolean)
         TST_DP_RunSuiteSafe "RibbonReset"
     'Run the Excel callback-name resolution checks
         TST_DP_RunSuiteSafe "CallbackResolution"
-    'Run demo builder fast-mode transaction and button-grid checks
-        TST_DP_RunSuiteSafe "DemoFastMode"
-    'Run the demo builder helper contract checks
-        TST_DP_RunSuiteSafe "DemoBuilder"
-
+    'Run the demo suites when the demo test package is imported. They live in
+    'demo/test, so this harness compiles and runs without demo/ (#35)
+        If TST_DP_DemoTestPackageInstalled() Then
+            'Run demo builder fast-mode transaction and button-grid checks
+            TST_DP_RunSuiteSafe "DemoFastMode"
+            'Run the demo builder helper contract checks
+            TST_DP_RunSuiteSafe "DemoBuilder"
+        Else
+            'Say why the demo suites are missing from this run
+            TST_DP_RecordInfo "Harness", "Demo suites not run", _
+                "demo/test/M_DEMO_TEST.bas is not imported, so DemoFastMode " & _
+                "and DemoBuilder did not run."
+        End If
     'Run the application-state suite
         TST_DP_RunSuiteSafe "ApplicationState"
     'Run the borderless window-style transaction suite
@@ -1474,13 +1493,18 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '
 ' DEPENDENCIES
 '   All TST_DP_RunSuite_* routines
+'   TST_DP_RunDemoSuite
 '
 ' NOTES
 '   The Select Case dispatch keeps suite routines Private and avoids relying on
 '   Application.Run for internal dispatch
 '
+'   The demo suites are the exception: they live in demo/test/M_DEMO_TEST.bas
+'   and are reached by name through TST_DP_RunDemoSuite (#35). They pass
+'   through the same boundary, so an error escaping them is recorded here
+'
 ' UPDATED
-'   2026-05-14
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1607,11 +1631,8 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
             Case "CALLBACKRESOLUTION"
                 TST_DP_RunSuite_CallbackResolution
 
-            Case "DEMOFASTMODE"
-                TST_DP_RunSuite_DemoFastMode
-
-            Case "DEMOBUILDER"
-                TST_DP_RunSuite_DemoBuilder
+            Case "DEMOFASTMODE", "DEMOBUILDER"
+                TST_DP_RunDemoSuite SuiteName
 
             Case "APPLICATIONSTATE"
                 TST_DP_RunSuite_ApplicationState
@@ -1669,6 +1690,174 @@ SuiteFail:
         On Error GoTo 0
 
 End Sub
+
+Private Function TST_DP_DemoTestPackageInstalled() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                       CHECK FOR THE DEMO TEST PACKAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reports whether demo/test/M_DEMO_TEST.bas is part of this VBA project
+'
+' WHY THIS EXISTS
+'   The harness must compile without demo/ (#35), so it cannot name the demo
+'   suites. It asks the demo test package a harmless question by name instead,
+'   as production asks the demo package (#86)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when the probe ran and answered True; False otherwise
+'
+' BEHAVIOR
+'   Runs TST_DP_DEMO_TEST_PROBE through Application.Run with the workbook-
+'   qualified name and reads the answer. Changes nothing
+'
+' ERROR POLICY
+'   Suppresses every error: a probe that cannot be run, raises, or answers
+'   anything but True reads as "not imported"
+'
+' DEPENDENCIES
+'   Excel.Application.Run
+'   TST_DP_DEMO_TEST_PROBE
+'   DEMO_TST_IsInstalled of M_DEMO_TEST, by name
+'
+' NOTES
+'   The probe has no other way to fail, so reading a failure as absence cannot
+'   hide a defect of the demo suites: when the module is imported, its suites
+'   run and report for themselves
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim ProbeAnswer     As Variant  'Value the probe returned
+    Dim ProbeFailed     As Boolean  'True when the probe could not be run or raised
+
+'------------------------------------------------------------------------------
+' ASK THE DEMO TEST PACKAGE
+'------------------------------------------------------------------------------
+    'Run the probe by name, so the harness keeps no reference to demo code
+        On Error Resume Next
+        Err.Clear
+        ProbeAnswer = Excel.Application.Run("'" & _
+            VBA.Replace(ThisWorkbook.Name, "'", "''") & "'!" & TST_DP_DEMO_TEST_PROBE)
+        ProbeFailed = (Err.Number <> 0)
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Accept only a probe that ran and answered True
+        TST_DP_DemoTestPackageInstalled = False
+        If Not ProbeFailed Then
+            If VBA.VarType(ProbeAnswer) = vbBoolean Then
+                TST_DP_DemoTestPackageInstalled = ProbeAnswer
+            End If
+        End If
+
+End Function
+
+Private Sub TST_DP_RunDemoSuite(ByVal SuiteName As String)
+
+'
+'------------------------------------------------------------------------------
+'                       RUN A SUITE OF THE DEMO PACKAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs one suite of demo/test/M_DEMO_TEST.bas by name
+'
+' WHY THIS EXISTS
+'   The demo suites moved out of this module under #35, so the harness reaches
+'   them through Application.Run instead of a direct call
+'
+' INPUTS
+'   SuiteName
+'     DemoFastMode or DemoBuilder, passed on unchanged
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs TST_DP_DEMO_TEST_RUNNER with the workbook-qualified name and
+'   SuiteName as its argument
+'
+' ERROR POLICY
+'   Lets every error raise to TST_DP_RunSuiteSafe, which records it as an
+'   escaped suite error, as it does for the suites of this module
+'
+' DEPENDENCIES
+'   Excel.Application.Run
+'   TST_DP_DEMO_TEST_RUNNER
+'   DEMO_TST_RunSuite of M_DEMO_TEST, by name
+'
+' NOTES
+'   TST_DP_RunAllInternal dispatches the demo suites only after
+'   TST_DP_DemoTestPackageInstalled has answered True
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN THE SUITE
+'------------------------------------------------------------------------------
+    'Run the named suite in the demo test package
+        Excel.Application.Run "'" & VBA.Replace(ThisWorkbook.Name, "'", "''") & _
+            "'!" & TST_DP_DEMO_TEST_RUNNER, SuiteName
+
+End Sub
+
+Public Function TST_DP_GetScratchSheet() As Excel.Worksheet
+
+'
+'------------------------------------------------------------------------------
+'                         RETURN THE SCRATCH WORKSHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the scratch worksheet of the current run
+'
+' WHY THIS EXISTS
+'   The demo suites in demo/test/M_DEMO_TEST.bas build their shapes, tables
+'   and cells on the harness's scratch sheet, which is module state here
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The scratch worksheet, or Nothing outside a run
+'
+' BEHAVIOR
+'   Returns the reference and changes nothing
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   mTST_DP_ScratchSheet
+'
+' NOTES
+'   Public for the demo test package (#35). A Function does not appear in the
+'   Macro dialog
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the scratch worksheet of the current run
+        Set TST_DP_GetScratchSheet = mTST_DP_ScratchSheet
+
+End Function
 
 '
 '------------------------------------------------------------------------------
@@ -10367,8 +10556,8 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '   states and asserts the action it resolves. Then creates the workbook an
 '   add-in builds the demo into, checks it holds only the Start sheet with its
 '   note, and closes it without saving. Last, checks the demo-package probe:
-'   silent when the demo is installed, error 541 with no workbook created when
-'   the probe is missing or answers False
+'   error 541 with no workbook created when the probe is missing or answers
+'   False
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
@@ -10395,11 +10584,15 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '   Boolean and this suite asserts the Boolean
 '
 '   The missing-package path is proved with a probe name that does not exist,
-'   because the harness project always holds the demo modules. The real
+'   because the harness project may or may not hold the demo modules. The real
 '   absence is checked by compiling src/ alone (#86)
 '
+'   The installed path moved to the DemoBuilder suite of demo/test/
+'   M_DEMO_TEST.bas under #35: only a project that imports that module is
+'   known to hold the demo
+'
 ' UPDATED
-'   2026-12-05
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -10471,14 +10664,6 @@ Private Sub TST_DP_RunSuite_RibbonDemo()
 '------------------------------------------------------------------------------
 ' ASSERT THE DEMO PACKAGE CHECK
 '------------------------------------------------------------------------------
-    'The harness project holds the demo modules, so the check is silent
-        On Error Resume Next
-        M_DemoSheet_RequireDemoPackage
-        ErrNumber = Err.Number
-        Err.Clear
-        On Error GoTo SuiteFail
-        TST_DP_AssertEqualsLong "The demo package check is silent when the demo is installed", _
-            0, ErrNumber
     'A probe that cannot be run reads as a missing demo package (#86)
         WorkbookCount = Excel.Application.Workbooks.Count
         On Error Resume Next
@@ -11228,842 +11413,6 @@ Private Function TST_DP_InsertValuesMatch( _
         End Select
 
 End Function
-
-Private Sub TST_DP_RunSuite_DemoFastMode()
-
-'
-'------------------------------------------------------------------------------
-'                             DEMO FAST MODE SUITE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Validates the demo builder's fast-mode entry and exit as a transaction, and
-'   the button-grid specification contract of DEMO_Btn_AddGrid
-'
-' WHY THIS EXISTS
-'   DEMO_FastMode_Begin captured and mutated four Application properties in
-'   sequence with no rollback, so a failure partway through left Excel half in
-'   fast mode with the caller holding an incomplete snapshot. End restored
-'   sequentially too, so one failed restoration abandoned the rest
-'
-'   Losing EnableEvents that way is invisible: the caller sees no error, only a
-'   workbook that has silently stopped reacting
-'
-'   DEMO_Btn_AddGrid passed a fill colour into the IsPrimary parameter of
-'   DEMO_Btn_Add, so every grid button came out primary whatever its
-'   specification said, and a button created without an action pointed at a
-'   macro that did not exist (#183)
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Drives DEMO_FastMode_Begin and DEMO_FastMode_End against real Application
-'   state, with faults injected at entry and restoration boundaries
-'
-'   Builds a button grid on the scratch sheet and asserts each button's fill
-'   colour and action, then asserts that a specification element of any other
-'   type raises before its button is created
-'
-' ERROR POLICY
-'   Records suite-level failures and continues. Restores the harness's own
-'   Application state and deletes every grid button on every path
-'
-' DEPENDENCIES
-'   DEMO_FastMode_Begin
-'   DEMO_FastMode_End
-'   DEMO_FastMode_Test_ArmFault
-'   tDEMOFastModeState
-'   DEMO_Btn_AddGrid
-'   DEMO_DEMOButton_NotAssigned
-'   DEMO_COLOR_BUTTON_PRIMARY_FILL
-'   DEMO_COLOR_BUTTON_SECONDARY_FILL
-'   mTST_DP_ScratchSheet
-'
-' NOTES
-'   These cases mutate real Application state deliberately: the contract is about
-'   what Excel is left holding, and a mocked property would prove nothing. The
-'   run's own values are captured on entry and restored in both exit paths
-'
-'   This suite is demo-builder coverage living in the harness, which deepens the
-'   coupling #35 exists to remove. #35 and #62 must relocate it with the demo
-'   split rather than drop it as obsolete
-'
-'   The record is declared locally. Every fact the transaction reports lives in
-'   tDEMOFastModeState, so no observation seam is needed and an abandoned record
-'   can never lock out a later run
-'
-'   The button-grid cases share this suite because it is the harness's one
-'   demo-builder suite, and they move with it under #35 and #62
-'
-'   DEMO_DEMOButton_NotAssigned shows a message box, so it is never run here.
-'   It is named only in a branch that never executes, which still makes the
-'   project fail to compile if the placeholder is removed or renamed
-'
-' UPDATED
-'   2026-11-14
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME As String = "M_cDP_Test.TST_DP_RunSuite_DemoFastMode"
-
-    Const INJECTED_ERROR    As Long = vbObjectError + 2850              'Error number the injected faults report
-    Const SPEC_ERROR        As Long = vbObjectError + 2162              'Error DEMO_Btn_AddGrid raises for a bad element
-    Const GRID_PREFIX       As String = "TST_DP_GRID_"                  'Name prefix of every grid button the suite creates
-    Const GRID_MACRO        As String = "TST_DP_GridSpecMacro"          'Action named by a specification; read back, never run
-    Const PLACEHOLDER       As String = "DEMO_DEMOButton_NotAssigned"   'Action of a button created without one
-
-    Dim State   As tDEMOFastModeState   'Record under test
-    Dim Inert   As tDEMOFastModeState   'Record that never entered fast mode
-
-    Dim RunScreen   As Boolean          'Harness ScreenUpdating on entry
-    Dim RunEvents   As Boolean          'Harness EnableEvents on entry
-    Dim RunAlerts   As Boolean          'Harness DisplayAlerts on entry
-    Dim RunCalc     As XlCalculation    'Harness Calculation on entry
-
-    Dim AppliedAll      As Boolean  'All four properties reported as applied
-    Dim FastValues      As Boolean  'Excel actually sits at the fast-mode values
-    Dim RestoredExact   As Boolean  'Captured values came back exactly
-    Dim ReEntryRaised   As Boolean  'A second Begin on an active record raised
-    Dim RollbackClean   As Boolean  'A failed Begin left every property as found
-    Dim BeginErrNumber  As Long     'Error a failed Begin reported
-    Dim InertRaised     As Boolean  'End on an inert record raised
-    Dim SecondEndRaised As Boolean  'A second End raised
-
-    Dim EntryFaults         As Variant              'Capture and apply boundaries swept
-    Dim ExitFaults          As Variant              'Restore boundaries swept
-    Dim FaultIndex          As Long                 'Sweep index
-    Dim Swept               As tDEMOFastModeState   'Record used by the sweeps
-    Dim EntryPrimaryHeld    As Boolean              'Every entry boundary raised its injected error
-    Dim EntryStateClean     As Boolean              'Every entry boundary left Excel as found
-    Dim ExitCounted         As Boolean              'Every restore boundary counted one failure
-    Dim ExitOthersRan       As Boolean              'Every restore boundary restored the others
-    Dim CompoundErr         As Long                 'Primary error of the compound rollback case
-    Dim ResolvedNumber      As Long                 'Resolver output number
-    Dim ResolvedText        As String               'Resolver output description
-    Dim ResolverSaysFail    As Boolean              'Resolver verdict
-    Dim Clean               As tDEMOFastModeState   'Record with nothing recorded
-    Dim RollbackCounted     As Boolean              'A real rollback failure was counted
-    Dim RollbackNamed       As Boolean              'The rollback detail names the property
-    Dim RollbackOthersRan   As Boolean              'Rollback steps after the failure still ran
-    Dim CompoundResolved    As String               'Resolver text for the compound failure
-
-    Dim GridAnchor      As Excel.Range  'Scratch cell the button grid is anchored to
-    Dim GridSpecs       As Variant      'Button specifications under test
-    Dim GridErrNumber   As Long         'Error a rejected specification raised
-    Dim ActionText      As String       'OnAction text read back from a grid button
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Set the current suite name
-        mTST_DP_CurrentSuite = "DemoFastMode"
-    'Enable suite-level error handling
-        On Error GoTo SuiteFail
-    'Capture the run's own Application state before anything moves it
-        RunScreen = Excel.Application.ScreenUpdating
-        RunEvents = Excel.Application.EnableEvents
-        RunAlerts = Excel.Application.DisplayAlerts
-        RunCalc = Excel.Application.Calculation
-    'Never let an armed fault survive into this suite
-        DEMO_FastMode_Test_ArmFault VBA.vbNullString, 0
-
-'------------------------------------------------------------------------------
-' ENTRY CAPTURES AND APPLIES
-'------------------------------------------------------------------------------
-    'Put Excel into values that differ from fast mode, so a restoration that does
-    'nothing cannot pass by coincidence
-        Excel.Application.ScreenUpdating = True
-        Excel.Application.DisplayAlerts = True
-        Excel.Application.Calculation = xlCalculationAutomatic
-
-        DEMO_FastMode_Begin State
-        AppliedAll = State.Active And State.Captured And _
-            State.ScreenUpdatingApplied And State.EnableEventsApplied And _
-            State.DisplayAlertsApplied And State.CalculationApplied
-        FastValues = (Excel.Application.ScreenUpdating = False) And _
-            (Excel.Application.DisplayAlerts = False) And _
-            (Excel.Application.Calculation = xlCalculationManual)
-
-'------------------------------------------------------------------------------
-' RE-ENTRY ON AN ACTIVE RECORD IS REFUSED
-'------------------------------------------------------------------------------
-    'A second Begin would capture the values fast mode just applied and store
-    'them as the caller's originals
-        On Error Resume Next
-        Err.Clear
-        DEMO_FastMode_Begin State
-        ReEntryRaised = (Err.Number <> 0)
-        Err.Clear
-    'Restore this procedure's own handler after its own error-mode change
-        On Error GoTo SuiteFail
-
-'------------------------------------------------------------------------------
-' EXIT RESTORES EXACTLY
-'------------------------------------------------------------------------------
-        DEMO_FastMode_End State
-        RestoredExact = (Excel.Application.ScreenUpdating = True) And _
-            (Excel.Application.DisplayAlerts = True) And _
-            (Excel.Application.Calculation = xlCalculationAutomatic) And _
-            (State.RestoreFailureCount = 0) And _
-            (State.Active = False)
-
-'------------------------------------------------------------------------------
-' A SECOND EXIT IS INERT
-'------------------------------------------------------------------------------
-        On Error Resume Next
-        Err.Clear
-        DEMO_FastMode_End State
-        SecondEndRaised = (Err.Number <> 0)
-        Err.Clear
-    'Restore this procedure's own handler after its own error-mode change
-        On Error GoTo SuiteFail
-
-'------------------------------------------------------------------------------
-' AN EXIT ON A RECORD THAT NEVER ENTERED IS INERT
-'------------------------------------------------------------------------------
-        On Error Resume Next
-        Err.Clear
-        DEMO_FastMode_End Inert
-        InertRaised = (Err.Number <> 0)
-        Err.Clear
-    'Restore this procedure's own handler after its own error-mode change
-        On Error GoTo SuiteFail
-
-'------------------------------------------------------------------------------
-' A PARTIAL ENTRY ROLLS ITSELF BACK
-'------------------------------------------------------------------------------
-    'Fail on the third property, so two are already applied when it stops
-        Excel.Application.ScreenUpdating = True
-        Excel.Application.DisplayAlerts = True
-        Excel.Application.Calculation = xlCalculationAutomatic
-
-        DEMO_FastMode_Test_ArmFault "Begin.DisplayAlerts", INJECTED_ERROR
-        On Error Resume Next
-        Err.Clear
-        DEMO_FastMode_Begin State
-        BeginErrNumber = Err.Number
-        Err.Clear
-    'Restore this procedure's own handler after its own error-mode change
-        On Error GoTo SuiteFail
-
-        RollbackClean = (Excel.Application.ScreenUpdating = True) And _
-            (Excel.Application.DisplayAlerts = True) And _
-            (Excel.Application.Calculation = xlCalculationAutomatic) And _
-            (State.Active = False) And (State.Captured = False) And _
-            (State.ScreenUpdatingApplied = False) And _
-            (State.EnableEventsApplied = False)
-
-'------------------------------------------------------------------------------
-' ASSERT ENTRY, EXIT AND ROLLBACK
-'------------------------------------------------------------------------------
-    'Entry reports every property it changed
-        TST_DP_AssertTrue "Entry captures and applies all four properties", _
-            AppliedAll
-    'Excel really sits at the fast-mode values
-        TST_DP_AssertTrue "Entry leaves Excel at the fast-mode values", FastValues
-    'A second entry on an active record is refused
-        TST_DP_AssertTrue "Re-entry on an active record is refused", ReEntryRaised
-    'Exit restores what the caller had, not what fast mode applied
-        TST_DP_AssertTrue "Exit restores the captured values exactly", RestoredExact
-    'Exit is safe to repeat
-        TST_DP_AssertFalse "A second exit does not raise", SecondEndRaised
-    'Exit is safe on a record that never entered
-        TST_DP_AssertFalse "Exit on a record that never entered does not raise", _
-            InertRaised
-    'A failed entry raises the failure that stopped it, not a rollback error
-        TST_DP_AssertEqualsLong "A failed entry preserves the original error", _
-            INJECTED_ERROR, BeginErrNumber
-    'A failed entry leaves Excel and the record exactly as it found them
-        TST_DP_AssertTrue "A failed entry rolls back every applied property", _
-            RollbackClean
-
-'------------------------------------------------------------------------------
-' ONE FAILED RESTORATION DOES NOT ABANDON THE REST
-'------------------------------------------------------------------------------
-    'Enter cleanly, then fail the second restoration. The remaining two must
-    'still be restored, which is the half of the contract a sequential End lost
-        Excel.Application.ScreenUpdating = True
-        Excel.Application.DisplayAlerts = True
-        Excel.Application.Calculation = xlCalculationAutomatic
-
-        DEMO_FastMode_Begin State
-        DEMO_FastMode_Test_ArmFault "End.EnableEvents", INJECTED_ERROR
-        DEMO_FastMode_End State
-
-        TST_DP_AssertEqualsLong "A failed restoration is counted", _
-            1, State.RestoreFailureCount
-        TST_DP_AssertTrue "The failure detail names the property", _
-            VBA.InStr(1, State.RestoreFailureDetail, "EnableEvents", _
-                vbBinaryCompare) > 0
-        TST_DP_AssertTrue "Restorations after the failure still ran", _
-            (Excel.Application.DisplayAlerts = True) And _
-            (Excel.Application.Calculation = xlCalculationAutomatic)
-        TST_DP_AssertTrue "Restorations before the failure still ran", _
-            Excel.Application.ScreenUpdating = True
-        TST_DP_AssertFalse "The record is released despite the failure", _
-            State.Active
-
-'------------------------------------------------------------------------------
-' EVERY ENTRY BOUNDARY ROLLS BACK COMPLETELY
-'------------------------------------------------------------------------------
-    'Capture and apply are eight separate boundaries. Hand-picking one proves
-    'only that one, so the whole set is swept and the aggregate asserted
-        EntryFaults = VBA.Array( _
-            "Capture.ScreenUpdating", "Capture.EnableEvents", _
-            "Capture.DisplayAlerts", "Capture.Calculation", _
-            "Begin.ScreenUpdating", "Begin.EnableEvents", _
-            "Begin.DisplayAlerts", "Begin.Calculation")
-
-        EntryPrimaryHeld = True
-        EntryStateClean = True
-        For FaultIndex = LBound(EntryFaults) To UBound(EntryFaults)
-            Excel.Application.ScreenUpdating = True
-            Excel.Application.DisplayAlerts = True
-            Excel.Application.Calculation = xlCalculationAutomatic
-
-            DEMO_FastMode_Test_ArmFault VBA.CStr(EntryFaults(FaultIndex)), INJECTED_ERROR
-            On Error Resume Next
-            Err.Clear
-            DEMO_FastMode_Begin Swept
-            If Err.Number <> INJECTED_ERROR Then EntryPrimaryHeld = False
-            Err.Clear
-            'Restore this procedure's own handler after its own error-mode change
-            On Error GoTo SuiteFail
-
-            If Excel.Application.ScreenUpdating <> True Then EntryStateClean = False
-            If Excel.Application.DisplayAlerts <> True Then EntryStateClean = False
-            If Excel.Application.Calculation <> xlCalculationAutomatic Then EntryStateClean = False
-            If Swept.Active Then EntryStateClean = False
-            If Swept.Captured Then EntryStateClean = False
-        Next FaultIndex
-
-'------------------------------------------------------------------------------
-' EVERY RESTORE BOUNDARY IS INDEPENDENT
-'------------------------------------------------------------------------------
-    'One failed restoration must not abandon the others, at every boundary
-        ExitFaults = VBA.Array("End.ScreenUpdating", "End.EnableEvents", _
-            "End.DisplayAlerts", "End.Calculation")
-
-        ExitCounted = True
-        ExitOthersRan = True
-        For FaultIndex = LBound(ExitFaults) To UBound(ExitFaults)
-            Excel.Application.ScreenUpdating = True
-            Excel.Application.DisplayAlerts = True
-            Excel.Application.Calculation = xlCalculationAutomatic
-
-            DEMO_FastMode_Begin Swept
-            DEMO_FastMode_Test_ArmFault VBA.CStr(ExitFaults(FaultIndex)), INJECTED_ERROR
-            DEMO_FastMode_End Swept
-
-            If Swept.RestoreFailureCount <> 1 Then ExitCounted = False
-            If Swept.Active Then ExitCounted = False
-            'Whichever property was faulted, the others must have been restored
-            If VBA.CStr(ExitFaults(FaultIndex)) <> "End.ScreenUpdating" Then
-                If Excel.Application.ScreenUpdating <> True Then ExitOthersRan = False
-            End If
-            If VBA.CStr(ExitFaults(FaultIndex)) <> "End.DisplayAlerts" Then
-                If Excel.Application.DisplayAlerts <> True Then ExitOthersRan = False
-            End If
-            If VBA.CStr(ExitFaults(FaultIndex)) <> "End.Calculation" Then
-                If Excel.Application.Calculation <> xlCalculationAutomatic Then ExitOthersRan = False
-            End If
-            'Put Excel back for the next iteration whatever this one left behind
-            Excel.Application.ScreenUpdating = True
-            Excel.Application.EnableEvents = RunEvents
-            Excel.Application.DisplayAlerts = True
-            Excel.Application.Calculation = xlCalculationAutomatic
-        Next FaultIndex
-
-'------------------------------------------------------------------------------
-' A ROLLBACK FAILURE IS RECORDED WITHOUT DISPLACING THE PRIMARY
-'------------------------------------------------------------------------------
-    'Fail entry at the third property and fail one of its rollbacks. The entry
-    'error must survive, the rollback failure must be counted separately, and the
-    'remaining rollback steps must still run
-        Excel.Application.ScreenUpdating = True
-        Excel.Application.DisplayAlerts = True
-        Excel.Application.Calculation = xlCalculationAutomatic
-
-    'Two faults are staged. The entry fault fires at the third property, so
-    'ScreenUpdating and EnableEvents are already applied; the rollback fault then
-    'fires while EnableEvents is being undone. A single-slot injector could not
-    'do this: the entry fault consumes it and rollback runs clean
-        DEMO_FastMode_Test_ArmFault "Begin.DisplayAlerts", INJECTED_ERROR
-        DEMO_FastMode_Test_ArmFault "Rollback.EnableEvents", INJECTED_ERROR
-        On Error Resume Next
-        Err.Clear
-        DEMO_FastMode_Begin Swept
-        CompoundErr = Err.Number
-        Err.Clear
-    'Restore this procedure's own handler after its own error-mode change
-        On Error GoTo SuiteFail
-
-    'The rollback failure must be counted and named, and the rollback steps after
-    'it must still have run. ScreenUpdating is applied before EnableEvents, so it
-    'is rolled back after it
-        RollbackCounted = (Swept.RollbackFailureCount = 1)
-        RollbackNamed = (VBA.InStr(1, Swept.RollbackFailureDetail, "EnableEvents", _
-            vbBinaryCompare) > 0)
-        RollbackOthersRan = (Excel.Application.ScreenUpdating = True)
-    'Resolve the operation outcome from the real compound record
-        ResolverSaysFail = DEMO_FastMode_ResolveFailure(CompoundErr, "Primary cause", _
-            Swept, ResolvedNumber, CompoundResolved)
-    'EnableEvents was deliberately left unrolled; put it back before continuing
-        Excel.Application.EnableEvents = RunEvents
-        DEMO_FastMode_Test_ArmFault VBA.vbNullString, 0
-
-'------------------------------------------------------------------------------
-' ASSERT THE BOUNDARY SWEEPS
-'------------------------------------------------------------------------------
-    'Every capture and apply boundary reports the failure that stopped it
-        TST_DP_AssertTrue "Every entry boundary raises its injected error", _
-            EntryPrimaryHeld
-    'Every capture and apply boundary leaves Excel and the record as it found them
-        TST_DP_AssertTrue "Every entry boundary rolls back completely", _
-            EntryStateClean
-    'Every restore boundary counts exactly the restoration that failed
-        TST_DP_AssertTrue "Every restore boundary counts one failure", ExitCounted
-    'Every restore boundary still restores the properties it did not fault
-        TST_DP_AssertTrue "Every restore boundary restores the others", ExitOthersRan
-    'A failed entry reports the entry failure, not a rollback error
-        TST_DP_AssertEqualsLong "A compound failure reports the entry error", _
-            INJECTED_ERROR, CompoundErr
-    'The rollback failure is counted separately from the entry failure
-        TST_DP_AssertTrue "A failed rollback is counted", RollbackCounted
-    'And it names the property it could not undo
-        TST_DP_AssertTrue "The rollback detail names the property", RollbackNamed
-    'Rollback steps after the failed one still ran
-        TST_DP_AssertTrue "Rollback continues past a failed step", _
-            RollbackOthersRan
-    'The resolver keeps the entry error and appends the real rollback evidence
-        TST_DP_AssertTrue "The resolver appends the real rollback failure", _
-            ResolverSaysFail And _
-            (ResolvedNumber = INJECTED_ERROR) And _
-            (VBA.InStr(1, CompoundResolved, "rollback incomplete", _
-                vbTextCompare) > 0) And _
-            (VBA.InStr(1, CompoundResolved, "EnableEvents", vbBinaryCompare) > 0)
-
-'------------------------------------------------------------------------------
-' ASSERT THE OPERATION OUTCOME RESOLVER
-'------------------------------------------------------------------------------
-    'A clean operation is a success
-        ResolverSaysFail = DEMO_FastMode_ResolveFailure(0, VBA.vbNullString, _
-            Clean, ResolvedNumber, ResolvedText)
-        TST_DP_AssertFalse "A clean operation resolves to success", ResolverSaysFail
-
-    'A primary failure is reported unchanged
-        ResolverSaysFail = DEMO_FastMode_ResolveFailure(INJECTED_ERROR, "Primary cause", _
-            Clean, ResolvedNumber, ResolvedText)
-        TST_DP_AssertEqualsLong "A primary failure keeps its error number", _
-            INJECTED_ERROR, ResolvedNumber
-        TST_DP_AssertTrue "A primary failure keeps its causal description", _
-            VBA.InStr(1, ResolvedText, "Primary cause", vbBinaryCompare) > 0
-
-    'Cleanup evidence accompanies the primary rather than replacing it
-        Clean.RestoreFailureCount = 1
-        Clean.RestoreFailureDetail = "EnableEvents | Error=5 | injected"
-        ResolverSaysFail = DEMO_FastMode_ResolveFailure(INJECTED_ERROR, "Primary cause", _
-            Clean, ResolvedNumber, ResolvedText)
-        TST_DP_AssertEqualsLong "Cleanup evidence does not replace the primary number", _
-            INJECTED_ERROR, ResolvedNumber
-        TST_DP_AssertTrue "Cleanup evidence is appended to the primary cause", _
-            (VBA.InStr(1, ResolvedText, "Primary cause", vbBinaryCompare) > 0) And _
-            (VBA.InStr(1, ResolvedText, "EnableEvents", vbBinaryCompare) > 0)
-
-    'A successful build with unrestored state is still a failed operation
-        ResolverSaysFail = DEMO_FastMode_ResolveFailure(0, VBA.vbNullString, _
-            Clean, ResolvedNumber, ResolvedText)
-        TST_DP_AssertTrue "An unrestored Application fails a successful build", _
-            ResolverSaysFail
-        TST_DP_AssertTrue "The cleanup failure names the property", _
-            VBA.InStr(1, ResolvedText, "EnableEvents", vbBinaryCompare) > 0
-
-'------------------------------------------------------------------------------
-' GRID BUTTONS ARE STYLED AS THEIR SPECIFICATIONS ASK
-'------------------------------------------------------------------------------
-    'One specification of each accepted form: name and caption only, IsPrimary
-    'alone, ActionMacro followed by IsPrimary, and IsPrimary True stated. Before
-    '#183 all four came out primary, because the colour reached IsPrimary
-        Set GridAnchor = mTST_DP_ScratchSheet.Range("X40")
-        GridSpecs = VBA.Array( _
-            VBA.Array(GRID_PREFIX & "N1", "Default"), _
-            VBA.Array(GRID_PREFIX & "N2", "Secondary", False), _
-            VBA.Array(GRID_PREFIX & "N3", "Secondary with action", GRID_MACRO, False), _
-            VBA.Array(GRID_PREFIX & "N4", "Primary", True))
-        DEMO_Btn_AddGrid mTST_DP_ScratchSheet, GridAnchor, GridSpecs
-
-    'Compare against the design tokens DEMO_Btn_Add applies for each style
-        TST_DP_AssertEqualsLong "Grid button without a style option is primary", _
-            DEMO_COLOR_BUTTON_PRIMARY_FILL, _
-            mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N1").Fill.ForeColor.RGB
-        TST_DP_AssertEqualsLong "Grid button with IsPrimary False is secondary", _
-            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
-            mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N2").Fill.ForeColor.RGB
-        TST_DP_AssertEqualsLong "Grid button with an action and IsPrimary False is secondary", _
-            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
-            mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N3").Fill.ForeColor.RGB
-        TST_DP_AssertEqualsLong "Grid button with IsPrimary True is primary", _
-            DEMO_COLOR_BUTTON_PRIMARY_FILL, _
-            mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N4").Fill.ForeColor.RGB
-
-'------------------------------------------------------------------------------
-' GRID BUTTONS POINT AT A MACRO THAT EXISTS
-'------------------------------------------------------------------------------
-    'OnAction is workbook-qualified as 'Book'!Macro, so the macro name is the text
-    'after the last "!". Comparing only that part keeps the assertion independent
-    'of the host workbook's name
-        ActionText = mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N1").OnAction
-        TST_DP_AssertEqualsString "Grid button without an action gets the placeholder", _
-            PLACEHOLDER, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
-        ActionText = mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N2").OnAction
-        TST_DP_AssertEqualsString "Grid button with only IsPrimary gets the placeholder", _
-            PLACEHOLDER, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
-        ActionText = mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N3").OnAction
-        TST_DP_AssertEqualsString "Grid button keeps the action its specification names", _
-            GRID_MACRO, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
-
-    'The placeholder shows a message box, so running it would stop an unattended
-    'run. Naming it in a branch that never executes proves at compile time that
-    'the macro the buttons above point at exists
-        If False Then DEMO_DEMOButton_NotAssigned
-
-'------------------------------------------------------------------------------
-' ANY OTHER SPECIFICATION ELEMENT IS REJECTED BEFORE A BUTTON IS CREATED
-'------------------------------------------------------------------------------
-    'A legacy numeric fill colour in the 3rd element used to be converted
-    'silently. It must now raise, and no button may be left for that item
-        GridSpecs = VBA.Array( _
-            VBA.Array(GRID_PREFIX & "E3", "Colour as 3rd element", 13145700))
-        On Error Resume Next
-        Err.Clear
-        DEMO_Btn_AddGrid mTST_DP_ScratchSheet, GridAnchor, GridSpecs
-        GridErrNumber = Err.Number
-        Err.Clear
-    'Restore this procedure's own handler after its own error-mode change
-        On Error GoTo SuiteFail
-
-        TST_DP_AssertEqualsLong "A numeric 3rd grid element raises the specification error", _
-            SPEC_ERROR, GridErrNumber
-        TST_DP_AssertFalse "A rejected 3rd grid element creates no button", _
-            TST_DP_ShapeExists(mTST_DP_ScratchSheet, GRID_PREFIX & "E3")
-
-    'The 4th element accepts only IsPrimary
-        GridSpecs = VBA.Array( _
-            VBA.Array(GRID_PREFIX & "E4", "Colour as 4th element", GRID_MACRO, 13145700))
-        On Error Resume Next
-        Err.Clear
-        DEMO_Btn_AddGrid mTST_DP_ScratchSheet, GridAnchor, GridSpecs
-        GridErrNumber = Err.Number
-        Err.Clear
-    'Restore this procedure's own handler after its own error-mode change
-        On Error GoTo SuiteFail
-
-        TST_DP_AssertEqualsLong "A non-Boolean 4th grid element raises the specification error", _
-            SPEC_ERROR, GridErrNumber
-        TST_DP_AssertFalse "A rejected 4th grid element creates no button", _
-            TST_DP_ShapeExists(mTST_DP_ScratchSheet, GRID_PREFIX & "E4")
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-SuiteExit:
-    'Disarm any fault and put the run's own Application state back
-        On Error Resume Next
-        DEMO_FastMode_Test_ArmFault VBA.vbNullString, 0
-        Excel.Application.Calculation = RunCalc
-        Excel.Application.DisplayAlerts = RunAlerts
-        Excel.Application.EnableEvents = RunEvents
-        Excel.Application.ScreenUpdating = RunScreen
-    'Delete every grid button the suite may have created, including the ones a
-    'regression would leave behind for the rejected specifications
-        mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N1").Delete
-        mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N2").Delete
-        mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N3").Delete
-        mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "N4").Delete
-        mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "E3").Delete
-        mTST_DP_ScratchSheet.Shapes(GRID_PREFIX & "E4").Delete
-        Set GridAnchor = Nothing
-        Err.Clear
-        On Error GoTo 0
-    'Exit after the suite completes
-        Exit Sub
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-SuiteFail:
-    'Record the failure and clear the error
-        TST_DP_RecordFail "DemoFastMode suite failed", _
-            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
-        Err.Clear
-    'Restore the run's Application state regardless
-        Resume SuiteExit
-
-End Sub
-
-Private Sub TST_DP_RunSuite_DemoBuilder()
-
-'
-'------------------------------------------------------------------------------
-'                              DEMO BUILDER SUITE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Validates the contracts of the demo-builder helpers M_DP_DEMO composes the
-'   demo from: argument validation and error sources, band headers, input-cell
-'   formatting, table sections and shape buttons
-'
-' WHY THIS EXISTS
-'   #93 removed the builder's unused helpers, made the internal ones Private and
-'   moved every error source to "M_DEMO_BUILDER.<procedure>". Only fast mode
-'   and the button grid had regression coverage; the helpers the demo uses
-'   every time it is built had none
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Calls the helpers on a scratch area and asserts what they leave on the
-'   sheet, including a table section rebuilt in place and a button created
-'   twice under the same name. Rejected calls are checked for their error
-'   number and source
-'
-' ERROR POLICY
-'   Records suite-level failures and continues. Ends fast mode, deletes the
-'   table and the button and clears the scratch area on every path
-'
-' DEPENDENCIES
-'   DEMO_Sheet_BuildTemplate
-'   DEMO_FastMode_Begin
-'   DEMO_FastMode_End
-'   DEMO_Write_BandHeader
-'   DEMO_Format_InputCell
-'   DEMO_Create_TableSection
-'   DEMO_Table_AppendRow
-'   DEMO_Btn_Add
-'   DEMO_COLOR_INPUT_FILL
-'   DEMO_COLOR_BUTTON_SECONDARY_FILL
-'   mTST_DP_ScratchSheet
-'
-' NOTES
-'   The DemoTemplate cases use arguments that are rejected before any sheet is
-'   touched, so the suite never creates or deletes a worksheet. The full
-'   template build runs on every harness start, which builds the result sheet
-'   with DEMO_Sheet_BuildTemplate
-'
-'   Like DemoFastMode, this is demo-builder coverage living in the harness, and
-'   it moves with the demo split under #35 and #62
-'
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_RunSuite_DemoBuilder"
-    Const AREA_ADDRESS  As String = "AA200:AF240"                               'Scratch area the suite writes and clears
-    Const TABLE_NAME    As String = "TST_DP_BuilderTable"                       'Table the suite builds and rebuilds
-    Const BUTTON_NAME   As String = "TST_DP_BUILDER_BTN"                        'Button the suite creates twice
-    Const ACTION_MACRO  As String = "TST_DP_BuilderAction"                      'Action named for the button; read back, never run
-    Const PLACEHOLDER   As String = "DEMO_DEMOButton_NotAssigned"               'Action of a button created without one
-
-    Dim Area        As Excel.Range          'Scratch area
-    Dim Lo          As Excel.ListObject     'Table under test
-    Dim FastState   As tDEMOFastModeState   'Record for the re-entry case
-    Dim ErrNumber   As Long                 'Error a rejected call raised
-    Dim ErrSource   As String               'Source of that error
-    Dim ActionText  As String               'OnAction text read back from the button
-    Dim ItemIndex   As Long                 'Shape or table loop index
-    Dim MatchCount  As Long                 'Shapes or tables carrying the tested name
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Set the current suite name
-        mTST_DP_CurrentSuite = "DemoBuilder"
-    'Enable suite-level error handling
-        On Error GoTo SuiteFail
-    'Resolve the scratch area and start from empty cells
-        Set Area = mTST_DP_ScratchSheet.Range(AREA_ADDRESS)
-        Area.Clear
-
-'------------------------------------------------------------------------------
-' TEMPLATE ARGUMENTS ARE REJECTED BEFORE THE WORKBOOK IS TOUCHED
-'------------------------------------------------------------------------------
-    'A blank sheet name raises with the builder's qualified source
-        On Error Resume Next
-        Err.Clear
-        DEMO_Sheet_BuildTemplate VBA.vbNullString
-        ErrNumber = Err.Number
-        ErrSource = Err.Source
-        Err.Clear
-        On Error GoTo SuiteFail
-        TST_DP_AssertEqualsLong "A blank template sheet name raises 2000", _
-            vbObjectError + 2000, ErrNumber
-        TST_DP_AssertEqualsString "The template error names its procedure", _
-            "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate", ErrSource
-    'A frozen pane above row 2 is refused
-        On Error Resume Next
-        Err.Clear
-        DEMO_Sheet_BuildTemplate "TST_DP_NeverBuilt", IsFrozenPane:=True, FreezeAtRow:=1
-        ErrNumber = Err.Number
-        Err.Clear
-        On Error GoTo SuiteFail
-        TST_DP_AssertEqualsLong "A freeze row below 2 raises 2013", _
-            vbObjectError + 2013, ErrNumber
-
-'------------------------------------------------------------------------------
-' FAST-MODE RE-ENTRY NAMES ITS PROCEDURE
-'------------------------------------------------------------------------------
-    'A second Begin on an active record raises with the qualified source
-        DEMO_FastMode_Begin FastState
-        On Error Resume Next
-        Err.Clear
-        DEMO_FastMode_Begin FastState
-        ErrNumber = Err.Number
-        ErrSource = Err.Source
-        Err.Clear
-        On Error GoTo SuiteFail
-        DEMO_FastMode_End FastState
-        TST_DP_AssertEqualsLong "Fast-mode re-entry raises 2801", _
-            vbObjectError + 2801, ErrNumber
-        TST_DP_AssertEqualsString "The re-entry error names its procedure", _
-            "M_DEMO_BUILDER.DEMO_FastMode_Begin", ErrSource
-
-'------------------------------------------------------------------------------
-' BAND HEADERS AND INPUT CELLS
-'------------------------------------------------------------------------------
-    'A band writes its text in the first cell and centers it without merging
-        DEMO_Write_BandHeader mTST_DP_ScratchSheet.Range("AA200:AD200"), "Band"
-        TST_DP_AssertEqualsString "The band text is in the first cell", _
-            "Band", VBA.CStr(mTST_DP_ScratchSheet.Range("AA200").Value)
-        TST_DP_AssertTrue "The other band cells stay empty", _
-            VBA.IsEmpty(mTST_DP_ScratchSheet.Range("AB200").Value)
-        TST_DP_AssertFalse "The band is not merged", _
-            mTST_DP_ScratchSheet.Range("AA200:AD200").MergeCells
-        TST_DP_AssertEqualsLong "The band is centered across the selection", _
-            xlCenterAcrossSelection, mTST_DP_ScratchSheet.Range("AA200").HorizontalAlignment
-    'A band spanning two rows is refused with the builder's qualified source
-        On Error Resume Next
-        Err.Clear
-        DEMO_Write_BandHeader mTST_DP_ScratchSheet.Range("AA202:AB203"), "Two rows"
-        ErrNumber = Err.Number
-        ErrSource = Err.Source
-        Err.Clear
-        On Error GoTo SuiteFail
-        TST_DP_AssertEqualsLong "A two-row band raises 2042", _
-            vbObjectError + 2042, ErrNumber
-        TST_DP_AssertEqualsString "The band error names its procedure", _
-            "M_DEMO_BUILDER.DEMO_Write_BandHeader", ErrSource
-    'An input cell takes the builder's input fill
-        DEMO_Format_InputCell mTST_DP_ScratchSheet.Range("AA205")
-        TST_DP_AssertEqualsLong "An input cell takes the input fill", _
-            DEMO_COLOR_INPUT_FILL, mTST_DP_ScratchSheet.Range("AA205").Interior.Color
-
-'------------------------------------------------------------------------------
-' TABLE SECTIONS
-'------------------------------------------------------------------------------
-    'A section creates a named table with its headers and one blank row
-        Set Lo = DEMO_Create_TableSection(mTST_DP_ScratchSheet, _
-            mTST_DP_ScratchSheet.Range("AA207:AC207"), "Section", _
-            mTST_DP_ScratchSheet.Range("AA208"), VBA.Array("Alpha", "Beta", "Gamma"), _
-            TABLE_NAME)
-        TST_DP_AssertEqualsString "The table takes the requested name", TABLE_NAME, Lo.Name
-        TST_DP_AssertEqualsLong "The table has one column per header", 3, Lo.ListColumns.Count
-        TST_DP_AssertEqualsString "The table keeps the header captions", _
-            "Beta", VBA.CStr(Lo.HeaderRowRange.Cells(1, 2).Value)
-        TST_DP_AssertEqualsLong "The table starts with one blank row", 1, Lo.ListRows.Count
-    'An appended row is written left to right and cut at the column count
-        DEMO_Table_AppendRow Lo, VBA.Array(1, 2, 3, 4)
-        TST_DP_AssertEqualsLong "Appending adds one row", 2, Lo.ListRows.Count
-        TST_DP_AssertEqualsLong "The appended values fill the row", _
-            3, VBA.CLng(Lo.DataBodyRange.Cells(2, 3).Value)
-    'Rebuilding the section in place replaces the table and keeps its headers.
-    'Before #93 the old table was deleted after the headers were written, and
-    'ListObject.Delete cleared them
-        Set Lo = DEMO_Create_TableSection(mTST_DP_ScratchSheet, _
-            mTST_DP_ScratchSheet.Range("AA207:AC207"), "Section", _
-            mTST_DP_ScratchSheet.Range("AA208"), VBA.Array("Alpha", "Beta", "Gamma"), _
-            TABLE_NAME)
-        TST_DP_AssertEqualsString "A rebuilt table keeps its first header", _
-            "Alpha", VBA.CStr(Lo.HeaderRowRange.Cells(1, 1).Value)
-        TST_DP_AssertEqualsLong "A rebuilt table starts again with one blank row", _
-            1, Lo.ListRows.Count
-        MatchCount = 0
-        For ItemIndex = 1 To mTST_DP_ScratchSheet.ListObjects.Count
-            If VBA.StrComp(mTST_DP_ScratchSheet.ListObjects(ItemIndex).Name, _
-                TABLE_NAME, vbTextCompare) = 0 Then MatchCount = MatchCount + 1
-        Next ItemIndex
-        TST_DP_AssertEqualsLong "Rebuilding leaves one table with the name", 1, MatchCount
-
-'------------------------------------------------------------------------------
-' SHAPE BUTTONS
-'------------------------------------------------------------------------------
-    'A button created twice under one name replaces the first one
-        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
-            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, ACTION_MACRO
-        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
-            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, ACTION_MACRO
-        MatchCount = 0
-        For ItemIndex = 1 To mTST_DP_ScratchSheet.Shapes.Count
-            If VBA.StrComp(mTST_DP_ScratchSheet.Shapes(ItemIndex).Name, _
-                BUTTON_NAME, vbTextCompare) = 0 Then MatchCount = MatchCount + 1
-        Next ItemIndex
-        TST_DP_AssertEqualsLong "A second button with the name replaces the first", 1, MatchCount
-    'A named action is workbook-qualified; compare the part after "!" so the
-    'assertion does not depend on the host workbook's name
-        ActionText = mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).OnAction
-        TST_DP_AssertTrue "A button action is workbook-qualified", _
-            VBA.InStr(1, ActionText, "!", vbBinaryCompare) > 0
-        TST_DP_AssertEqualsString "A button keeps the action it was given", _
-            ACTION_MACRO, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
-    'A blank action falls back to the placeholder, and IsPrimary False is secondary
-        DEMO_Btn_Add mTST_DP_ScratchSheet, BUTTON_NAME, "Builder", _
-            Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, VBA.vbNullString, False
-        ActionText = mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).OnAction
-        TST_DP_AssertEqualsString "A blank button action gets the placeholder", _
-            PLACEHOLDER, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
-        TST_DP_AssertEqualsLong "A button with IsPrimary False is secondary", _
-            DEMO_COLOR_BUTTON_SECONDARY_FILL, _
-            mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).Fill.ForeColor.RGB
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-SuiteExit:
-    'Leave fast mode, delete what the suite built and clear the scratch area
-        On Error Resume Next
-        DEMO_FastMode_End FastState
-        mTST_DP_ScratchSheet.ListObjects(TABLE_NAME).Delete
-        mTST_DP_ScratchSheet.Shapes(BUTTON_NAME).Delete
-        If Not Area Is Nothing Then Area.Clear
-        Set Lo = Nothing
-        Set Area = Nothing
-        Err.Clear
-        On Error GoTo 0
-    'Exit after the suite completes
-        Exit Sub
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-SuiteFail:
-    'Record the suite-level failure and clear the error
-        TST_DP_RecordFail "DemoBuilder suite failed", _
-            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
-        Err.Clear
-    'Clean up regardless
-        Resume SuiteExit
-
-End Sub
 
 Private Sub TST_DP_RunSuite_ApplicationState()
 
@@ -15134,7 +14483,7 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Sub TST_DP_AssertTrue(ByVal TestName As String, ByVal Condition As Boolean)
+Public Sub TST_DP_AssertTrue(ByVal TestName As String, ByVal Condition As Boolean)
 
 '
 '------------------------------------------------------------------------------
@@ -15143,8 +14492,37 @@ Private Sub TST_DP_AssertTrue(ByVal TestName As String, ByVal Condition As Boole
 ' PURPOSE
 '   Records a pass when Condition is True, otherwise a failure
 '
+' WHY THIS EXISTS
+'   Gives every suite one way to assert a condition, so each assertion becomes
+'   one counted result row
+'
+' INPUTS
+'   TestName
+'     Name written in the Test column
+'   Condition
+'     Value that must be True
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Records PASS with no detail when Condition is True; otherwise records FAIL
+'   with "Expected True but received False"
+'
+' ERROR POLICY
+'   Raises whatever TST_DP_RecordResult raises
+'
+' DEPENDENCIES
+'   TST_DP_RecordPass
+'   TST_DP_RecordFail
+'
+' NOTES
+'   Public so the demo suites in demo/test/M_DEMO_TEST.bas record through the
+'   harness (#35). It takes arguments, so it does not appear in the Macro
+'   dialog
+'
 ' UPDATED
-'   2026-09-18
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -15159,7 +14537,7 @@ Private Sub TST_DP_AssertTrue(ByVal TestName As String, ByVal Condition As Boole
 
 End Sub
 
-Private Sub TST_DP_AssertFalse(ByVal TestName As String, ByVal Condition As Boolean)
+Public Sub TST_DP_AssertFalse(ByVal TestName As String, ByVal Condition As Boolean)
 
 '
 '------------------------------------------------------------------------------
@@ -15168,8 +14546,37 @@ Private Sub TST_DP_AssertFalse(ByVal TestName As String, ByVal Condition As Bool
 ' PURPOSE
 '   Records a pass when Condition is False, otherwise a failure
 '
+' WHY THIS EXISTS
+'   States a negative expectation directly, instead of asserting Not Condition
+'   with a message that would then read backwards
+'
+' INPUTS
+'   TestName
+'     Name written in the Test column
+'   Condition
+'     Value that must be False
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Records PASS with no detail when Condition is False; otherwise records
+'   FAIL with "Expected False but received True"
+'
+' ERROR POLICY
+'   Raises whatever TST_DP_RecordResult raises
+'
+' DEPENDENCIES
+'   TST_DP_RecordPass
+'   TST_DP_RecordFail
+'
+' NOTES
+'   Public so the demo suites in demo/test/M_DEMO_TEST.bas record through the
+'   harness (#35). It takes arguments, so it does not appear in the Macro
+'   dialog
+'
 ' UPDATED
-'   2026-09-18
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -15205,7 +14612,7 @@ Private Sub TST_DP_AssertBooleanResult(ByVal TestName As String, ByVal BooleanVa
 
 End Sub
 
-Private Sub TST_DP_AssertEqualsLong( _
+Public Sub TST_DP_AssertEqualsLong( _
     ByVal TestName As String, _
     ByVal ExpectedValue As Long, _
     ByVal ActualValue As Long)
@@ -15217,8 +14624,39 @@ Private Sub TST_DP_AssertEqualsLong( _
 '   Records a pass when two Long values are equal, otherwise a failure naming
 '   both
 '
+' WHY THIS EXISTS
+'   A failed comparison is diagnosable only when the result row shows both
+'   values; a bare True/False assertion would hide them
+'
+' INPUTS
+'   TestName
+'     Name written in the Test column
+'   ExpectedValue
+'     Value the code under test should produce
+'   ActualValue
+'     Value it produced
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Records PASS with "Value=<actual>" when the values are equal; otherwise
+'   records FAIL with "Expected <expected> but received <actual>"
+'
+' ERROR POLICY
+'   Raises whatever TST_DP_RecordResult raises
+'
+' DEPENDENCIES
+'   TST_DP_RecordPass
+'   TST_DP_RecordFail
+'
+' NOTES
+'   Public so the demo suites in demo/test/M_DEMO_TEST.bas record through the
+'   harness (#35). It takes arguments, so it does not appear in the Macro
+'   dialog
+'
 ' UPDATED
-'   2026-09-18
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -15235,7 +14673,7 @@ Private Sub TST_DP_AssertEqualsLong( _
 
 End Sub
 
-Private Sub TST_DP_AssertEqualsString( _
+Public Sub TST_DP_AssertEqualsString( _
     ByVal TestName As String, _
     ByVal ExpectedValue As String, _
     ByVal ActualValue As String)
@@ -15247,8 +14685,39 @@ Private Sub TST_DP_AssertEqualsString( _
 '   Records a pass when two strings are equal under binary comparison,
 '   otherwise a failure naming both
 '
+' WHY THIS EXISTS
+'   Error sources, captions and names must match exactly, including case, and
+'   a failed comparison must show both strings
+'
+' INPUTS
+'   TestName
+'     Name written in the Test column
+'   ExpectedValue
+'     String the code under test should produce
+'   ActualValue
+'     String it produced
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Records PASS with "Value=<actual>" when the strings are equal under
+'   vbBinaryCompare; otherwise records FAIL with both strings in brackets
+'
+' ERROR POLICY
+'   Raises whatever TST_DP_RecordResult raises
+'
+' DEPENDENCIES
+'   TST_DP_RecordPass
+'   TST_DP_RecordFail
+'
+' NOTES
+'   Public so the demo suites in demo/test/M_DEMO_TEST.bas record through the
+'   harness (#35). It takes arguments, so it does not appear in the Macro
+'   dialog
+'
 ' UPDATED
-'   2026-09-18
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -15363,7 +14832,7 @@ Private Sub TST_DP_RecordPass(ByVal TestName As String, ByVal Details As String)
 
 End Sub
 
-Private Sub TST_DP_RecordFail(ByVal TestName As String, ByVal Details As String)
+Public Sub TST_DP_RecordFail(ByVal TestName As String, ByVal Details As String)
 
 '
 '------------------------------------------------------------------------------
@@ -15372,8 +14841,36 @@ Private Sub TST_DP_RecordFail(ByVal TestName As String, ByVal Details As String)
 ' PURPOSE
 '   Records a FAIL result for the current suite
 '
+' WHY THIS EXISTS
+'   Assertion helpers and suite error handlers report a failure the same way,
+'   under the suite that is running
+'
+' INPUTS
+'   TestName
+'     Name written in the Test column
+'   Details
+'     Text written in the Details column
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes one FAIL row with mTST_DP_CurrentSuite as the suite name
+'
+' ERROR POLICY
+'   Raises whatever TST_DP_RecordResult raises
+'
+' DEPENDENCIES
+'   TST_DP_RecordResult
+'   mTST_DP_CurrentSuite
+'
+' NOTES
+'   Public so the demo suites in demo/test/M_DEMO_TEST.bas record through the
+'   harness (#35). It takes arguments, so it does not appear in the Macro
+'   dialog
+'
 ' UPDATED
-'   2026-09-18
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -16166,6 +15663,191 @@ Private Function TST_DP_GetHostWorkbook() As Excel.Workbook
         On Error GoTo 0
 
 End Function
+
+Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
+
+'
+'------------------------------------------------------------------------------
+'                        BUILD THE RESULT SHEET LAYOUT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Creates or resets the result worksheet in the host workbook and lays out
+'   its title bands, column widths and frozen header rows
+'
+' WHY THIS EXISTS
+'   The harness built this sheet with DEMO_Sheet_BuildTemplate from the demo
+'   builder, so the core regression package did not compile without demo/
+'   (#35). The result sheet needs a clean sheet and a readable layout, not the
+'   demo template engine
+'
+' INPUTS
+'   HostWorkbook
+'     Workbook that receives the result sheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Resolves TST_DP_RESULTS by name, ignoring case as Excel does, or adds it
+'     after the last worksheet
+'   - Deletes its shapes and tables, unmerges and clears every cell, and
+'     removes validation, comments and notes, so no earlier run's rows survive
+'   - Unhides every row and column, resets sizes, then sets the base font,
+'     the column widths and the row heights
+'   - Writes the title band in row 1 and the subtitle band in row 2
+'   - When the host workbook is the active workbook, hides the gridlines,
+'     freezes the rows above the first result row and returns to the sheet
+'     that was active
+'
+' ERROR POLICY
+'   Raises to the caller, which reports a setup failure. Removing validation,
+'   comments and notes, and returning to the previously active sheet, are
+'   best-effort
+'
+' DEPENDENCIES
+'   TST_DP_RESULT_SHEET_NAME
+'   TST_DP_RESULT_FIRST_ROW
+'   TST_DP_RESULT_TITLE
+'   TST_DP_RESULT_SUBTITLE
+'
+' NOTES
+'   The layout is the one DEMO_Sheet_BuildTemplate produced for this sheet:
+'   columns A:B narrow, C:M wide, N a separator, the same bands and freeze row.
+'   The summary stays in J:K, where Certify-Excel.ps1 reads it
+'
+'   Demo-only presentation is left out: the columns after N stay visible, the
+'   tab is not coloured, and the formula bar, headings and scroll bars are not
+'   changed
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_BuildResultSheet"
+
+    Dim WS              As Excel.Worksheet  'Result worksheet
+    Dim Candidate       As Excel.Worksheet  'Worksheet compared by name
+    Dim PriorSheet      As Object           'Sheet active before the view change
+    Dim ItemIndex       As Long             'Reverse index over shapes and tables
+
+'------------------------------------------------------------------------------
+' RESOLVE THE RESULT SHEET
+'------------------------------------------------------------------------------
+    'Reuse an existing result sheet, matching the name as Excel does
+        For Each Candidate In HostWorkbook.Worksheets
+            If VBA.StrComp(Candidate.Name, TST_DP_RESULT_SHEET_NAME, vbTextCompare) = 0 Then
+                Set WS = Candidate
+                Exit For
+            End If
+        Next Candidate
+    'Add the result sheet after the last worksheet when it does not exist
+        If WS Is Nothing Then
+            Set WS = HostWorkbook.Worksheets.Add( _
+                After:=HostWorkbook.Worksheets(HostWorkbook.Worksheets.Count))
+            WS.Name = TST_DP_RESULT_SHEET_NAME
+        End If
+
+'------------------------------------------------------------------------------
+' CLEAR EARLIER CONTENT
+'------------------------------------------------------------------------------
+    'Delete the shapes left on the sheet
+        For ItemIndex = WS.Shapes.Count To 1 Step -1
+            WS.Shapes(ItemIndex).Delete
+        Next ItemIndex
+    'Delete the tables left on the sheet
+        For ItemIndex = WS.ListObjects.Count To 1 Step -1
+            WS.ListObjects(ItemIndex).Delete
+        Next ItemIndex
+    'Unmerge and clear every cell, with its formats and conditional formats
+        WS.Cells.UnMerge
+        WS.Cells.Clear
+    'Remove validation, comments and notes. Each raises when there is none
+        On Error Resume Next
+        WS.Cells.Validation.Delete
+        WS.Cells.ClearComments
+        WS.Cells.ClearNotes
+        Err.Clear
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' LAY OUT THE SHEET
+'------------------------------------------------------------------------------
+    'Unhide every row and column and reset the sizes an earlier layout left
+        WS.Rows.Hidden = False
+        WS.Columns.Hidden = False
+        WS.Cells.ColumnWidth = 8.43
+        WS.Cells.RowHeight = 15
+    'Apply the base font and alignment
+        With WS.Cells
+            .Font.Name = "Aptos"
+            .Font.Size = 9
+            .HorizontalAlignment = xlLeft
+            .VerticalAlignment = xlCenter
+        End With
+    'Size the margin, result and summary, and separator columns
+        WS.Columns("A:B").ColumnWidth = 2
+        WS.Columns("C:M").ColumnWidth = 20
+        WS.Columns("N:N").ColumnWidth = 2
+    'Size the title, subtitle and body rows
+        WS.Rows(1).RowHeight = 24
+        WS.Rows(2).RowHeight = 28
+        WS.Rows("3:1000").RowHeight = 20
+
+'------------------------------------------------------------------------------
+' WRITE THE TITLE BANDS
+'------------------------------------------------------------------------------
+    'Write the title band
+        WS.Range("B1").Value = TST_DP_RESULT_TITLE
+        With WS.Range("B1:M1")
+            .Interior.Color = TST_DP_TITLE_FILL
+            .Font.Color = TST_DP_TITLE_FONT
+            .Font.Bold = True
+            .Font.Size = 14
+        End With
+    'Write the subtitle band
+        WS.Range("B2").Value = TST_DP_RESULT_SUBTITLE
+        With WS.Range("B2:M2")
+            .Interior.Color = TST_DP_SUBTITLE_FILL
+            .Font.Color = TST_DP_SUBTITLE_FONT
+            .Font.Bold = True
+            .Font.Size = 16
+        End With
+
+'------------------------------------------------------------------------------
+' SET THE WINDOW VIEW
+'------------------------------------------------------------------------------
+    'Change the window only when it shows the host workbook
+        If HostWorkbook Is Excel.Application.ActiveWorkbook Then
+            'Remember the active sheet so the caller's view comes back
+            Set PriorSheet = HostWorkbook.ActiveSheet
+            'Hide the gridlines and freeze the rows above the first result row
+            WS.Activate
+            With Excel.Application.ActiveWindow
+                .DisplayGridlines = False
+                .FreezePanes = False
+                .SplitColumn = 0
+                WS.Cells(TST_DP_RESULT_FIRST_ROW, 1).Select
+                .FreezePanes = True
+            End With
+            'Return to the sheet that was active, on a best-effort basis
+            On Error Resume Next
+            If Not PriorSheet Is Nothing Then PriorSheet.Activate
+            Err.Clear
+            On Error GoTo 0
+        End If
+
+'------------------------------------------------------------------------------
+' RELEASE REFERENCES
+'------------------------------------------------------------------------------
+    'Release object references
+        Set PriorSheet = Nothing
+        Set Candidate = Nothing
+        Set WS = Nothing
+
+End Sub
 
 Private Sub TST_DP_PrepareResultSheet(ByVal HostWorkbook As Excel.Workbook)
 
@@ -17608,7 +17290,7 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Function TST_DP_ShapeExists( _
+Public Function TST_DP_ShapeExists( _
     ByVal TargetSheet As Excel.Worksheet, _
     ByVal ShapeName As String) As Boolean
 '
@@ -17618,20 +17300,42 @@ Private Function TST_DP_ShapeExists( _
 ' PURPOSE
 '   Returns True when a named shape exists on a worksheet
 '
+' WHY THIS EXISTS
+'   Suites check that shapes were created or removed without raising when a
+'   name is missing
+'
 ' INPUTS
-'   TargetSheet - worksheet to search
-'   ShapeName   - shape name to locate
+'   TargetSheet
+'     Worksheet to search
+'   ShapeName
+'     Shape name to locate
 '
 ' RETURNS
 '   True when the shape exists; False otherwise or when the sheet is Nothing
 '
+' BEHAVIOR
+'   Resolves the shape by name and reports whether that succeeded. Changes
+'   nothing
+'
+' ERROR POLICY
+'   Suppresses the lookup error raised for a missing shape
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Public so the demo suites in demo/test/M_DEMO_TEST.bas can call it (#35).
+'   A Function does not appear in the Macro dialog
+'
 ' UPDATED
-'   2026-05-14
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_Test.TST_DP_ShapeExists"
+
     Dim TargetShape     As Excel.Shape  'Resolved shape reference
 
 '------------------------------------------------------------------------------
@@ -17641,7 +17345,6 @@ Private Function TST_DP_ShapeExists( _
         TST_DP_ShapeExists = False
     'Exit when the target sheet is not available
         If TargetSheet Is Nothing Then Exit Function
-
     'Attempt to resolve the shape by name
         On Error Resume Next
         Set TargetShape = TargetSheet.Shapes(ShapeName)
