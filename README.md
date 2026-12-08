@@ -1287,7 +1287,7 @@ flowchart TD
 | `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels |
 | `customUI.xml` | Optional RibbonX layout, with its relationship part and images |
-| `M_cDP_Test.bas` | Regression harness; needs the production source only |
+| `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and six suite modules; needs the production source only |
 | `M_DEMO_BUILDER.bas` / `M_DP_DEMO.bas` | Source-built demo workbook/worksheet |
 | `M_DEMO_TEST.bas` | Demo-builder regression suites, run by the harness when imported |
 
@@ -1386,13 +1386,22 @@ UserInterfaceOnly:=True
 
 # ✅ Regression testing
 
-Optional regression module:
+Optional regression modules, all eight imported together:
 
 ```text
-test/M_cDP_Test.bas
+test/M_cDP_Test.bas              runner: the macros and the Application.Run callbacks
+test/M_cDP_TestSupport.bas       run engine, suite registry, results, shared helpers
+test/M_cDP_TestSettings.bas      environment, settings, policy and caption suites
+test/M_cDP_TestUI.bas            grid, form, settings panel, selection and UI smoke suites
+test/M_cDP_TestWriteBack.bas     write-back suites
+test/M_cDP_TestRuntime.bas       manager, lifecycle, lease, timer and pre-create suites
+test/M_cDP_TestIntegrations.bas  grid icon, context menu, Ribbon and callback suites
+test/M_cDP_TestWindow.bas        Application state and window suites
 ```
 
-It needs the production source only. The demo-builder suites, `DemoFastMode`
+They need the production source only. Every module except `M_cDP_Test` is
+`Option Private Module`, so the macro list (Alt+F8) shows only the runners
+below. The demo-builder suites, `DemoFastMode`
 and `DemoBuilder`, are in a separate module that needs the harness and the
 two `demo/` modules:
 
@@ -1410,6 +1419,18 @@ Primary runners:
 TST_DP_RunAll
 TST_DP_RunAll_WithUISmoke
 ```
+
+Run chosen suites on their own, with the same setup and teardown, from the
+Immediate window:
+
+```vb
+TST_DP_RunSuites "WriteBack, AreaWriteBack"
+```
+
+The suite names, their order and their kind (core, demo, UI smoke) are the
+registrations in `TST_DP_SuiteRegistry` of `M_cDP_TestSupport`. An unknown or
+empty selection is recorded as a failure. A selective run is a diagnostic,
+not release evidence.
 
 Environment probe:
 
@@ -1494,7 +1515,7 @@ It does not blindly retry `Worksheets.Add`.
 State=PASS; Run=911; Passed=911; Failed=0; CleanupFailures=0
 ```
 
-This is the latest recorded **standard regression pack**, 911/911 at [`69a94d0`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/69a94d0a00d35f33bcb0ace7ca98a6b6399d94f2), during the unreleased `v1.2.3` work, on the embedded macro-enabled workbook. At that commit the harness had 31 standard suites, 32 with UI smoke; the UI smoke total was not observed. The current source has 40 standard suites, 41 with UI smoke, so 911 is not its total. The current source's totals are re-measured at release certification, which for a tagged commit on both packaged hosts will be recorded in [#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122).
+This is the latest recorded **standard regression pack**, 911/911 at [`69a94d0`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/69a94d0a00d35f33bcb0ace7ca98a6b6399d94f2), during the unreleased `v1.2.3` work, on the embedded macro-enabled workbook. At that commit the harness had 31 standard suites, 32 with UI smoke; the UI smoke total was not observed. The current source registers more suites, so 911 is not its total; release tooling counts them from the registrations in `TST_DP_SuiteRegistry` rather than from this page. The current source's totals are re-measured at release certification, which for a tagged commit on both packaged hosts will be recorded in [#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122).
 
 For `v1.2.2` the pack recorded 879 standard and 882 with UI smoke (28 and 29 suites).
 
@@ -1608,7 +1629,8 @@ VBA-DATETIMEPICKER/
 │     ├─ _rels/customUI.xml.rels
 │     └─ images/ (dp_show_picker, dp_reset, dp_demo, dp_today, dp_now; drawn by tools/build_ribbon_icons.py)
 ├─ test/
-│  └─ M_cDP_Test.bas
+│  ├─ M_cDP_Test.bas            (runner)
+│  └─ M_cDP_Test*.bas           (run engine and suite modules)
 ├─ tools/
 │  ├─ README.md
 │  ├─ check.py

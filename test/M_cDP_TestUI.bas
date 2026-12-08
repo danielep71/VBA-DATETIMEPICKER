@@ -1,0 +1,1641 @@
+Attribute VB_Name = "M_cDP_TestUI"
+
+Option Explicit
+Option Private Module
+
+'
+'------------------------------------------------------------------------------
+' MODULE: M_cDP_TestUI
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Holds the calendar-grid, form-key, form-layout, settings-panel, form-bridge,
+'   date-selection and UI smoke regression suites
+'
+' WHY THIS EXISTS
+'   Splits the regression harness by domain (#61), so each module stays
+'   readable and a suite is found by what it tests
+'
+' INPUTS
+'   None at module level
+'
+' RETURNS
+'   Nothing at module level
+'
+' BEHAVIOR
+'   Each TST_DP_RunSuite_* procedure runs one suite. M_cDP_TestSupport
+'   dispatches it by name through TST_DP_RunSuiteSafe, in the order of
+'   TST_DP_SuiteRegistry. The other procedures are helpers only these suites
+'   use
+'
+' ERROR POLICY
+'   A suite records assertion failures and continues. An error that escapes a
+'   suite is recorded by TST_DP_RunSuiteSafe, and the run goes on with the next
+'   suite
+'
+' DEPENDENCIES
+'   M_cDP_TestSupport
+'   M_DatePicker
+'   M_DP_Picker
+'   M_DP_FormBridge
+'   M_DP_DateGrid
+'   M_DP_FormKeys
+'   M_DP_FormLayout
+'   M_DP_SettingsPanel
+'   UF_DatePicker
+'   Excel object model
+'
+' NOTES
+'   Option Private Module keeps these procedures out of the Alt+F8 macro list
+'   and out of other VBA projects. A procedure is Public only where another
+'   harness module calls it
+'
+'   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
+'
+' UPDATED
+'   2026-12-08
+'------------------------------------------------------------------------------
+
+
+'
+'------------------------------------------------------------------------------
+'
+'                                  UI SUITES
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub TST_DP_RunSuite_DateGrid()
+
+'
+'------------------------------------------------------------------------------
+'                               DATE GRID SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the calendar-grid date rules the form takes from M_DP_DateGrid
+'
+' WHY THIS EXISTS
+'   The display-month range, the month shifts, the first visible date, the
+'   highlighted date and the day-cell state decide what the calendar shows.
+'   They moved out of UF_DatePicker so they can be checked without opening the
+'   form (#60)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Checks the display-month guard at each edge, month shifts across year
+'   boundaries and past the renderable range, the first visible date for
+'   Sunday and Monday weeks, the highlighted-date priority and the day-cell
+'   flags with and without outside-month selection
+'
+' ERROR POLICY
+'   Records suite-level failures and continues
+'
+' DEPENDENCIES
+'   M_DateGrid_ValidateDisplayMonth
+'   M_DateGrid_ShiftDisplayMonth
+'   M_DateGrid_GetFirstVisibleDate
+'   M_DateGrid_ResolveHighlightedDate
+'   M_DateGrid_GetDayCellState
+'   TST_DP_FormServiceError
+'
+' NOTES
+'   The suite changes gDP_AllowOutsideMonthSelection and restores it on exit
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_cDP_TestUI.TST_DP_RunSuite_DateGrid" 'Current procedure name
+
+    Dim DisplayYear             As Long                 'Display year moved by a shift
+    Dim DisplayMonth            As Long                 'Display month moved by a shift
+    Dim HighlightedDate         As Date                 'Resolved highlighted date
+    Dim HasHighlighted          As Boolean              'True when a date is highlighted
+    Dim CellState               As DP_DayCellState      'Resolved day-cell state
+    Dim OriginalAllowOutside    As Boolean              'Outside-month setting before the suite
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        gTST_DP_CurrentSuite = "DateGrid"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Remember the outside-month setting the cell-state checks change
+        OriginalAllowOutside = gDP_AllowOutsideMonthSelection
+
+'------------------------------------------------------------------------------
+' DISPLAY-MONTH GUARD
+'------------------------------------------------------------------------------
+    'Accept an ordinary month and the first and last complete grids
+        TST_DP_AssertEqualsLong "Display month May 2026 is accepted", _
+            0, TST_DP_FormServiceError("ValidateMay2026")
+        TST_DP_AssertEqualsLong "Display month February 100 is accepted", _
+            0, TST_DP_FormServiceError("ValidateFebruary100")
+        TST_DP_AssertEqualsLong "Display month November 9999 is accepted", _
+            0, TST_DP_FormServiceError("ValidateNovember9999")
+    'Reject years and months outside the range
+        TST_DP_AssertEqualsLong "Display year 99 raises 513", _
+            vbObjectError + 513, TST_DP_FormServiceError("ValidateYear99")
+        TST_DP_AssertEqualsLong "Display year 10000 raises 513", _
+            vbObjectError + 513, TST_DP_FormServiceError("ValidateYear10000")
+        TST_DP_AssertEqualsLong "Display month 0 raises 514", _
+            vbObjectError + 514, TST_DP_FormServiceError("ValidateMonth0")
+        TST_DP_AssertEqualsLong "Display month 13 raises 514", _
+            vbObjectError + 514, TST_DP_FormServiceError("ValidateMonth13")
+    'Reject the two months that cannot render a complete grid
+        TST_DP_AssertEqualsLong "January 100 raises 515", _
+            vbObjectError + 515, TST_DP_FormServiceError("ValidateJanuary100")
+        TST_DP_AssertEqualsLong "December 9999 raises 516", _
+            vbObjectError + 516, TST_DP_FormServiceError("ValidateDecember9999")
+
+'------------------------------------------------------------------------------
+' MONTH SHIFTS
+'------------------------------------------------------------------------------
+    'Move forward across a year boundary
+        DisplayYear = 2026
+        DisplayMonth = 12
+        M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, 1
+        TST_DP_AssertEqualsLong "December 2026 plus one month is in 2027", 2027, DisplayYear
+        TST_DP_AssertEqualsLong "December 2026 plus one month is January", 1, DisplayMonth
+    'Move back across a year boundary
+        DisplayYear = 2026
+        DisplayMonth = 1
+        M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, -1
+        TST_DP_AssertEqualsLong "January 2026 minus one month is in 2025", 2025, DisplayYear
+        TST_DP_AssertEqualsLong "January 2026 minus one month is December", 12, DisplayMonth
+    'Move by a whole year
+        DisplayYear = 2026
+        DisplayMonth = 5
+        M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, 12
+        TST_DP_AssertEqualsLong "May 2026 plus twelve months is in 2027", 2027, DisplayYear
+        TST_DP_AssertEqualsLong "May 2026 plus twelve months is May", 5, DisplayMonth
+    'Move back over more than two years
+        DisplayYear = 2026
+        DisplayMonth = 5
+        M_DateGrid_ShiftDisplayMonth DisplayYear, DisplayMonth, -25
+        TST_DP_AssertEqualsLong "May 2026 minus 25 months is in 2024", 2024, DisplayYear
+        TST_DP_AssertEqualsLong "May 2026 minus 25 months is April", 4, DisplayMonth
+    'Refuse a shift past the last renderable month and keep the period
+        DisplayYear = 9999
+        DisplayMonth = 11
+        TST_DP_AssertEqualsLong "A shift to December 9999 raises 516", _
+            vbObjectError + 516, _
+            TST_DP_FormServiceError("ShiftForward", DisplayYear, DisplayMonth)
+        TST_DP_AssertEqualsLong "A refused forward shift keeps the year", 9999, DisplayYear
+        TST_DP_AssertEqualsLong "A refused forward shift keeps the month", 11, DisplayMonth
+    'Refuse a shift before the first renderable month and keep the period
+        DisplayYear = 100
+        DisplayMonth = 2
+        TST_DP_AssertEqualsLong "A shift to January 100 raises 515", _
+            vbObjectError + 515, _
+            TST_DP_FormServiceError("ShiftBack", DisplayYear, DisplayMonth)
+        TST_DP_AssertEqualsLong "A refused back shift keeps the year", 100, DisplayYear
+        TST_DP_AssertEqualsLong "A refused back shift keeps the month", 2, DisplayMonth
+
+'------------------------------------------------------------------------------
+' FIRST VISIBLE DATE
+'------------------------------------------------------------------------------
+    'Start the grid of a month beginning on Friday in the week before
+        TST_DP_AssertDateEquals "May 2026 Sunday grid starts on 26 April", _
+            VBA.DateSerial(2026, 4, 26), _
+            M_DateGrid_GetFirstVisibleDate(2026, 5, vbSunday)
+        TST_DP_AssertDateEquals "May 2026 Monday grid starts on 27 April", _
+            VBA.DateSerial(2026, 4, 27), _
+            M_DateGrid_GetFirstVisibleDate(2026, 5, vbMonday)
+    'Start the Sunday grid of a month beginning on Sunday on its first day
+        TST_DP_AssertDateEquals "February 2026 Sunday grid starts on 1 February", _
+            VBA.DateSerial(2026, 2, 1), _
+            M_DateGrid_GetFirstVisibleDate(2026, 2, vbSunday)
+        TST_DP_AssertDateEquals "February 2026 Monday grid starts on 26 January", _
+            VBA.DateSerial(2026, 1, 26), _
+            M_DateGrid_GetFirstVisibleDate(2026, 2, vbMonday)
+    'Reject an invalid month and a first day other than Sunday or Monday
+        TST_DP_AssertEqualsLong "First visible date of month 13 raises 514", _
+            vbObjectError + 514, TST_DP_FormServiceError("FirstVisibleMonth13")
+        TST_DP_AssertEqualsLong "First visible date of a Tuesday week raises 517", _
+            vbObjectError + 517, TST_DP_FormServiceError("FirstVisibleTuesday")
+
+'------------------------------------------------------------------------------
+' HIGHLIGHTED DATE
+'------------------------------------------------------------------------------
+    'Prefer the keyboard date and drop its time
+        HasHighlighted = M_DateGrid_ResolveHighlightedDate( _
+            True, VBA.DateSerial(2026, 5, 10) + VBA.TimeSerial(14, 30, 0), _
+            True, VBA.DateSerial(2026, 5, 20), _
+            HighlightedDate)
+        TST_DP_AssertTrue "The keyboard date is highlighted", HasHighlighted
+        TST_DP_AssertDateEquals "The keyboard date wins without its time", _
+            VBA.DateSerial(2026, 5, 10), HighlightedDate
+    'Fall back to the selected date
+        HasHighlighted = M_DateGrid_ResolveHighlightedDate( _
+            False, VBA.DateSerial(2026, 5, 10), _
+            True, VBA.DateSerial(2026, 5, 20) + VBA.TimeSerial(8, 0, 0), _
+            HighlightedDate)
+        TST_DP_AssertTrue "The selected date is highlighted", HasHighlighted
+        TST_DP_AssertDateEquals "The selected date is used without its time", _
+            VBA.DateSerial(2026, 5, 20), HighlightedDate
+    'Highlight nothing without either date
+        HasHighlighted = M_DateGrid_ResolveHighlightedDate( _
+            False, VBA.DateSerial(2026, 5, 10), _
+            False, VBA.DateSerial(2026, 5, 20), _
+            HighlightedDate)
+        TST_DP_AssertFalse "No keyboard or selected date highlights nothing", HasHighlighted
+
+'------------------------------------------------------------------------------
+' DAY-CELL STATE
+'------------------------------------------------------------------------------
+    'Describe a highlighted Sunday inside the displayed month
+        gDP_AllowOutsideMonthSelection = False
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 5, 10), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), True, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertFalse "An in-month cell is not outside the month", CellState.IsOutsideMonth
+        TST_DP_AssertFalse "A cell other than today is not today", CellState.IsToday
+        TST_DP_AssertTrue "The highlighted cell is selected", CellState.IsSelected
+        TST_DP_AssertTrue "An in-month cell is selectable", CellState.IsSelectable
+        TST_DP_AssertTrue "A Sunday cell is a weekend", CellState.IsWeekend
+    'Describe today's weekday cell
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 5, 15), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), True, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertTrue "Today's cell is today", CellState.IsToday
+        TST_DP_AssertFalse "A cell that is not highlighted is not selected", CellState.IsSelected
+        TST_DP_AssertFalse "A Friday cell is not a weekend", CellState.IsWeekend
+    'Ignore the highlighted date when nothing is highlighted
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 5, 10), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), False, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertFalse "Without a highlighted date no cell is selected", CellState.IsSelected
+    'Block an outside-month cell unless outside-month selection is allowed
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 4, 30), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), False, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertTrue "30 April is outside May", CellState.IsOutsideMonth
+        TST_DP_AssertFalse "An outside-month cell is blocked by default", CellState.IsSelectable
+        gDP_AllowOutsideMonthSelection = True
+        CellState = M_DateGrid_GetDayCellState( _
+            VBA.DateSerial(2026, 4, 30), 2026, 5, _
+            VBA.DateSerial(2026, 5, 15), False, VBA.DateSerial(2026, 5, 10))
+        TST_DP_AssertTrue "An outside-month cell is selectable when allowed", CellState.IsSelectable
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Restore the outside-month setting
+        gDP_AllowOutsideMonthSelection = OriginalAllowOutside
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "DateGrid suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Restore the outside-month setting regardless
+        Resume SuiteExit
+
+End Sub
+
+Public Sub TST_DP_RunSuite_FormKeys()
+
+'
+'------------------------------------------------------------------------------
+'                               FORM KEYS SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the keyboard map the form takes from M_DP_FormKeys
+'
+' WHY THIS EXISTS
+'   UserForm_KeyDown now runs the command M_FormKeys_Resolve returns. The map,
+'   its modifiers and the panel rules are checked here without opening the
+'   form (#60)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Checks every handled key, the Shift, Ctrl and Alt rules, the panel rules
+'   and that an unknown key resolves to no command
+'
+' ERROR POLICY
+'   Records suite-level failures and continues
+'
+' DEPENDENCIES
+'   TST_DP_AssertFormKey
+'
+' NOTES
+'   MSForms reports Shift as 1, Ctrl as 2 and Alt as 4
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_cDP_TestUI.TST_DP_RunSuite_FormKeys" 'Current procedure name
+
+    Const NO_MODIFIER           As Integer = 0          'No modifier pressed
+    Const SHIFT_MASK            As Integer = 1          'MSForms Shift mask
+    Const CTRL_MASK             As Integer = 2          'MSForms Ctrl mask
+    Const ALT_MASK              As Integer = 4          'MSForms Alt mask
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        gTST_DP_CurrentSuite = "FormKeys"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+
+'------------------------------------------------------------------------------
+' PANEL KEYS
+'------------------------------------------------------------------------------
+    'Let Escape hide the open panel, the settings panel first
+        TST_DP_AssertFormKey "Escape hides the settings panel", _
+            vbKeyEscape, NO_MODIFIER, True, False, DP_FormKey_HideSettings, 0
+        TST_DP_AssertFormKey "Escape hides the settings panel over the picker", _
+            vbKeyEscape, NO_MODIFIER, True, True, DP_FormKey_HideSettings, 0
+        TST_DP_AssertFormKey "Escape hides the picker panel", _
+            vbKeyEscape, NO_MODIFIER, False, True, DP_FormKey_HidePicker, 0
+    'Ignore calendar keys while a panel is open
+        TST_DP_AssertFormKey "Left is ignored under the settings panel", _
+            vbKeyLeft, NO_MODIFIER, True, False, DP_FormKey_None, 0
+        TST_DP_AssertFormKey "M is ignored under the picker panel", _
+            vbKeyM, NO_MODIFIER, False, True, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' CLOSE AND SELECT
+'------------------------------------------------------------------------------
+    'Close on Escape and select on Enter or Space
+        TST_DP_AssertFormKey "Escape closes the picker", _
+            vbKeyEscape, NO_MODIFIER, False, False, DP_FormKey_Close, 0
+        TST_DP_AssertFormKey "Enter selects the keyboard date", _
+            vbKeyReturn, NO_MODIFIER, False, False, DP_FormKey_SelectDate, 0
+        TST_DP_AssertFormKey "Space selects the keyboard date", _
+            vbKeySpace, NO_MODIFIER, False, False, DP_FormKey_SelectDate, 0
+
+'------------------------------------------------------------------------------
+' DAY MOVES
+'------------------------------------------------------------------------------
+    'Move by a day or a week
+        TST_DP_AssertFormKey "Left moves back one day", _
+            vbKeyLeft, NO_MODIFIER, False, False, DP_FormKey_MoveDays, -1
+        TST_DP_AssertFormKey "Right moves forward one day", _
+            vbKeyRight, NO_MODIFIER, False, False, DP_FormKey_MoveDays, 1
+        TST_DP_AssertFormKey "Up moves back one week", _
+            vbKeyUp, NO_MODIFIER, False, False, DP_FormKey_MoveDays, -7
+        TST_DP_AssertFormKey "Down moves forward one week", _
+            vbKeyDown, NO_MODIFIER, False, False, DP_FormKey_MoveDays, 7
+    'Keep Shift harmless and leave Alt+arrow to Excel
+        TST_DP_AssertFormKey "Shift+Right still moves one day", _
+            vbKeyRight, SHIFT_MASK, False, False, DP_FormKey_MoveDays, 1
+        TST_DP_AssertFormKey "Alt+Left is not handled", _
+            vbKeyLeft, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' MONTH MOVES
+'------------------------------------------------------------------------------
+    'Move by a month, or a year with Ctrl
+        TST_DP_AssertFormKey "PageUp moves back one month", _
+            vbKeyPageUp, NO_MODIFIER, False, False, DP_FormKey_MoveMonths, -1
+        TST_DP_AssertFormKey "PageDown moves forward one month", _
+            vbKeyPageDown, NO_MODIFIER, False, False, DP_FormKey_MoveMonths, 1
+        TST_DP_AssertFormKey "Ctrl+PageUp moves back one year", _
+            vbKeyPageUp, CTRL_MASK, False, False, DP_FormKey_MoveMonths, -12
+        TST_DP_AssertFormKey "Ctrl+PageDown moves forward one year", _
+            vbKeyPageDown, CTRL_MASK, False, False, DP_FormKey_MoveMonths, 12
+        TST_DP_AssertFormKey "Alt+PageUp is not handled", _
+            vbKeyPageUp, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' MONTH EDGES
+'------------------------------------------------------------------------------
+    'Jump to the first or the last day of the month
+        TST_DP_AssertFormKey "Home moves to the first day of the month", _
+            vbKeyHome, NO_MODIFIER, False, False, DP_FormKey_FirstDayOfMonth, 0
+        TST_DP_AssertFormKey "End moves to the last day of the month", _
+            vbKeyEnd, NO_MODIFIER, False, False, DP_FormKey_LastDayOfMonth, 0
+        TST_DP_AssertFormKey "Alt+End is not handled", _
+            vbKeyEnd, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' LETTER SHORTCUTS
+'------------------------------------------------------------------------------
+    'Open the pickers and run Today and Now
+        TST_DP_AssertFormKey "M opens the month picker", _
+            vbKeyM, NO_MODIFIER, False, False, DP_FormKey_ShowMonths, 0
+        TST_DP_AssertFormKey "Y opens the year picker", _
+            vbKeyY, NO_MODIFIER, False, False, DP_FormKey_ShowYears, 0
+        TST_DP_AssertFormKey "T runs Today", _
+            vbKeyT, NO_MODIFIER, False, False, DP_FormKey_Today, 0
+        TST_DP_AssertFormKey "N runs Now", _
+            vbKeyN, NO_MODIFIER, False, False, DP_FormKey_Now, 0
+    'Accept Shift and refuse Ctrl and Alt on letters
+        TST_DP_AssertFormKey "Shift+M still opens the month picker", _
+            vbKeyM, SHIFT_MASK, False, False, DP_FormKey_ShowMonths, 0
+        TST_DP_AssertFormKey "Ctrl+T is not handled", _
+            vbKeyT, CTRL_MASK, False, False, DP_FormKey_None, 0
+        TST_DP_AssertFormKey "Alt+N is not handled", _
+            vbKeyN, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' UNKNOWN KEYS
+'------------------------------------------------------------------------------
+    'Leave any other key to Excel
+        TST_DP_AssertFormKey "F5 is not handled", _
+            vbKeyF5, NO_MODIFIER, False, False, DP_FormKey_None, 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "FormKeys suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+
+End Sub
+
+Public Sub TST_DP_RunSuite_FormLayout()
+
+'
+'------------------------------------------------------------------------------
+'                              FORM LAYOUT SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the calendar-grid geometry the form takes from M_DP_FormLayout
+'
+' WHY THIS EXISTS
+'   The form places its header, footer and panels from the grid constants.
+'   The check that the constants describe a valid grid was dead code in the
+'   form; it runs here now (#60)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs the grid-constant check and asserts the grid width, the grid bottom
+'   and the cell count
+'
+' ERROR POLICY
+'   Records suite-level failures and continues
+'
+' DEPENDENCIES
+'   M_FormLayout_ValidateCalendarGrid
+'   M_FormLayout_GetCalendarGridWidth
+'   M_FormLayout_GetCalendarGridBottom
+'   TST_DP_FormServiceError
+'
+' NOTES
+'   The expected sizes are the ones the form has used since v1.0
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_cDP_TestUI.TST_DP_RunSuite_FormLayout"   'Current procedure name
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        gTST_DP_CurrentSuite = "FormLayout"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+
+'------------------------------------------------------------------------------
+' GRID CONSTANTS
+'------------------------------------------------------------------------------
+    'Accept the shipped grid constants
+        TST_DP_AssertEqualsLong "The grid constants describe a valid grid", _
+            0, TST_DP_FormServiceError("ValidateCalendarGrid")
+    'Keep one cell for every row and column
+        TST_DP_AssertEqualsLong "The grid has 42 cells", 42, DP_DAY_LABEL_COUNT
+        TST_DP_AssertEqualsLong "The cell count is rows times columns", _
+            DP_DAY_GRID_ROWS * DP_DAY_LABELS_PER_ROW, DP_DAY_LABEL_COUNT
+
+'------------------------------------------------------------------------------
+' GRID EDGES
+'------------------------------------------------------------------------------
+    'Place the grid's right and bottom edges
+        TST_DP_AssertTrue "The grid is 198 points wide", _
+            M_FormLayout_GetCalendarGridWidth() = 198
+        TST_DP_AssertTrue "The grid ends 200 points from the top", _
+            M_FormLayout_GetCalendarGridBottom() = 200
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "FormLayout suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+
+End Sub
+
+Public Sub TST_DP_RunSuite_SettingsPanelSave()
+
+'
+'------------------------------------------------------------------------------
+'                          SETTINGS PANEL SAVE SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs the real settings-panel save without the form
+'
+' WHY THIS EXISTS
+'   The Save icon calls M_SettingsPanel_Commit with the values it reads from
+'   its controls. Driving the same procedure here covers the save, its change
+'   report and its rollback without clicking the UI (#60)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Checks the first-day choice, a save that changes nothing, a save that
+'   changes every setting and survives a reload, a failed save that restores
+'   the previous state, and a save refused for an invalid first day
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. The exit path restores the
+'   settings the suite found; an error there reaches TST_DP_RunSuiteSafe
+'
+' DEPENDENCIES
+'   M_SettingsPanel_ResolveFirstDay
+'   M_SettingsPanel_Commit
+'   M_SettingsPanel_Test_ArmSaveFault
+'   M_Settings_EnsureLoaded
+'   M_Settings_Load
+'   M_Platform_CanUseWinAPI
+'   TST_DP_SettingsPanelCurrentValues
+'   TST_DP_SettingsPanelValuesEqual
+'   TST_DP_SettingsPanelAnyChange
+'   TST_DP_SettingsPanelCommitError
+'   TST_DP_FormServiceError
+'
+' NOTES
+'   The suite commits settings but never applies the integrations, so the
+'   right-click entry, the shortcut, the grid icon and the clock stay as they
+'   were. Turning WinAPI styling on is skipped where the platform cannot use it,
+'   because loading the settings turns it off there
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_cDP_TestUI.TST_DP_RunSuite_SettingsPanelSave"    'Current procedure name
+
+    Const SAVE_FAULT            As Long = 4242                  'Offset of the injected save error
+
+    Dim Original                As DP_SettingsPanelValues       'Settings before the suite
+    Dim Current                 As DP_SettingsPanelValues       'Settings read back after a step
+    Dim Values                  As DP_SettingsPanelValues       'Values a save commits
+    Dim Changes                 As DP_SettingsPanelChanges      'Changes a save reports
+    Dim OriginalKeyboard        As Boolean                      'Keyboard shortcut before the suite
+    Dim ErrorNumber             As Long                         'Error a refused save raised
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        gTST_DP_CurrentSuite = "SettingsPanelSave"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Remember the settings the suite changes
+        M_Settings_EnsureLoaded
+        Original = TST_DP_SettingsPanelCurrentValues()
+        OriginalKeyboard = gDP_EnableKeyboardShortcut
+
+'------------------------------------------------------------------------------
+' FIRST-DAY CHOICE
+'------------------------------------------------------------------------------
+    'Read the first day from the list position
+        TST_DP_AssertEqualsLong "List item 0 is Sunday", _
+            vbSunday, M_SettingsPanel_ResolveFirstDay(0, vbNullString)
+        TST_DP_AssertEqualsLong "List item 1 is Monday", _
+            vbMonday, M_SettingsPanel_ResolveFirstDay(1, vbNullString)
+    'Fall back to the typed text
+        TST_DP_AssertEqualsLong "Typed ' monday ' is Monday", _
+            vbMonday, M_SettingsPanel_ResolveFirstDay(-1, " monday ")
+        TST_DP_AssertEqualsLong "Typed 'Sunday' is Sunday", _
+            vbSunday, M_SettingsPanel_ResolveFirstDay(-1, "Sunday")
+        TST_DP_AssertEqualsLong "Typed 'Tuesday' raises 518", _
+            vbObjectError + 518, TST_DP_FormServiceError("ResolveFirstDayTuesday")
+
+'------------------------------------------------------------------------------
+' SAVE WITHOUT CHANGES
+'------------------------------------------------------------------------------
+    'Save the values already in use
+        Values = Original
+        Changes = M_SettingsPanel_Commit(Values)
+        TST_DP_AssertFalse "A save of the current values reports no change", _
+            TST_DP_SettingsPanelAnyChange(Changes)
+
+'------------------------------------------------------------------------------
+' SAVE CHANGING EVERY SETTING
+'------------------------------------------------------------------------------
+    'Flip every setting the panel shows
+        Values = Original
+        If Original.FirstDayOfWeek = vbSunday Then
+            Values.FirstDayOfWeek = vbMonday
+        Else
+            Values.FirstDayOfWeek = vbSunday
+        End If
+        If Original.ClockMode = DP_ClockMode_Live Then
+            Values.ClockMode = DP_ClockMode_Static
+        Else
+            Values.ClockMode = DP_ClockMode_Live
+        End If
+        If Original.SizeMode = DP_SizeMode_Compact Then
+            Values.SizeMode = DP_SizeMode_Normal
+        Else
+            Values.SizeMode = DP_SizeMode_Compact
+        End If
+        Values.UseLocalNames = Not Original.UseLocalNames
+        Values.HighlightWeekends = Not Original.HighlightWeekends
+        Values.AllowOutsideMonthSelection = Not Original.AllowOutsideMonthSelection
+        Values.CloseAfterSelection = Not Original.CloseAfterSelection
+        Values.ShowRightClick = Not Original.ShowRightClick
+        Values.ShowGridIcon = Not Original.ShowGridIcon
+        Values.UseWinAPI = (Not Original.UseWinAPI) And M_Platform_CanUseWinAPI()
+    'Save them and check the change report
+        Changes = M_SettingsPanel_Commit(Values)
+        TST_DP_AssertTrue "The save reports the first-day change", Changes.FirstDayOfWeek
+        TST_DP_AssertTrue "The save reports the local-names change", Changes.UseLocalNames
+        TST_DP_AssertTrue "The save reports the clock change", Changes.ClockMode
+        TST_DP_AssertTrue "The save reports the size change", Changes.SizeMode
+        TST_DP_AssertTrue "The save reports the weekend change", Changes.HighlightWeekends
+        TST_DP_AssertTrue "The save reports the outside-month change", _
+            Changes.AllowOutsideMonthSelection
+        TST_DP_AssertTrue "The save reports the close-after change", Changes.CloseAfterSelection
+        TST_DP_AssertTrue "The save reports the right-click change", Changes.ShowRightClick
+        TST_DP_AssertTrue "The save reports the grid-icon change", Changes.ShowGridIcon
+        TST_DP_AssertTrue "The save reports the WinAPI change only when it changed", _
+            Changes.UseWinAPI = (Values.UseWinAPI <> Original.UseWinAPI)
+        TST_DP_AssertFalse "The save keeps the keyboard shortcut", _
+            Changes.EnableKeyboardShortcut
+    'Check the settings state and a reload from storage
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "The save stores every value in the settings state", _
+            TST_DP_SettingsPanelValuesEqual(Current, Values)
+        M_Settings_Load
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "Every saved value survives a reload", _
+            TST_DP_SettingsPanelValuesEqual(Current, Values)
+        TST_DP_AssertTrue "The keyboard shortcut survives the save unchanged", _
+            gDP_EnableKeyboardShortcut = OriginalKeyboard
+
+'------------------------------------------------------------------------------
+' FAILED SAVE ROLLS BACK
+'------------------------------------------------------------------------------
+    'Make the next save fail after the state was changed
+        M_SettingsPanel_Test_ArmSaveFault vbObjectError + SAVE_FAULT
+        ErrorNumber = TST_DP_SettingsPanelCommitError(Original)
+        TST_DP_AssertEqualsLong "A failed save re-raises the save error", _
+            vbObjectError + SAVE_FAULT, ErrorNumber
+    'Check the previous values are back in the state and in storage
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "A failed save restores the previous settings state", _
+            TST_DP_SettingsPanelValuesEqual(Current, Values)
+        M_Settings_Load
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "A failed save leaves the stored settings unchanged", _
+            TST_DP_SettingsPanelValuesEqual(Current, Values)
+    'Check the injected fault fires once
+        Changes = M_SettingsPanel_Commit(Original)
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "The next save succeeds after the fault", _
+            TST_DP_SettingsPanelValuesEqual(Current, Original)
+
+'------------------------------------------------------------------------------
+' INVALID FIRST DAY IS REFUSED
+'------------------------------------------------------------------------------
+    'Refuse a first day other than Sunday or Monday before changing anything
+        Values = Original
+        Values.FirstDayOfWeek = vbTuesday
+        ErrorNumber = TST_DP_SettingsPanelCommitError(Values)
+        TST_DP_AssertEqualsLong "A Tuesday first day raises 519", _
+            vbObjectError + 519, ErrorNumber
+        Current = TST_DP_SettingsPanelCurrentValues()
+        TST_DP_AssertTrue "A refused save changes no setting", _
+            TST_DP_SettingsPanelValuesEqual(Current, Original)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+SuiteExit:
+    'Let a restore error reach TST_DP_RunSuiteSafe instead of looping
+        On Error GoTo 0
+    'Disarm the fault seam and save the settings the suite found
+        M_SettingsPanel_Test_ArmSaveFault 0
+        Changes = M_SettingsPanel_Commit(Original)
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "SettingsPanelSave suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Restore the settings regardless
+        Resume SuiteExit
+
+End Sub
+
+Public Sub TST_DP_RunSuite_FormBridge()
+
+'
+'------------------------------------------------------------------------------
+'                              FORM BRIDGE SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates non-visual DatePicker form bridge state
+'
+' WHY THIS EXISTS
+'   The form bridge transfers the initial date, refresh commands, and cleanup
+'   commands without forcing UF_DatePicker to be loaded unnecessarily
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Tests initial-date consumption including the one-shot flag, second
+'   consumption returning False, and safe no-form bridge calls
+'
+' ERROR POLICY
+'   Records suite-level failures and continues
+'
+' DEPENDENCIES
+'   M_FormBridge_ConsumeInitialDate
+'   M_FormBridge_RefreshFromCell
+'   DP_Close
+'   gDP_InitialDate
+'   gDP_HasInitialDate
+'
+' NOTES
+'   This suite does not open UF_DatePicker
+'
+' UPDATED
+'   2026-05-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestUI.TST_DP_RunSuite_FormBridge"   'Current procedure name
+
+    Dim ConsumedDate    As Date     'Date consumed from the initial-date bridge
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        gTST_DP_CurrentSuite = "FormBridge"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+
+'------------------------------------------------------------------------------
+' INITIAL DATE CONSUMPTION
+'------------------------------------------------------------------------------
+    'Prepare the initial-date bridge value
+        gDP_InitialDate = VBA.DateSerial(2026, 5, 3)
+
+    'Mark the initial date as available
+        gDP_HasInitialDate = True
+
+    'Assert the initial date can be consumed
+        TST_DP_AssertTrue "Initial date is consumed when available", _
+            M_FormBridge_ConsumeInitialDate(ConsumedDate)
+
+    'Assert the consumed date matches the bridge value
+        TST_DP_AssertDateEquals "Consumed initial date matches bridge value", _
+            VBA.DateSerial(2026, 5, 3), _
+            ConsumedDate
+
+    'Assert the initial-date flag was cleared after consumption
+        TST_DP_AssertFalse "Initial date flag is cleared after consumption", _
+            gDP_HasInitialDate
+
+    'Assert a second consumption returns False
+        TST_DP_AssertFalse "Initial date cannot be consumed twice", _
+            M_FormBridge_ConsumeInitialDate(ConsumedDate)
+
+'------------------------------------------------------------------------------
+' NO-FORM BRIDGE CALLS
+'------------------------------------------------------------------------------
+    'Close the picker when no form may be loaded
+        DP_Close
+
+    'Record successful close with no visible form
+        TST_DP_RecordPass "DP_Close is safe with no visible form", vbNullString
+
+    'Refresh from an explicit scratch cell when no form may be loaded
+        M_FormBridge_RefreshFromCell gTST_DP_ScratchSheet.Range("C4")
+
+    'Record successful no-form refresh
+        TST_DP_RecordPass "M_FormBridge_RefreshFromCell is safe with no visible form", _
+            vbNullString
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "FormBridge suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+
+End Sub
+
+Public Sub TST_DP_RunSuite_SelectDate()
+
+'
+'------------------------------------------------------------------------------
+'                              SELECT DATE SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates M_Picker_SelectDate write-back, state capture, rollback, and
+'   lifecycle behavior
+'
+' WHY THIS EXISTS
+'   M_Picker_SelectDate is the centralized write-back entry point for all
+'   day-label clicks. Its correctness directly determines whether dates are
+'   written reliably, whether state is stored only after a successful write,
+'   whether previous state is restored on failure, and whether the configured
+'   CloseAfterSelection behavior is honoured.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Tests:
+'     - successful write-back to a single selected cell
+'     - gDP_HasSelectedDate is True only after successful write-back
+'     - gDP_SelectedDate matches the written date-only value
+'     - the written value carries no time component
+'     - repeated write-back to the same cell with a different date
+'     - zero date rejection raises a runtime error
+'     - NoTableGrow = True path does not expand table-column selection
+'     - CloseAfterSelection = True path completes without raising
+'     - CloseAfterSelection = False path completes without raising
+'
+' ERROR POLICY
+'   Records suite-level failures and continues.
+'
+' DEPENDENCIES
+'   M_Picker_SelectDate
+'   M_Settings_SetCloseAfterSelection
+'   M_Settings_GetCloseAfterSelection
+'   gDP_HasSelectedDate
+'   gDP_SelectedDate
+'   gTST_DP_ScratchSheet
+'
+' NOTES
+'   gDP_HasSelectedDate and gDP_SelectedDate are read directly
+'   after calls to verify transient state. No public getters exist for these
+'   transient fields. Direct reads are the correct approach for these.
+'
+'   The target cell is selected before each M_Picker_SelectDate call so that
+'   M_WriteBack_Apply uses the correct Excel selection as its write target.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestUI.TST_DP_RunSuite_SelectDate"   'Current procedure name
+
+    Dim TargetCell      As Excel.Range   'Write-back target cell
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        gTST_DP_CurrentSuite = "SelectDate"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Disable events before Activate for the same reason as PreCreateHidden:
+    'the manager is live and would fire on sheet switch
+        Excel.Application.EnableEvents = False
+    'Activate the scratch sheet
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+
+    'Prepare the write-back target cell
+        Set TargetCell = gTST_DP_ScratchSheet.Range("K2")
+    'Clear any previous value in the target cell
+        TargetCell.ClearContents
+    'Select the target cell so M_WriteBack_Apply uses it
+        TargetCell.Select
+
+    'Clear transient state before the suite
+        gDP_HasSelectedDate = False
+        gDP_SelectedDate = 0
+
+    'Configure CloseAfterSelection = False via setter so no form lifecycle
+    'path attempts to close a form that was never opened
+        M_Settings_SetCloseAfterSelection False
+
+'------------------------------------------------------------------------------
+' SUCCESSFUL WRITE-BACK
+'------------------------------------------------------------------------------
+    'Select the target cell before the first SelectDate call
+        TargetCell.Select
+    'Call M_Picker_SelectDate with a valid date
+    'M_Picker_SelectDate raises outward on failure; SuiteFail handler survives
+        M_Picker_SelectDate VBA.DateSerial(2026, 5, 3)
+
+    'Assert the cell received the date
+        TST_DP_AssertCellDateEquals "SelectDate writes the date to the target cell", _
+            VBA.DateSerial(2026, 5, 3), TargetCell
+
+    'Assert gDP_HasSelectedDate is True after successful write-back
+        TST_DP_AssertTrue "HasSelectedDate is True after SelectDate succeeds", _
+            gDP_HasSelectedDate
+
+    'Assert gDP_SelectedDate matches the written date-only value
+        TST_DP_AssertDateEquals "gDP_SelectedDate matches the written date", _
+            VBA.DateSerial(2026, 5, 3), gDP_SelectedDate
+
+    'Assert the written value carries no time component
+        TST_DP_AssertTrue "SelectDate writes a date-only value", _
+            (VBA.CDbl(TargetCell.Value2) = VBA.Int(VBA.CDbl(TargetCell.Value2)))
+
+'------------------------------------------------------------------------------
+' REPEATED WRITE-BACK
+'------------------------------------------------------------------------------
+    'Select the target cell before the second SelectDate call
+        TargetCell.Select
+    'Call M_Picker_SelectDate with a different date to verify repeated write-back
+    'M_Picker_SelectDate raises outward on failure; SuiteFail handler survives
+        M_Picker_SelectDate VBA.DateSerial(2026, 12, 31)
+
+    'Assert the cell was updated with the new date
+        TST_DP_AssertCellDateEquals "SelectDate supports repeated write-back", _
+            VBA.DateSerial(2026, 12, 31), TargetCell
+
+    'Assert gDP_SelectedDate was updated after the second write-back
+        TST_DP_AssertDateEquals "gDP_SelectedDate is updated after repeated write-back", _
+            VBA.DateSerial(2026, 12, 31), gDP_SelectedDate
+
+'------------------------------------------------------------------------------
+' ZERO DATE REJECTION
+'------------------------------------------------------------------------------
+    'Assert that M_Picker_SelectDate raises when passed a zero date
+        TST_DP_ExpectError_SelectDateZero
+
+'------------------------------------------------------------------------------
+' NOTABLEGROW = TRUE PATH
+'------------------------------------------------------------------------------
+    'Select the target cell before the NoTableGrow call
+        TargetCell.Select
+    'Call M_Picker_SelectDate with NoTableGrow = True
+    'This verifies the parameter is accepted and write-back still succeeds
+    'M_Picker_SelectDate raises outward on failure; SuiteFail handler survives
+        M_Picker_SelectDate VBA.DateSerial(2026, 3, 15), True
+
+    'Assert the cell received the date when NoTableGrow = True
+        TST_DP_AssertCellDateEquals "SelectDate writes correctly with NoTableGrow = True", _
+            VBA.DateSerial(2026, 3, 15), TargetCell
+
+'------------------------------------------------------------------------------
+' CLOSEAFTERSELECTION = TRUE PATH
+'------------------------------------------------------------------------------
+    'Set CloseAfterSelection = True via setter
+        M_Settings_SetCloseAfterSelection True
+
+    'Assert the setting was stored
+        TST_DP_AssertTrue "CloseAfterSelection is True after setter", _
+            M_Settings_GetCloseAfterSelection()
+
+    'Select the target cell before the CloseAfterSelection call
+        TargetCell.Select
+    'Call M_Picker_SelectDate; it will attempt DP_Close after write-back
+    'DP_Close is safe to call when no form is loaded
+    'M_Picker_SelectDate raises outward on failure; SuiteFail handler survives
+        M_Picker_SelectDate VBA.DateSerial(2026, 6, 1)
+
+    'Assert the cell received the date with CloseAfterSelection = True
+        TST_DP_AssertCellDateEquals "SelectDate writes correctly with CloseAfterSelection = True", _
+            VBA.DateSerial(2026, 6, 1), TargetCell
+
+    'Record that CloseAfterSelection = True path completed without raising
+        TST_DP_RecordPass "SelectDate with CloseAfterSelection = True does not raise", _
+            vbNullString
+
+'------------------------------------------------------------------------------
+' CLOSEAFTERSELECTION = FALSE PATH
+'------------------------------------------------------------------------------
+    'Restore CloseAfterSelection = False via setter
+        M_Settings_SetCloseAfterSelection False
+
+    'Select the target cell before the CloseAfterSelection = False call
+        TargetCell.Select
+    'Call M_Picker_SelectDate; it will call M_FormBridge_AfterSuccessfulSelection
+    'which is best-effort and safe to call when no form is loaded
+    'M_Picker_SelectDate raises outward on failure; SuiteFail handler survives
+        M_Picker_SelectDate VBA.DateSerial(2026, 7, 4)
+
+    'Assert the cell received the date with CloseAfterSelection = False
+        TST_DP_AssertCellDateEquals "SelectDate writes correctly with CloseAfterSelection = False", _
+            VBA.DateSerial(2026, 7, 4), TargetCell
+
+    'Record that CloseAfterSelection = False path completed without raising
+        TST_DP_RecordPass "SelectDate with CloseAfterSelection = False does not raise", _
+            vbNullString
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release object references
+        Set TargetCell = Nothing
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Release object references
+        Set TargetCell = Nothing
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "SelectDate suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+
+End Sub
+
+Public Sub TST_DP_RunSuite_UISmoke()
+
+'
+'------------------------------------------------------------------------------
+'                                UI SMOKE SUITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Opens and closes UF_DatePicker as a minimal visual lifecycle smoke test
+'
+' WHY THIS EXISTS
+'   Some integration failures only surface when the runtime form is fully loaded
+'   and initialized; no other suite opens the form
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Activates a date cell on the scratch sheet, opens the picker through
+'   DP_Show, validates loaded and visible predicates, closes the picker through
+'   DP_Close, and validates that the picker is no longer visible
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. Attempts DP_Close after any
+'   failure to ensure the form is not left open
+'
+' DEPENDENCIES
+'   DP_Show
+'   DP_Close
+'   M_Picker_EnsureManager
+'   gDP_Manager
+'
+' NOTES
+'   This suite briefly opens UF_DatePicker and should be run manually before a
+'   release rather than on every development edit
+'
+' UPDATED
+'   2026-08-22
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestUI.TST_DP_RunSuite_UISmoke"  'Current procedure name
+
+    Dim ErrorNumber         As Long                 'Captured error number
+    Dim ErrorDescription    As String               'Captured error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Set the current suite name
+        gTST_DP_CurrentSuite = "UISmoke"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Activate the scratch sheet
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+    'Prepare the target cell with a deterministic date value
+        gTST_DP_ScratchSheet.Range("H2").Value = VBA.DateSerial(2026, 5, 3)
+    'Select the target date cell
+        gTST_DP_ScratchSheet.Range("H2").Select
+    'Ensure the manager infrastructure is available
+        M_Picker_EnsureManager
+
+'------------------------------------------------------------------------------
+' OPEN FORM
+'------------------------------------------------------------------------------
+    'Open the DatePicker form
+        DP_Show
+    'Allow modeless form events to process
+        DoEvents
+    'Assert the picker was loaded
+        TST_DP_AssertTrue "DP_Show loads the picker", _
+            gDP_Manager.Is_PickerLoaded
+    'Assert the picker is visible
+        TST_DP_AssertTrue "DP_Show makes the picker visible", _
+            gDP_Manager.PickerVisible
+
+'------------------------------------------------------------------------------
+' CLOSE FORM
+'------------------------------------------------------------------------------
+    'Close the DatePicker form
+        DP_Close
+    'Allow modeless form events to process
+        DoEvents
+    'Assert the picker is no longer visible after close
+        TST_DP_AssertFalse "DP_Close hides the picker", _
+            gDP_Manager.PickerVisible
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit after the suite completes
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SuiteFail:
+    'Capture the escaping error before any On Error statement resets Err
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Attempt to close the picker after a UI smoke failure
+        On Error Resume Next
+        DP_Close
+        Err.Clear
+        On Error GoTo 0
+    'Record the captured suite-level failure
+        TST_DP_RecordFail "UISmoke suite failed", _
+            "Error " & VBA.CStr(ErrorNumber) & " - " & ErrorDescription
+        Err.Clear
+
+End Sub
+
+'
+'------------------------------------------------------------------------------
+'
+'                             FORM SERVICE HELPERS
+'
+'------------------------------------------------------------------------------
+'
+
+Private Sub TST_DP_AssertFormKey( _
+    ByVal TestName As String, _
+    ByVal KeyCode As Long, _
+    ByVal Shift As Integer, _
+    ByVal SettingsPanelVisible As Boolean, _
+    ByVal PickerPanelVisible As Boolean, _
+    ByVal ExpectedCommand As DP_FormKeyCommand, _
+    ByVal ExpectedAmount As Long)
+'
+'------------------------------------------------------------------------------
+'                          ASSERT A FORM KEY COMMAND
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Resolves one key press and asserts its command and amount
+'
+' WHY THIS EXISTS
+'   Keeps each keyboard-map check of the FormKeys suite on one statement
+'
+' INPUTS
+'   TestName
+'     Assertion name; the amount assertion appends " (amount)"
+'
+'   KeyCode, Shift, SettingsPanelVisible, PickerPanelVisible
+'     Arguments passed to M_FormKeys_Resolve
+'
+'   ExpectedCommand
+'     Command the key must resolve to
+'
+'   ExpectedAmount
+'     Amount the key must resolve to
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Starts the amount at 99 so every check also proves the amount is reset,
+'   then records two assertions
+'
+' ERROR POLICY
+'   Errors reach the calling suite
+'
+' DEPENDENCIES
+'   M_FormKeys_Resolve
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Amount              As Long                 'Amount the key resolves to
+    Dim Command             As DP_FormKeyCommand    'Command the key resolves to
+
+'------------------------------------------------------------------------------
+' RESOLVE KEY
+'------------------------------------------------------------------------------
+    'Start from a stale amount the resolver must overwrite
+        Amount = 99
+    'Resolve the key press
+        Command = M_FormKeys_Resolve( _
+            KeyCode, Shift, SettingsPanelVisible, PickerPanelVisible, Amount)
+
+'------------------------------------------------------------------------------
+' ASSERT RESULT
+'------------------------------------------------------------------------------
+    'Assert the command and the amount
+        TST_DP_AssertEqualsLong TestName, ExpectedCommand, Command
+        TST_DP_AssertEqualsLong TestName & " (amount)", ExpectedAmount, Amount
+
+End Sub
+
+Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
+
+'
+'------------------------------------------------------------------------------
+'                      READ THE SETTINGS THE PANEL SHOWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the current settings state as the values the panel saves
+'
+' WHY THIS EXISTS
+'   The SettingsPanelSave suite compares the state with what it saved
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The ten settings the panel shows
+'
+' BEHAVIOR
+'   Copies the gDP_* settings field by field
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   gDP_* settings state of M_DP_Settings
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Values              As DP_SettingsPanelValues   'Values read from the state
+
+'------------------------------------------------------------------------------
+' READ SETTINGS
+'------------------------------------------------------------------------------
+    'Copy every setting the panel shows
+        Values.FirstDayOfWeek = gDP_FirstDayOfWeek
+        Values.UseLocalNames = gDP_UseLocalNames
+        Values.ClockMode = gDP_ClockMode
+        Values.SizeMode = gDP_SizeMode
+        Values.HighlightWeekends = gDP_HighlightWeekends
+        Values.AllowOutsideMonthSelection = gDP_AllowOutsideMonthSelection
+        Values.CloseAfterSelection = gDP_CloseAfterSelection
+        Values.ShowRightClick = gDP_ShowRightClick
+        Values.ShowGridIcon = gDP_ShowGridIcon
+        Values.UseWinAPI = gDP_UseWinAPI
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the values
+        TST_DP_SettingsPanelCurrentValues = Values
+
+End Function
+
+Private Function TST_DP_SettingsPanelValuesEqual( _
+    ByRef Actual As DP_SettingsPanelValues, _
+    ByRef Expected As DP_SettingsPanelValues) As Boolean
+'
+'------------------------------------------------------------------------------
+'                        COMPARE SETTINGS-PANEL VALUES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when two sets of panel values match in every field
+'
+' WHY THIS EXISTS
+'   VBA cannot compare user-defined types directly
+'
+' INPUTS
+'   Actual
+'     Values read back
+'
+'   Expected
+'     Values expected
+'
+' RETURNS
+'   True when all ten fields match
+'
+' BEHAVIOR
+'   Compares the fields one by one
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return whether every field matches
+        TST_DP_SettingsPanelValuesEqual = _
+            Actual.FirstDayOfWeek = Expected.FirstDayOfWeek And _
+            Actual.UseLocalNames = Expected.UseLocalNames And _
+            Actual.ClockMode = Expected.ClockMode And _
+            Actual.SizeMode = Expected.SizeMode And _
+            Actual.HighlightWeekends = Expected.HighlightWeekends And _
+            Actual.AllowOutsideMonthSelection = Expected.AllowOutsideMonthSelection And _
+            Actual.CloseAfterSelection = Expected.CloseAfterSelection And _
+            Actual.ShowRightClick = Expected.ShowRightClick And _
+            Actual.ShowGridIcon = Expected.ShowGridIcon And _
+            Actual.UseWinAPI = Expected.UseWinAPI
+
+End Function
+
+Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanelChanges) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                       DETECT ANY SETTINGS-PANEL CHANGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when a save reported at least one changed setting
+'
+' WHY THIS EXISTS
+'   The SettingsPanelSave suite asserts a save of unchanged values reports
+'   nothing
+'
+' INPUTS
+'   Changes
+'     Change report returned by M_SettingsPanel_Commit
+'
+' RETURNS
+'   True when any flag is set
+'
+' BEHAVIOR
+'   Combines the eleven flags
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return whether any flag is set
+        TST_DP_SettingsPanelAnyChange = _
+            Changes.FirstDayOfWeek Or _
+            Changes.UseLocalNames Or _
+            Changes.ClockMode Or _
+            Changes.SizeMode Or _
+            Changes.HighlightWeekends Or _
+            Changes.AllowOutsideMonthSelection Or _
+            Changes.CloseAfterSelection Or _
+            Changes.ShowRightClick Or _
+            Changes.ShowGridIcon Or _
+            Changes.UseWinAPI Or _
+            Changes.EnableKeyboardShortcut
+
+End Function
+
+Private Function TST_DP_SettingsPanelCommitError(ByRef Values As DP_SettingsPanelValues) As Long
+
+'
+'------------------------------------------------------------------------------
+'               RUN A SETTINGS-PANEL SAVE AND CAPTURE ITS ERROR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Commits panel values and returns the error the save raised, or 0
+'
+' WHY THIS EXISTS
+'   The rollback and refusal checks need the error number and then the state
+'
+' INPUTS
+'   Values
+'     Values to commit
+'
+' RETURNS
+'   The error number, or 0 when the save completed
+'
+' BEHAVIOR
+'   Runs M_SettingsPanel_Commit under a local handler
+'
+' ERROR POLICY
+'   Captures every error and clears it
+'
+' DEPENDENCIES
+'   M_SettingsPanel_Commit
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME           As String = "M_cDP_TestUI.TST_DP_SettingsPanelCommitError"    'Current procedure name
+
+    Dim Changes             As DP_SettingsPanelChanges  'Change report of a completed save
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Capture any error the save raises
+        On Error GoTo SaveFailed
+
+'------------------------------------------------------------------------------
+' RUN THE SAVE
+'------------------------------------------------------------------------------
+    'Commit the values
+        Changes = M_SettingsPanel_Commit(Values)
+    'Report a save that completed
+        TST_DP_SettingsPanelCommitError = 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+SaveFailed:
+    'Report the error the save raised
+        TST_DP_SettingsPanelCommitError = Err.Number
+        Err.Clear
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                            EXPECTED-ERROR HELPERS
+'
+'------------------------------------------------------------------------------
+'
+
+Private Sub TST_DP_ExpectError_SelectDateZero()
+
+'
+'------------------------------------------------------------------------------
+'                     EXPECT ERROR: SELECT DATE ZERO VALUE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asserts that M_Picker_SelectDate raises for a zero date. A missing error is
+'   recorded as a failure
+'
+' WHY THIS EXISTS
+'   The expected error is raised inside a procedure with its own handler, so it
+'   never reaches the SuiteFail handler of the calling suite
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls M_Picker_SelectDate with 0. Records a FAIL when the call returns, and
+'   a PASS with the error description when it raises
+'
+' ERROR POLICY
+'   The expected error is caught by ExpectedError and cleared
+'
+' DEPENDENCIES
+'   M_Picker_SelectDate, TST_DP_RecordPass, TST_DP_RecordFail
+'
+' NOTES
+'   Called by TST_DP_RunSuite_SelectDate
+'
+' UPDATED
+'   2026-09-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route the expected error to its handler
+        On Error GoTo ExpectedError
+
+'------------------------------------------------------------------------------
+' INVOKE EXPECTED ERROR
+'------------------------------------------------------------------------------
+    'Call M_Picker_SelectDate with a zero date to trigger the expected error
+        M_Picker_SelectDate 0
+
+'------------------------------------------------------------------------------
+' RECORD MISSING ERROR
+'------------------------------------------------------------------------------
+    'Record a failure when no error was raised
+        TST_DP_RecordFail "Zero date raises in M_Picker_SelectDate", "No error was raised"
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' EXPECTED ERROR
+'------------------------------------------------------------------------------
+ExpectedError:
+    'Record the expected error as a pass
+        TST_DP_RecordPass "Zero date raises in M_Picker_SelectDate", Err.Description
+        Err.Clear
+
+End Sub

@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HARNESS = ROOT / "test" / "M_cDP_Test.bas"
+HARNESS = ROOT / "test" / "M_cDP_TestSupport.bas"  # TST_DP_WriteSummary (#61)
 SCRIPT = ROOT / "tools" / "Certify-Excel.ps1"
 
 
@@ -50,7 +50,7 @@ class HarnessCellsTests(unittest.TestCase):
 
     def test_summary_line_format_is_unchanged(self) -> None:
         self.assertIn('"State=" & TST_DP_ResolveRunState() & _', self.harness)
-        self.assertIn('"; CleanupFailures=" & VBA.CStr(mTST_DP_CleanupFails)', self.harness)
+        self.assertIn('"; CleanupFailures=" & VBA.CStr(gTST_DP_CleanupFails)', self.harness)
         self.assertIn('TST_DP_RecordInfo "Harness", "Suites", _', self.harness)
 
     def test_incomplete_suites_fail_the_run(self) -> None:

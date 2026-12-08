@@ -24,8 +24,8 @@ Option Explicit
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   M_cDP_Test asks DEMO_TST_IsInstalled through Application.Run whether this
-'   module is present. When it is, the harness dispatches each demo suite
+'   The harness, from M_cDP_TestSupport, asks DEMO_TST_IsInstalled through
+'   Application.Run whether this module is present. When it is, the harness dispatches each demo suite
 '   through its own TST_DP_RunSuiteSafe boundary, and DEMO_TST_RunSuite runs
 '   the suite named. The suites record their results in the harness's result
 '   sheet through the harness's assertion helpers
@@ -36,14 +36,15 @@ Option Explicit
 '   escaped suite error
 '
 ' DEPENDENCIES
-'   M_cDP_Test
+'   M_cDP_TestSupport
 '   M_DEMO_BUILDER
 '   M_DP_Core
 '   Excel object model
 '
 ' NOTES
-'   Import order for a full regression project: src/, test/M_cDP_Test.bas,
-'   demo/M_DP_DEMO.bas, demo/M_DEMO_BUILDER.bas, then this module. Without
+'   Import order for a full regression project: src/, the eight
+'   test/M_cDP_Test*.bas modules, demo/M_DP_DEMO.bas, demo/M_DEMO_BUILDER.bas,
+'   then this module. Without
 '   test/ this module does not compile, which is why it lives in demo/test/
 '   and not in demo/
 '
@@ -78,7 +79,7 @@ Public Function DEMO_TST_IsInstalled() As Boolean
 '   Answers True, so the harness knows the demo test package is in the project
 '
 ' WHY THIS EXISTS
-'   M_cDP_Test must compile without this module, so it reaches it only by name
+'   The harness must compile without this module, so it reaches it only by name
 '   through Application.Run. A probe that answers True is the one way to tell
 '   "imported" from "not imported" without running a suite
 '
@@ -240,7 +241,7 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
 '   DEMO_COLOR_BUTTON_SECONDARY_FILL
 '   TST_DP_GetScratchSheet
 '   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
-'   TST_DP_RecordFail and TST_DP_ShapeExists of M_cDP_Test
+'   TST_DP_RecordFail and TST_DP_ShapeExists of M_cDP_TestSupport
 '
 ' NOTES
 '   These cases mutate real Application state deliberately: the contract is about
@@ -821,7 +822,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   M_DemoSheet_RequireDemoPackage
 '   TST_DP_GetScratchSheet
 '   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
-'   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_Test
+'   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_TestSupport
 '
 ' NOTES
 '   Until #35 the harness built its result sheet with DEMO_Sheet_BuildTemplate,

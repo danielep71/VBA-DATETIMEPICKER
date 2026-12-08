@@ -37,6 +37,51 @@ class DemoBuilderSurfaceTests(unittest.TestCase):
                          [])
 
 
+class HarnessLayoutTests(unittest.TestCase):
+    """The split harness keeps one runner, private suites and a complete registry (#61)."""
+    RUNNER = ("Option Explicit\n"
+              "Public Sub TST_DP_RunAll()\nEnd Sub\n"
+              "Public Sub TST_DP_RunSuites(ByVal SuiteNames As String)\nEnd Sub\n")
+    SUPPORT = ("Option Explicit\nOption Private Module\n"
+               "Private Function TST_DP_SuiteRegistry() As Collection\n"
+               '        TST_DP_RegisterSuite Registry, "Environment", TST_DP_SUITE_CORE\n'
+               '        TST_DP_RegisterSuite Registry, "UISmoke", TST_DP_SUITE_UISMOKE\n'
+               "End Function\n"
+               "Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)\n"
+               "        Select Case VBA.UCase$(SuiteName)\n"
+               '            Case "ENVIRONMENT"\n'
+               '            Case "UISMOKE"\n'
+               "        End Select\n"
+               "End Sub\n")
+
+    def texts(self, **changes: str) -> dict[str, str]:
+        texts = {"test/M_cDP_Test.bas": self.RUNNER, "test/M_cDP_TestSupport.bas": self.SUPPORT}
+        texts.update({key.replace("__", "/").replace("_bas", ".bas"): value for key, value in changes.items()})
+        return texts
+
+    def test_consistent_layout_passes(self) -> None:
+        self.assertEqual(check_source.harness_layout_findings(self.texts()), [])
+
+    def test_suite_module_must_be_option_private(self) -> None:
+        findings = check_source.harness_layout_findings(
+            self.texts(test__M_cDP_TestUI_bas="Option Explicit\nPublic Sub TST_DP_RunSuite_UISmoke()\nEnd Sub\n"))
+        self.assertTrue(any("must be Option Private Module" in f for f in findings), findings)
+        self.assertTrue(any("TST_DP_RunSuite_UISmoke would be listed by Alt+F8" in f for f in findings), findings)
+
+    def test_unintended_runner_macro_is_reported(self) -> None:
+        runner = self.RUNNER + "Public Sub TST_DP_Debug()\nEnd Sub\n"
+        findings = check_source.harness_layout_findings(self.texts(test__M_cDP_Test_bas=runner))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("TST_DP_Debug would be listed by Alt+F8", findings[0])
+
+    def test_registry_and_dispatch_must_agree(self) -> None:
+        support = self.SUPPORT.replace('            Case "UISMOKE"\n', '            Case "TIMER"\n')
+        findings = check_source.harness_layout_findings(self.texts(test__M_cDP_TestSupport_bas=support))
+        self.assertEqual(sorted(findings), [
+            "test/M_cDP_TestSupport.bas: TST_DP_RunSuiteSafe case TIMER is not registered",
+            "test/M_cDP_TestSupport.bas: registered suite UISmoke has no TST_DP_RunSuiteSafe case"])
+
+
 class DemoBoundaryTests(unittest.TestCase):
     DEMO = {"demo/M_DP_DEMO.bas": ("Option Explicit\n"
                                    "Public Function DP_Demo_Ensure() As Object\nEnd Function\n"

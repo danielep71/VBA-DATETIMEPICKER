@@ -36,7 +36,7 @@ BUILDER = "tools/Build-Addin.ps1"
 KINDS = {"xlam": "addin", "xlsm": "demo"}  # Build-Addin.ps1, and with -Demo (Build-Demo.cmd)
 PACKS = {"standard": "TST_DP_RunAll", "ui_smoke": "TST_DP_RunAll_WithUISmoke"}
 UI_SMOKE_SUITE = "UISmoke"
-HARNESS = "test/M_cDP_Test.bas"
+SUITE_REGISTRY = "test/M_cDP_TestSupport.bas"  # TST_DP_SuiteRegistry (#61)
 REQUIRED_KNOWN = ("excel", "windows", "bitness")
 NOTES_LIMIT = 120_000
 OUTPUTS = ("release-evidence.json", "release-check.json", "tag-message.txt", "release-notes.md")
@@ -102,12 +102,20 @@ def checked_harness(harness: object, label: str) -> dict[str, int]:
     return counts
 
 
+REGISTRATION = re.compile(
+    r'^[ \t]*TST_DP_RegisterSuite Registry, "(\w+)", TST_DP_SUITE_(CORE|DEMO|UISMOKE)[ \t]*$', re.M)
+
+
 def expected_suites(root: Path, sha: str) -> dict[str, int]:
-    """Suites each pack dispatches, counted in the candidate's harness source."""
-    source = git_text(root, "show", f"{sha}:{HARNESS}", check=True).stdout
-    names = re.findall(r'^[ \t]*TST_DP_RunSuiteSafe "(\w+)"', source, flags=re.M)
-    require(names and names.count(UI_SMOKE_SUITE) == 1,
-            f"{HARNESS} at {sha[:12]}: expected suite dispatches with one {UI_SMOKE_SUITE}")
+    """Suites each pack dispatches, counted from the candidate's suite registrations."""
+    source = git_text(root, "show", f"{sha}:{SUITE_REGISTRY}", check=True).stdout.replace("\r\n", "\n")
+    kinds = dict(REGISTRATION.findall(source))
+    names = [name for name, _ in REGISTRATION.findall(source)]
+    require(names and len(set(names)) == len(names),
+            f"{SUITE_REGISTRY} at {sha[:12]}: expected suite registrations with distinct names")
+    smoke = [name for name in names if kinds[name] == "UISMOKE"]
+    require(smoke == [UI_SMOKE_SUITE],
+            f"{SUITE_REGISTRY} at {sha[:12]}: expected {UI_SMOKE_SUITE} as the only UI smoke registration")
     return {"standard": len(names) - 1, "ui_smoke": len(names)}
 
 

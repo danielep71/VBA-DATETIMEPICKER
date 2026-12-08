@@ -32,7 +32,11 @@ REQUIRED = {
     "src/classes/cDatePickerManager.cls",
     "src/classes/cDatePickerLabelHook.cls", "src/forms/UF_DatePicker.frm",
     "src/forms/UF_DatePicker.frx", "src/ribbon/customUI.xml",
-    "test/M_cDP_Test.bas", "demo/M_DEMO_BUILDER.bas", "demo/M_DP_DEMO.bas",
+    "test/M_cDP_Test.bas", "test/M_cDP_TestSupport.bas",
+    "test/M_cDP_TestSettings.bas", "test/M_cDP_TestUI.bas",
+    "test/M_cDP_TestWriteBack.bas", "test/M_cDP_TestRuntime.bas",
+    "test/M_cDP_TestIntegrations.bas", "test/M_cDP_TestWindow.bas",
+    "demo/M_DEMO_BUILDER.bas", "demo/M_DP_DEMO.bas",
     "demo/test/M_DEMO_TEST.bas",
 }
 
@@ -102,6 +106,58 @@ def demo_references_in_production(production: dict[str, str], demo: dict[str, st
     return findings
 
 
+HARNESS_RUNNER = "test/M_cDP_Test.bas"
+HARNESS_SUPPORT = "test/M_cDP_TestSupport.bas"
+RUNNER_MACROS = {"TST_DP_RunAll", "TST_DP_RunAll_WithUISmoke", "TST_DP_ReportEnvironment"}
+
+
+def option_private(text: str) -> bool:
+    return any(re.fullmatch(r"\s*Option Private Module\s*", strip_vba(line), re.I)
+               for line in text.splitlines())
+
+
+def harness_layout_findings(texts: dict[str, str]) -> list[str]:
+    """Keep the split regression harness to its contract (#61).
+
+    Only the runner module may be listed by Alt+F8: every other harness module
+    is Option Private Module, and the runner's argument-free Public Subs are
+    the intended macros. Every suite the registry lists must have a dispatch
+    case in TST_DP_RunSuiteSafe, and every dispatch case a registration."""
+    findings = []
+    harness = {p: t for p, t in texts.items() if p.startswith("test/") and p.endswith(".bas")}
+    for path, text in sorted(harness.items()):
+        if path != HARNESS_RUNNER and not option_private(text):
+            findings.append(f"{path}: harness modules other than {HARNESS_RUNNER} must be "
+                            "Option Private Module")
+    for path in sorted(p for p in texts if p.startswith(("test/", "demo/test/"))):
+        if option_private(texts[path]):
+            continue
+        macros = set(re.findall(r"^\s*Public\s+Sub\s+(\w+)\s*\(\s*\)", texts[path], re.M | re.I))
+        allowed = RUNNER_MACROS if path == HARNESS_RUNNER else set()
+        for name in sorted(macros - allowed):
+            findings.append(f"{path}: Public Sub {name} would be listed by Alt+F8; give it an argument, "
+                            "make it Private, or move it to an Option Private Module module")
+    support = texts.get(HARNESS_SUPPORT, "")
+    registered = re.findall(r'^\s*TST_DP_RegisterSuite Registry, "(\w+)", TST_DP_SUITE_\w+\s*$',
+                            support, re.M)
+    runner = re.search(r"^\s*(?:Public|Private)\s+Sub\s+TST_DP_RunSuiteSafe\b(.*?)^End Sub",
+                       support, re.M | re.S)
+    cases = set()
+    for line in (runner.group(1) if runner else "").splitlines():
+        if re.match(r"\s*Case\s+\"", line):
+            cases.update(re.findall(r'"(\w+)"', line))
+    if HARNESS_SUPPORT in texts:
+        if not registered:
+            findings.append(f"{HARNESS_SUPPORT}: no TST_DP_RegisterSuite registration found")
+        upper = {name.upper() for name in registered}
+        for name in sorted(set(registered)):
+            if name.upper() not in cases:
+                findings.append(f"{HARNESS_SUPPORT}: registered suite {name} has no TST_DP_RunSuiteSafe case")
+        for case in sorted(cases - upper):
+            findings.append(f"{HARNESS_SUPPORT}: TST_DP_RunSuiteSafe case {case} is not registered")
+    return findings
+
+
 def run_check(root: Path) -> dict[str, Any]:
     tracked = tracked_files(root)
     findings = [f"Missing tracked source: {p}" for p in sorted(REQUIRED - tracked)]
@@ -139,6 +195,8 @@ def run_check(root: Path) -> dict[str, Any]:
                 texts[DEMO_BUILDER], [t for p, t in texts.items() if p != DEMO_BUILDER]):
             findings.append(f"{DEMO_BUILDER}: Public {name} has no consumer outside the "
                             "module; make it Private or remove it")
+    findings.extend(harness_layout_findings(
+        {p: (root / p).read_bytes().decode("cp1252") for p in paths if p.startswith(("test/", "demo/test/"))}))
     sources = {p: (root / p).read_bytes().decode("cp1252") for p in paths
                if p.startswith(("src/", "demo/"))}
     findings.extend(demo_references_in_production(

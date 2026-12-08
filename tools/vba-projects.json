@@ -47,6 +47,13 @@
         "demo/M_DP_DEMO.bas",
         "demo/M_DEMO_BUILDER.bas",
         "test/M_cDP_Test.bas",
+        "test/M_cDP_TestSupport.bas",
+        "test/M_cDP_TestSettings.bas",
+        "test/M_cDP_TestUI.bas",
+        "test/M_cDP_TestWriteBack.bas",
+        "test/M_cDP_TestRuntime.bas",
+        "test/M_cDP_TestIntegrations.bas",
+        "test/M_cDP_TestWindow.bas",
         "demo/test/M_DEMO_TEST.bas"
       ],
       "document_modules": [
@@ -90,7 +97,14 @@
         "src/classes/cDatePickerManager.cls",
         "src/classes/cDatePickerLabelHook.cls",
         "src/forms/UF_DatePicker.frm",
-        "test/M_cDP_Test.bas"
+        "test/M_cDP_Test.bas",
+        "test/M_cDP_TestSupport.bas",
+        "test/M_cDP_TestSettings.bas",
+        "test/M_cDP_TestUI.bas",
+        "test/M_cDP_TestWriteBack.bas",
+        "test/M_cDP_TestRuntime.bas",
+        "test/M_cDP_TestIntegrations.bas",
+        "test/M_cDP_TestWindow.bas"
       ]
     },
     "embedded-minimum": {

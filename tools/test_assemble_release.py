@@ -18,14 +18,12 @@ import assemble_release
 import check_release
 from test_tooling import write_clean_package
 
-HARNESS = (
-    "Private Sub TST_DP_RunAllInternal()\n"
-    '        TST_DP_RunSuiteSafe "Environment"\n'
-    '        TST_DP_RunSuiteSafe "Settings"\n'
-    "        If IncludeUISmoke Then\n"
-    '            TST_DP_RunSuiteSafe "UISmoke"\n'
-    "        End If\n"
-    "End Sub\n"
+REGISTRY = (
+    "Private Function TST_DP_SuiteRegistry() As Collection\r\n"
+    '        TST_DP_RegisterSuite Registry, "Environment", TST_DP_SUITE_CORE\r\n'
+    '        TST_DP_RegisterSuite Registry, "DemoBuilder", TST_DP_SUITE_DEMO\r\n'
+    '        TST_DP_RegisterSuite Registry, "UISmoke", TST_DP_SUITE_UISMOKE\r\n'
+    "End Function\r\n"
 )
 CHANGELOG = (
     "# Changelog\n\n"
@@ -73,7 +71,7 @@ class AssembleTests(unittest.TestCase):
         (self.root / "VERSION").write_text("1.2.3\n")
         (self.root / "CHANGELOG.md").write_text(CHANGELOG)
         (self.root / "test").mkdir()
-        (self.root / "test" / "M_cDP_Test.bas").write_text(HARNESS)
+        (self.root / "test" / "M_cDP_TestSupport.bas").write_bytes(REGISTRY.encode("ascii"))
         self.git("add", ".")
         self.git("commit", "-qm", "candidate")
         self.sha = self.git("rev-parse", "HEAD").strip()
@@ -228,6 +226,20 @@ class AssembleTests(unittest.TestCase):
         self.summaries["source-ui_smoke"]["harness"] = harness("ui_smoke", suites=4)
         with self.assertRaisesRegex(ValueError, "4 suites dispatched, the harness has 3"):
             self.assemble()
+
+    def test_suite_registry_needs_one_ui_smoke_registration(self) -> None:
+        source = REGISTRY.replace('"UISmoke", TST_DP_SUITE_UISMOKE', '"UISmoke", TST_DP_SUITE_CORE')
+        (self.root / "test" / "M_cDP_TestSupport.bas").write_bytes(source.encode("ascii"))
+        self.git("commit", "-qam", "no smoke")
+        with self.assertRaisesRegex(ValueError, "only UI smoke registration"):
+            assemble_release.expected_suites(self.root, self.git("rev-parse", "HEAD").strip())
+
+    def test_suite_registry_rejects_a_repeated_name(self) -> None:
+        source = REGISTRY.replace('"DemoBuilder"', '"Environment"')
+        (self.root / "test" / "M_cDP_TestSupport.bas").write_bytes(source.encode("ascii"))
+        self.git("commit", "-qam", "repeated")
+        with self.assertRaisesRegex(ValueError, "distinct names"):
+            assemble_release.expected_suites(self.root, self.git("rev-parse", "HEAD").strip())
 
     def test_package_suites_must_match_the_harness_source(self) -> None:
         self.summaries["xlsm-run"]["packs"]["ui_smoke"]["harness"] = harness("ui_smoke", suites=4)

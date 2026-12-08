@@ -342,6 +342,23 @@ Use only the categories needed by a release.
   and harness, without `demo/`) is checked like the others and can be run with
   `tools/Certify-Excel.cmd -Configuration core-harness`
   ([#35](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/35)).
+- The regression harness is split into eight modules
+  ([#61](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/61)).
+  `test/M_cDP_Test.bas` stays the runner, with the same entry points and
+  callbacks; the run engine, result recording and shared helpers move to
+  `M_cDP_TestSupport`, and the suites to `M_cDP_TestSettings`,
+  `M_cDP_TestUI`, `M_cDP_TestWriteBack`, `M_cDP_TestRuntime`,
+  `M_cDP_TestIntegrations` and `M_cDP_TestWindow`. Those seven modules are
+  `Option Private Module`, so the macro list shows only the runner macros. The
+  suites are registered once, in `TST_DP_SuiteRegistry`, which decides what
+  each run dispatches; `tools/assemble_release.py` now counts the expected
+  suites from those registrations. The new `TST_DP_RunSuites` runs chosen
+  suites with the full setup and teardown, and records an unknown or empty
+  selection as a failure. Run states, cleanup accounting and the summary cells
+  are unchanged. `tools/check_source.py` checks the module layout, the macro
+  list and that registry and dispatch agree. Harness procedures that lacked
+  part of the documentation header now have all nine fields, with no change in
+  behavior.
 
 ### Fixed
 
