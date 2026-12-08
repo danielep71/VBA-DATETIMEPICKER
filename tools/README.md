@@ -152,7 +152,7 @@ catch broken calls while the large modules are split (#24).
 
 **What is analyzed.** `tools/vba-projects.json` declares each real VBA project
 separately, never merged: `packaged-hosts` (both release packages),
-`core-harness` (production source and `test/M_cDP_Test.bas`, without `demo/`;
+`core-harness` (production source and the eight `test/M_cDP_Test*.bas` modules, without `demo/`;
 `tools/Certify-Excel.cmd -Configuration core-harness` runs it to prove the #35
 boundary in Excel), `embedded-minimum` (production source alone, the smallest compilable import in
 INSTALLATION.md), `embedded-with-demo` (production and demo source, without
@@ -739,8 +739,9 @@ python tools/assemble_release.py --candidate-sha <full-sha> \
 It refuses the input unless every folder names the candidate SHA, a clean tree
 and PASS; each package's SHA-256 is the same in its build, its package run and
 `release-assets/`, and never changed during a run; every dispatched suite
-completed and the suites dispatched equal the `TST_DP_RunSuiteSafe` calls in the
-candidate's harness; and Excel, Windows and bitness are known. Each pack's
+completed and the suites dispatched equal the `TST_DP_RegisterSuite` lines of
+`TST_DP_SuiteRegistry` in the candidate's `test/M_cDP_TestSupport.bas` (all of
+them with UI smoke, all but `UISmoke` without); and Excel, Windows and bitness are known. Each pack's
 expected total is the source run's total for the same commit, so a package that
 runs fewer assertions than its source fails. The record is then validated with
 `check_release.py`.
@@ -858,5 +859,14 @@ and mypy gates require; their behaviour is unchanged.
 `check.py`, `check_source.py`, `check_release.py`, their tests and the static/release
 workflows are DateTimePicker-specific adapters. They preserve `src/`, `demo/`
 and `test/`; no initializer is run and no full template-contract adoption is claimed.
+
+`check_source.py` also keeps the split regression harness to its contract
+(#61): every `test/` module other than the runner `M_cDP_Test` is
+`Option Private Module`; the only argument-free Public Subs, which Excel lists
+in the macro dialog (Alt+F8), are the runner's `TST_DP_RunAll`,
+`TST_DP_RunAll_WithUISmoke` and `TST_DP_ReportEnvironment`, and
+`demo/test/M_DEMO_TEST.bas` has none; and every suite registered in
+`TST_DP_SuiteRegistry` has a `TST_DP_RunSuiteSafe` case, and every case a
+registration.
 The canonical template's provisioning, portfolio, generated-project pilots and
 Wiki publication machinery are not applicable to this existing repository.

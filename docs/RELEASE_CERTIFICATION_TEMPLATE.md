@@ -112,7 +112,7 @@ at the candidate. This record is not validated by `check_release.py`:
 
 Record source import and package construction steps, including the `.frm/.frx`
 pair, Ribbon XML, relationships and custom images. The packaged harness includes
-`test/M_cDP_Test.bas` and `demo/test/M_DEMO_TEST.bas` as specified in
+the eight `test/M_cDP_Test*.bas` modules and `demo/test/M_DEMO_TEST.bas` as specified in
 `tools/vba-projects.json`; their absence
 cannot be replaced by a different smoke test. Remove no harness after testing.
 

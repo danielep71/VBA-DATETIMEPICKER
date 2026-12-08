@@ -40,8 +40,8 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   Excel object model; Office shapes (msoShapeRoundedRectangle).
-'   Consumers: demo/M_DP_DEMO.bas and the regression harness
-'   test/M_cDP_Test.bas.
+'   Consumers: demo/M_DP_DEMO.bas and the demo regression suites
+'   demo/test/M_DEMO_TEST.bas.
 '
 ' NOTES
 '   Option Private Module: the Public procedures are project-internal and do

@@ -337,7 +337,7 @@ For each artifact:
 6. Compile the VBA project before saving; remember that compilation validates
    VBA, **not** Open XML package completeness.
 7. Include the packaged harness required by `tools/vba-projects.json`, including
-   `test/M_cDP_Test.bas` and `demo/test/M_DEMO_TEST.bas`, in both packages. Removing it or substituting another
+   the eight `test/M_cDP_Test*.bas` modules and `demo/test/M_DEMO_TEST.bas`, in both packages. Removing it or substituting another
    smoke test breaks the certification rule. `check_release.py` cannot detect
    it: the validator checks package names, sizes, hashes, build-machine
    metadata and the recorded results, not the VBA inside the package.
