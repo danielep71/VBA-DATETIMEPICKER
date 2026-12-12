@@ -56,10 +56,10 @@ Option Private Module
 '   Registry and context-menu identifiers retain VBA_DATETIMEPICKER as stable
 '   legacy names for backward compatibility
 '
-'   The demo package (demo/M_DP_DEMO.bas with demo/M_DEMO_BUILDER.bas) is
-'   reached only by name through Application.Run, so production source
-'   compiles without it (#86). When it is missing, the Ribbon demo command
-'   reports that the demo is not part of the installation
+'   The demo package (demo/M_DP_DEMO.bas with the demo/M_DEMO_*.bas builder
+'   modules) is reached only by name through Application.Run, so production
+'   source compiles without it (#86). When it is missing, the Ribbon demo
+'   command reports that the demo is not part of the installation
 '
 '   The constants several modules share moved to M_DP_Shared, because this
 '   module calls the runtime and the picker and a module they depend on
@@ -1093,7 +1093,7 @@ Public Sub M_DemoSheet_RequireDemoPackage( _
 '   keeps it inside the project
 '
 ' UPDATED
-'   2026-12-05
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1127,7 +1127,7 @@ Public Sub M_DemoSheet_RequireDemoPackage( _
     'Say what is missing and how to add it
         Err.Raise vbObjectError + 541, PROC_NAME, _
             "The demo sheet is not part of this installation. Import " & _
-            "demo/M_DP_DEMO.bas and demo/M_DEMO_BUILDER.bas to use it."
+            "demo/M_DP_DEMO.bas and the demo/M_DEMO_*.bas modules to use it."
 
 End Sub
 

@@ -190,8 +190,8 @@ src/classes/cDatePickerLabelHook.cls
 src/forms/UF_DatePicker.frm      (keep UF_DatePicker.frx beside it)
 ```
 
-These compile on their own. Add `demo/M_DP_DEMO.bas` and
-`demo/M_DEMO_BUILDER.bas` only if the workbook should offer the Ribbon **Demo**
+These compile on their own. Add `demo/M_DP_DEMO.bas` and the five builder
+modules `demo/M_DEMO_*.bas` only if the workbook should offer the Ribbon **Demo**
 command: production code reaches them by name, and without them **Demo** says
 the demo is not installed
 ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)).
@@ -350,8 +350,12 @@ from the repository's [Releases](https://github.com/danielep71/VBA-DATETIMEPICKE
 The binary demo is generated from:
 
 ```text
-demo/M_DEMO_BUILDER.bas
 demo/M_DP_DEMO.bas
+demo/M_DEMO_BUILDER.bas
+demo/M_DEMO_FASTMODE.bas
+demo/M_DEMO_FORMAT.bas
+demo/M_DEMO_TABLE.bas
+demo/M_DEMO_BUTTONS.bas
 ```
 
 rather than maintained as a hand-edited committed workbook.
@@ -1288,7 +1292,8 @@ flowchart TD
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels |
 | `customUI.xml` | Optional RibbonX layout, with its relationship part and images |
 | `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and six suite modules; needs the production source only |
-| `M_DEMO_BUILDER.bas` / `M_DP_DEMO.bas` | Source-built demo workbook/worksheet |
+| `M_DP_DEMO.bas` | Source-built demo workbook/worksheet: composes the demo from the builder modules |
+| `M_DEMO_*.bas` | Private demo builder: sheet template (`M_DEMO_BUILDER`), fast-mode transaction (`M_DEMO_FASTMODE`), formatting (`M_DEMO_FORMAT`), tables (`M_DEMO_TABLE`), buttons (`M_DEMO_BUTTONS`) |
 | `M_DEMO_TEST.bas` | Demo-builder regression suites, run by the harness when imported |
 
 The manager, form and label hooks are deliberately separated so that high-frequency worksheet event handling does not become entangled with calendar rendering or dynamic label plumbing.
@@ -1403,7 +1408,7 @@ They need the production source only. Every module except `M_cDP_Test` is
 `Option Private Module`, so the macro list (Alt+F8) shows only the runners
 below. The demo-builder suites, `DemoFastMode`
 and `DemoBuilder`, are in a separate module that needs the harness and the
-two `demo/` modules:
+six `demo/` modules:
 
 ```text
 demo/test/M_DEMO_TEST.bas
@@ -1580,6 +1585,10 @@ VBA-DATETIMEPICKER/
 │  └─ README.md
 ├─ demo/
 │  ├─ M_DEMO_BUILDER.bas
+│  ├─ M_DEMO_BUTTONS.bas
+│  ├─ M_DEMO_FASTMODE.bas
+│  ├─ M_DEMO_FORMAT.bas
+│  ├─ M_DEMO_TABLE.bas
 │  ├─ M_DP_DEMO.bas
 │  └─ test/
 │     └─ M_DEMO_TEST.bas   (demo regression suites; needs test/ and demo/)

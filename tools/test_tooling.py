@@ -37,6 +37,40 @@ class DemoBuilderSurfaceTests(unittest.TestCase):
                          [])
 
 
+class DemoBuilderLayoutTests(unittest.TestCase):
+    FAST = "Option Explicit\nOption Private Module\nPublic Sub DEMO_FastMode_Begin()\n" \
+           "    Application.ScreenUpdating = False\nEnd Sub\n"
+    DEMO = "Option Explicit\nSub DP_Demo_Build()\n    DEMO_FastMode_Begin\nEnd Sub\n"
+
+    def findings(self, extra: dict[str, str]) -> list[str]:
+        texts = {"demo/M_DEMO_FASTMODE.bas": self.FAST, "demo/M_DP_DEMO.bas": self.DEMO}
+        texts.update(extra)
+        return check_source.demo_builder_findings(texts)
+
+    def test_repository_layout_passes(self) -> None:
+        self.assertEqual(self.findings({}), [])
+
+    def test_builder_module_must_be_private(self) -> None:
+        findings = self.findings({"demo/M_DEMO_FORMAT.bas": "Option Explicit\n"})
+        self.assertEqual(findings, ["demo/M_DEMO_FORMAT.bas: a demo builder module must be "
+                                    "Option Private Module"])
+
+    def test_settings_change_outside_fast_mode_is_reported(self) -> None:
+        text = ("Option Explicit\nOption Private Module\nSub A()\n"
+                "    Excel.Application.Calculation = xlCalculationManual\nEnd Sub\n")
+        self.assertEqual(self.findings({"demo/M_DEMO_TABLE.bas": text}),
+                         ["demo/M_DEMO_TABLE.bas:4: application settings change outside "
+                          "demo/M_DEMO_FASTMODE.bas; use DEMO_FastMode_Begin/End"])
+
+    def test_comparisons_comments_and_demo_tests_are_not_settings_changes(self) -> None:
+        text = ("Option Explicit\nOption Private Module\nSub A()\n"
+                "    ' Application.EnableEvents = False\n"
+                "    Ok = (Application.EnableEvents = False)\nEnd Sub\n")
+        test = "Option Explicit\nSub T()\n    Application.DisplayAlerts = True\nEnd Sub\n"
+        self.assertEqual(self.findings({"demo/M_DEMO_TABLE.bas": text,
+                                        "demo/test/M_DEMO_TEST.bas": test}), [])
+
+
 class HarnessLayoutTests(unittest.TestCase):
     """The split harness keeps one runner, private suites and a complete registry (#61)."""
     RUNNER = ("Option Explicit\n"

@@ -36,7 +36,8 @@ REQUIRED = {
     "test/M_cDP_TestSettings.bas", "test/M_cDP_TestUI.bas",
     "test/M_cDP_TestWriteBack.bas", "test/M_cDP_TestRuntime.bas",
     "test/M_cDP_TestIntegrations.bas", "test/M_cDP_TestWindow.bas",
-    "demo/M_DEMO_BUILDER.bas", "demo/M_DP_DEMO.bas",
+    "demo/M_DEMO_BUILDER.bas", "demo/M_DEMO_FASTMODE.bas", "demo/M_DEMO_FORMAT.bas",
+    "demo/M_DEMO_TABLE.bas", "demo/M_DEMO_BUTTONS.bas", "demo/M_DP_DEMO.bas",
     "demo/test/M_DEMO_TEST.bas",
 }
 
@@ -67,7 +68,14 @@ def ribbon_callbacks(data: bytes) -> list[str]:
     return [value for _element, _attribute, value in ribbon_callback_attributes(data)]
 
 
-DEMO_BUILDER = "demo/M_DEMO_BUILDER.bas"
+DEMO_FAST_MODE = "demo/M_DEMO_FASTMODE.bas"
+FAST_MODE_SETTING = re.compile(
+    r"^\s*(?:Excel\.)?Application\.(?:ScreenUpdating|EnableEvents|DisplayAlerts|Calculation)\s*=", re.I)
+
+
+def is_demo_builder(path: str) -> bool:
+    """True for a demo builder module: demo/M_DEMO_*.bas, not the demo tests (#62)."""
+    return re.fullmatch(r"demo/M_DEMO_\w+\.bas", path) is not None
 
 
 def unconsumed_builder_publics(builder: str, others: list[str]) -> list[str]:
@@ -77,6 +85,28 @@ def unconsumed_builder_publics(builder: str, others: list[str]) -> list[str]:
     code = "\n".join(strip_vba(line) for text in others for line in text.splitlines())
     return [name for name in declared
             if not re.search(r"(?<![\w.])" + re.escape(name) + r"(?!\w)", code, re.I)]
+
+
+def demo_builder_findings(texts: dict[str, str]) -> list[str]:
+    """Layout rules for the demo builder modules (#62).
+
+    Every builder module is Option Private Module, each of its Public
+    declarations has a consumer in another component, and only the fast-mode
+    module switches the application settings the #52 transaction owns."""
+    findings = []
+    for path, text in texts.items():
+        if is_demo_builder(path):
+            if not re.search(r"^Option\s+Private\s+Module\b", text, re.M | re.I):
+                findings.append(f"{path}: a demo builder module must be Option Private Module")
+            for name in unconsumed_builder_publics(text, [t for p, t in texts.items() if p != path]):
+                findings.append(f"{path}: Public {name} has no consumer outside the "
+                                "module; make it Private or remove it")
+        if path.startswith("demo/") and not path.startswith("demo/test/") and path != DEMO_FAST_MODE:
+            for number, line in enumerate(text.splitlines(), 1):
+                if FAST_MODE_SETTING.match(code_without_strings(line)):
+                    findings.append(f"{path}:{number}: application settings change outside "
+                                    f"{DEMO_FAST_MODE}; use DEMO_FastMode_Begin/End")
+    return findings
 
 
 def code_without_strings(line: str) -> str:
@@ -189,12 +219,8 @@ def run_check(root: Path) -> dict[str, Any]:
                     findings.append(f"{path}: missing or unsafe form resource {filename}")
                 elif (root / companion).stat().st_size <= int(offset, 16):
                     findings.append(f"{path}: resource offset is outside {filename}")
-    if DEMO_BUILDER in tracked:
-        texts = {p: (root / p).read_bytes().decode("cp1252") for p in paths}
-        for name in unconsumed_builder_publics(
-                texts[DEMO_BUILDER], [t for p, t in texts.items() if p != DEMO_BUILDER]):
-            findings.append(f"{DEMO_BUILDER}: Public {name} has no consumer outside the "
-                            "module; make it Private or remove it")
+    findings.extend(demo_builder_findings(
+        {p: (root / p).read_bytes().decode("cp1252") for p in paths}))
     findings.extend(harness_layout_findings(
         {p: (root / p).read_bytes().decode("cp1252") for p in paths if p.startswith(("test/", "demo/test/"))}))
     sources = {p: (root / p).read_bytes().decode("cp1252") for p in paths

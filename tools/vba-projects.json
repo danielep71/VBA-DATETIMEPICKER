@@ -46,6 +46,10 @@
         "src/forms/UF_DatePicker.frm",
         "demo/M_DP_DEMO.bas",
         "demo/M_DEMO_BUILDER.bas",
+        "demo/M_DEMO_FASTMODE.bas",
+        "demo/M_DEMO_FORMAT.bas",
+        "demo/M_DEMO_TABLE.bas",
+        "demo/M_DEMO_BUTTONS.bas",
         "test/M_cDP_Test.bas",
         "test/M_cDP_TestSupport.bas",
         "test/M_cDP_TestSettings.bas",
@@ -174,7 +178,11 @@
         "src/classes/cDatePickerLabelHook.cls",
         "src/forms/UF_DatePicker.frm",
         "demo/M_DP_DEMO.bas",
-        "demo/M_DEMO_BUILDER.bas"
+        "demo/M_DEMO_BUILDER.bas",
+        "demo/M_DEMO_FASTMODE.bas",
+        "demo/M_DEMO_FORMAT.bas",
+        "demo/M_DEMO_TABLE.bas",
+        "demo/M_DEMO_BUTTONS.bas"
       ]
     },
     "addin-without-demo": {

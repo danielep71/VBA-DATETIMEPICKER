@@ -37,22 +37,23 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   M_cDP_TestSupport
-'   M_DEMO_BUILDER
+'   M_DEMO_BUILDER, M_DEMO_FASTMODE, M_DEMO_FORMAT, M_DEMO_TABLE,
+'   M_DEMO_BUTTONS
 '   M_DP_Core
 '   Excel object model
 '
 ' NOTES
 '   Import order for a full regression project: src/, the eight
-'   test/M_cDP_Test*.bas modules, demo/M_DP_DEMO.bas, demo/M_DEMO_BUILDER.bas,
-'   then this module. Without
-'   test/ this module does not compile, which is why it lives in demo/test/
-'   and not in demo/
+'   test/M_cDP_Test*.bas modules, demo/M_DP_DEMO.bas, the five
+'   demo/M_DEMO_*.bas builder modules, then this module. Without test/ this
+'   module does not compile, which is why it lives in demo/test/ and not in
+'   demo/
 '
 '   No procedure here appears in the Macro dialog: the public ones take an
 '   argument or return a value
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -786,7 +787,8 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   #93 removed the builder's unused helpers, made the internal ones Private and
 '   moved every error source to "M_DEMO_BUILDER.<procedure>". Only fast mode
 '   and the button grid had regression coverage; the helpers the demo uses
-'   every time it is built had none
+'   every time it is built had none. Since #62 each error source names the
+'   builder module that holds the procedure
 '
 ' INPUTS
 '   None
@@ -837,7 +839,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   name, when this module is imported
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -948,7 +950,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         TST_DP_AssertEqualsLong "Fast-mode re-entry raises 2801", _
             vbObjectError + 2801, ErrNumber
         TST_DP_AssertEqualsString "The re-entry error names its procedure", _
-            "M_DEMO_BUILDER.DEMO_FastMode_Begin", ErrSource
+            "M_DEMO_FASTMODE.DEMO_FastMode_Begin", ErrSource
 
 '------------------------------------------------------------------------------
 ' BAND HEADERS AND INPUT CELLS
@@ -974,7 +976,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         TST_DP_AssertEqualsLong "A two-row band raises 2042", _
             vbObjectError + 2042, ErrNumber
         TST_DP_AssertEqualsString "The band error names its procedure", _
-            "M_DEMO_BUILDER.DEMO_Write_BandHeader", ErrSource
+            "M_DEMO_FORMAT.DEMO_Write_BandHeader", ErrSource
     'An input cell takes the builder's input fill
         DEMO_Format_InputCell Scratch.Range("AA205")
         TST_DP_AssertEqualsLong "An input cell takes the input fill", _

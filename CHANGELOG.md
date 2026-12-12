@@ -359,6 +359,20 @@ Use only the categories needed by a release.
   list and that registry and dispatch agree. Harness procedures that lacked
   part of the documentation header now have all nine fields, with no change in
   behavior.
+- The demo builder is split into five private modules
+  ([#62](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/62)).
+  `demo/M_DEMO_BUILDER.bas` keeps the sheet build, reset and template; the
+  fast-mode transaction moves to `M_DEMO_FASTMODE`, the formatting and range
+  helpers to `M_DEMO_FORMAT`, the tables to `M_DEMO_TABLE` and the shape
+  buttons to `M_DEMO_BUTTONS`. `M_DP_DEMO` still composes the demo; only its
+  header comments change. Builder errors name the module that now holds the procedure, for
+  example `M_DEMO_FASTMODE.DEMO_FastMode_Begin`. Button actions are
+  workbook-qualified procedure names without a module name, so existing
+  buttons keep working. The Ribbon **Demo** message for a missing demo now
+  asks for `demo/M_DP_DEMO.bas` and the `demo/M_DEMO_*.bas` modules.
+  `tools/check_source.py` requires every builder module to be
+  `Option Private Module` and keeps the application settings of the fast-mode
+  transaction inside `M_DEMO_FASTMODE`.
 
 ### Fixed
 

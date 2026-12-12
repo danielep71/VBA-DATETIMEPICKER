@@ -109,23 +109,24 @@ components above:
 | `src/addin/ThisWorkbook.cls` | The published add-in's `ThisWorkbook` code: hides the demo sheet, starts and preloads the picker on open, stops it before close, and clears the picker and grid icons before printing. A build input for the add-in package, copied into the workbook's own `ThisWorkbook` module by `tools/Build-Addin.cmd`. Do not import it: **File → Import** would create a class named `ThisWorkbook1`. For your own workbook, use the lifecycle hooks shown in README instead |
 | `test/M_cDP_Test*.bas` | Regression harness, eight modules imported together: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and six suite modules. Needs the production source only |
 | `demo/M_DP_DEMO.bas` | Demonstration sheet. Optional: needed only for the Ribbon **Demo** command |
-| `demo/M_DEMO_BUILDER.bas` | Demonstration builder, required by `M_DP_DEMO` |
-| `demo/test/M_DEMO_TEST.bas` | Demo regression suites (`DemoFastMode`, `DemoBuilder`). Optional: import it with the harness and both `demo/` modules to test the demo too |
+| `demo/M_DEMO_BUILDER.bas`, `demo/M_DEMO_FASTMODE.bas`, `demo/M_DEMO_FORMAT.bas`, `demo/M_DEMO_TABLE.bas`, `demo/M_DEMO_BUTTONS.bas` | Demonstration builder, five private modules imported together: sheet template, fast-mode transaction, formatting, tables and buttons. Required by `M_DP_DEMO` |
+| `demo/test/M_DEMO_TEST.bas` | Demo regression suites (`DemoFastMode`, `DemoBuilder`). Optional: import it with the harness and the six `demo/` modules to test the demo too |
 
 > [!IMPORTANT]
 > The twenty-six `src/` components above compile on their own. The Ribbon
 > **Demo** command reaches the demo package only by name, through
 > `Application.Run` on `DP_Demo_IsInstalled` and `DP_Demo_EnsureDemoSheet`
 > ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). Without
-> the two `demo/` modules, **Demo** reports that the demo sheet is not part of
+> the six `demo/` modules, **Demo** reports that the demo sheet is not part of
 > this installation and changes nothing; everything else works.
 >
 > The compile and test dependencies are:
 >
 > ~~~text
-> M_DP_DEMO.bas     ->  M_DEMO_BUILDER.bas
+> M_DP_DEMO.bas     ->  M_DEMO_*.bas
+> M_DEMO_*.bas      ->  M_DEMO_FORMAT.bas, M_DEMO_TABLE.bas (shared helpers)
 > M_cDP_Test*.bas   ->  production source
-> M_DEMO_TEST.bas   ->  M_cDP_TestSupport.bas, M_DEMO_BUILDER.bas, production source
+> M_DEMO_TEST.bas   ->  M_cDP_TestSupport.bas, M_DEMO_*.bas, production source
 > M_DP_Core.bas     ..> M_DP_DEMO.bas (by name, at run time only)
 > M_cDP_Test*.bas   ..> M_DEMO_TEST.bas, M_DP_DEMO.bas (by name, at run time only)
 > ~~~
@@ -138,7 +139,7 @@ components above:
 > runs its suites when it is imported; without it, the run records an INFO
 > row, "Demo suites not run", and dispatches two suites fewer. Import order
 > for a full regression project: `src/`, the eight `test/M_cDP_Test*.bas`
-> modules, the two `demo/` modules, then `demo/test/M_DEMO_TEST.bas`.
+> modules, the six `demo/` modules, then `demo/test/M_DEMO_TEST.bas`.
 
 > [!CAUTION]
 > A `.frm` and its `.frx` companion are one logical component. Keep them in
@@ -151,8 +152,9 @@ components above:
 
 1. Back up the macro-enabled destination workbook and stop any existing DatePicker runtime.
 2. Import the standard module, both classes, and the UserForm in the listed order. Keep `UF_DatePicker.frx` beside the `.frm`; do not import it separately.
-   Import `demo/M_DP_DEMO.bas` and `demo/M_DEMO_BUILDER.bas` as well only if
-   the workbook should offer the Ribbon **Demo** command.
+   Import `demo/M_DP_DEMO.bas` and the five `demo/M_DEMO_*.bas` builder
+   modules as well only if the workbook should offer the Ribbon **Demo**
+   command.
 3. Compile the complete VBA project.
    If the package ships the Ribbon, add the `src/ribbon/` parts to the saved
    package as the RibbonX row above describes; VBA compilation does not check
