@@ -21,9 +21,9 @@ Option Explicit
 '     - the demo had no reviewable source. A change to it appeared in a pull
 '       request as a binary diff and nothing else
 '
-'   This module removes both. The demo is now composed from the M_DEMO_BUILDER
-'   primitives into a caller-supplied workbook, which means the add-in can build
-'   it into whatever the user has open
+'   This module removes both. The demo is now composed from the demo builder
+'   modules (M_DEMO_*) into a caller-supplied workbook, which means the add-in
+'   can build it into whatever the user has open
 '
 ' INPUTS
 '   None at module level
@@ -33,7 +33,7 @@ Option Explicit
 '
 ' BEHAVIOR
 '   Builds the demo worksheet, and in the release demo workbook a Start sheet,
-'   from the M_DEMO_BUILDER primitives into the target workbook. An existing
+'   from the demo builder primitives into the target workbook. An existing
 '   sheet is rebuilt in place rather than duplicated
 '
 ' ERROR POLICY
@@ -43,16 +43,22 @@ Option Explicit
 '   button reaches it
 '
 ' DEPENDENCIES
+'   M_DEMO_FASTMODE
+'     DEMO_FastMode_Begin / DEMO_FastMode_End / DEMO_FastMode_ResolveFailure
 '   M_DEMO_BUILDER
-'     DEMO_FastMode_Begin / DEMO_FastMode_End
 '     DEMO_Sheet_BuildTemplate
+'   M_DEMO_FORMAT
 '     DEMO_Write_BandHeader
 '     DEMO_Format_Labels
 '     DEMO_Format_InputCell
 '     DEMO_Format_OutputCell
 '     DEMO_SetRangeBorder
+'     DEMO_COLOR_INPUT_FILL
+'   M_DEMO_TABLE
 '     DEMO_Create_TableSection
 '     DEMO_Table_AppendRow
+'   M_DEMO_BUTTONS
+'     DEMO_Btn_Add
 '
 ' NOTES
 '   Sample dates are literal rather than derived from the current date. The
@@ -86,7 +92,7 @@ Option Explicit
 '   add-in, which cannot hold a demo sheet
 '
 ' UPDATED
-'   2026-12-05
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
