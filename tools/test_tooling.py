@@ -71,6 +71,74 @@ class DemoBuilderLayoutTests(unittest.TestCase):
                                         "demo/test/M_DEMO_TEST.bas": test}), [])
 
 
+class LabelHookBindingTests(unittest.TestCase):
+    """The label hook, its registry and the form keep one binding contract (#28)."""
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def texts(self, **edits: tuple[str, str]) -> dict[str, str]:
+        texts = {path: (self.ROOT / path).read_bytes().decode("cp1252")
+                 for path in (check_source.LABEL_HOOK, check_source.LABEL_FORM, check_source.LABEL_BRIDGE)}
+        names = {"hook": check_source.LABEL_HOOK, "form": check_source.LABEL_FORM,
+                 "bridge": check_source.LABEL_BRIDGE}
+        for key, (old, new) in edits.items():
+            path = names[key.rstrip("0123456789")]
+            self.assertIn(old, texts[path])
+            texts[path] = texts[path].replace(old, new, 1)
+        return texts
+
+    def test_repository_bindings_pass(self) -> None:
+        self.assertEqual(check_source.label_hook_binding_findings(self.texts()), [])
+
+    def test_router_action_missing_from_registry_is_reported(self) -> None:
+        findings = check_source.label_hook_binding_findings(
+            self.texts(bridge=('"CLOSE_PICKER", "CLOSE"', '"CLOSE_PICKER"')))
+        self.assertEqual(findings, [f"{check_source.LABEL_BRIDGE}: the router handles CLOSE, "
+                                    "which the registry does not list"])
+
+    def test_registry_action_the_router_does_not_handle_is_reported(self) -> None:
+        findings = check_source.label_hook_binding_findings(
+            self.texts(bridge=('"CLOSE_PICKER", "CLOSE"', '"CLOSE_PICKER", "CLOSE", "UNDO"')))
+        self.assertEqual(findings, [f"{check_source.LABEL_BRIDGE}: the registry lists UNDO, "
+                                    "which the router does not handle"])
+
+    def test_prefix_mismatch_is_reported(self) -> None:
+        findings = check_source.label_hook_binding_findings(
+            self.texts(bridge=('= "DAY_PICKED_"', '= "DAY_"')))
+        self.assertEqual(findings, [f"{check_source.LABEL_BRIDGE}: DP_LABEL_ACTION_DAY differs "
+                                    "from the router's DAY_PICKED_PREFIX"])
+
+    def test_missing_hover_member_is_reported(self) -> None:
+        findings = check_source.label_hook_binding_findings(
+            self.texts(form=("Public Sub UF_Footer_HoverApply(", "Private Sub UF_Footer_HoverApply(")))
+        self.assertEqual(findings, [f"{check_source.LABEL_FORM}: the hover member UF_Footer_HoverApply "
+                                    "must be Public Sub (ByVal LabelName As String)"])
+
+    def test_missing_drag_member_is_reported(self) -> None:
+        findings = check_source.label_hook_binding_findings(
+            self.texts(form=("Public Sub UF_Form_BeginDrag()", "Private Sub UF_Form_BeginDrag()")))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("the drag member UF_Form_BeginDrag must be a Public Sub", findings[0])
+
+    def test_unregistered_literal_action_is_reported(self) -> None:
+        findings = check_source.label_hook_binding_findings(
+            self.texts(form=('"SAVE_SETTINGS", "SETTINGS"', '"SAVE_SETINGS", "SETTINGS"')))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("hook action SAVE_SETINGS is not in the registry", findings[0])
+
+    def test_hook_not_stored_in_a_collection_is_reported(self) -> None:
+        findings = check_source.label_hook_binding_findings(
+            self.texts(form=("        mFooterLabelHooks.Add LabelHook, TimeLabel.Name\r\n", "")))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("label hook is not added to a hook collection", findings[0])
+
+    def test_changed_handler_name_is_reported(self) -> None:
+        findings = check_source.label_hook_binding_findings(
+            self.texts(hook=('ClickHandlerName As String = "UF_PickerPanel_HandleAction"',
+                             'ClickHandlerName As String = "UF_HandleAction"')))
+        self.assertEqual(findings, [f"{check_source.LABEL_HOOK}: the default ClickHandlerName "
+                                    "must be UF_PickerPanel_HandleAction"])
+
+
 class HarnessLayoutTests(unittest.TestCase):
     """The split harness keeps one runner, private suites and a complete registry (#61)."""
     RUNNER = ("Option Explicit\n"

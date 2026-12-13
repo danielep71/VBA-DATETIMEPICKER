@@ -3136,6 +3136,32 @@
       ]
     },
     {
+      "name": "M_FormBridge_IsKnownClickHandler",
+      "module": "M_DP_FormBridge",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_FormBridge_IsKnownClickHandler(ByVal HandlerName As String) As Boolean"
+      ]
+    },
+    {
+      "name": "M_FormBridge_IsKnownLabelAction",
+      "module": "M_DP_FormBridge",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_FormBridge_IsKnownLabelAction(ByVal ActionName As String) As Boolean"
+      ]
+    },
+    {
       "name": "DP_DayCellState",
       "module": "M_DP_DateGrid",
       "kind": "Type",
@@ -3357,6 +3383,19 @@
       ],
       "signatures": [
         "Const DP_DAY_LABEL_COUNT As Long = 42"
+      ]
+    },
+    {
+      "name": "DP_PICKER_ITEM_COUNT",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Const DP_PICKER_ITEM_COUNT As Long = 12"
       ]
     },
     {

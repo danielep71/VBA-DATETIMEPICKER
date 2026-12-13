@@ -327,6 +327,15 @@ demo command runs the demo package by name through `Application.Run`, and the
 names it runs are listed under `demo_targets` in the manifest with the `demo/`
 module that must declare them.
 
+A runtime label hook names its click handler and action as strings, so the
+compiler cannot check them. `cDatePickerLabelHook.Initialize` checks a click
+binding against the label action registry in `M_DP_FormBridge`
+([#28](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/28)). A new
+action handled by `UF_PickerPanel_HandleAction` goes into that registry in the
+same change: `tools/check_source.py` fails when the router and the registry
+differ, when the form lacks a hover or drag member the hook calls, or when a
+hook the form creates is not stored in a hook collection.
+
 `Application.OnKey` is an explicit ownership exception. Excel exposes no getter
 for the predecessor binding. The DatePicker may remove only the binding it
 installed and can restore normal Excel handling, but it must never claim to

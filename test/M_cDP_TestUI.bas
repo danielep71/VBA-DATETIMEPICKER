@@ -52,7 +52,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-08
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 
@@ -806,7 +806,8 @@ Public Sub TST_DP_RunSuite_FormBridge()
 '
 ' BEHAVIOR
 '   Tests initial-date consumption including the one-shot flag, second
-'   consumption returning False, and safe no-form bridge calls
+'   consumption returning False, and safe no-form bridge calls. Then tests the
+'   label action contract and the label hook bindings it guards (#28)
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
@@ -817,12 +818,15 @@ Public Sub TST_DP_RunSuite_FormBridge()
 '   DP_Close
 '   gDP_InitialDate
 '   gDP_HasInitialDate
+'   TST_DP_FormBridge_AssertLabelActions
+'   TST_DP_FormBridge_AssertLabelHookBindings
 '
 ' NOTES
-'   This suite does not open UF_DatePicker
+'   This suite never shows UF_DatePicker. The label hook cases load it hidden
+'   and unload every instance before they return
 '
 ' UPDATED
-'   2026-05-14
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -881,6 +885,14 @@ Public Sub TST_DP_RunSuite_FormBridge()
     'Record successful no-form refresh
         TST_DP_RecordPass "M_FormBridge_RefreshFromCell is safe with no visible form", _
             vbNullString
+
+'------------------------------------------------------------------------------
+' LABEL ACTION CONTRACT
+'------------------------------------------------------------------------------
+    'Test the registry the label hooks are checked against
+        TST_DP_FormBridge_AssertLabelActions
+    'Test valid and invalid label hook bindings on a hidden picker form
+        TST_DP_FormBridge_AssertLabelHookBindings
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1244,6 +1256,352 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+
+Private Sub TST_DP_FormBridge_AssertLabelActions()
+
+'
+'------------------------------------------------------------------------------
+'                       ASSERT THE LABEL ACTION CONTRACT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tests the registry of click handlers and label actions in M_DP_FormBridge
+'
+' WHY THIS EXISTS
+'   cDatePickerLabelHook rejects a click binding the registry does not list
+'   (#28). The registry has to accept every action the form's router handles
+'   and reject everything else, including indexes outside the grid or panel
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asserts the registered click handler, direct actions, day-cell and
+'   picker-item actions at their bounds, and a set of names the router rejects
+'
+' ERROR POLICY
+'   Records assertion results. An unexpected error propagates to the calling
+'   suite
+'
+' DEPENDENCIES
+'   M_FormBridge_IsKnownClickHandler
+'   M_FormBridge_IsKnownLabelAction
+'   DP_DAY_LABEL_COUNT
+'   DP_PICKER_ITEM_COUNT
+'
+' NOTES
+'   tools/check_source.py keeps the registry equal to the router's Case labels;
+'   these cases test the index and normalization rules it cannot read
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CLICK HANDLER
+'------------------------------------------------------------------------------
+    'Accept the form's click router, trimmed and in any case
+        TST_DP_AssertTrue "Label contract accepts the click router", _
+            M_FormBridge_IsKnownClickHandler("UF_PickerPanel_HandleAction")
+        TST_DP_AssertTrue "Label contract accepts the click router in any case", _
+            M_FormBridge_IsKnownClickHandler(" uf_pickerpanel_handleaction ")
+    'Reject another form member and a blank name
+        TST_DP_AssertFalse "Label contract rejects a non-router handler", _
+            M_FormBridge_IsKnownClickHandler("UF_Form_BeginDrag")
+        TST_DP_AssertFalse "Label contract rejects a blank handler", _
+            M_FormBridge_IsKnownClickHandler(vbNullString)
+
+'------------------------------------------------------------------------------
+' DIRECT ACTIONS
+'------------------------------------------------------------------------------
+    'Accept direct actions, trimmed and in any case
+        TST_DP_AssertTrue "Label contract accepts PREV_MONTH", _
+            M_FormBridge_IsKnownLabelAction("PREV_MONTH")
+        TST_DP_AssertTrue "Label contract accepts a trimmed lower-case action", _
+            M_FormBridge_IsKnownLabelAction(" write_today ")
+        TST_DP_AssertTrue "Label contract accepts SHOW_SETTINGS_INTEGRATION", _
+            M_FormBridge_IsKnownLabelAction("SHOW_SETTINGS_INTEGRATION")
+    'Reject an unknown and a blank action
+        TST_DP_AssertFalse "Label contract rejects an unknown action", _
+            M_FormBridge_IsKnownLabelAction("UNDO")
+        TST_DP_AssertFalse "Label contract rejects a blank action", _
+            M_FormBridge_IsKnownLabelAction(vbNullString)
+
+'------------------------------------------------------------------------------
+' INDEXED ACTIONS
+'------------------------------------------------------------------------------
+    'Accept day-cell actions inside the grid and reject the ones outside it
+        TST_DP_AssertTrue "Label contract accepts the first day cell", _
+            M_FormBridge_IsKnownLabelAction("DAY_PICKED_1")
+        TST_DP_AssertTrue "Label contract accepts the last day cell", _
+            M_FormBridge_IsKnownLabelAction("DAY_PICKED_" & VBA.CStr(DP_DAY_LABEL_COUNT))
+        TST_DP_AssertFalse "Label contract rejects day cell 0", _
+            M_FormBridge_IsKnownLabelAction("DAY_PICKED_0")
+        TST_DP_AssertFalse "Label contract rejects a day cell after the grid", _
+            M_FormBridge_IsKnownLabelAction("DAY_PICKED_" & VBA.CStr(DP_DAY_LABEL_COUNT + 1))
+    'Accept picker-item actions inside the panel and reject the ones outside it
+        TST_DP_AssertTrue "Label contract accepts the last picker item", _
+            M_FormBridge_IsKnownLabelAction("PICKER_ITEM_" & VBA.CStr(DP_PICKER_ITEM_COUNT))
+        TST_DP_AssertFalse "Label contract rejects a picker item after the panel", _
+            M_FormBridge_IsKnownLabelAction("PICKER_ITEM_" & VBA.CStr(DP_PICKER_ITEM_COUNT + 1))
+    'Reject a missing, signed, non-digit or overlong index
+        TST_DP_AssertFalse "Label contract rejects a prefix without an index", _
+            M_FormBridge_IsKnownLabelAction("DAY_PICKED_")
+        TST_DP_AssertFalse "Label contract rejects a signed index", _
+            M_FormBridge_IsKnownLabelAction("DAY_PICKED_-1")
+        TST_DP_AssertFalse "Label contract rejects a non-digit index", _
+            M_FormBridge_IsKnownLabelAction("PICKER_ITEM_1A")
+        TST_DP_AssertFalse "Label contract rejects an overlong index", _
+            M_FormBridge_IsKnownLabelAction("DAY_PICKED_99999999999")
+
+End Sub
+
+Private Sub TST_DP_FormBridge_AssertLabelHookBindings()
+
+'
+'------------------------------------------------------------------------------
+'                        ASSERT THE LABEL HOOK BINDINGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tests that cDatePickerLabelHook binds known click, hover and drag uses and
+'   rejects unknown click handlers and actions at initialization
+'
+' WHY THIS EXISTS
+'   Before #28 an invalid handler or action name surfaced only when the user
+'   clicked the label. The hook now checks the binding against the registry,
+'   and these cases prove which bindings pass and which fail, and that the
+'   failure names the event, owner type, label, member and action
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Loads UF_DatePicker hidden, which binds every production label hook, and
+'   adds one test label to it. Binds that label with a known action, a
+'   hover-only use, a drag-only use and a blank action with an unknown
+'   handler; then with an unknown handler, an unknown action and a day index
+'   outside the grid. Unloads every picker form instance on exit
+'
+' ERROR POLICY
+'   Records assertion results. An unexpected error unloads every picker form
+'   instance and is raised again to the calling suite
+'
+' DEPENDENCIES
+'   UF_DatePicker
+'   cDatePickerLabelHook
+'   TST_DP_LabelHookBindError
+'   TST_DP_IsPickerFormLoadedForTest
+'   TST_DP_UnloadAllPickerFormsForTest
+'
+' NOTES
+'   No case clicks, hovers or drags the label: binding never calls the owner
+'   form, so no action, write-back or drag runs during these cases
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestUI.TST_DP_FormBridge_AssertLabelHookBindings"
+    Const TEST_LABEL_NAME   As String = "Lbl_TestHookBinding"
+    Const ERR_BAD_HANDLER   As Long = 517               'Matches cDatePickerLabelHook
+    Const ERR_BAD_ACTION    As Long = 518               'Matches cDatePickerLabelHook
+
+    Dim TestLabel           As MSForms.Label            'Label added to the hidden form
+    Dim BindError           As Long                     'Error number of a binding
+    Dim BindDescription     As String                   'Error description of a binding
+    Dim ErrorNumber         As Long                     'Captured error number
+    Dim ErrorDescription    As String                   'Captured error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' LOAD THE FORM
+'------------------------------------------------------------------------------
+    'Start from no loaded picker form
+        TST_DP_UnloadAllPickerFormsForTest
+    'Load the form hidden; its initialization binds every production label hook
+        Load UF_DatePicker
+        TST_DP_AssertTrue "Every production label hook binds when the form loads", _
+            TST_DP_IsPickerFormLoadedForTest()
+    'Add one hidden label to bind in the cases below
+        Set TestLabel = UF_DatePicker.Controls.Add("Forms.Label.1", TEST_LABEL_NAME, False)
+
+'------------------------------------------------------------------------------
+' KNOWN BINDINGS
+'------------------------------------------------------------------------------
+    'Bind a known click action with the default click router
+        BindError = TST_DP_LabelHookBindError(TestLabel, "PREV_MONTH", "HEADER", _
+            "UF_PickerPanel_HandleAction", False, BindDescription)
+        TST_DP_AssertEqualsLong "Label hook binds a known click action", 0, BindError
+    'Bind a hover-only label with no action
+        BindError = TST_DP_LabelHookBindError(TestLabel, vbNullString, "DAY", _
+            "UF_PickerPanel_HandleAction", False, BindDescription)
+        TST_DP_AssertEqualsLong "Label hook binds a hover-only label", 0, BindError
+    'Bind a drag-only label with no action
+        BindError = TST_DP_LabelHookBindError(TestLabel, vbNullString, "NONE", _
+            "UF_PickerPanel_HandleAction", True, BindDescription)
+        TST_DP_AssertEqualsLong "Label hook binds a drag-only label", 0, BindError
+    'Leave the handler unchecked when no action is assigned
+        BindError = TST_DP_LabelHookBindError(TestLabel, vbNullString, "FOOTER", _
+            "UF_NotAHandler", False, BindDescription)
+        TST_DP_AssertEqualsLong "Label hook keeps a blank action valid", 0, BindError
+
+'------------------------------------------------------------------------------
+' UNKNOWN BINDINGS
+'------------------------------------------------------------------------------
+    'Reject an unknown click handler and name the binding
+        BindError = TST_DP_LabelHookBindError(TestLabel, "PREV_MONTH", "HEADER", _
+            "UF_NotAHandler", False, BindDescription)
+        TST_DP_AssertEqualsLong "Label hook rejects an unknown click handler", _
+            vbObjectError + ERR_BAD_HANDLER, BindError
+        TST_DP_AssertTrue "Unknown handler error names the event, owner, label and member", _
+            VBA.InStr(1, BindDescription, "Event=Click | Owner=UF_DatePicker | Label=" & _
+            TEST_LABEL_NAME & " | Member=UF_NotAHandler | Action=PREV_MONTH", _
+            vbBinaryCompare) > 0
+    'Reject an unknown click action and name the binding
+        BindError = TST_DP_LabelHookBindError(TestLabel, "UNDO", "HEADER", _
+            "UF_PickerPanel_HandleAction", False, BindDescription)
+        TST_DP_AssertEqualsLong "Label hook rejects an unknown click action", _
+            vbObjectError + ERR_BAD_ACTION, BindError
+        TST_DP_AssertTrue "Unknown action error names the member and the action", _
+            VBA.InStr(1, BindDescription, "Member=UF_PickerPanel_HandleAction | Action=UNDO", _
+            vbBinaryCompare) > 0
+    'Reject a day-cell action outside the grid
+        BindError = TST_DP_LabelHookBindError(TestLabel, _
+            "DAY_PICKED_" & VBA.CStr(DP_DAY_LABEL_COUNT + 1), "DAY", _
+            "UF_PickerPanel_HandleAction", False, BindDescription)
+        TST_DP_AssertEqualsLong "Label hook rejects a day cell outside the grid", _
+            vbObjectError + ERR_BAD_ACTION, BindError
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the test label
+        Set TestLabel = Nothing
+    'Unload every picker form instance
+        TST_DP_UnloadAllPickerFormsForTest
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Suppress cleanup errors
+        On Error Resume Next
+    'Release the test label
+        Set TestLabel = Nothing
+    'Unload every picker form instance
+        TST_DP_UnloadAllPickerFormsForTest
+    'Restore normal error handling
+        On Error GoTo 0
+    'Raise a descriptive error
+        Err.Raise ErrorNumber, PROC_NAME, "Label hook binding cases failed: " & _
+            ErrorDescription
+
+End Sub
+
+Private Function TST_DP_LabelHookBindError( _
+    ByVal TestLabel As MSForms.Label, _
+    ByVal ActionName As String, _
+    ByVal HoverMode As String, _
+    ByVal ClickHandlerName As String, _
+    ByVal DragEnabled As Boolean, _
+    ByRef ErrorDescription As String) As Long
+'
+'------------------------------------------------------------------------------
+'                 BIND A TEST LABEL HOOK AND RETURN ITS ERROR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Initializes a new cDatePickerLabelHook on the loaded UF_DatePicker and
+'   returns the error number the binding raised
+'
+' WHY THIS EXISTS
+'   The binding cases compare error numbers and messages; one helper keeps the
+'   capture of an expected initialization error in one place
+'
+' INPUTS
+'   TestLabel
+'     Label of the loaded UF_DatePicker to bind
+'
+'   ActionName
+'     Click action passed to Initialize; blank for a hover-only or drag-only use
+'
+'   HoverMode
+'     Hover mode passed to Initialize
+'
+'   ClickHandlerName
+'     Click handler name passed to Initialize
+'
+'   DragEnabled
+'     Drag flag passed to Initialize
+'
+'   ErrorDescription
+'     Receives the error description, or vbNullString when the binding passed
+'
+' RETURNS
+'   0 when the binding passed, otherwise the error number Initialize raised
+'
+' BEHAVIOR
+'   Creates a hook, initializes it, captures any error, and releases the hook
+'
+' ERROR POLICY
+'   Captures and returns the initialization error; raises nothing
+'
+' DEPENDENCIES
+'   cDatePickerLabelHook.Initialize
+'   UF_DatePicker
+'
+' NOTES
+'   The hook is released before the function returns, so no case leaves a live
+'   event subscription on the test label
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim LabelHook       As cDatePickerLabelHook     'Hook under test
+
+'------------------------------------------------------------------------------
+' BIND THE HOOK
+'------------------------------------------------------------------------------
+    'Create a fresh hook for this case
+        Set LabelHook = New cDatePickerLabelHook
+    'Initialize it and capture an expected binding error
+        On Error Resume Next
+        LabelHook.Initialize UF_DatePicker, TestLabel, ActionName, HoverMode, _
+            ClickHandlerName, DragEnabled
+        TST_DP_LabelHookBindError = Err.Number
+        ErrorDescription = Err.Description
+        Err.Clear
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the hook
+        Set LabelHook = Nothing
+
+End Function
 
 Private Sub TST_DP_AssertFormKey( _
     ByVal TestName As String, _
