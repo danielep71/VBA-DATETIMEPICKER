@@ -30,7 +30,7 @@ PROC_OPEN = re.compile(
 PROC_CLOSE = re.compile(r"^\s*End\s+(Sub|Function|Property)\b", re.IGNORECASE)
 PROC_EXIT = re.compile(r"\bExit\s+(Sub|Function|Property)\b", re.IGNORECASE)
 NAMED_LABEL = re.compile(r"^\s*([A-Za-z_]\w*|\d+):")
-NUMBERED_LABEL = re.compile(r"^\s*(\d+)(?=\s+\S)")
+NUMBERED_LABEL = re.compile(r"^\s*(\d+)(?=\s|$)")
 JUMP = re.compile(
     r"\b(GoTo|GoSub|Resume)\b(?:\s+([A-Za-z_]\w*|\d+|-1))?",
     re.IGNORECASE,
@@ -499,6 +499,7 @@ End Sub
     fixtures["inline-rem"] = ("pass", '''Public Function First() As Long
     First = 1: Rem Exit Sub is not used here
     First = 2:Rem GoTo Missing
+    GoTo 10
 10 Rem Exit Sub is not used here
 20  rem GoTo Missing
 End Function

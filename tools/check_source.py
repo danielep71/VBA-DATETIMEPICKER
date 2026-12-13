@@ -334,6 +334,7 @@ ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
 
 QUOTED_KEY = re.compile(r"""^(\s*)(["'])([^"']*)\2(\s*:)""")
 YAML_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+KEY_SPACE = re.compile(r"^(\s*[\w.-]+)\s+:(?=\s|$)")
 YAML_BLOCK_START = re.compile(r"(?:^\s*-|:)\s+[|>][-+1-9]*$")
 YAML_NODE_REF = re.compile(r"(?:^\s*(?:-\s+)?|:\s+)[&*][\w.-]|^\s*(?:-\s+)?<<\s*:")
 
@@ -380,8 +381,8 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
             state["pending"] = None
 
     in_jobs, job_indent, key_indent, block = False, None, None, None
-    lines = [QUOTED_KEY.sub(r"\1\3\4", yaml_unescape(re.sub(r"\s+#.*$", "", raw).rstrip()))
-             for raw in text.splitlines()]
+    lines = [KEY_SPACE.sub(r"\1:", QUOTED_KEY.sub(r"\1\3\4", yaml_unescape(
+        re.sub(r"\s+#.*$", "", raw).rstrip()))) for raw in text.splitlines()]
     for number, line in enumerate(lines, 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue

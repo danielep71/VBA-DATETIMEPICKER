@@ -292,6 +292,15 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
                 self.assertEqual(len(findings), 1, findings)
                 self.assertIn(expected, findings[0])
 
+    def test_space_before_key_separator_is_read(self) -> None:
+        for text in ("jobs :\n  build:\n    environment: ${{ inputs.target }}\n",
+                     '"jobs" :\n  build:\n    environment : ${{ inputs.target }}\n',
+                     "jobs:\n  build :\n    'environment'  :  ${{ inputs.target }}\n"):
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("x.yml:3: job build computes its environment from an expression", findings[0])
+
     def test_unresolved_environment_values_fail_closed(self) -> None:
         cases = {
             "jobs:\n  build:\n    environment:\n      '${{ inputs.target }}'\n":
