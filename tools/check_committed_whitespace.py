@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Validate committed or local Git whitespace without mutating the repository."""
+"""Validate committed or local Git whitespace and line endings without mutating the repository.
+
+Besides `git diff --check`, every text file must be stored normalized (no CRLF in
+the blob), exported VBA source must check out as CRLF and Markdown as LF, as
+.gitattributes declares (#15). Working-tree mode also checks the files on disk."""
 
 from __future__ import annotations
 
@@ -14,9 +18,81 @@ from _gatelib import git_text as git
 from _gatelib import run_gate
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+VBA_SUFFIXES = {".bas", ".cls", ".frm"}
+REQUIRED_EOL = {**{suffix: "crlf" for suffix in VBA_SUFFIXES}, ".md": "lf"}
 TOOL_NAME = "Committed whitespace"
 
 
+
+
+def git_attributes(root: Path, paths: list[str], revision: str | None) -> dict[str, dict[str, str]]:
+    """The text and eol attributes of each path, read at revision when Git supports it."""
+    request = "".join(path + "\0" for path in paths)
+    base = ["git", "-C", str(root), "check-attr", "-z", "--stdin"]
+    commands = ([base + ["--source", revision, "text", "eol"]] if revision else []) + [base + ["text", "eol"]]
+    for command in commands:
+        completed = subprocess.run(command, input=request.encode("utf-8"), capture_output=True, check=False)
+        if completed.returncode == 0:
+            break
+    else:
+        raise RuntimeError(completed.stderr.decode("utf-8", errors="replace").strip())
+    fields = completed.stdout.decode("utf-8", errors="surrogateescape").split("\0")
+    attributes: dict[str, dict[str, str]] = {}
+    for index in range(0, len(fields) - 2, 3):
+        attributes.setdefault(fields[index], {})[fields[index + 1]] = fields[index + 2]
+    return attributes
+
+
+def git_blobs(root: Path, paths: list[str], revision: str | None) -> dict[str, bytes]:
+    """The blob of each path at revision, or in the index when revision is None."""
+    prefix = f"{revision}:" if revision else ":"
+    request = "".join(prefix + path + "\n" for path in paths).encode("utf-8")
+    completed = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input=request,
+                               capture_output=True, check=False)
+    if completed.returncode != 0:
+        raise RuntimeError(completed.stderr.decode("utf-8", errors="replace").strip())
+    blobs: dict[str, bytes] = {}
+    data, cursor = completed.stdout, 0
+    for path in paths:
+        end = data.index(b"\n", cursor)
+        header = data[cursor:end].split()
+        cursor = end + 1
+        if len(header) == 3:
+            size = int(header[2])
+            blobs[path] = data[cursor:cursor + size]
+            cursor += size + 1
+    return blobs
+
+
+def line_ending_findings(root: Path, revision: str | None, worktree: bool) -> list[str]:
+    """Line-ending policy findings for the files at revision, or in the index."""
+    listing = (git(root, "ls-tree", "-r", "-z", "--name-only", revision) if revision
+               else git(root, "ls-files", "-z"))
+    if listing.returncode != 0:
+        raise RuntimeError((listing.stderr or listing.stdout).strip())
+    paths = sorted(item for item in listing.stdout.split("\0") if item)
+    attributes = git_attributes(root, paths, revision)
+    blobs = git_blobs(root, paths, revision)
+    findings: list[str] = []
+    for path in paths:
+        text, eol = attributes.get(path, {}).get("text"), attributes.get(path, {}).get("eol")
+        blob = blobs.get(path, b"")
+        required = REQUIRED_EOL.get(Path(path).suffix.casefold())
+        if required and text != "set":
+            findings.append(f"{path}: .gitattributes must mark it as text, not text={text}")
+        if required and eol != required:
+            findings.append(f"{path}: .gitattributes must check it out with eol={required}, not eol={eol}")
+        if not required and (text == "unset" or (text != "set" and b"\0" in blob)):
+            continue
+        if b"\r\n" in blob:
+            findings.append(f"{path}: committed with CRLF line endings; store it normalized (LF)")
+        disk = root / path
+        if worktree and eol in ("crlf", "lf") and disk.is_file():
+            content = disk.read_bytes()
+            bare_lf = content.count(b"\n") - content.count(b"\r\n")
+            if (eol == "crlf" and bare_lf) or (eol == "lf" and b"\r\n" in content):
+                findings.append(f"{path}: working-tree line endings differ from eol={eol}")
+    return findings
 
 
 def resolve_commit(root: Path, revision: str) -> str:
@@ -58,16 +134,17 @@ def run_check(
         base, head, basis = resolve_committed_scope(root, head_revision, base_revision)
         completed = git(root, "diff", "--check", base, head, "--")
         detail = (completed.stdout + completed.stderr).strip()
+        endings = line_ending_findings(root, head, worktree=False)
         return {
             "schema_version": 1,
             "tool": TOOL_NAME,
             "mode": mode,
-            "status": "pass" if completed.returncode == 0 else "fail",
+            "status": "pass" if completed.returncode == 0 and not endings else "fail",
             "basis": basis,
             "base": base,
             "head": head,
             "range": f"{base}..{head}",
-            "findings": detail.splitlines() if detail else [],
+            "findings": (detail.splitlines() if detail else []) + endings,
         }
 
     if base_revision is not None:
@@ -90,6 +167,7 @@ def run_check(
             for line in (staged.stdout + staged.stderr).strip().splitlines()
             if line
         )
+    findings.extend(line_ending_findings(root, None, worktree=True))
     return {
         "schema_version": 1,
         "tool": TOOL_NAME,
@@ -201,6 +279,8 @@ def run_self_test() -> int:
         ):
             failures.append("explicit-base committed scope did not resolve through merge-base")
 
+    failures.extend(line_ending_self_test())
+
     if failures:
         for message in failures:
             print(f"[FAIL] {message}")
@@ -208,9 +288,59 @@ def run_self_test() -> int:
         return 1
     print(
         "SELF-TEST PASS: root-commit, committed-defect, clean-commit, explicit-base, "
-        "staged/unstaged, and committed-vs-working-tree separation fixtures passed."
+        "staged/unstaged, committed-vs-working-tree separation, and line-ending "
+        "(CRLF blob, VBA and Markdown eol attribute, working-tree EOL) fixtures passed."
     )
     return 0
+
+
+def line_ending_self_test() -> list[str]:
+    """Fixtures for the line-ending policy: each defect fails, the policy passes."""
+    failures: list[str] = []
+    policy = "* text=auto eol=lf\n*.bas text eol=crlf\n*.md text eol=lf\n*.png binary\n"
+    good = {"M.bas": b"Option Explicit\r\n", "R.md": b"# Title\n", "I.png": b"\x89PNG\r\n\x00"}
+
+    def commit(root: Path, attributes: str, files: dict[str, bytes]) -> None:
+        (root / ".gitattributes").write_bytes(attributes.encode("ascii"))
+        for name, data in files.items():
+            (root / name).write_bytes(data)
+        git(root, "add", "--", ".gitattributes", *files, check=True)
+        git(root, "commit", "-m", "fixture", check=True)
+
+    def expect(name: str, report: dict[str, Any], expected: str, phrase: str | None) -> None:
+        if report["status"] != expected or (phrase and not any(phrase in f for f in report["findings"])):
+            failures.append(f"line endings, {name}: expected {expected}, got {report['findings']}")
+
+    cases = (
+        ("valid policy", policy, good, "pass", None),
+        ("VBA without eol=crlf", policy.replace("*.bas text eol=crlf\n", ""), good, "fail",
+         "M.bas: .gitattributes must check it out with eol=crlf"),
+        ("Markdown with eol=crlf", policy.replace("*.md text eol=lf", "*.md text eol=crlf"),
+         {**good, "R.md": b"# Title\r\n"}, "fail", "R.md: .gitattributes must check it out with eol=lf"),
+        ("VBA marked binary", policy.replace("*.bas text eol=crlf", "*.bas binary"),
+         {**good, "M.bas": b"Option Explicit\r\n"}, "fail", "M.bas: .gitattributes must mark it as text"),
+        ("Markdown with -text", policy.replace("*.md text eol=lf", "*.md -text eol=lf"),
+         {**good, "R.md": b"# Title\r\n"}, "fail", "R.md: committed with CRLF line endings"),
+    )
+    for name, attributes, files, expected, phrase in cases:
+        with tempfile.TemporaryDirectory(prefix="committed-whitespace-eol-", ignore_cleanup_errors=True) as temporary:
+            root = Path(temporary)
+            init_repo(root)
+            commit(root, attributes, files)
+            expect(name, run_check(root, "committed"), expected, phrase)
+            if name == "valid policy":
+                (root / "M.bas").write_bytes(b"Option Explicit\n")
+                expect("LF VBA in the working tree", run_check(root, "working-tree"), "fail",
+                       "M.bas: working-tree line endings differ from eol=crlf")
+
+    with tempfile.TemporaryDirectory(prefix="committed-whitespace-eol-", ignore_cleanup_errors=True) as temporary:
+        root = Path(temporary)
+        init_repo(root)
+        commit(root, "*.txt -text\n", {"N.txt": b"one\r\n"})
+        commit(root, "*.txt text eol=lf\n", {})
+        expect("CRLF blob", run_check(root, "committed"), "fail",
+               "N.txt: committed with CRLF line endings")
+    return failures
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

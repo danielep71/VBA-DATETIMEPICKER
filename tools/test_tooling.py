@@ -139,6 +139,267 @@ class LabelHookBindingTests(unittest.TestCase):
                                     "must be UF_PickerPanel_HandleAction"])
 
 
+class FormResourceTests(unittest.TestCase):
+    """check_source rejects each UserForm resource defect it claims to detect (#15)."""
+    FORM = "src/forms/UF_X.frm"
+    TEXT = 'Begin VB.Form UF_X\r\n   OleObjectBlob   =   "UF_X.frx":0000\r\nEnd\r\n'
+
+    def findings(self, text: str = TEXT, tracked: frozenset[str] = frozenset({"src/forms/UF_X.frx"}),
+                 size: int = 100) -> list[str]:
+        return check_source.form_resource_findings(self.FORM, text, set(tracked), lambda _: size)
+
+    def test_valid_reference_passes(self) -> None:
+        self.assertEqual(self.findings(), [])
+
+    def test_missing_reference_is_reported(self) -> None:
+        self.assertEqual(self.findings(text="Begin VB.Form UF_X\r\nEnd\r\n"),
+                         [f"{self.FORM}: no form resource reference"])
+
+    def test_untracked_resource_is_reported(self) -> None:
+        self.assertEqual(self.findings(tracked=frozenset()),
+                         [f"{self.FORM}: missing or unsafe form resource UF_X.frx"])
+
+    def test_resource_outside_the_folder_is_reported(self) -> None:
+        text = self.TEXT.replace('"UF_X.frx"', '"..\\UF_X.frx"')
+        self.assertEqual(self.findings(text=text),
+                         [f"{self.FORM}: missing or unsafe form resource ..\\UF_X.frx"])
+
+    def test_offset_outside_the_resource_is_reported(self) -> None:
+        self.assertEqual(self.findings(text=self.TEXT.replace(":0000", ":0064")),
+                         [f"{self.FORM}: resource offset is outside UF_X.frx"])
+
+    def test_repository_form_passes(self) -> None:
+        root = Path(__file__).resolve().parent.parent
+        form = "src/forms/UF_DatePicker.frm"
+        text = (root / form).read_bytes().decode("cp1252")
+        self.assertEqual(check_source.form_resource_findings(
+            form, text, {"src/forms/UF_DatePicker.frx"}, lambda p: (root / p).stat().st_size), [])
+
+
+class AnalyticsEnvironmentTests(unittest.TestCase):
+    """Only the traffic export job may request the analytics environment (#15)."""
+    TRAFFIC = ".github/workflows/daily-traffic.yml"
+
+    def findings(self, path: str, text: str) -> list[str]:
+        return check_source.workflow_environment_findings({path: text})
+
+    def test_repository_workflows_pass(self) -> None:
+        workflows = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        texts = {f".github/workflows/{p.name}": p.read_text(encoding="utf-8") for p in workflows.glob("*.yml")}
+        self.assertIn(self.TRAFFIC, texts)
+        self.assertEqual(check_source.workflow_environment_findings(texts), [])
+
+    def test_traffic_job_may_request_it(self) -> None:
+        self.assertEqual(self.findings(self.TRAFFIC, "jobs:\n  traffic:\n    environment: analytics\n"), [])
+
+    def test_another_job_is_rejected(self) -> None:
+        findings = self.findings(".github/workflows/static-checks.yml",
+                                 "jobs:\n  checks:\n    environment: analytics  # needed?\n")
+        self.assertEqual(len(findings), 1)
+        self.assertIn("static-checks.yml:3: job checks requests the analytics environment", findings[0])
+
+    def test_another_job_in_the_traffic_workflow_is_rejected(self) -> None:
+        text = "jobs:\n  traffic:\n    environment: analytics\n  report:\n    environment: 'Analytics'\n"
+        findings = self.findings(self.TRAFFIC, text)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("job report requests the analytics environment", findings[0])
+
+    def test_mapping_form_is_rejected(self) -> None:
+        text = "jobs:\n  release:\n    environment:\n      url: https://example.invalid\n      name: analytics\n"
+        findings = self.findings(".github/workflows/release-check.yml", text)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("release-check.yml:3: job release requests the analytics environment", findings[0])
+
+    def test_flow_mappings_are_rejected(self) -> None:
+        text = ("jobs:\n  build:\n    environment: {name: analytics}\n"
+                "  test:\n    environment: {url: 'https://example.org/{name: production}', name: x}\n"
+                "  deploy:\n    environment: {name: production}\n")
+        findings = self.findings(".github/workflows/x.yml", text)
+        self.assertEqual(len(findings), 3, findings)
+        for finding, line in zip(findings, ("3", "5", "7"), strict=True):
+            self.assertIn(f"x.yml:{line}: job ", finding)
+            self.assertIn("declares its environment in a form this check cannot read", finding)
+
+    def test_indented_root_is_rejected(self) -> None:
+        text = "  jobs:\n    build:\n      environment: '${{ inputs.target }}'\n"
+        findings = self.findings(".github/workflows/x.yml", text)
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn("x.yml:1: indents its top-level keys", findings[0])
+
+    def test_quoted_plain_names_pass(self) -> None:
+        text = "jobs:\n  deploy:\n    environment: 'github-pages'\n  docs:\n    environment: \"pr.preview_1\"\n"
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_unreadable_forms_are_rejected(self) -> None:
+        cases = {"{url: https://example.invalid}": "x.yml:3: job build declares",
+                 "*shared": "x.yml:3: uses a YAML anchor, alias or merge key",
+                 "&env analytics": "x.yml:3: uses a YAML anchor, alias or merge key",
+                 "!!str analytics": "x.yml:3: job build declares",
+                 "[analytics]": "x.yml:3: job build declares"}
+        for value, expected in cases.items():
+            with self.subTest(value=value):
+                findings = self.findings(".github/workflows/x.yml", f"jobs:\n  build:\n    environment: {value}\n")
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
+    def test_quoted_keys_are_read(self) -> None:
+        for text in ('jobs:\n  build:\n    "environment": analytics\n',
+                     '"jobs":\n  build:\n    environment: analytics\n',
+                     "jobs:\n  build:\n    'environment':\n      'name': analytics\n"):
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertTrue(any("job build requests the analytics environment" in f for f in findings),
+                                findings)
+
+    def test_quoted_traffic_job_is_accepted(self) -> None:
+        self.assertEqual(self.findings(self.TRAFFIC, '"jobs":\n  "traffic":\n    "environment": analytics\n'), [])
+
+    def test_other_spellings_fail_closed(self) -> None:
+        for text in ("jobs:\n  build: {runs-on: x, environment: analytics}\n",
+                     "x: &env analytics\njobs:\n  build:\n    environment: *env\n",
+                     'jobs:\n  build:\n    environment: "analyt\\x69cs"\n',
+                     "env:\n  TARGET: Analytics\n"):
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertTrue(findings, text)
+
+    def test_uninspectable_job_shapes_fail_closed(self) -> None:
+        cases = {
+            "jobs:\n  build: {runs-on: x, environment: '${{ inputs.target }}', steps: []}\n":
+                "x.yml:2: job build is declared in a form this check cannot inspect",
+            "jobs:\n  build: {runs-on: x, environment: production}\n":
+                "x.yml:2: job build is declared in a form this check cannot inspect",
+            "jobs: {build: {environment: '${{ inputs.target }}'}}\n":
+                "x.yml:1: declares jobs inline",
+            "x: &d\n  environment: '${{ inputs.t }}'\njobs:\n  build:\n    <<: *d\n":
+                "x.yml:5: uses a YAML anchor, alias or merge key inside jobs",
+            "jobs:\n  build: &b\n    runs-on: x\n":
+                "x.yml:2: uses a YAML anchor, alias or merge key inside jobs",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
+    def test_shell_operators_are_not_yaml_references(self) -> None:
+        text = ("jobs:\n  build:\n    steps:\n      - run: |\n          a && b\n"
+                "          ls *.yml &>/dev/null\n          case x in\n          *.py) echo ;;\n"
+                "          &x\n          esac\n      - run: >-\n          *.md\n    runs-on: x\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_escaped_keys_and_values_are_decoded(self) -> None:
+        cases = {
+            'jobs:\n  build:\n    environment: "$\\x7b{ inputs.target }}"\n':
+                "x.yml:3: job build computes its environment from an expression",
+            "jobs:\n  build:\n    \"environm\\u0065nt\": '${{ inputs.target }}'\n":
+                "x.yml:3: job build computes its environment from an expression",
+            'jobs:\n  build:\n    environment: "\\x61nalytics"\n':
+                "x.yml:3: job build requests the analytics environment",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
+    def test_space_before_key_separator_is_read(self) -> None:
+        for text in ("jobs :\n  build:\n    environment: ${{ inputs.target }}\n",
+                     '"jobs" :\n  build:\n    environment : ${{ inputs.target }}\n',
+                     "jobs:\n  build :\n    'environment'  :  ${{ inputs.target }}\n"):
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("x.yml:3: job build computes its environment from an expression", findings[0])
+
+    def test_multiline_environment_scalars_fail_closed(self) -> None:
+        cases = {
+            'jobs:\n  build:\n    environment: "$\\\n      {{ inputs.target }}"\n    runs-on: x\n':
+                "x.yml:3: job build declares its environment in a form this check cannot read",
+            "jobs:\n  build:\n    environment: prod\n      uction\n":
+                "x.yml:4: job build continues its environment on a line this check cannot read",
+            "jobs:\n  build:\n    environment:\n      name: prod\n        uction\n":
+                "x.yml:5: job build continues its environment on a line this check cannot read",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
+    def test_quoted_scripts_are_not_yaml_references(self) -> None:
+        text = ("jobs:\n  build:\n    steps:\n      - run: 'echo \"Files: *.py\"'\n"
+                "      - run: \"ls : *.md && echo \\\"&x\\\"\"\n    environment: production\n"
+                "    runs-on: x\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_explicit_keys_fail_closed(self) -> None:
+        cases = {
+            "jobs:\n  build:\n    ? environment\n    : '${{ inputs.target }}'\n": "x.yml:3:",
+            "jobs:\n  build:\n    runs-on: x\n    ? environment\n    : production\n": "x.yml:4:",
+            "jobs:\n  ? build\n  : {environment: analytics}\n": "x.yml:2:",
+            "? jobs\n: {}\n": "x.yml:1:",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertTrue(findings, text)
+                self.assertIn(expected, findings[0])
+                self.assertIn("uses a key form this check cannot inspect", findings[0])
+
+    def test_sequences_at_key_indent_pass(self) -> None:
+        text = ("---\non:\n- push\njobs:\n  build:\n    steps:\n    - uses: actions/checkout\n"
+                "    -   run: echo ok\n    environment: production\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_unresolved_environment_values_fail_closed(self) -> None:
+        cases = {
+            "jobs:\n  build:\n    environment:\n      '${{ inputs.target }}'\n":
+                "x.yml:4: job build continues its environment on a line this check cannot read",
+            "jobs:\n  build:\n    environment:\n      name:\n        '${{ inputs.target }}'\n":
+                "x.yml:4: job build continues its environment on a line this check cannot read",
+            "jobs:\n  build:\n    environment:\n      url: https://example.invalid\n    runs-on: x\n":
+                "x.yml:3: job build declares an environment mapping without a name",
+            "jobs:\n  build:\n    environment:\n  test:\n    runs-on: x\n":
+                "x.yml:3: job build declares an environment mapping without a name",
+            "jobs:\n  build:\n    environment:\n":
+                "x.yml:3: job build declares an environment mapping without a name",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
+    def test_environment_mapping_with_other_keys_passes(self) -> None:
+        text = ("jobs:\n  build:\n    environment:\n      url: ${{ steps.x.outputs.url }}\n"
+                "      name: production\n    runs-on: x\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_expression_is_rejected(self) -> None:
+        findings = self.findings(".github/workflows/x.yml",
+                                 "jobs:\n  build:\n    environment: ${{ inputs.target }}\n")
+        self.assertEqual(len(findings), 1)
+        self.assertIn("computes its environment from an expression", findings[0])
+
+    def test_other_environments_comments_and_env_keys_pass(self) -> None:
+        text = ("# environment: analytics\njobs:\n  deploy:\n    # environment: analytics\n"
+                "    environment: production  # not analytics\n    env:\n      environment: staging\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_env_key_named_environment_is_not_a_job_environment(self) -> None:
+        text = "jobs:\n  deploy:\n    env:\n      environment: analytics\n"
+        findings = self.findings(".github/workflows/x.yml", text)
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn("x.yml:4: names analytics outside", findings[0])
+
+    def test_four_space_indentation_is_read(self) -> None:
+        findings = self.findings(".github/workflows/x.yml",
+                                 "jobs:\n    build:\n        steps: []\n        environment: analytics\n")
+        self.assertEqual(len(findings), 1)
+        self.assertIn("x.yml:4: job build requests the analytics environment", findings[0])
+
+
 class HarnessLayoutTests(unittest.TestCase):
     """The split harness keeps one runner, private suites and a complete registry (#61)."""
     RUNNER = ("Option Explicit\n"

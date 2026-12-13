@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Validate that VBA jump targets resolve inside the owning procedure."""
+"""Validate VBA procedure structure and that jump targets resolve inside the owning procedure.
+
+Every Sub, Function or Property opener must be closed by the End statement of the
+same kind before the next opener, and an Exit Sub / Function / Property must match
+the kind of its enclosing procedure (#15)."""
 
 from __future__ import annotations
 
@@ -16,7 +20,7 @@ from _gatelib import run_gate
 from check_vba_conditionals import reachable_sources
 
 VBA_SUFFIXES = {".bas", ".cls", ".frm"}
-TOOL_NAME = "Procedure-scoped VBA jumps"
+TOOL_NAME = "Procedure structure and VBA jumps"
 
 PROC_OPEN = re.compile(
     r"^\s*(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?"
@@ -24,8 +28,9 @@ PROC_OPEN = re.compile(
     re.IGNORECASE,
 )
 PROC_CLOSE = re.compile(r"^\s*End\s+(Sub|Function|Property)\b", re.IGNORECASE)
+PROC_EXIT = re.compile(r"\bExit\s+(Sub|Function|Property)\b", re.IGNORECASE)
 NAMED_LABEL = re.compile(r"^\s*([A-Za-z_]\w*|\d+):")
-NUMBERED_LABEL = re.compile(r"^\s*(\d+)(?=\s+\S)")
+NUMBERED_LABEL = re.compile(r"^\s*(\d+)(?=\s|$)")
 JUMP = re.compile(
     r"\b(GoTo|GoSub|Resume)\b(?:\s+([A-Za-z_]\w*|\d+|-1))?",
     re.IGNORECASE,
@@ -70,6 +75,15 @@ def strip_vba(raw: str) -> str:
     text = "".join(result)
     if re.match(r"^\s*Rem(?:\s|$)", text, re.IGNORECASE):
         return ""
+    # A Rem comment may follow a numeric line label: keep only the label.
+    numbered_rem = re.match(r"^(\s*\d+)\s+Rem(?:\s|$)", text, re.IGNORECASE)
+    if numbered_rem:
+        return numbered_rem.group(1)
+    # A Rem comment may also follow a statement separator; strings are blanked,
+    # so a colon here is always a separator.
+    inline_rem = re.search(r":\s*Rem(?:\s|$)", text, re.IGNORECASE)
+    if inline_rem:
+        text = text[:inline_rem.start() + 1]
     return text.rstrip()
 
 
@@ -174,6 +188,11 @@ def _unresolved_jump_findings(path: str, procedures: list[dict[str, Any]]) -> li
     return findings
 
 
+def procedure_kind(procedure: dict[str, Any]) -> str:
+    """Sub, Function or Property, folded, as End and Exit name it."""
+    return str(procedure["kind"]).split()[0].casefold()
+
+
 def analyze_component(path: str, text: str) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     procedures: list[dict[str, Any]] = []
@@ -209,7 +228,20 @@ def analyze_component(path: str, text: str) -> list[dict[str, Any]]:
             procedures.append(current)
             continue
 
-        if PROC_CLOSE.match(code):
+        closer = PROC_CLOSE.match(code)
+        if closer:
+            if current is not None and closer.group(1).casefold() != procedure_kind(current):
+                findings.append(
+                    {
+                        "path": path,
+                        "procedure": current["name"],
+                        "line": start_line,
+                        "message": (
+                            f"End {closer.group(1).title()} closes {current['kind']} "
+                            f"{current['name']} opened at line {current['start_line']}."
+                        ),
+                    }
+                )
             if current is None:
                 findings.append(
                     {
@@ -225,6 +257,19 @@ def analyze_component(path: str, text: str) -> list[dict[str, Any]]:
         if current is None:
             continue
 
+        for exit_match in PROC_EXIT.finditer(code):
+            if exit_match.group(1).casefold() != procedure_kind(current):
+                findings.append(
+                    {
+                        "path": path,
+                        "procedure": current["name"],
+                        "line": start_line,
+                        "message": (
+                            f"Exit {exit_match.group(1).title()} inside {current['kind']} "
+                            f"{current['name']}."
+                        ),
+                    }
+                )
         _record_label(path, current, code, start_line, findings)
         current["jumps"].extend(
             (start_line, end_line, operation, target) for operation, target in _statement_jumps(code)
@@ -273,7 +318,7 @@ def run_check(root: Path) -> dict[str, Any]:
 
 def markdown_report(report: dict[str, Any]) -> str:
     lines = [
-        "## Procedure-scoped VBA jumps",
+        "## Procedure structure and VBA jumps",
         "",
         f"- **Status:** {str(report['status']).upper()}",
         f"- **Components:** {report['components']}",
@@ -431,6 +476,45 @@ End Sub
     Debug.Print "it's ""quoted""": GoSub Missing
 End Sub
 ''')
+    fixtures["matching-exits"] = ("pass", '''Public Function First() As Long
+    If First = 0 Then Exit Function
+    Debug.Print "Exit Sub": Exit Function
+End Function
+
+Public Property Get Second() As Long
+    Exit Property
+End Property
+
+Public Sub Third()
+    Dim Index As Long
+    For Index = 1 To 2
+        Exit For
+    Next Index
+    Do
+        Exit Do
+    Loop
+    Exit Sub
+End Sub
+''')
+    fixtures["inline-rem"] = ("pass", '''Public Function First() As Long
+    First = 1: Rem Exit Sub is not used here
+    First = 2:Rem GoTo Missing
+    GoTo 10
+10 Rem Exit Sub is not used here
+20  rem GoTo Missing
+End Function
+''')
+    fixtures["mismatched-end"] = ("fail", '''Public Sub First()
+End Function
+''')
+    fixtures["mismatched-exit"] = ("fail", '''Public Function First() As Long
+    If First = 0 Then Exit Sub
+End Function
+''')
+    fixtures["unclosed-before-next"] = ("fail", '''Public Sub First()
+Public Sub Second()
+End Sub
+''')
     failures: list[str] = []
     for name, (expected, source) in fixtures.items():
         report = fixture_result(source)
@@ -454,13 +538,20 @@ End Sub
     ):
         failures.append("duplicate-local: diagnostic did not identify prior definition")
 
+    for name, phrase in (("mismatched-end", "End Function closes Sub First"),
+                         ("mismatched-exit", "Exit Sub inside Function First"),
+                         ("unclosed-before-next", "has no closing statement before Second")):
+        if not any(phrase in item.get("message", "") for item in fixture_result(fixtures[name][1])["findings"]):
+            failures.append(f"{name}: diagnostic did not say '{phrase}'")
+
     if failures:
         for failure in failures:
             print(f"[FAIL] {failure}")
         print(f"SELF-TEST FAIL: {len(failures)} failure(s).")
         return 1
     print(
-        "SELF-TEST PASS: local handlers, GoSub/Resume, cross-procedure rejection, "
+        "SELF-TEST PASS: procedure End and Exit kinds, unclosed procedures, inline Rem comments, "
+        "local handlers, GoSub/Resume, cross-procedure rejection, "
         "same-name separate procedures, duplicate labels, numbered labels, "
         "continuations, quoted jump text, real jumps after strings, and special error controls passed."
     )

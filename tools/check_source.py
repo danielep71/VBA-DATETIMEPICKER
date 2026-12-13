@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from xml.parsers import expat
@@ -311,6 +312,188 @@ def unstored_hook_findings(form: str) -> list[str]:
     return findings
 
 
+def form_resource_findings(path: str, text: str, tracked: set[str],
+                           size_of: Callable[[str], int]) -> list[str]:
+    """A UserForm export must reference a tracked .frx beside it, at offsets inside it."""
+    findings = []
+    companions = re.findall(r'"([^"\r\n]+\.frx)":([0-9A-Fa-f]+)', text)
+    if not companions:
+        findings.append(f"{path}: no form resource reference")
+    for filename, offset in companions:
+        companion = (Path(path).parent / filename).as_posix()
+        if Path(filename).name != filename or companion not in tracked:
+            findings.append(f"{path}: missing or unsafe form resource {filename}")
+        elif size_of(companion) <= int(offset, 16):
+            findings.append(f"{path}: resource offset is outside {filename}")
+    return findings
+
+
+ANALYTICS_ENVIRONMENT = "analytics"
+ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
+
+
+QUOTED_KEY = re.compile(r"""^(\s*)(["'])([^"']*)\2(\s*:)""")
+YAML_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+SEQUENCE_ITEM = re.compile(r"\s*-(?:\s|$)")
+PLAIN_KEY = re.compile(r"\s*(?:[\w.-]+|<<):(?:\s|$)")
+ENVIRONMENT_NAME = re.compile(r"[A-Za-z0-9_.-]+")
+QUOTED_SCALAR = re.compile(r"'[^']*'" + r'|"(?:[^"\\]|\\.)*"')
+KEY_SPACE = re.compile(r"^(\s*[\w.-]+)\s+:(?=\s|$)")
+YAML_BLOCK_START = re.compile(r"(?:^\s*-|:)\s+[|>][-+1-9]*$")
+YAML_NODE_REF = re.compile(r"(?:^\s*(?:-\s+)?|:\s+)[&*][\w.-]|^\s*(?:-\s+)?<<\s*:")
+
+
+def yaml_unescape(line: str) -> str:
+    """Decode YAML \\x, \\u and \\U escapes so escaped keys and values read as plain text."""
+    return YAML_ESCAPE.sub(lambda m: chr(int(m.group(1) or m.group(2) or m.group(3), 16)), line)
+
+
+def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
+    """Only the traffic export job may request the analytics environment (#15).
+
+    GitHub environments are repository-level, so the analytics key reaches any job
+    that names the environment. A structured pass reads job-level environment keys
+    (quoted keys included) and rejects every other job, an environment computed
+    from an expression, and forms it cannot read. Shapes it cannot inspect fail
+    closed: inline content on the jobs: line or on a job line (flow-style jobs),
+    YAML anchors, aliases or merge keys inside jobs, and an environment whose
+    value is not on the same line as environment: or name:. Block-scalar
+    contents (run: | scripts) are text, not keys, and are skipped. A backstop
+    then rejects any other non-comment mention of analytics, so spellings the
+    line reader does not model (escapes, keys outside jobs) cannot pass."""
+    findings: list[str] = []
+    for path, text in sorted(workflows.items()):
+        findings.extend(workflow_file_findings(path, text))
+    return findings
+
+
+def workflow_file_findings(path: str, text: str) -> list[str]:
+    """Analytics-boundary findings for one workflow file."""
+    findings: list[str] = []
+    accepted: set[int] = set()
+    flagged: set[int] = set()
+    state: dict[str, Any] = {"job": None, "pending": None, "value_at": None}
+
+    def reject(number: int, message: str) -> None:
+        findings.append(f"{path}:{number}: {message}")
+        flagged.add(number)
+
+    def close_pending() -> None:
+        if state["pending"] is not None:
+            reject(state["pending"], f"job {state['job']} declares an environment mapping "
+                   "without a name; name the environment so the analytics boundary can be checked")
+            state["pending"] = None
+
+    in_jobs, job_indent, key_indent, block = False, None, None, None
+    lines = [KEY_SPACE.sub(r"\1:", QUOTED_KEY.sub(r"\1\3\4", yaml_unescape(
+        re.sub(r"\s+#.*$", "", raw).rstrip()))) for raw in text.splitlines()]
+    first_line = next((number for number, line in enumerate(lines, 1)
+                       if line.strip() and not line.lstrip().startswith("#")), 0)
+    for number, line in enumerate(lines, 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if block is not None and indent > block:
+            continue
+        if number == first_line and indent > 0:
+            reject(number, "indents its top-level keys; start them in the first column so the "
+                   "analytics boundary can be checked")
+        block = indent if YAML_BLOCK_START.search(line) else None
+        structural = indent == 0 or (in_jobs and (
+            indent == (job_indent if job_indent is not None else indent)
+            or indent == (key_indent if key_indent is not None else indent)))
+        if (structural and not PLAIN_KEY.match(line) and not SEQUENCE_ITEM.match(line)
+                and line.strip() not in ("---", "...")):
+            reject(number, "uses a key form this check cannot inspect; write plain key: lines "
+                   "at the top level and in jobs")
+            continue
+        if indent == 0:
+            close_pending()
+            in_jobs, job_indent, key_indent = line.startswith("jobs:"), None, None
+            state["job"] = None
+            if in_jobs and line[len("jobs:"):].strip():
+                reject(number, "declares jobs inline; write jobs: as a block mapping so the "
+                       "analytics boundary can be checked")
+            continue
+        if not in_jobs:
+            continue
+        value_at, state["value_at"] = state["value_at"], None
+        if value_at is not None and indent > value_at[1]:
+            reject(number, f"job {state['job']} continues its environment on a line this check "
+                   "cannot read; write environment: <name> or name: <name> on one line")
+            flagged.add(value_at[0])
+            continue
+        if YAML_NODE_REF.search(QUOTED_SCALAR.sub('""', line)):
+            reject(number, "uses a YAML anchor, alias or merge key inside jobs; write job keys "
+                   "out so the analytics boundary can be checked")
+        if job_indent is None:
+            job_indent = indent
+        if indent == job_indent:
+            close_pending()
+            state["job"], _, inline = line.strip().partition(":")
+            key_indent = None
+            if inline.strip() and number not in flagged:
+                reject(number, f"job {state['job']} is declared in a form this check cannot "
+                       "inspect; write each job as a block mapping")
+            continue
+        if key_indent is None:
+            key_indent = indent
+        if number in flagged:
+            continue
+        value, declared = None, state["pending"]
+        if declared is not None:
+            named = re.match(r"\s*name\s*:\s*(.*)$", line)
+            if indent <= key_indent:
+                close_pending()
+                declared = None
+            elif named and named.group(1):
+                value, state["pending"] = named.group(1), None
+            elif named or not re.match(r"\s*[\w.-]+\s*:", line):
+                reject(number, f"job {state['job']} continues its environment on a line this "
+                       "check cannot read; write environment: <name> or name: <name> on one line")
+                flagged.add(declared)
+                state["pending"] = None
+                continue
+        found = re.match(r"\s*environment\s*:\s*(.*)$", line)
+        if value is None and found and indent == key_indent:
+            if found.group(1):
+                value, declared = found.group(1), number
+            else:
+                state["pending"] = number
+        if value is not None and declared is not None:
+            found_findings = environment_value_findings(path, declared, state["job"], value)
+            findings.extend(found_findings)
+            state["value_at"] = None if found_findings else (declared, indent)
+            if found_findings:
+                flagged.update({declared, number})
+            elif (path, state["job"]) in ANALYTICS_ALLOWED:
+                accepted.add(number)
+    close_pending()
+    for number, line in enumerate(lines, 1):
+        if (number not in accepted | flagged and not line.lstrip().startswith("#")
+                and ANALYTICS_ENVIRONMENT in line.casefold()):
+            findings.append(f"{path}:{number}: names analytics outside the traffic export's "
+                            "environment declaration (#15)")
+    return findings
+
+
+def environment_value_findings(path: str, number: int, job: str | None, value: str) -> list[str]:
+    """Findings for one environment value: only a plain or simply quoted name is readable."""
+    name = value.strip()
+    if len(name) >= 2 and name[0] == name[-1] and name[0] in ("'", '"'):
+        name = name[1:-1]
+    if "${{" in name:
+        return [f"{path}:{number}: job {job} computes its environment from an expression; "
+                "name it literally so the analytics boundary can be checked"]
+    if not ENVIRONMENT_NAME.fullmatch(name):
+        return [f"{path}:{number}: job {job} declares its environment in a form this check cannot "
+                "read; use environment: <name> or a block mapping with name: <name>"]
+    if name.casefold() == ANALYTICS_ENVIRONMENT and (path, job) not in ANALYTICS_ALLOWED:
+        return [f"{path}:{number}: job {job} requests the analytics environment; only the traffic "
+                "export job in .github/workflows/daily-traffic.yml may (#15)"]
+    return []
+
+
 def run_check(root: Path) -> dict[str, Any]:
     tracked = tracked_files(root)
     findings = [f"Missing tracked source: {p}" for p in sorted(REQUIRED - tracked)]
@@ -333,15 +516,8 @@ def run_check(root: Path) -> dict[str, Any]:
             public_procedures.update(name.casefold() for name in re.findall(
                 r"^\s*Public\s+(?:Sub|Function)\s+(\w+)", text, re.M | re.I))
         if path.endswith(".frm"):
-            companions = re.findall(r'"([^"\r\n]+\.frx)":([0-9A-Fa-f]+)', text)
-            if not companions:
-                findings.append(f"{path}: no form resource reference")
-            for filename, offset in companions:
-                companion = Path(path).parent / filename
-                if Path(filename).name != filename or companion.as_posix() not in tracked:
-                    findings.append(f"{path}: missing or unsafe form resource {filename}")
-                elif (root / companion).stat().st_size <= int(offset, 16):
-                    findings.append(f"{path}: resource offset is outside {filename}")
+            findings.extend(form_resource_findings(
+                path, text, tracked, lambda companion: (root / companion).stat().st_size))
     findings.extend(demo_builder_findings(
         {p: (root / p).read_bytes().decode("cp1252") for p in paths}))
     findings.extend(label_hook_binding_findings(
@@ -353,6 +529,9 @@ def run_check(root: Path) -> dict[str, Any]:
     findings.extend(demo_references_in_production(
         {p: t for p, t in sources.items() if p.startswith("src/")},
         {p: t for p, t in sources.items() if p.startswith("demo/")}))
+    findings.extend(workflow_environment_findings(
+        {p: (root / p).read_text(encoding="utf-8") for p in sorted(tracked)
+         if p.startswith(".github/workflows/") and p.endswith((".yml", ".yaml"))}))
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:
