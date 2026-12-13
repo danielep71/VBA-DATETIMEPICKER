@@ -96,6 +96,7 @@ Attribute VB_Exposed = False
 '   M_FormLayout_GetCalendarGridWidth
 '   M_FormLayout_GetCalendarGridBottom
 '   DP_DOW_* and DP_DAY_* grid constants (M_DP_FormLayout)
+'   DP_PICKER_ITEM_COUNT (M_DP_FormLayout)
 '
 '   M_SettingsPanel_ResolveFirstDay
 '   M_SettingsPanel_Commit
@@ -330,7 +331,7 @@ Option Explicit
     Private Const DP_PICKER_PANEL_MODE_MONTHS           As Long = 1                      'Month picker panel mode
     Private Const DP_PICKER_PANEL_MODE_YEARS            As Long = 2                      'Year picker panel mode
 
-    Private Const DP_PICKER_ITEM_COUNT                  As Long = 12                     'Picker item count
+    'The picker item count, DP_PICKER_ITEM_COUNT, lives in M_DP_FormLayout
     Private Const DP_PICKER_ITEMS_PER_ROW               As Long = 3                      'Picker items per row
     Private Const DP_PICKER_ITEM_TOP                    As Single = 9                    'Picker item first top
     Private Const DP_PICKER_ITEM_WIDTH                  As Single = 58                   'Picker item width

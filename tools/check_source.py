@@ -188,6 +188,129 @@ def harness_layout_findings(texts: dict[str, str]) -> list[str]:
     return findings
 
 
+LABEL_HOOK = "src/classes/cDatePickerLabelHook.cls"
+LABEL_FORM = "src/forms/UF_DatePicker.frm"
+LABEL_BRIDGE = "src/modules/M_DP_FormBridge.bas"
+
+
+def vba_procedure(text: str, kind: str, name: str) -> str | None:
+    """Body of one procedure, from its signature to its End line, or None."""
+    found = re.search(rf"^[ \t]*(?:Public|Private|Friend)?[ \t]*{kind}[ \t]+{re.escape(name)}\b"
+                      rf".*?^End[ \t]+{kind}\b", text, re.M | re.S | re.I)
+    return found.group(0) if found else None
+
+
+def vba_string_const(text: str, name: str) -> str | None:
+    found = re.search(rf"^\s*(?:Private\s+|Public\s+)?Const\s+{re.escape(name)}\s+As\s+String"
+                      rf'\s*=\s*"([^"]*)"', text, re.M | re.I)
+    return found.group(1) if found else None
+
+
+def direct_case_labels(body: str) -> set[str]:
+    """String labels of the Case lines (with continuations) of a procedure."""
+    labels: set[str] = set()
+    lines = [strip_vba(line) for line in body.splitlines()]
+    index = 0
+    while index < len(lines):
+        if re.match(r"\s*Case\s+\"", lines[index]):
+            statement = lines[index]
+            while statement.rstrip().endswith("_") and index + 1 < len(lines):
+                index += 1
+                statement = statement.rstrip()[:-1] + " " + lines[index]
+            labels.update(re.findall(r'"(\w+)"', statement))
+        index += 1
+    return labels
+
+
+def public_sub_parameters(text: str, name: str) -> list[str] | None:
+    """Parameter list of a Public Sub as written, or None when it is not declared."""
+    found = re.search(rf"^\s*Public\s+Sub\s+{re.escape(name)}\s*\(([^)]*)\)", text, re.M | re.I)
+    return None if not found else [p.strip() for p in found.group(1).split(",") if p.strip()]
+
+
+def label_hook_binding_findings(texts: dict[str, str]) -> list[str]:
+    """Keep the label hook bindings and their registry to one contract (#28).
+
+    cDatePickerLabelHook checks a click binding against the registry in
+    M_DP_FormBridge, so the registry must list exactly the actions the form's
+    router handles. The hover and drag members the hook calls late-bound must
+    be public on UF_DatePicker, every literal action a form hook is bound to
+    must be registered, and every hook the form creates must be stored in a
+    hook collection so its events stay alive."""
+    if not all(p in texts for p in (LABEL_HOOK, LABEL_FORM, LABEL_BRIDGE)):
+        return []
+    hook, form, bridge = texts[LABEL_HOOK], texts[LABEL_FORM], texts[LABEL_BRIDGE]
+    findings = []
+    handler = vba_string_const(bridge, "DP_LABEL_CLICK_HANDLER")
+    registry = vba_procedure(bridge, "Function", "M_FormBridge_IsKnownLabelAction")
+    if not handler or registry is None:
+        return [f"{LABEL_BRIDGE}: the label action registry (#28) is missing"]
+    router = vba_procedure(form, "Sub", handler)
+    if router is None or public_sub_parameters(form, handler) != ["ByVal ActionName As String"]:
+        return [f"{LABEL_FORM}: the registered click handler {handler} must be "
+                "Public Sub (ByVal ActionName As String)"]
+    default = re.search(r'Optional\s+ByVal\s+ClickHandlerName\s+As\s+String\s*=\s*"(\w+)"', hook)
+    if not default or default.group(1) != handler:
+        findings.append(f"{LABEL_HOOK}: the default ClickHandlerName must be {handler}")
+    registered, routed = direct_case_labels(registry), direct_case_labels(router)
+    for name in sorted(routed - registered):
+        findings.append(f"{LABEL_BRIDGE}: the router handles {name}, which the registry does not list")
+    for name in sorted(registered - routed):
+        findings.append(f"{LABEL_BRIDGE}: the registry lists {name}, which the router does not handle")
+    for bridge_const, form_const in (("DP_LABEL_ACTION_DAY", "DAY_PICKED_PREFIX"),
+                                     ("DP_LABEL_ACTION_PICKER", "PICKER_ITEM_PREFIX")):
+        if vba_string_const(bridge, bridge_const) != vba_string_const(router, form_const):
+            findings.append(f"{LABEL_BRIDGE}: {bridge_const} differs from the router's {form_const}")
+    for member in sorted(set(re.findall(r"RoutedOwnerForm\.(\w+)\s+RoutedLabelName", hook))):
+        parameters = public_sub_parameters(form, member)
+        if parameters is None or len(parameters) != 1 or not re.fullmatch(
+                r"ByVal\s+\w+\s+As\s+String", parameters[0], re.I):
+            findings.append(f"{LABEL_FORM}: the hover member {member} must be "
+                            "Public Sub (ByVal LabelName As String)")
+    drag = vba_string_const(hook, "DRAG_MEMBER")
+    if not drag or public_sub_parameters(form, drag) != []:
+        findings.append(f"{LABEL_FORM}: the drag member {drag or '(missing)'} must be a Public Sub "
+                        "without parameters")
+    allowed = set(registered)
+    for number, call in hook_initialize_calls(form):
+        action = re.search(r'ActionName:=\s*"(\w*)"', call) or re.match(
+            r'\s*\w+\.Initialize\s+[^,]+,[^,]+,\s*"(\w*)"', call)
+        if action and action.group(1) and action.group(1).upper() not in allowed:
+            findings.append(f"{LABEL_FORM}:{number}: hook action {action.group(1)} is not in the registry")
+    findings.extend(unstored_hook_findings(form))
+    return findings
+
+
+def hook_initialize_calls(form: str) -> list[tuple[int, str]]:
+    """Each LabelHook.Initialize statement of the form, joined over continuations."""
+    calls = []
+    lines = [strip_vba(line) for line in form.splitlines()]
+    for index, line in enumerate(lines):
+        if re.match(r"\s*LabelHook\.Initialize\b", line):
+            statement, cursor = line, index
+            while statement.rstrip().endswith("_") and cursor + 1 < len(lines):
+                cursor += 1
+                statement = statement.rstrip()[:-1] + " " + lines[cursor]
+            calls.append((index + 1, statement))
+    return calls
+
+
+def unstored_hook_findings(form: str) -> list[str]:
+    """Hooks the form initializes without storing them in a hook collection."""
+    findings = []
+    pending: int | None = None
+    for number, raw in enumerate(form.splitlines(), 1):
+        line = strip_vba(raw)
+        if re.match(r"\s*LabelHook\.Initialize\b", line) or re.match(r"\s*End\s+(Sub|Function)\b", line):
+            if pending is not None:
+                findings.append(f"{LABEL_FORM}:{pending}: label hook is not added to a hook "
+                                "collection before the next hook or the end of the procedure")
+            pending = number if "Initialize" in line else None
+        elif re.match(r"\s*m\w+Hooks\.Add\s+LabelHook\b", line):
+            pending = None
+    return findings
+
+
 def run_check(root: Path) -> dict[str, Any]:
     tracked = tracked_files(root)
     findings = [f"Missing tracked source: {p}" for p in sorted(REQUIRED - tracked)]
@@ -220,6 +343,8 @@ def run_check(root: Path) -> dict[str, Any]:
                 elif (root / companion).stat().st_size <= int(offset, 16):
                     findings.append(f"{path}: resource offset is outside {filename}")
     findings.extend(demo_builder_findings(
+        {p: (root / p).read_bytes().decode("cp1252") for p in paths}))
+    findings.extend(label_hook_binding_findings(
         {p: (root / p).read_bytes().decode("cp1252") for p in paths}))
     findings.extend(harness_layout_findings(
         {p: (root / p).read_bytes().decode("cp1252") for p in paths if p.startswith(("test/", "demo/test/"))}))

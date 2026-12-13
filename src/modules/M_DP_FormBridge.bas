@@ -32,12 +32,16 @@ Option Private Module
 '       M_FormBridge_AfterSuccessfulSelection
 '     - M_FormBridge_TryReuseLoadedPickerFromActiveCell and
 '       M_FormBridge_UnloadLoadedPicker
+'     - M_FormBridge_IsKnownClickHandler and M_FormBridge_IsKnownLabelAction,
+'       the label action contract cDatePickerLabelHook checks when it binds a
+'       label (#28)
 '
 ' ERROR POLICY
 '   Each procedure documents its own policy
 '
 ' DEPENDENCIES
 '   M_DP_Shared (DP_FORM_NAME, M_FormBridge_GetLoadedForm)
+'   M_DP_FormLayout (DP_DAY_LABEL_COUNT, DP_PICKER_ITEM_COUNT)
 '   M_DP_Timer (M_Timer_ApplyClockMode, M_Timer_Stop)
 '   M_DP_Window (M_Window_MoveFormToMouse)
 '   UF_DatePicker
@@ -51,8 +55,17 @@ Option Private Module
 '   harness can arrange it; other modules write it only through the setters
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-13
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PRIVATE CONSTANTS
+'------------------------------------------------------------------------------
+    'Label action contract: the click handler of UF_DatePicker and the prefixes
+    'of its indexed actions, as UF_PickerPanel_HandleAction reads them
+    Private Const DP_LABEL_CLICK_HANDLER    As String = "UF_PickerPanel_HandleAction"   'Form click router
+    Private Const DP_LABEL_ACTION_DAY       As String = "DAY_PICKED_"                   'Day-cell action prefix
+    Private Const DP_LABEL_ACTION_PICKER    As String = "PICKER_ITEM_"                  'Picker-item action prefix
 
 '------------------------------------------------------------------------------
 ' PUBLIC STATE
@@ -1048,3 +1061,173 @@ FailSafe:
         Resume CleanExit
 
 End Sub
+
+'
+'------------------------------------------------------------------------------
+'
+'                            LABEL ACTION CONTRACT
+'
+'------------------------------------------------------------------------------
+'
+
+Public Function M_FormBridge_IsKnownClickHandler( _
+    ByVal HandlerName As String) _
+    As Boolean
+'
+'------------------------------------------------------------------------------
+'                       RECOGNIZE A LABEL CLICK HANDLER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tells whether a method name is a click handler UF_DatePicker exposes for
+'   its runtime labels
+'
+' WHY THIS EXISTS
+'   cDatePickerLabelHook reaches the click handler by name through CallByName,
+'   so a misspelled name used to fail only when the user clicked. VBA cannot
+'   ask a UserForm whether it has a method without calling it, so the hook
+'   checks the name against this registry when it binds the label (#28)
+'
+' INPUTS
+'   HandlerName
+'     Method name the hook would call on its owner form
+'
+' RETURNS
+'   True when HandlerName names a registered click handler, compared without
+'   regard to case or surrounding spaces, as CallByName resolves it; otherwise
+'   False
+'
+' BEHAVIOR
+'   Compares the trimmed name with the registered handler,
+'   UF_PickerPanel_HandleAction
+'
+' ERROR POLICY
+'   None. Never raises
+'
+' DEPENDENCIES
+'   DP_LABEL_CLICK_HANDLER
+'
+' NOTES
+'   Side-effect free: it never touches the form. tools/check_source.py checks
+'   that UF_DatePicker declares every registered handler as a public method
+'   taking the action name
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' COMPARE WITH THE REGISTRY
+'------------------------------------------------------------------------------
+    'Accept the registered click router of UF_DatePicker
+        M_FormBridge_IsKnownClickHandler = _
+            (VBA.StrComp(VBA.Trim$(HandlerName), DP_LABEL_CLICK_HANDLER, vbTextCompare) = 0)
+
+End Function
+
+Public Function M_FormBridge_IsKnownLabelAction( _
+    ByVal ActionName As String) _
+    As Boolean
+'
+'------------------------------------------------------------------------------
+'                        RECOGNIZE A LABEL ACTION NAME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tells whether UF_PickerPanel_HandleAction routes an action name, without
+'   running the action
+'
+' WHY THIS EXISTS
+'   A label bound to an action the router does not know used to fail only
+'   when the user clicked it. cDatePickerLabelHook checks the action against
+'   this registry when it binds the label, so a wrong name fails while the
+'   form is built (#28)
+'
+' INPUTS
+'   ActionName
+'     Action name a label would pass to the click handler
+'
+' RETURNS
+'   True for a direct action the router handles, for DAY_PICKED_<n> with n from
+'   1 to DP_DAY_LABEL_COUNT, and for PICKER_ITEM_<n> with n from 1 to
+'   DP_PICKER_ITEM_COUNT. False for anything else, a blank name included
+'
+' BEHAVIOR
+'   Normalizes the name as the router does (trimmed, upper case), accepts the
+'   direct actions, then checks the index of a day-cell or picker-item action:
+'   digits only and inside the grid or the panel
+'
+' ERROR POLICY
+'   None. Never raises: an index too long to be a cell or an item is rejected
+'   before it is converted
+'
+' DEPENDENCIES
+'   DP_DAY_LABEL_COUNT, DP_PICKER_ITEM_COUNT (M_DP_FormLayout)
+'   DP_LABEL_ACTION_DAY, DP_LABEL_ACTION_PICKER
+'
+' NOTES
+'   Side-effect free. Whether a day cell holds a date is form state at click
+'   time, not part of the binding, so the router still checks it.
+'   tools/check_source.py checks that the direct actions listed here are the
+'   ones UF_PickerPanel_HandleAction routes, with the same two prefixes
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_FormBridge.M_FormBridge_IsKnownLabelAction"
+
+    Dim RoutedAction    As String       'Trimmed, upper-case action name
+    Dim RawIndex        As String       'Index text after an action prefix
+    Dim MaxIndex        As Long         'Highest index the prefix allows
+
+'------------------------------------------------------------------------------
+' NORMALIZE INPUT
+'------------------------------------------------------------------------------
+    'Normalize the action name the way the router does
+        RoutedAction = VBA.UCase$(VBA.Trim$(ActionName))
+
+'------------------------------------------------------------------------------
+' ACCEPT DIRECT ACTIONS
+'------------------------------------------------------------------------------
+    'Accept the actions the router handles by name
+        Select Case RoutedAction
+            Case "PREV_MONTH", "NEXT_MONTH", "PREV_YEAR", "NEXT_YEAR", _
+                "SHOW_MONTH_PANEL", "SHOW_YEAR_PANEL", "WRITE_NOW", "WRITE_TODAY", _
+                "SHOW_SETTINGS", "HIDE_SETTINGS", "SAVE_SETTINGS", _
+                "SHOW_SETTINGS_DISPLAY", "SHOW_SETTINGS_BEHAVIOR", _
+                "SHOW_SETTINGS_INTEGRATION", "CLOSE_PICKER", "CLOSE"
+                M_FormBridge_IsKnownLabelAction = True
+                Exit Function
+            Case Else
+                M_FormBridge_IsKnownLabelAction = False
+        End Select
+
+'------------------------------------------------------------------------------
+' SPLIT AN INDEXED ACTION
+'------------------------------------------------------------------------------
+    'Take the index and bound of a day-cell action
+        If VBA.Left$(RoutedAction, VBA.Len(DP_LABEL_ACTION_DAY)) = DP_LABEL_ACTION_DAY Then
+            RawIndex = VBA.Mid$(RoutedAction, VBA.Len(DP_LABEL_ACTION_DAY) + 1)
+            MaxIndex = DP_DAY_LABEL_COUNT
+    'Take the index and bound of a picker-item action
+        ElseIf VBA.Left$(RoutedAction, VBA.Len(DP_LABEL_ACTION_PICKER)) = DP_LABEL_ACTION_PICKER Then
+            RawIndex = VBA.Mid$(RoutedAction, VBA.Len(DP_LABEL_ACTION_PICKER) + 1)
+            MaxIndex = DP_PICKER_ITEM_COUNT
+    'Reject any other name
+        Else
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' VALIDATE INDEX
+'------------------------------------------------------------------------------
+    'Reject an empty, overlong or non-digit index before converting it
+        If VBA.Len(RawIndex) = 0 Or VBA.Len(RawIndex) > 9 Then Exit Function
+        If RawIndex Like "*[!0-9]*" Then Exit Function
+    'Accept an index inside the grid or the panel
+        M_FormBridge_IsKnownLabelAction = _
+            (VBA.CLng(RawIndex) >= 1 And VBA.CLng(RawIndex) <= MaxIndex)
+
+End Function

@@ -62,6 +62,9 @@ Option Private Module
     Public Const DP_DAY_LABELS_PER_ROW             As Long = 7              'Calendar grid columns
     Public Const DP_DAY_LABEL_COUNT                As Long = 42             'Calendar grid cell count
 
+    'Picker panel
+    Public Const DP_PICKER_ITEM_COUNT              As Long = 12             'Month / year picker item count
+
     'Day text labels
     Public Const DP_DAY_LABEL_WIDTH                As Single = 18           'Day text label width
     Public Const DP_DAY_LABEL_HEIGHT               As Single = 15           'Day text label height

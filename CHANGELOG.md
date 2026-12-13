@@ -373,6 +373,23 @@ Use only the categories needed by a release.
   `tools/check_source.py` requires every builder module to be
   `Option Private Module` and keeps the application settings of the fast-mode
   transaction inside `M_DEMO_FASTMODE`.
+- A label hook with a click action now checks the binding when it is
+  initialized, not when the label is first clicked
+  ([#28](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/28)).
+  `cDatePickerLabelHook.Initialize` raises error `vbObjectError + 517` for a
+  click handler and `vbObjectError + 518` for an action that the new
+  registry in `M_DP_FormBridge` does not list; the message names the event,
+  owner type, label, member and action. The check calls nothing on the form,
+  so no click, drag or write-back runs. A blank action stays valid for
+  hover-only and drag-only labels. A click that fails keeps its error number,
+  and its source now also names the event and the handler. A suppressed hover
+  or drag failure is written to the Immediate window with the event, label and
+  member, and still does not interrupt the form. `DP_PICKER_ITEM_COUNT` moves
+  from `UF_DatePicker` to `M_DP_FormLayout`. `tools/check_source.py` keeps the
+  registry equal to the form's action router, checks that the form declares the
+  hover and drag members the hook calls, and that every hook the form creates
+  is stored in a hook collection. The `FormBridge` suite tests the registry and
+  valid and invalid bindings on a hidden form.
 
 ### Fixed
 

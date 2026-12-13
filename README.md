@@ -1282,14 +1282,14 @@ flowchart TD
 | `M_DP_Lease.bas` | Private: the single-provider runtime lease, entry-point admission and refusal reports |
 | `M_DP_Runtime.bas` | Private: the runtime manager, start, stop, repair and the verified lifecycle cleanup |
 | `M_DP_Picker.bas` | Private: preload, show, close and hide, calendar selection, Today and Now |
-| `M_DP_FormBridge.bas` | Private: initial and selected-date state, form refresh and unload |
+| `M_DP_FormBridge.bas` | Private: initial and selected-date state, form refresh and unload, label action registry |
 | `M_DP_DateGrid.bas` | Private: display-month range and shifts, first visible date, highlighted date and day-cell state |
 | `M_DP_FormKeys.bas` | Private: maps a key, its modifiers and the open panels to one form command |
 | `M_DP_FormLayout.bas` | Private: calendar-grid constants, grid width and bottom, and the grid-constant check |
 | `M_DP_SettingsPanel.bas` | Private: settings-panel save: first-day choice, commit with rollback, integration refresh |
 | `cDatePickerManager.cls` | Application-level Excel events, selection refresh, workbook/worksheet lifecycle orchestration |
 | `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
-| `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels |
+| `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels; checks click bindings at initialization |
 | `customUI.xml` | Optional RibbonX layout, with its relationship part and images |
 | `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and six suite modules; needs the production source only |
 | `M_DP_DEMO.bas` | Source-built demo workbook/worksheet: composes the demo from the builder modules |
