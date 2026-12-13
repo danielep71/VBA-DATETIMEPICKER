@@ -301,6 +301,27 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
                 self.assertEqual(len(findings), 1, findings)
                 self.assertIn("x.yml:3: job build computes its environment from an expression", findings[0])
 
+    def test_multiline_environment_scalars_fail_closed(self) -> None:
+        cases = {
+            'jobs:\n  build:\n    environment: "$\\\n      {{ inputs.target }}"\n    runs-on: x\n':
+                "x.yml:3: job build declares its environment in a form this check cannot read",
+            "jobs:\n  build:\n    environment: prod\n      uction\n":
+                "x.yml:4: job build continues its environment on a line this check cannot read",
+            "jobs:\n  build:\n    environment:\n      name: prod\n        uction\n":
+                "x.yml:5: job build continues its environment on a line this check cannot read",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
+    def test_quoted_scripts_are_not_yaml_references(self) -> None:
+        text = ("jobs:\n  build:\n    steps:\n      - run: 'echo \"Files: *.py\"'\n"
+                "      - run: \"ls : *.md && echo \\\"&x\\\"\"\n    environment: production\n"
+                "    runs-on: x\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
     def test_unresolved_environment_values_fail_closed(self) -> None:
         cases = {
             "jobs:\n  build:\n    environment:\n      '${{ inputs.target }}'\n":

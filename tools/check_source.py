@@ -334,6 +334,7 @@ ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
 
 QUOTED_KEY = re.compile(r"""^(\s*)(["'])([^"']*)\2(\s*:)""")
 YAML_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+QUOTED_SCALAR = re.compile(r"'[^']*'" + r'|"(?:[^"\\]|\\.)*"')
 KEY_SPACE = re.compile(r"^(\s*[\w.-]+)\s+:(?=\s|$)")
 YAML_BLOCK_START = re.compile(r"(?:^\s*-|:)\s+[|>][-+1-9]*$")
 YAML_NODE_REF = re.compile(r"(?:^\s*(?:-\s+)?|:\s+)[&*][\w.-]|^\s*(?:-\s+)?<<\s*:")
@@ -368,7 +369,7 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
     findings: list[str] = []
     accepted: set[int] = set()
     flagged: set[int] = set()
-    state: dict[str, Any] = {"job": None, "pending": None}
+    state: dict[str, Any] = {"job": None, "pending": None, "value_at": None}
 
     def reject(number: int, message: str) -> None:
         findings.append(f"{path}:{number}: {message}")
@@ -400,7 +401,13 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
             continue
         if not in_jobs:
             continue
-        if YAML_NODE_REF.search(line):
+        value_at, state["value_at"] = state["value_at"], None
+        if value_at is not None and indent > value_at[1]:
+            reject(number, f"job {state['job']} continues its environment on a line this check "
+                   "cannot read; write environment: <name> or name: <name> on one line")
+            flagged.add(value_at[0])
+            continue
+        if YAML_NODE_REF.search(QUOTED_SCALAR.sub('""', line)):
             reject(number, "uses a YAML anchor, alias or merge key inside jobs; write job keys "
                    "out so the analytics boundary can be checked")
         if job_indent is None:
@@ -440,6 +447,7 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
         if value is not None and declared is not None:
             found_findings = environment_value_findings(path, declared, state["job"], value)
             findings.extend(found_findings)
+            state["value_at"] = None if found_findings else (declared, indent)
             if found_findings:
                 flagged.update({declared, number})
             elif (path, state["job"]) in ANALYTICS_ALLOWED:
@@ -463,6 +471,9 @@ def environment_value_findings(path: str, number: int, job: str | None, value: s
                     "name the environment so the analytics boundary can be checked"]
         name = found.group(1).strip()
     if name[:1] in ("[", "|", ">", "&", "*", "!"):
+        return [f"{path}:{number}: job {job} declares its environment in a form this check cannot "
+                "read; use environment: <name> or a mapping with name:"]
+    if name[:1] in ("'", '"') and (len(name) < 2 or name[-1] != name[0]):
         return [f"{path}:{number}: job {job} declares its environment in a form this check cannot "
                 "read; use environment: <name> or a mapping with name:"]
     name = name.strip("'\"")

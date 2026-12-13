@@ -887,8 +887,9 @@ expression, or that declares it in a form the text reader cannot resolve
 (sequence, block scalar, anchor, alias, tag). Job shapes the reader cannot
 inspect fail closed: an inline `jobs:` mapping, a flow-style job, YAML
 anchors, aliases or merge keys inside `jobs:`, and an environment whose value
-is not on the same line as `environment:` or `name:`. Block-scalar contents
-(`run: |` scripts) are skipped by that pass. A backstop then
+is not complete on the same line as `environment:` or `name:` (a continuation
+line or an unterminated quote). Block-scalar contents (`run: |` scripts) and
+quoted scalars are not read as anchors or aliases. A backstop then
 rejects any other non-comment mention of `analytics` in a workflow. The check is a text-level guard, not a YAML parser; the
 environment's protection rules remain the access control. `FormResourceTests` and `AnalyticsEnvironmentTests` hold
 the negative fixtures.
