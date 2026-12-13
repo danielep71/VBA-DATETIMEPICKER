@@ -360,7 +360,7 @@ def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
             if key_indent is None:
                 key_indent = indent
             if pending is not None:
-                if indent > key_indent and re.match(r"\s*name:", line):
+                if indent > key_indent and re.match(r"""\s*["']?name["']?\s*:""", line):
                     value = line.split(":", 1)[1].strip()
                     findings.extend(environment_value_findings(path, pending, job, value))
                     pending = None
@@ -377,7 +377,18 @@ def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
 
 
 def environment_value_findings(path: str, number: int, job: str | None, value: str) -> list[str]:
-    name = value.strip().strip("'\"")
+    """Findings for one environment value: a name, or a flow mapping that holds one."""
+    name = value.strip()
+    if name.startswith("{"):
+        found = re.search(r"""[{,]\s*["']?name["']?\s*:\s*([^,}]*)""", name)
+        if not found:
+            return [f"{path}:{number}: job {job} declares an environment mapping without a name; "
+                    "name the environment so the analytics boundary can be checked"]
+        name = found.group(1).strip()
+    if name[:1] in ("[", "|", ">", "&", "*", "!"):
+        return [f"{path}:{number}: job {job} declares its environment in a form this check cannot "
+                "read; use environment: <name> or a mapping with name:"]
+    name = name.strip("'\"")
     if "${{" in name:
         return [f"{path}:{number}: job {job} computes its environment from an expression; "
                 "name it literally so the analytics boundary can be checked"]

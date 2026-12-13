@@ -75,6 +75,11 @@ def strip_vba(raw: str) -> str:
     text = "".join(result)
     if re.match(r"^\s*Rem(?:\s|$)", text, re.IGNORECASE):
         return ""
+    # A Rem comment may also follow a statement separator; strings are blanked,
+    # so a colon here is always a separator.
+    inline_rem = re.search(r":\s*Rem(?:\s|$)", text, re.IGNORECASE)
+    if inline_rem:
+        text = text[:inline_rem.start() + 1]
     return text.rstrip()
 
 
@@ -487,6 +492,11 @@ Public Sub Third()
     Exit Sub
 End Sub
 ''')
+    fixtures["inline-rem"] = ("pass", '''Public Function First() As Long
+    First = 1: Rem Exit Sub is not used here
+    First = 2:Rem GoTo Missing
+End Function
+''')
     fixtures["mismatched-end"] = ("fail", '''Public Sub First()
 End Function
 ''')
@@ -533,7 +543,7 @@ End Sub
         print(f"SELF-TEST FAIL: {len(failures)} failure(s).")
         return 1
     print(
-        "SELF-TEST PASS: procedure End and Exit kinds, unclosed procedures, "
+        "SELF-TEST PASS: procedure End and Exit kinds, unclosed procedures, inline Rem comments, "
         "local handlers, GoSub/Resume, cross-procedure rejection, "
         "same-name separate procedures, duplicate labels, numbered labels, "
         "continuations, quoted jump text, real jumps after strings, and special error controls passed."

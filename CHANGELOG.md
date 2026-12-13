@@ -400,8 +400,9 @@ Use only the categories needed by a release.
     committed with CRLF, VBA exports check out as CRLF and Markdown as LF, as
     `.gitattributes` declares, and working-tree mode checks the files on disk;
   - `check_source` rejects any workflow job other than the traffic export that
-    requests the `analytics` environment, or an environment computed from an
-    expression, and its UserForm resource checks now have negative fixtures.
+    requests the `analytics` environment, an environment computed from an
+    expression or declared in a form it cannot read, and its UserForm
+    resource checks now have negative fixtures.
 
 ### Fixed
 

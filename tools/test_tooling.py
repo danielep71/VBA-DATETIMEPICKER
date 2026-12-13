@@ -210,6 +210,22 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("release-check.yml:3: job release requests the analytics environment", findings[0])
 
+    def test_flow_mapping_is_read(self) -> None:
+        text = ("jobs:\n  build:\n    environment: {name: analytics}\n"
+                "  test:\n    environment: { url: 'https://example.invalid', \"name\": 'analytics' }\n"
+                "  traffic:\n    environment: {name: production}\n")
+        findings = self.findings(".github/workflows/x.yml", text)
+        self.assertEqual(len(findings), 2, findings)
+        self.assertIn("x.yml:3: job build requests the analytics environment", findings[0])
+        self.assertIn("x.yml:5: job test requests the analytics environment", findings[1])
+
+    def test_unreadable_forms_are_rejected(self) -> None:
+        for value in ("{url: https://example.invalid}", "*shared", "&env analytics", "!!str analytics", "[analytics]"):
+            with self.subTest(value=value):
+                findings = self.findings(".github/workflows/x.yml", f"jobs:\n  build:\n    environment: {value}\n")
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("x.yml:3: job build declares", findings[0])
+
     def test_expression_is_rejected(self) -> None:
         findings = self.findings(".github/workflows/x.yml",
                                  "jobs:\n  build:\n    environment: ${{ inputs.target }}\n")
