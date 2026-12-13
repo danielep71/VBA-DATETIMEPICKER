@@ -880,9 +880,12 @@ It also rejects UserForm resource defects (a `.frm` without a `.frx`
 reference, an untracked or out-of-folder `.frx`, an offset outside the file)
 and, for #15, any workflow job other than `traffic` in `daily-traffic.yml`
 that requests the `analytics` environment (as a name, a `name:` mapping or a
-flow mapping), that computes its environment from an expression, or that
-declares it in a form the text reader cannot resolve (sequence, block scalar,
-anchor, alias, tag). `FormResourceTests` and `AnalyticsEnvironmentTests` hold
+flow mapping, quoted keys included), that computes its environment from an
+expression, or that declares it in a form the text reader cannot resolve
+(sequence, block scalar, anchor, alias, tag). A fail-closed backstop then
+rejects any other non-comment mention of `analytics` in a workflow, after
+decoding YAML escapes. The check is a text-level guard, not a YAML parser; the
+environment's protection rules remain the access control. `FormResourceTests` and `AnalyticsEnvironmentTests` hold
 the negative fixtures.
 
 The canonical template's provisioning, portfolio, generated-project pilots and

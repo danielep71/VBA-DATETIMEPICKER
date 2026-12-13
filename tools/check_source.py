@@ -332,17 +332,27 @@ ANALYTICS_ENVIRONMENT = "analytics"
 ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
 
 
+QUOTED_KEY = re.compile(r"""^(\s*)(["'])([^"']*)\2(\s*:)""")
+YAML_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+
+
 def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
     """Only the traffic export job may request the analytics environment (#15).
 
     GitHub environments are repository-level, so the analytics key reaches any job
-    that names the environment. Every other job, and any environment computed from
-    an expression, is rejected."""
+    that names the environment. A structured pass reads job-level environment keys
+    (quoted keys included) and rejects every other job, an environment computed
+    from an expression, and forms it cannot read. A fail-closed backstop then
+    rejects any other non-comment mention of analytics, so spellings the line
+    reader does not model (flow-style jobs, anchors, escapes) cannot pass."""
     findings = []
     for path, text in sorted(workflows.items()):
+        accepted: set[int] = set()
+        flagged: set[int] = set()
         in_jobs, job, job_indent, key_indent, pending = False, None, None, None, None
-        for number, raw in enumerate(text.splitlines(), 1):
-            line = re.sub(r"\s+#.*$", "", raw).rstrip()
+        lines = [QUOTED_KEY.sub(r"\1\3\4", re.sub(r"\s+#.*$", "", raw).rstrip())
+                 for raw in text.splitlines()]
+        for number, line in enumerate(lines, 1):
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             indent = len(line) - len(line.lstrip())
@@ -359,20 +369,31 @@ def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
                 continue
             if key_indent is None:
                 key_indent = indent
+            value, declared = None, pending
             if pending is not None:
-                if indent > key_indent and re.match(r"""\s*["']?name["']?\s*:""", line):
-                    value = line.split(":", 1)[1].strip()
-                    findings.extend(environment_value_findings(path, pending, job, value))
+                if indent > key_indent and re.match(r"\s*name\s*:", line):
+                    value, pending = line.split(":", 1)[1].strip(), None
+                elif indent <= key_indent:
                     pending = None
-                    continue
-                if indent <= key_indent:
-                    pending = None
-            found = re.match(r"\s*environment:\s*(.*)$", line)
-            if found and indent == key_indent:
+            found = re.match(r"\s*environment\s*:\s*(.*)$", line)
+            if value is None and found and indent == key_indent:
                 if found.group(1):
-                    findings.extend(environment_value_findings(path, number, job, found.group(1)))
+                    value, declared = found.group(1), number
                 else:
                     pending = number
+            if value is not None and declared is not None:
+                found_findings = environment_value_findings(path, declared, job, value)
+                findings.extend(found_findings)
+                if found_findings:
+                    flagged.update({declared, number})
+                elif (path, job) in ANALYTICS_ALLOWED:
+                    accepted.add(number)
+        for number, line in enumerate(lines, 1):
+            decoded = YAML_ESCAPE.sub(lambda m: chr(int(m.group(1) or m.group(2) or m.group(3), 16)), line)
+            if (number not in accepted | flagged and not line.lstrip().startswith("#")
+                    and ANALYTICS_ENVIRONMENT in decoded.casefold()):
+                findings.append(f"{path}:{number}: names analytics outside the traffic export's "
+                                "environment declaration (#15)")
     return findings
 
 

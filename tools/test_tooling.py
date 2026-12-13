@@ -226,6 +226,27 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
                 self.assertEqual(len(findings), 1, findings)
                 self.assertIn("x.yml:3: job build declares", findings[0])
 
+    def test_quoted_keys_are_read(self) -> None:
+        for text in ('jobs:\n  build:\n    "environment": analytics\n',
+                     '"jobs":\n  build:\n    environment: analytics\n',
+                     "jobs:\n  build:\n    'environment':\n      'name': analytics\n"):
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertTrue(any("job build requests the analytics environment" in f for f in findings),
+                                findings)
+
+    def test_quoted_traffic_job_is_accepted(self) -> None:
+        self.assertEqual(self.findings(self.TRAFFIC, '"jobs":\n  "traffic":\n    "environment": analytics\n'), [])
+
+    def test_other_spellings_fail_closed(self) -> None:
+        for text in ("jobs:\n  build: {runs-on: x, environment: analytics}\n",
+                     "x: &env analytics\njobs:\n  build:\n    environment: *env\n",
+                     'jobs:\n  build:\n    environment: "analyt\\x69cs"\n',
+                     "env:\n  TARGET: Analytics\n"):
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertTrue(findings, text)
+
     def test_expression_is_rejected(self) -> None:
         findings = self.findings(".github/workflows/x.yml",
                                  "jobs:\n  build:\n    environment: ${{ inputs.target }}\n")
@@ -234,8 +255,14 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
 
     def test_other_environments_comments_and_env_keys_pass(self) -> None:
         text = ("# environment: analytics\njobs:\n  deploy:\n    # environment: analytics\n"
-                "    environment: production\n    env:\n      environment: analytics\n")
+                "    environment: production  # not analytics\n    env:\n      environment: staging\n")
         self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_env_key_named_environment_is_not_a_job_environment(self) -> None:
+        text = "jobs:\n  deploy:\n    env:\n      environment: analytics\n"
+        findings = self.findings(".github/workflows/x.yml", text)
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn("x.yml:4: names analytics outside", findings[0])
 
     def test_four_space_indentation_is_read(self) -> None:
         findings = self.findings(".github/workflows/x.yml",

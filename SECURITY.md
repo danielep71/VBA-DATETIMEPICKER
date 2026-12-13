@@ -280,7 +280,8 @@ material, and it never leaves the environment secret.
   repositories, and never declare the `analytics` environment in a job that
   builds, tests or runs pull-request code. `tools/check_source.py` fails when
   any job other than `traffic` in `daily-traffic.yml` names that environment,
-  or names its environment through an expression (#15).
+  names its environment through an expression, or when `analytics` appears
+  anywhere else in a workflow (#15).
 
 ---
 
