@@ -880,19 +880,18 @@ registration.
 It also rejects UserForm resource defects (a `.frm` without a `.frx`
 reference, an untracked or out-of-folder `.frx`, an offset outside the file)
 and, for #15, any workflow job other than `traffic` in `daily-traffic.yml`
-that requests the `analytics` environment (as a name, a `name:` mapping or a
-flow mapping, quoted and escaped keys included: `\x`, `\u` and `\U` escapes are
-decoded first), that computes its environment from an
-expression, or that declares it in a form the text reader cannot resolve
-(sequence, block scalar, anchor, alias, tag). Job shapes the reader cannot
-inspect fail closed: an inline `jobs:` mapping, a flow-style job, YAML
-anchors, aliases or merge keys inside `jobs:`, and an environment whose value
-is not complete on the same line as `environment:` or `name:` (a continuation
-line or an unterminated quote). Block-scalar contents (`run: |` scripts) and
-quoted scalars are not read as anchors or aliases. A backstop then
-rejects any other non-comment mention of `analytics` in a workflow. The check is a text-level guard, not a YAML parser; the
-environment's protection rules remain the access control. `FormResourceTests` and `AnalyticsEnvironmentTests` hold
-the negative fixtures.
+that requests the `analytics` environment. The reader accepts only
+`environment: <name>` or a block mapping with `name: <name>`, where the name
+is plain or simply quoted and uses letters, digits, `_`, `.` and `-`; quoted
+keys and `\x`, `\u`, `\U` escapes are decoded first. Everything else fails
+closed: an expression, a flow mapping, a sequence, block scalar, tag, anchor,
+alias or merge key, a value continued on the next line or with an unterminated
+quote, an inline `jobs:` mapping, a flow-style job, and indented top-level
+keys. Block-scalar contents (`run: |` scripts) and quoted scalars are not read
+as anchors or aliases. A backstop then rejects any other non-comment mention of
+`analytics` in a workflow. The check is a text-level guard, not a YAML parser;
+the environment's protection rules remain the access control.
+`FormResourceTests` and `AnalyticsEnvironmentTests` hold the negative fixtures.
 
 The canonical template's provisioning, portfolio, generated-project pilots and
 Wiki publication machinery are not applicable to this existing repository.

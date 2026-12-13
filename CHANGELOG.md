@@ -402,12 +402,11 @@ Use only the categories needed by a release.
     `binary` or `-text` attribute on them fails), and working-tree mode checks
     the files on disk;
   - `check_source` rejects any workflow job other than the traffic export that
-    requests the `analytics` environment, an environment computed from an
-    expression or declared in a form it cannot read, jobs written in shapes it
-    cannot inspect (flow-style jobs, anchors, aliases, merge keys, an
-    environment value on a continuation line), and any
-    other mention of `analytics` in a workflow; its UserForm resource checks now have negative
-    fixtures.
+    requests the `analytics` environment, any environment not written as a
+    plain `environment: <name>` or block `name: <name>` (expressions, flow
+    mappings, anchors, aliases, continuation lines, flow-style jobs and
+    indented layouts fail closed), and any other mention of `analytics` in a
+    workflow; its UserForm resource checks now have negative fixtures.
 
 ### Fixed
 

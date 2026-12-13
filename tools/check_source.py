@@ -334,6 +334,7 @@ ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
 
 QUOTED_KEY = re.compile(r"""^(\s*)(["'])([^"']*)\2(\s*:)""")
 YAML_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+ENVIRONMENT_NAME = re.compile(r"[A-Za-z0-9_.-]+")
 QUOTED_SCALAR = re.compile(r"'[^']*'" + r'|"(?:[^"\\]|\\.)*"')
 KEY_SPACE = re.compile(r"^(\s*[\w.-]+)\s+:(?=\s|$)")
 YAML_BLOCK_START = re.compile(r"(?:^\s*-|:)\s+[|>][-+1-9]*$")
@@ -384,12 +385,17 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
     in_jobs, job_indent, key_indent, block = False, None, None, None
     lines = [KEY_SPACE.sub(r"\1:", QUOTED_KEY.sub(r"\1\3\4", yaml_unescape(
         re.sub(r"\s+#.*$", "", raw).rstrip()))) for raw in text.splitlines()]
+    first_line = next((number for number, line in enumerate(lines, 1)
+                       if line.strip() and not line.lstrip().startswith("#")), 0)
     for number, line in enumerate(lines, 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         indent = len(line) - len(line.lstrip())
         if block is not None and indent > block:
             continue
+        if number == first_line and indent > 0:
+            reject(number, "indents its top-level keys; start them in the first column so the "
+                   "analytics boundary can be checked")
         block = indent if YAML_BLOCK_START.search(line) else None
         if indent == 0:
             close_pending()
@@ -462,24 +468,16 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
 
 
 def environment_value_findings(path: str, number: int, job: str | None, value: str) -> list[str]:
-    """Findings for one environment value: a name, or a flow mapping that holds one."""
+    """Findings for one environment value: only a plain or simply quoted name is readable."""
     name = value.strip()
-    if name.startswith("{"):
-        found = re.search(r"""[{,]\s*["']?name["']?\s*:\s*([^,}]*)""", name)
-        if not found:
-            return [f"{path}:{number}: job {job} declares an environment mapping without a name; "
-                    "name the environment so the analytics boundary can be checked"]
-        name = found.group(1).strip()
-    if name[:1] in ("[", "|", ">", "&", "*", "!"):
-        return [f"{path}:{number}: job {job} declares its environment in a form this check cannot "
-                "read; use environment: <name> or a mapping with name:"]
-    if name[:1] in ("'", '"') and (len(name) < 2 or name[-1] != name[0]):
-        return [f"{path}:{number}: job {job} declares its environment in a form this check cannot "
-                "read; use environment: <name> or a mapping with name:"]
-    name = name.strip("'\"")
+    if len(name) >= 2 and name[0] == name[-1] and name[0] in ("'", '"'):
+        name = name[1:-1]
     if "${{" in name:
         return [f"{path}:{number}: job {job} computes its environment from an expression; "
                 "name it literally so the analytics boundary can be checked"]
+    if not ENVIRONMENT_NAME.fullmatch(name):
+        return [f"{path}:{number}: job {job} declares its environment in a form this check cannot "
+                "read; use environment: <name> or a block mapping with name: <name>"]
     if name.casefold() == ANALYTICS_ENVIRONMENT and (path, job) not in ANALYTICS_ALLOWED:
         return [f"{path}:{number}: job {job} requests the analytics environment; only the traffic "
                 "export job in .github/workflows/daily-traffic.yml may (#15)"]

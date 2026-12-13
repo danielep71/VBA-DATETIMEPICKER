@@ -210,14 +210,25 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("release-check.yml:3: job release requests the analytics environment", findings[0])
 
-    def test_flow_mapping_is_read(self) -> None:
+    def test_flow_mappings_are_rejected(self) -> None:
         text = ("jobs:\n  build:\n    environment: {name: analytics}\n"
-                "  test:\n    environment: { url: 'https://example.invalid', \"name\": 'analytics' }\n"
-                "  traffic:\n    environment: {name: production}\n")
+                "  test:\n    environment: {url: 'https://example.org/{name: production}', name: x}\n"
+                "  deploy:\n    environment: {name: production}\n")
         findings = self.findings(".github/workflows/x.yml", text)
-        self.assertEqual(len(findings), 2, findings)
-        self.assertIn("x.yml:3: job build requests the analytics environment", findings[0])
-        self.assertIn("x.yml:5: job test requests the analytics environment", findings[1])
+        self.assertEqual(len(findings), 3, findings)
+        for finding, line in zip(findings, ("3", "5", "7"), strict=True):
+            self.assertIn(f"x.yml:{line}: job ", finding)
+            self.assertIn("declares its environment in a form this check cannot read", finding)
+
+    def test_indented_root_is_rejected(self) -> None:
+        text = "  jobs:\n    build:\n      environment: '${{ inputs.target }}'\n"
+        findings = self.findings(".github/workflows/x.yml", text)
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn("x.yml:1: indents its top-level keys", findings[0])
+
+    def test_quoted_plain_names_pass(self) -> None:
+        text = "jobs:\n  deploy:\n    environment: 'github-pages'\n  docs:\n    environment: \"pr.preview_1\"\n"
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
 
     def test_unreadable_forms_are_rejected(self) -> None:
         cases = {"{url: https://example.invalid}": "x.yml:3: job build declares",
