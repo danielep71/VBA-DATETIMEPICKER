@@ -273,7 +273,32 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
 
     def test_shell_operators_are_not_yaml_references(self) -> None:
         text = ("jobs:\n  build:\n    steps:\n      - run: |\n          a && b\n"
-                "          ls *.yml &>/dev/null\n")
+                "          ls *.yml &>/dev/null\n          case x in\n          *.py) echo ;;\n"
+                "          &x\n          esac\n      - run: >-\n          *.md\n    runs-on: x\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_unresolved_environment_values_fail_closed(self) -> None:
+        cases = {
+            "jobs:\n  build:\n    environment:\n      '${{ inputs.target }}'\n":
+                "x.yml:4: job build continues its environment on a line this check cannot read",
+            "jobs:\n  build:\n    environment:\n      name:\n        '${{ inputs.target }}'\n":
+                "x.yml:4: job build continues its environment on a line this check cannot read",
+            "jobs:\n  build:\n    environment:\n      url: https://example.invalid\n    runs-on: x\n":
+                "x.yml:3: job build declares an environment mapping without a name",
+            "jobs:\n  build:\n    environment:\n  test:\n    runs-on: x\n":
+                "x.yml:3: job build declares an environment mapping without a name",
+            "jobs:\n  build:\n    environment:\n":
+                "x.yml:3: job build declares an environment mapping without a name",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
+    def test_environment_mapping_with_other_keys_passes(self) -> None:
+        text = ("jobs:\n  build:\n    environment:\n      url: ${{ steps.x.outputs.url }}\n"
+                "      name: production\n    runs-on: x\n")
         self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
 
     def test_expression_is_rejected(self) -> None:

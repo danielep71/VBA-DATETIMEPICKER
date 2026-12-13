@@ -845,7 +845,7 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
   `capture_output=True` replaces the equivalent explicit pipes.
 - `check_committed_whitespace.py`: also enforces the line-ending policy of
   `.gitattributes` (#15). Every text file is stored normalized, with no CRLF in
-  the blob; `.bas`, `.cls` and `.frm` must check out as CRLF and `.md` as LF;
+  the blob; `.bas`, `.cls`, `.frm` and `.md` must be text files (not `binary` or `-text`) that check out as CRLF and LF respectively;
   working-tree mode also rejects files on disk whose line endings differ from
   their `eol` attribute. The self-test has a fixture for each defect.
 - `check_vba_conditionals.py`: Windows environments explicitly set `Mac=False`;
@@ -883,8 +883,10 @@ that requests the `analytics` environment (as a name, a `name:` mapping or a
 flow mapping, quoted keys included), that computes its environment from an
 expression, or that declares it in a form the text reader cannot resolve
 (sequence, block scalar, anchor, alias, tag). Job shapes the reader cannot
-inspect fail closed: an inline `jobs:` mapping, a flow-style job, and YAML
-anchors, aliases or merge keys inside `jobs:`. A backstop then
+inspect fail closed: an inline `jobs:` mapping, a flow-style job, YAML
+anchors, aliases or merge keys inside `jobs:`, and an environment whose value
+is not on the same line as `environment:` or `name:`. Block-scalar contents
+(`run: |` scripts) are skipped by that pass. A backstop then
 rejects any other non-comment mention of `analytics` in a workflow, after
 decoding YAML escapes. The check is a text-level guard, not a YAML parser; the
 environment's protection rules remain the access control. `FormResourceTests` and `AnalyticsEnvironmentTests` hold

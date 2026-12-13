@@ -282,7 +282,8 @@ material, and it never leaves the environment secret.
   any job other than `traffic` in `daily-traffic.yml` names that environment,
   names its environment through an expression, or declares its jobs in a
   shape the check cannot inspect (flow-style jobs, anchors, aliases, merge
-  keys), or when `analytics` appears anywhere else in a workflow (#15).
+  keys, an environment value on a continuation line), or when `analytics`
+  appears anywhere else in a workflow (#15).
 
 ---
 

@@ -334,6 +334,7 @@ ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
 
 QUOTED_KEY = re.compile(r"""^(\s*)(["'])([^"']*)\2(\s*:)""")
 YAML_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+YAML_BLOCK_START = re.compile(r"(?:^\s*-|:)\s+[|>][-+1-9]*$")
 YAML_NODE_REF = re.compile(r"(?:^\s*(?:-\s+)?|:\s+)[&*][\w.-]|^\s*(?:-\s+)?<<\s*:")
 
 
@@ -343,75 +344,107 @@ def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
     GitHub environments are repository-level, so the analytics key reaches any job
     that names the environment. A structured pass reads job-level environment keys
     (quoted keys included) and rejects every other job, an environment computed
-    from an expression, and forms it cannot read. Job shapes it cannot inspect
-    fail closed: inline content on the jobs: line or on a job line (flow-style
-    jobs), and YAML anchors, aliases or merge keys inside jobs. A backstop then
-    rejects any other non-comment mention of analytics, so spellings the line
-    reader does not model (escapes, keys outside jobs) cannot pass."""
-    findings = []
+    from an expression, and forms it cannot read. Shapes it cannot inspect fail
+    closed: inline content on the jobs: line or on a job line (flow-style jobs),
+    YAML anchors, aliases or merge keys inside jobs, and an environment whose
+    value is not on the same line as environment: or name:. Block-scalar
+    contents (run: | scripts) are text, not keys, and are skipped. A backstop
+    then rejects any other non-comment mention of analytics, so spellings the
+    line reader does not model (escapes, keys outside jobs) cannot pass."""
+    findings: list[str] = []
     for path, text in sorted(workflows.items()):
-        accepted: set[int] = set()
-        flagged: set[int] = set()
-        in_jobs, job, job_indent, key_indent, pending = False, None, None, None, None
-        lines = [QUOTED_KEY.sub(r"\1\3\4", re.sub(r"\s+#.*$", "", raw).rstrip())
-                 for raw in text.splitlines()]
-        for number, line in enumerate(lines, 1):
-            if not line.strip() or line.lstrip().startswith("#"):
+        findings.extend(workflow_file_findings(path, text))
+    return findings
+
+
+def workflow_file_findings(path: str, text: str) -> list[str]:
+    """Analytics-boundary findings for one workflow file."""
+    findings: list[str] = []
+    accepted: set[int] = set()
+    flagged: set[int] = set()
+    state: dict[str, Any] = {"job": None, "pending": None}
+
+    def reject(number: int, message: str) -> None:
+        findings.append(f"{path}:{number}: {message}")
+        flagged.add(number)
+
+    def close_pending() -> None:
+        if state["pending"] is not None:
+            reject(state["pending"], f"job {state['job']} declares an environment mapping "
+                   "without a name; name the environment so the analytics boundary can be checked")
+            state["pending"] = None
+
+    in_jobs, job_indent, key_indent, block = False, None, None, None
+    lines = [QUOTED_KEY.sub(r"\1\3\4", re.sub(r"\s+#.*$", "", raw).rstrip())
+             for raw in text.splitlines()]
+    for number, line in enumerate(lines, 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if block is not None and indent > block:
+            continue
+        block = indent if YAML_BLOCK_START.search(line) else None
+        if indent == 0:
+            close_pending()
+            in_jobs, job_indent, key_indent = line.startswith("jobs:"), None, None
+            state["job"] = None
+            if in_jobs and line[len("jobs:"):].strip():
+                reject(number, "declares jobs inline; write jobs: as a block mapping so the "
+                       "analytics boundary can be checked")
+            continue
+        if not in_jobs:
+            continue
+        if YAML_NODE_REF.search(line):
+            reject(number, "uses a YAML anchor, alias or merge key inside jobs; write job keys "
+                   "out so the analytics boundary can be checked")
+        if job_indent is None:
+            job_indent = indent
+        if indent == job_indent:
+            close_pending()
+            state["job"], _, inline = line.strip().partition(":")
+            key_indent = None
+            if inline.strip() and number not in flagged:
+                reject(number, f"job {state['job']} is declared in a form this check cannot "
+                       "inspect; write each job as a block mapping")
+            continue
+        if key_indent is None:
+            key_indent = indent
+        if number in flagged:
+            continue
+        value, declared = None, state["pending"]
+        if declared is not None:
+            named = re.match(r"\s*name\s*:\s*(.*)$", line)
+            if indent <= key_indent:
+                close_pending()
+                declared = None
+            elif named and named.group(1):
+                value, state["pending"] = named.group(1), None
+            elif named or not re.match(r"\s*[\w.-]+\s*:", line):
+                reject(number, f"job {state['job']} continues its environment on a line this "
+                       "check cannot read; write environment: <name> or name: <name> on one line")
+                flagged.add(declared)
+                state["pending"] = None
                 continue
-            indent = len(line) - len(line.lstrip())
-            if indent == 0:
-                in_jobs, job, job_indent, key_indent = line.startswith("jobs:"), None, None, None
-                pending = None
-                if in_jobs and line[len("jobs:"):].strip():
-                    findings.append(f"{path}:{number}: declares jobs inline; write jobs: as a "
-                                    "block mapping so the analytics boundary can be checked")
-                    flagged.add(number)
-                continue
-            if not in_jobs:
-                continue
-            if YAML_NODE_REF.search(line):
-                findings.append(f"{path}:{number}: uses a YAML anchor, alias or merge key inside "
-                                "jobs; write job keys out so the analytics boundary can be checked")
-                flagged.add(number)
-            if job_indent is None:
-                job_indent = indent
-            if indent == job_indent:
-                job, _, inline = line.strip().partition(":")
-                key_indent, pending = None, None
-                if inline.strip() and number not in flagged:
-                    findings.append(f"{path}:{number}: job {job} is declared in a form this check "
-                                    "cannot inspect; write each job as a block mapping")
-                    flagged.add(number)
-                continue
-            if key_indent is None:
-                key_indent = indent
-            if number in flagged:
-                continue
-            value, declared = None, pending
-            if pending is not None:
-                if indent > key_indent and re.match(r"\s*name\s*:", line):
-                    value, pending = line.split(":", 1)[1].strip(), None
-                elif indent <= key_indent:
-                    pending = None
-            found = re.match(r"\s*environment\s*:\s*(.*)$", line)
-            if value is None and found and indent == key_indent:
-                if found.group(1):
-                    value, declared = found.group(1), number
-                else:
-                    pending = number
-            if value is not None and declared is not None:
-                found_findings = environment_value_findings(path, declared, job, value)
-                findings.extend(found_findings)
-                if found_findings:
-                    flagged.update({declared, number})
-                elif (path, job) in ANALYTICS_ALLOWED:
-                    accepted.add(number)
-        for number, line in enumerate(lines, 1):
-            decoded = YAML_ESCAPE.sub(lambda m: chr(int(m.group(1) or m.group(2) or m.group(3), 16)), line)
-            if (number not in accepted | flagged and not line.lstrip().startswith("#")
-                    and ANALYTICS_ENVIRONMENT in decoded.casefold()):
-                findings.append(f"{path}:{number}: names analytics outside the traffic export's "
-                                "environment declaration (#15)")
+        found = re.match(r"\s*environment\s*:\s*(.*)$", line)
+        if value is None and found and indent == key_indent:
+            if found.group(1):
+                value, declared = found.group(1), number
+            else:
+                state["pending"] = number
+        if value is not None and declared is not None:
+            found_findings = environment_value_findings(path, declared, state["job"], value)
+            findings.extend(found_findings)
+            if found_findings:
+                flagged.update({declared, number})
+            elif (path, state["job"]) in ANALYTICS_ALLOWED:
+                accepted.add(number)
+    close_pending()
+    for number, line in enumerate(lines, 1):
+        decoded = YAML_ESCAPE.sub(lambda m: chr(int(m.group(1) or m.group(2) or m.group(3), 16)), line)
+        if (number not in accepted | flagged and not line.lstrip().startswith("#")
+                and ANALYTICS_ENVIRONMENT in decoded.casefold()):
+            findings.append(f"{path}:{number}: names analytics outside the traffic export's "
+                            "environment declaration (#15)")
     return findings
 
 

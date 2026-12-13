@@ -77,11 +77,13 @@ def line_ending_findings(root: Path, revision: str | None, worktree: bool) -> li
     for path in paths:
         text, eol = attributes.get(path, {}).get("text"), attributes.get(path, {}).get("eol")
         blob = blobs.get(path, b"")
-        if text == "unset" or (text != "set" and b"\0" in blob):
-            continue
         required = REQUIRED_EOL.get(Path(path).suffix.casefold())
+        if required and text != "set":
+            findings.append(f"{path}: .gitattributes must mark it as text, not text={text}")
         if required and eol != required:
             findings.append(f"{path}: .gitattributes must check it out with eol={required}, not eol={eol}")
+        if not required and (text == "unset" or (text != "set" and b"\0" in blob)):
+            continue
         if b"\r\n" in blob:
             findings.append(f"{path}: committed with CRLF line endings; store it normalized (LF)")
         disk = root / path
@@ -315,6 +317,10 @@ def line_ending_self_test() -> list[str]:
          "M.bas: .gitattributes must check it out with eol=crlf"),
         ("Markdown with eol=crlf", policy.replace("*.md text eol=lf", "*.md text eol=crlf"),
          {**good, "R.md": b"# Title\r\n"}, "fail", "R.md: .gitattributes must check it out with eol=lf"),
+        ("VBA marked binary", policy.replace("*.bas text eol=crlf", "*.bas binary"),
+         {**good, "M.bas": b"Option Explicit\r\n"}, "fail", "M.bas: .gitattributes must mark it as text"),
+        ("Markdown with -text", policy.replace("*.md text eol=lf", "*.md -text eol=lf"),
+         {**good, "R.md": b"# Title\r\n"}, "fail", "R.md: committed with CRLF line endings"),
     )
     for name, attributes, files, expected, phrase in cases:
         with tempfile.TemporaryDirectory(prefix="committed-whitespace-eol-", ignore_cleanup_errors=True) as temporary:

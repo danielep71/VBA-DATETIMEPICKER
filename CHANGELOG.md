@@ -397,12 +397,15 @@ Use only the categories needed by a release.
     or `Property` must be closed by the `End` of the same kind, and an
     `Exit Sub` / `Exit Function` / `Exit Property` must match its procedure;
   - `check_committed_whitespace` also checks line endings: no text file is
-    committed with CRLF, VBA exports check out as CRLF and Markdown as LF, as
-    `.gitattributes` declares, and working-tree mode checks the files on disk;
+    committed with CRLF, VBA exports and Markdown must be text files that
+    check out as CRLF and LF respectively, as `.gitattributes` declares (a
+    `binary` or `-text` attribute on them fails), and working-tree mode checks
+    the files on disk;
   - `check_source` rejects any workflow job other than the traffic export that
     requests the `analytics` environment, an environment computed from an
     expression or declared in a form it cannot read, jobs written in shapes it
-    cannot inspect (flow-style jobs, anchors, aliases, merge keys), and any
+    cannot inspect (flow-style jobs, anchors, aliases, merge keys, an
+    environment value on a continuation line), and any
     other mention of `analytics` in a workflow; its UserForm resource checks now have negative
     fixtures.
 
