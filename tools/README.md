@@ -854,7 +854,8 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
   retaining original line numbers for alternative procedure declarations. It
   also checks procedure structure (#15): every `Sub`, `Function` or `Property`
   is closed by the `End` of the same kind before the next opener, and every
-  `Exit Sub` / `Exit Function` / `Exit Property` matches its procedure.
+  `Exit Sub` / `Exit Function` / `Exit Property` matches its procedure. `Rem`
+  comments are ignored at line start, after a colon and after a numeric label.
 - CodeQL workflow: adds the `actions` language and a timeout on the eligibility
   job (#151). Dependabot keeps the action pins current, so they can be newer
   than the template's; the actionlint pin matches it. CodeQL action paths are
@@ -880,15 +881,15 @@ It also rejects UserForm resource defects (a `.frm` without a `.frx`
 reference, an untracked or out-of-folder `.frx`, an offset outside the file)
 and, for #15, any workflow job other than `traffic` in `daily-traffic.yml`
 that requests the `analytics` environment (as a name, a `name:` mapping or a
-flow mapping, quoted keys included), that computes its environment from an
+flow mapping, quoted and escaped keys included: `\x`, `\u` and `\U` escapes are
+decoded first), that computes its environment from an
 expression, or that declares it in a form the text reader cannot resolve
 (sequence, block scalar, anchor, alias, tag). Job shapes the reader cannot
 inspect fail closed: an inline `jobs:` mapping, a flow-style job, YAML
 anchors, aliases or merge keys inside `jobs:`, and an environment whose value
 is not on the same line as `environment:` or `name:`. Block-scalar contents
 (`run: |` scripts) are skipped by that pass. A backstop then
-rejects any other non-comment mention of `analytics` in a workflow, after
-decoding YAML escapes. The check is a text-level guard, not a YAML parser; the
+rejects any other non-comment mention of `analytics` in a workflow. The check is a text-level guard, not a YAML parser; the
 environment's protection rules remain the access control. `FormResourceTests` and `AnalyticsEnvironmentTests` hold
 the negative fixtures.
 

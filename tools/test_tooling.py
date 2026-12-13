@@ -277,6 +277,21 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
                 "          &x\n          esac\n      - run: >-\n          *.md\n    runs-on: x\n")
         self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
 
+    def test_escaped_keys_and_values_are_decoded(self) -> None:
+        cases = {
+            'jobs:\n  build:\n    environment: "$\\x7b{ inputs.target }}"\n':
+                "x.yml:3: job build computes its environment from an expression",
+            "jobs:\n  build:\n    \"environm\\u0065nt\": '${{ inputs.target }}'\n":
+                "x.yml:3: job build computes its environment from an expression",
+            'jobs:\n  build:\n    environment: "\\x61nalytics"\n':
+                "x.yml:3: job build requests the analytics environment",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
     def test_unresolved_environment_values_fail_closed(self) -> None:
         cases = {
             "jobs:\n  build:\n    environment:\n      '${{ inputs.target }}'\n":

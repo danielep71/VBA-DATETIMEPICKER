@@ -338,6 +338,11 @@ YAML_BLOCK_START = re.compile(r"(?:^\s*-|:)\s+[|>][-+1-9]*$")
 YAML_NODE_REF = re.compile(r"(?:^\s*(?:-\s+)?|:\s+)[&*][\w.-]|^\s*(?:-\s+)?<<\s*:")
 
 
+def yaml_unescape(line: str) -> str:
+    """Decode YAML \\x, \\u and \\U escapes so escaped keys and values read as plain text."""
+    return YAML_ESCAPE.sub(lambda m: chr(int(m.group(1) or m.group(2) or m.group(3), 16)), line)
+
+
 def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
     """Only the traffic export job may request the analytics environment (#15).
 
@@ -375,7 +380,7 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
             state["pending"] = None
 
     in_jobs, job_indent, key_indent, block = False, None, None, None
-    lines = [QUOTED_KEY.sub(r"\1\3\4", re.sub(r"\s+#.*$", "", raw).rstrip())
+    lines = [QUOTED_KEY.sub(r"\1\3\4", yaml_unescape(re.sub(r"\s+#.*$", "", raw).rstrip()))
              for raw in text.splitlines()]
     for number, line in enumerate(lines, 1):
         if not line.strip() or line.lstrip().startswith("#"):
@@ -440,9 +445,8 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
                 accepted.add(number)
     close_pending()
     for number, line in enumerate(lines, 1):
-        decoded = YAML_ESCAPE.sub(lambda m: chr(int(m.group(1) or m.group(2) or m.group(3), 16)), line)
         if (number not in accepted | flagged and not line.lstrip().startswith("#")
-                and ANALYTICS_ENVIRONMENT in decoded.casefold()):
+                and ANALYTICS_ENVIRONMENT in line.casefold()):
             findings.append(f"{path}:{number}: names analytics outside the traffic export's "
                             "environment declaration (#15)")
     return findings

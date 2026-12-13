@@ -75,6 +75,10 @@ def strip_vba(raw: str) -> str:
     text = "".join(result)
     if re.match(r"^\s*Rem(?:\s|$)", text, re.IGNORECASE):
         return ""
+    # A Rem comment may follow a numeric line label: keep only the label.
+    numbered_rem = re.match(r"^(\s*\d+)\s+Rem(?:\s|$)", text, re.IGNORECASE)
+    if numbered_rem:
+        return numbered_rem.group(1)
     # A Rem comment may also follow a statement separator; strings are blanked,
     # so a colon here is always a separator.
     inline_rem = re.search(r":\s*Rem(?:\s|$)", text, re.IGNORECASE)
@@ -495,6 +499,8 @@ End Sub
     fixtures["inline-rem"] = ("pass", '''Public Function First() As Long
     First = 1: Rem Exit Sub is not used here
     First = 2:Rem GoTo Missing
+10 Rem Exit Sub is not used here
+20  rem GoTo Missing
 End Function
 ''')
     fixtures["mismatched-end"] = ("fail", '''Public Sub First()
