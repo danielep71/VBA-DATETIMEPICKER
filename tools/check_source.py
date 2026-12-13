@@ -334,6 +334,7 @@ ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
 
 QUOTED_KEY = re.compile(r"""^(\s*)(["'])([^"']*)\2(\s*:)""")
 YAML_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+YAML_NODE_REF = re.compile(r"(?:^\s*(?:-\s+)?|:\s+)[&*][\w.-]|^\s*(?:-\s+)?<<\s*:")
 
 
 def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
@@ -342,9 +343,11 @@ def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
     GitHub environments are repository-level, so the analytics key reaches any job
     that names the environment. A structured pass reads job-level environment keys
     (quoted keys included) and rejects every other job, an environment computed
-    from an expression, and forms it cannot read. A fail-closed backstop then
+    from an expression, and forms it cannot read. Job shapes it cannot inspect
+    fail closed: inline content on the jobs: line or on a job line (flow-style
+    jobs), and YAML anchors, aliases or merge keys inside jobs. A backstop then
     rejects any other non-comment mention of analytics, so spellings the line
-    reader does not model (flow-style jobs, anchors, escapes) cannot pass."""
+    reader does not model (escapes, keys outside jobs) cannot pass."""
     findings = []
     for path, text in sorted(workflows.items()):
         accepted: set[int] = set()
@@ -359,16 +362,31 @@ def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
             if indent == 0:
                 in_jobs, job, job_indent, key_indent = line.startswith("jobs:"), None, None, None
                 pending = None
+                if in_jobs and line[len("jobs:"):].strip():
+                    findings.append(f"{path}:{number}: declares jobs inline; write jobs: as a "
+                                    "block mapping so the analytics boundary can be checked")
+                    flagged.add(number)
                 continue
             if not in_jobs:
                 continue
+            if YAML_NODE_REF.search(line):
+                findings.append(f"{path}:{number}: uses a YAML anchor, alias or merge key inside "
+                                "jobs; write job keys out so the analytics boundary can be checked")
+                flagged.add(number)
             if job_indent is None:
                 job_indent = indent
             if indent == job_indent:
-                job, key_indent, pending = line.strip().rstrip(":"), None, None
+                job, _, inline = line.strip().partition(":")
+                key_indent, pending = None, None
+                if inline.strip() and number not in flagged:
+                    findings.append(f"{path}:{number}: job {job} is declared in a form this check "
+                                    "cannot inspect; write each job as a block mapping")
+                    flagged.add(number)
                 continue
             if key_indent is None:
                 key_indent = indent
+            if number in flagged:
+                continue
             value, declared = None, pending
             if pending is not None:
                 if indent > key_indent and re.match(r"\s*name\s*:", line):

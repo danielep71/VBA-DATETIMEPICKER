@@ -882,7 +882,9 @@ and, for #15, any workflow job other than `traffic` in `daily-traffic.yml`
 that requests the `analytics` environment (as a name, a `name:` mapping or a
 flow mapping, quoted keys included), that computes its environment from an
 expression, or that declares it in a form the text reader cannot resolve
-(sequence, block scalar, anchor, alias, tag). A fail-closed backstop then
+(sequence, block scalar, anchor, alias, tag). Job shapes the reader cannot
+inspect fail closed: an inline `jobs:` mapping, a flow-style job, and YAML
+anchors, aliases or merge keys inside `jobs:`. A backstop then
 rejects any other non-comment mention of `analytics` in a workflow, after
 decoding YAML escapes. The check is a text-level guard, not a YAML parser; the
 environment's protection rules remain the access control. `FormResourceTests` and `AnalyticsEnvironmentTests` hold

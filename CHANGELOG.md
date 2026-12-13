@@ -401,8 +401,9 @@ Use only the categories needed by a release.
     `.gitattributes` declares, and working-tree mode checks the files on disk;
   - `check_source` rejects any workflow job other than the traffic export that
     requests the `analytics` environment, an environment computed from an
-    expression or declared in a form it cannot read, and any other mention of
-    `analytics` in a workflow; its UserForm resource checks now have negative
+    expression or declared in a form it cannot read, jobs written in shapes it
+    cannot inspect (flow-style jobs, anchors, aliases, merge keys), and any
+    other mention of `analytics` in a workflow; its UserForm resource checks now have negative
     fixtures.
 
 ### Fixed

@@ -220,11 +220,16 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
         self.assertIn("x.yml:5: job test requests the analytics environment", findings[1])
 
     def test_unreadable_forms_are_rejected(self) -> None:
-        for value in ("{url: https://example.invalid}", "*shared", "&env analytics", "!!str analytics", "[analytics]"):
+        cases = {"{url: https://example.invalid}": "x.yml:3: job build declares",
+                 "*shared": "x.yml:3: uses a YAML anchor, alias or merge key",
+                 "&env analytics": "x.yml:3: uses a YAML anchor, alias or merge key",
+                 "!!str analytics": "x.yml:3: job build declares",
+                 "[analytics]": "x.yml:3: job build declares"}
+        for value, expected in cases.items():
             with self.subTest(value=value):
                 findings = self.findings(".github/workflows/x.yml", f"jobs:\n  build:\n    environment: {value}\n")
                 self.assertEqual(len(findings), 1, findings)
-                self.assertIn("x.yml:3: job build declares", findings[0])
+                self.assertIn(expected, findings[0])
 
     def test_quoted_keys_are_read(self) -> None:
         for text in ('jobs:\n  build:\n    "environment": analytics\n',
@@ -246,6 +251,30 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
             with self.subTest(text=text):
                 findings = self.findings(".github/workflows/x.yml", text)
                 self.assertTrue(findings, text)
+
+    def test_uninspectable_job_shapes_fail_closed(self) -> None:
+        cases = {
+            "jobs:\n  build: {runs-on: x, environment: '${{ inputs.target }}', steps: []}\n":
+                "x.yml:2: job build is declared in a form this check cannot inspect",
+            "jobs:\n  build: {runs-on: x, environment: production}\n":
+                "x.yml:2: job build is declared in a form this check cannot inspect",
+            "jobs: {build: {environment: '${{ inputs.target }}'}}\n":
+                "x.yml:1: declares jobs inline",
+            "x: &d\n  environment: '${{ inputs.t }}'\njobs:\n  build:\n    <<: *d\n":
+                "x.yml:5: uses a YAML anchor, alias or merge key inside jobs",
+            "jobs:\n  build: &b\n    runs-on: x\n":
+                "x.yml:2: uses a YAML anchor, alias or merge key inside jobs",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn(expected, findings[0])
+
+    def test_shell_operators_are_not_yaml_references(self) -> None:
+        text = ("jobs:\n  build:\n    steps:\n      - run: |\n          a && b\n"
+                "          ls *.yml &>/dev/null\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
 
     def test_expression_is_rejected(self) -> None:
         findings = self.findings(".github/workflows/x.yml",
