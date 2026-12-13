@@ -278,7 +278,9 @@ material, and it never leaves the environment secret.
   settings (or suspend the installation), then rotate as above.
 - **Never** grant the App further permissions or install it on other
   repositories, and never declare the `analytics` environment in a job that
-  builds, tests or runs pull-request code.
+  builds, tests or runs pull-request code. `tools/check_source.py` fails when
+  any job other than `traffic` in `daily-traffic.yml` names that environment,
+  or names its environment through an expression (#15).
 
 ---
 

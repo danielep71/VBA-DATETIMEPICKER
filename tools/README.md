@@ -843,11 +843,18 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
 
 - `_gatelib.py`: docstrings no longer refer to template-only tools;
   `capture_output=True` replaces the equivalent explicit pipes.
-- `check_committed_whitespace.py`: unchanged.
+- `check_committed_whitespace.py`: also enforces the line-ending policy of
+  `.gitattributes` (#15). Every text file is stored normalized, with no CRLF in
+  the blob; `.bas`, `.cls` and `.frm` must check out as CRLF and `.md` as LF;
+  working-tree mode also rejects files on disk whose line endings differ from
+  their `eol` attribute. The self-test has a fixture for each defect.
 - `check_vba_conditionals.py`: Windows environments explicitly set `Mac=False`;
   the unknown-symbol fixture uses a genuinely unknown project symbol.
 - `check_vba_jumps.py`: evaluates each reachable conditional source separately,
-  retaining original line numbers for alternative procedure declarations.
+  retaining original line numbers for alternative procedure declarations. It
+  also checks procedure structure (#15): every `Sub`, `Function` or `Property`
+  is closed by the `End` of the same kind before the next opener, and every
+  `Exit Sub` / `Exit Function` / `Exit Property` matches its procedure.
 - CodeQL workflow: adds the `actions` language and a timeout on the eligibility
   job (#151). Dependabot keeps the action pins current, so they can be newer
   than the template's; the actionlint pin matches it. CodeQL action paths are
@@ -868,5 +875,13 @@ in the macro dialog (Alt+F8), are the runner's `TST_DP_RunAll`,
 `demo/test/M_DEMO_TEST.bas` has none; and every suite registered in
 `TST_DP_SuiteRegistry` has a `TST_DP_RunSuiteSafe` case, and every case a
 registration.
+
+It also rejects UserForm resource defects (a `.frm` without a `.frx`
+reference, an untracked or out-of-folder `.frx`, an offset outside the file)
+and, for #15, any workflow job other than `traffic` in `daily-traffic.yml`
+that requests the `analytics` environment, or that computes its environment
+from an expression. `FormResourceTests` and `AnalyticsEnvironmentTests` hold
+the negative fixtures.
+
 The canonical template's provisioning, portfolio, generated-project pilots and
 Wiki publication machinery are not applicable to this existing repository.

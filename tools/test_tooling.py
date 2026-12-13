@@ -139,6 +139,95 @@ class LabelHookBindingTests(unittest.TestCase):
                                     "must be UF_PickerPanel_HandleAction"])
 
 
+class FormResourceTests(unittest.TestCase):
+    """check_source rejects each UserForm resource defect it claims to detect (#15)."""
+    FORM = "src/forms/UF_X.frm"
+    TEXT = 'Begin VB.Form UF_X\r\n   OleObjectBlob   =   "UF_X.frx":0000\r\nEnd\r\n'
+
+    def findings(self, text: str = TEXT, tracked: frozenset[str] = frozenset({"src/forms/UF_X.frx"}),
+                 size: int = 100) -> list[str]:
+        return check_source.form_resource_findings(self.FORM, text, set(tracked), lambda _: size)
+
+    def test_valid_reference_passes(self) -> None:
+        self.assertEqual(self.findings(), [])
+
+    def test_missing_reference_is_reported(self) -> None:
+        self.assertEqual(self.findings(text="Begin VB.Form UF_X\r\nEnd\r\n"),
+                         [f"{self.FORM}: no form resource reference"])
+
+    def test_untracked_resource_is_reported(self) -> None:
+        self.assertEqual(self.findings(tracked=frozenset()),
+                         [f"{self.FORM}: missing or unsafe form resource UF_X.frx"])
+
+    def test_resource_outside_the_folder_is_reported(self) -> None:
+        text = self.TEXT.replace('"UF_X.frx"', '"..\\UF_X.frx"')
+        self.assertEqual(self.findings(text=text),
+                         [f"{self.FORM}: missing or unsafe form resource ..\\UF_X.frx"])
+
+    def test_offset_outside_the_resource_is_reported(self) -> None:
+        self.assertEqual(self.findings(text=self.TEXT.replace(":0000", ":0064")),
+                         [f"{self.FORM}: resource offset is outside UF_X.frx"])
+
+    def test_repository_form_passes(self) -> None:
+        root = Path(__file__).resolve().parent.parent
+        form = "src/forms/UF_DatePicker.frm"
+        text = (root / form).read_bytes().decode("cp1252")
+        self.assertEqual(check_source.form_resource_findings(
+            form, text, {"src/forms/UF_DatePicker.frx"}, lambda p: (root / p).stat().st_size), [])
+
+
+class AnalyticsEnvironmentTests(unittest.TestCase):
+    """Only the traffic export job may request the analytics environment (#15)."""
+    TRAFFIC = ".github/workflows/daily-traffic.yml"
+
+    def findings(self, path: str, text: str) -> list[str]:
+        return check_source.workflow_environment_findings({path: text})
+
+    def test_repository_workflows_pass(self) -> None:
+        workflows = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        texts = {f".github/workflows/{p.name}": p.read_text(encoding="utf-8") for p in workflows.glob("*.yml")}
+        self.assertIn(self.TRAFFIC, texts)
+        self.assertEqual(check_source.workflow_environment_findings(texts), [])
+
+    def test_traffic_job_may_request_it(self) -> None:
+        self.assertEqual(self.findings(self.TRAFFIC, "jobs:\n  traffic:\n    environment: analytics\n"), [])
+
+    def test_another_job_is_rejected(self) -> None:
+        findings = self.findings(".github/workflows/static-checks.yml",
+                                 "jobs:\n  checks:\n    environment: analytics  # needed?\n")
+        self.assertEqual(len(findings), 1)
+        self.assertIn("static-checks.yml:3: job checks requests the analytics environment", findings[0])
+
+    def test_another_job_in_the_traffic_workflow_is_rejected(self) -> None:
+        text = "jobs:\n  traffic:\n    environment: analytics\n  report:\n    environment: 'Analytics'\n"
+        findings = self.findings(self.TRAFFIC, text)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("job report requests the analytics environment", findings[0])
+
+    def test_mapping_form_is_rejected(self) -> None:
+        text = "jobs:\n  release:\n    environment:\n      url: https://example.invalid\n      name: analytics\n"
+        findings = self.findings(".github/workflows/release-check.yml", text)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("release-check.yml:3: job release requests the analytics environment", findings[0])
+
+    def test_expression_is_rejected(self) -> None:
+        findings = self.findings(".github/workflows/x.yml",
+                                 "jobs:\n  build:\n    environment: ${{ inputs.target }}\n")
+        self.assertEqual(len(findings), 1)
+        self.assertIn("computes its environment from an expression", findings[0])
+
+    def test_other_environments_comments_and_env_keys_pass(self) -> None:
+        text = ("# environment: analytics\njobs:\n  deploy:\n    # environment: analytics\n"
+                "    environment: production\n    env:\n      environment: analytics\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
+    def test_four_space_indentation_is_read(self) -> None:
+        findings = self.findings(".github/workflows/x.yml",
+                                 "jobs:\n    build:\n        steps: []\n        environment: analytics\n")
+        self.assertEqual(len(findings), 1)
+        self.assertIn("x.yml:4: job build requests the analytics environment", findings[0])
+
+
 class HarnessLayoutTests(unittest.TestCase):
     """The split harness keeps one runner, private suites and a complete registry (#61)."""
     RUNNER = ("Option Explicit\n"

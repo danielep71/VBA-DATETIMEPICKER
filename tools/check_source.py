@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from xml.parsers import expat
@@ -311,6 +312,81 @@ def unstored_hook_findings(form: str) -> list[str]:
     return findings
 
 
+def form_resource_findings(path: str, text: str, tracked: set[str],
+                           size_of: Callable[[str], int]) -> list[str]:
+    """A UserForm export must reference a tracked .frx beside it, at offsets inside it."""
+    findings = []
+    companions = re.findall(r'"([^"\r\n]+\.frx)":([0-9A-Fa-f]+)', text)
+    if not companions:
+        findings.append(f"{path}: no form resource reference")
+    for filename, offset in companions:
+        companion = (Path(path).parent / filename).as_posix()
+        if Path(filename).name != filename or companion not in tracked:
+            findings.append(f"{path}: missing or unsafe form resource {filename}")
+        elif size_of(companion) <= int(offset, 16):
+            findings.append(f"{path}: resource offset is outside {filename}")
+    return findings
+
+
+ANALYTICS_ENVIRONMENT = "analytics"
+ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
+
+
+def workflow_environment_findings(workflows: dict[str, str]) -> list[str]:
+    """Only the traffic export job may request the analytics environment (#15).
+
+    GitHub environments are repository-level, so the analytics key reaches any job
+    that names the environment. Every other job, and any environment computed from
+    an expression, is rejected."""
+    findings = []
+    for path, text in sorted(workflows.items()):
+        in_jobs, job, job_indent, key_indent, pending = False, None, None, None, None
+        for number, raw in enumerate(text.splitlines(), 1):
+            line = re.sub(r"\s+#.*$", "", raw).rstrip()
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            indent = len(line) - len(line.lstrip())
+            if indent == 0:
+                in_jobs, job, job_indent, key_indent = line.startswith("jobs:"), None, None, None
+                pending = None
+                continue
+            if not in_jobs:
+                continue
+            if job_indent is None:
+                job_indent = indent
+            if indent == job_indent:
+                job, key_indent, pending = line.strip().rstrip(":"), None, None
+                continue
+            if key_indent is None:
+                key_indent = indent
+            if pending is not None:
+                if indent > key_indent and re.match(r"\s*name:", line):
+                    value = line.split(":", 1)[1].strip()
+                    findings.extend(environment_value_findings(path, pending, job, value))
+                    pending = None
+                    continue
+                if indent <= key_indent:
+                    pending = None
+            found = re.match(r"\s*environment:\s*(.*)$", line)
+            if found and indent == key_indent:
+                if found.group(1):
+                    findings.extend(environment_value_findings(path, number, job, found.group(1)))
+                else:
+                    pending = number
+    return findings
+
+
+def environment_value_findings(path: str, number: int, job: str | None, value: str) -> list[str]:
+    name = value.strip().strip("'\"")
+    if "${{" in name:
+        return [f"{path}:{number}: job {job} computes its environment from an expression; "
+                "name it literally so the analytics boundary can be checked"]
+    if name.casefold() == ANALYTICS_ENVIRONMENT and (path, job) not in ANALYTICS_ALLOWED:
+        return [f"{path}:{number}: job {job} requests the analytics environment; only the traffic "
+                "export job in .github/workflows/daily-traffic.yml may (#15)"]
+    return []
+
+
 def run_check(root: Path) -> dict[str, Any]:
     tracked = tracked_files(root)
     findings = [f"Missing tracked source: {p}" for p in sorted(REQUIRED - tracked)]
@@ -333,15 +409,8 @@ def run_check(root: Path) -> dict[str, Any]:
             public_procedures.update(name.casefold() for name in re.findall(
                 r"^\s*Public\s+(?:Sub|Function)\s+(\w+)", text, re.M | re.I))
         if path.endswith(".frm"):
-            companions = re.findall(r'"([^"\r\n]+\.frx)":([0-9A-Fa-f]+)', text)
-            if not companions:
-                findings.append(f"{path}: no form resource reference")
-            for filename, offset in companions:
-                companion = Path(path).parent / filename
-                if Path(filename).name != filename or companion.as_posix() not in tracked:
-                    findings.append(f"{path}: missing or unsafe form resource {filename}")
-                elif (root / companion).stat().st_size <= int(offset, 16):
-                    findings.append(f"{path}: resource offset is outside {filename}")
+            findings.extend(form_resource_findings(
+                path, text, tracked, lambda companion: (root / companion).stat().st_size))
     findings.extend(demo_builder_findings(
         {p: (root / p).read_bytes().decode("cp1252") for p in paths}))
     findings.extend(label_hook_binding_findings(
@@ -353,6 +422,9 @@ def run_check(root: Path) -> dict[str, Any]:
     findings.extend(demo_references_in_production(
         {p: t for p, t in sources.items() if p.startswith("src/")},
         {p: t for p, t in sources.items() if p.startswith("demo/")}))
+    findings.extend(workflow_environment_findings(
+        {p: (root / p).read_text(encoding="utf-8") for p in sorted(tracked)
+         if p.startswith(".github/workflows/") and p.endswith((".yml", ".yaml"))}))
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:

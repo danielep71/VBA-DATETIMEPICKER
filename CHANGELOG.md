@@ -390,6 +390,18 @@ Use only the categories needed by a release.
   hover and drag members the hook calls, and that every hook the form creates
   is stored in a hook collection. The `FormBridge` suite tests the registry and
   valid and invalid bindings on a hidden form.
+- Three static checks now cover more of
+  [#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15), with no new
+  gate, so `tools/check.py` still runs thirteen:
+  - `check_vba_jumps` also checks procedure structure: each `Sub`, `Function`
+    or `Property` must be closed by the `End` of the same kind, and an
+    `Exit Sub` / `Exit Function` / `Exit Property` must match its procedure;
+  - `check_committed_whitespace` also checks line endings: no text file is
+    committed with CRLF, VBA exports check out as CRLF and Markdown as LF, as
+    `.gitattributes` declares, and working-tree mode checks the files on disk;
+  - `check_source` rejects any workflow job other than the traffic export that
+    requests the `analytics` environment, or an environment computed from an
+    expression, and its UserForm resource checks now have negative fixtures.
 
 ### Fixed
 
