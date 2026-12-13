@@ -334,6 +334,8 @@ ANALYTICS_ALLOWED = {(".github/workflows/daily-traffic.yml", "traffic")}
 
 QUOTED_KEY = re.compile(r"""^(\s*)(["'])([^"']*)\2(\s*:)""")
 YAML_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+SEQUENCE_ITEM = re.compile(r"\s*-(?:\s|$)")
+PLAIN_KEY = re.compile(r"\s*(?:[\w.-]+|<<):(?:\s|$)")
 ENVIRONMENT_NAME = re.compile(r"[A-Za-z0-9_.-]+")
 QUOTED_SCALAR = re.compile(r"'[^']*'" + r'|"(?:[^"\\]|\\.)*"')
 KEY_SPACE = re.compile(r"^(\s*[\w.-]+)\s+:(?=\s|$)")
@@ -397,6 +399,14 @@ def workflow_file_findings(path: str, text: str) -> list[str]:
             reject(number, "indents its top-level keys; start them in the first column so the "
                    "analytics boundary can be checked")
         block = indent if YAML_BLOCK_START.search(line) else None
+        structural = indent == 0 or (in_jobs and (
+            indent == (job_indent if job_indent is not None else indent)
+            or indent == (key_indent if key_indent is not None else indent)))
+        if (structural and not PLAIN_KEY.match(line) and not SEQUENCE_ITEM.match(line)
+                and line.strip() not in ("---", "...")):
+            reject(number, "uses a key form this check cannot inspect; write plain key: lines "
+                   "at the top level and in jobs")
+            continue
         if indent == 0:
             close_pending()
             in_jobs, job_indent, key_indent = line.startswith("jobs:"), None, None

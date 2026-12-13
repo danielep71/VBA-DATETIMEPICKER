@@ -333,6 +333,25 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
                 "    runs-on: x\n")
         self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
 
+    def test_explicit_keys_fail_closed(self) -> None:
+        cases = {
+            "jobs:\n  build:\n    ? environment\n    : '${{ inputs.target }}'\n": "x.yml:3:",
+            "jobs:\n  build:\n    runs-on: x\n    ? environment\n    : production\n": "x.yml:4:",
+            "jobs:\n  ? build\n  : {environment: analytics}\n": "x.yml:2:",
+            "? jobs\n: {}\n": "x.yml:1:",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings(".github/workflows/x.yml", text)
+                self.assertTrue(findings, text)
+                self.assertIn(expected, findings[0])
+                self.assertIn("uses a key form this check cannot inspect", findings[0])
+
+    def test_sequences_at_key_indent_pass(self) -> None:
+        text = ("---\non:\n- push\njobs:\n  build:\n    steps:\n    - uses: actions/checkout\n"
+                "    -   run: echo ok\n    environment: production\n")
+        self.assertEqual(self.findings(".github/workflows/x.yml", text), [])
+
     def test_unresolved_environment_values_fail_closed(self) -> None:
         cases = {
             "jobs:\n  build:\n    environment:\n      '${{ inputs.target }}'\n":

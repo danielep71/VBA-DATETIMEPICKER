@@ -404,8 +404,8 @@ Use only the categories needed by a release.
   - `check_source` rejects any workflow job other than the traffic export that
     requests the `analytics` environment, any environment not written as a
     plain `environment: <name>` or block `name: <name>` (expressions, flow
-    mappings, anchors, aliases, continuation lines, flow-style jobs and
-    indented layouts fail closed), and any other mention of `analytics` in a
+    mappings, anchors, aliases, explicit keys, continuation lines, flow-style
+    jobs and indented layouts fail closed), and any other mention of `analytics` in a
     workflow; its UserForm resource checks now have negative fixtures.
 
 ### Fixed

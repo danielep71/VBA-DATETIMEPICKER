@@ -886,8 +886,9 @@ is plain or simply quoted and uses letters, digits, `_`, `.` and `-`; quoted
 keys and `\x`, `\u`, `\U` escapes are decoded first. Everything else fails
 closed: an expression, a flow mapping, a sequence, block scalar, tag, anchor,
 alias or merge key, a value continued on the next line or with an unterminated
-quote, an inline `jobs:` mapping, a flow-style job, and indented top-level
-keys. Block-scalar contents (`run: |` scripts) and quoted scalars are not read
+quote, an inline `jobs:` mapping, a flow-style job, indented top-level keys,
+and any line at the top level, on a job line or among a job's keys that is not
+a plain `key:` line or a sequence item (explicit `? key` / `: value` keys). Block-scalar contents (`run: |` scripts) and quoted scalars are not read
 as anchors or aliases. A backstop then rejects any other non-comment mention of
 `analytics` in a workflow. The check is a text-level guard, not a YAML parser;
 the environment's protection rules remain the access control.
