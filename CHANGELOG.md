@@ -417,6 +417,14 @@ Use only the categories needed by a release.
   columns. A component may add its own fields between NOTES and UPDATED. The
   gate does not judge whether an UPDATED date is still current. One procedure
   header in `M_DP_Runtime` lost a duplicated apostrophe line; no code changed.
+- `check_public_surface` also checks the symbols named in the documentation
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with no new gate. Every project symbol (prefix `DP_`, `M_`, `TST_`,
+  `Ribbon_`, `UF_`, `gDP_`, `mDP_`, `cDP_`, or `cDatePicker`) named in a
+  tracked Markdown file must still be in the code of `src/`, `test/` or
+  `demo/`; a name kept only in a comment does not count. `CHANGELOG.md` is
+  exempt, because it names removed symbols on purpose. The README API lists
+  were already compared with the public-surface manifest (#234).
 
 ### Fixed
 

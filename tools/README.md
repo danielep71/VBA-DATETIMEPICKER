@@ -107,6 +107,12 @@ member list differs between variants records each list under
   (`src/addin/`) calls a facade wrapper instead of its `_Impl` procedure;
 - the `public-surface:supported` or `public-surface:callback` list in
   `README.md` differs from the manifest.
+- a tracked Markdown file other than `CHANGELOG.md` names a project symbol
+  (prefix `DP_`, `M_`, `TST_`, `Ribbon_`, `UF_`, `gDP_`, `mDP_`, `cDP_`, or
+  `cDatePicker`) that is not in the code of `src/`, `test/` or `demo/` (#15).
+  Comments do not count as code; string literals do. `Name*` must match at
+  least one name; a name followed by a lower-case file extension is a file
+  name and is left to the link gate.
 
 Changing a supported entry in the manifest is the explicit compatibility
 decision; record it in `CHANGELOG.md` in the same pull request. The gate reads
@@ -189,8 +195,9 @@ them visible inside the project), then module names. An unresolved name is a
 defect only when it matches `project_name_patterns` in the manifest, which match
 case-insensitively, as VBA names do; anything else may be VBA, Excel, Office or
 MSForms and is counted as unknown. A literal macro target qualified by a standard
-module of the project (`"M_A.Name"`, no workbook prefix) is checked whatever its
-name; workbook-qualified and computed targets stay unknown.
+module of the project (such as `"M_DP_Timer.M_Timer_Tick"`, with no workbook
+prefix) is checked whatever its name; workbook-qualified and computed targets
+stay unknown.
 
 A procedure's use of its own name is a recursive call, and its arguments are
 checked, when the procedure is a Sub, or when a Function or Property Get uses it

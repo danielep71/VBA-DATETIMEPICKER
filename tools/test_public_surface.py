@@ -208,6 +208,36 @@ class PublicSurfaceTests(unittest.TestCase):
                            "supported block differs from the manifest: missing ['DP_Get']")
         self.assertFinding(self.run_case(readme="# API\n"), "no public-surface:callback block")
 
+    def run_docs(self, docs: dict[str, str]) -> list[str]:
+        project = {FACADE: FACADE_SOURCE, IMPL: IMPL_SOURCE, "src/forms/UF_X.frm": FORM_SOURCE,
+                   "test/M_T.bas": TEST_SOURCE}
+        report = surface.analyze(project, MANIFEST, RIBBON, README, {"README.md": README, **docs})
+        return [str(f) for f in report["findings"]]
+
+    def test_documented_symbols_must_exist(self) -> None:
+        self.assertEqual(self.run_docs({"docs/A.md": "Call `DP_Open`, then `M_Impl.DP_Get_Impl`.\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "Call `DP_Removed`.\n"}),
+                           "docs/A.md:1: DP_Removed is not in the VBA code")
+        self.assertFinding(self.run_docs({"docs/A.md": "Line one\n    DP_Opened\n"}),
+                           "docs/A.md:2: DP_Opened is not in the VBA code")
+
+    def test_documented_symbol_in_a_comment_only_fails(self) -> None:
+        project = {FACADE: FACADE_SOURCE, IMPL: IMPL_SOURCE + "' DP_Ghost was removed\nRem DP_Spirit too\n",
+                   "src/forms/UF_X.frm": FORM_SOURCE, "test/M_T.bas": TEST_SOURCE}
+        report = surface.analyze(project, MANIFEST, RIBBON, README,
+                                 {"docs/A.md": "`DP_Ghost` and `DP_Spirit`\n"})
+        self.assertFinding([str(f) for f in report["findings"]], "DP_Ghost is not in the VBA code")
+        self.assertFinding([str(f) for f in report["findings"]], "DP_Spirit is not in the VBA code")
+
+    def test_documented_prefix_file_name_and_history(self) -> None:
+        self.assertEqual(self.run_docs({"docs/A.md": "The `DP_Get*` and `M_Area_Test_*` procedures.\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "The `DP_Lost*` procedures.\n"}),
+                           "no VBA name starts with DP_Lost")
+        self.assertEqual(self.run_docs({"docs/A.md": "See `assets/DP_Icon_64.png`.\n"}), [])
+        self.assertEqual(self.run_docs({"CHANGELOG.md": "Removed `DP_Removed`.\n"}), [])
+        self.assertEqual(self.run_docs({"docs/A.md": "See https://example.invalid/DP_Removed and #DP_Removed.\n"}),
+                         [])
+
     def test_implementation_modules_need_option_private_module(self) -> None:
         implementation = 'Attribute VB_Name = "M_Other"\nOption Explicit\nPrivate Sub Work()\nEnd Sub\n'
         findings = self.run_case(files={"src/modules/M_Other.bas": implementation})
