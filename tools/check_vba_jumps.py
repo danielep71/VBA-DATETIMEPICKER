@@ -331,12 +331,15 @@ def banner_width_findings(path: str, lines: list[str]) -> list[dict[str, Any]]:
     return findings
 
 
-def field_findings(lines: list[str], start: int, owner: str) -> list[tuple[int, str]]:
+def field_findings(
+    lines: list[str], start: int, owner: str, extra_fields: bool = False
+) -> list[tuple[int, str]]:
     """Problems in the documentation fields that begin at ``lines[start]``.
 
     The fields run to the first banner after them. The nine house fields must appear
-    once each and in order; a component may add its own labels between NOTES and
-    UPDATED. Returns ``(index, message)`` pairs, the index pointing into ``lines``.
+    once each and in order. With ``extra_fields`` (component headers only), other
+    labels may stand between NOTES and UPDATED. Returns ``(index, message)`` pairs,
+    the index pointing into ``lines``.
     """
     problems: list[tuple[int, str]] = []
     labels: list[tuple[int, str]] = []
@@ -361,13 +364,20 @@ def field_findings(lines: list[str], start: int, owner: str) -> list[tuple[int, 
     names = [name for _, name in labels]
     house = [name for name in names if name in HEADER_FIELDS]
     extras_ok = (
-        len(house) == len(HEADER_FIELDS)
+        (extra_fields or len(names) == len(HEADER_FIELDS))
+        and len(house) == len(HEADER_FIELDS)
         and names[: len(HEADER_FIELDS) - 1] == list(HEADER_FIELDS[:-1])
         and names[-1:] == ["UPDATED"]
     )
     if house != list(HEADER_FIELDS) or not extras_ok:
         missing = [name for name in HEADER_FIELDS if name not in names]
-        detail = f"missing {', '.join(missing)}" if missing else "fields out of order"
+        unexpected = [] if extra_fields else [name for name in names if name not in HEADER_FIELDS]
+        if missing:
+            detail = f"missing {', '.join(missing)}"
+        elif unexpected:
+            detail = f"unexpected {', '.join(unexpected)}"
+        else:
+            detail = "fields out of order"
         problems.append((start, f"{owner} header fields are not the house fields in order ({detail})."))
         return problems
     for position, name in labels:
@@ -454,7 +464,10 @@ def component_header_findings(path: str, lines: list[str]) -> list[dict[str, Any
                                 f"{' or '.join(sorted(allowed))}."))
     if title.group(2) != vb_name:
         findings.append(finding(index + 1, f"Component header names {title.group(2)}, but VB_Name is {vb_name}."))
-    findings.extend(finding(position, message) for position, message in field_findings(lines, index + 3, "Component"))
+    findings.extend(
+        finding(position, message)
+        for position, message in field_findings(lines, index + 3, "Component", extra_fields=True)
+    )
     return findings
 
 
@@ -637,6 +650,16 @@ def header_fixtures() -> dict[str, tuple[str, str, str]]:
             "fail",
             "fields out of order",
             valid.replace("' NOTES\n", "' HISTORY\n'   Old\n'\n' NOTES\n", 1),
+        ),
+        "header-procedure-extra-field": (
+            "fail",
+            "Procedure First header fields are not the house fields in order (unexpected HISTORY)",
+            valid.replace(
+                "' NOTES\n'   None\n'\n' UPDATED\n'   2026-12-14\n" + BANNER + "\n\n    Exit Sub",
+                "' NOTES\n'   None\n'\n' HISTORY\n'   Old\n'\n' UPDATED\n'   2026-12-14\n" + BANNER
+                + "\n\n    Exit Sub",
+                1,
+            ),
         ),
         "header-field-empty": (
             "fail",
@@ -885,7 +908,8 @@ End Sub
         "local handlers, GoSub/Resume, cross-procedure rejection, "
         "same-name separate procedures, duplicate labels, numbered labels, "
         "continuations, quoted jump text, real jumps after strings, special error controls, "
-        "and component and procedure headers (missing, fields, order, empty, date, indent, "
+        "and component and procedure headers (missing, fields, order, procedure extra field, empty, "
+        "date, indent, "
         "closing banner, title, banner width, name and kind) passed."
     )
     return 0
