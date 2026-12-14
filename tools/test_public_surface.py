@@ -240,6 +240,22 @@ class PublicSurfaceTests(unittest.TestCase):
         self.assertEqual(self.run_docs({"docs/A.md": "[guide](docs/DP_Removed.md#DP_Removed) <http://x.invalid/DP_Gone>\n"}),
                          [])
 
+    def test_documented_symbols_compare_case_insensitively(self) -> None:
+        self.assertEqual(self.run_docs({"docs/A.md": "`DP_OPEN`, `Dp_Open` and `DP_OPEN_IMP*`.\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "`Dp_Removed`\n"}), "Dp_Removed is not in the VBA code")
+        self.assertEqual(self.run_docs({"docs/A.md": "images/ (dp_removed_icon, dp_gone)\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "`DP_LOST*`\n"}), "no VBA name starts with DP_LOST")
+
+    def test_documented_symbol_emphasis_is_not_a_wildcard(self) -> None:
+        for text in ("*DP_Ope*", "**DP_Ope**", "_DP_Ope_", "__DP_Ope__"):
+            with self.subTest(text=text):
+                self.assertFinding(self.run_docs({"docs/A.md": f"See {text} here.\n"}),
+                                   "DP_Ope is not in the VBA code")
+        self.assertEqual(self.run_docs({"docs/A.md": "See *DP_Open*, **DP_Get** and _DP_Open_.\n"}), [])
+        self.assertEqual(self.run_docs({"docs/A.md": "Run TST_DP_Unknown_Thing and `TST_DP_Open*`.\n"}),
+                         ["docs/A.md:1: TST_DP_Unknown_Thing is not in the VBA code of src/, test/ or demo/",
+                          "docs/A.md:1: no VBA name starts with TST_DP_Open (named as TST_DP_Open*)"])
+
     def test_documented_qualified_member_is_checked(self) -> None:
         self.assertEqual(self.run_docs({"docs/A.md": "Run `\"M_Impl.DP_Open_Impl\"`.\n"}), [])
         self.assertFinding(self.run_docs({"docs/A.md": "Run `\"M_Impl.DP_Missing_Probe\"`.\n"}),

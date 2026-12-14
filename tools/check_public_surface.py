@@ -35,7 +35,10 @@ symbol is a name with a project prefix (``DP_``, ``M_``, ``TST_``, ``Ribbon_``,
 count as code, string literals do. A name followed by ``*`` is a prefix and
 must match at least one name; a name followed by a lower-case file extension is
 a file name and is left to the link gate. Both parts of ``Module.Member`` are
-checked; URLs and Markdown link targets are skipped.
+checked; URLs and Markdown link targets are skipped. Names compare
+case-insensitively, as VBA resolves them; an all-lower-case token such as
+``dp_show_picker`` is a resource or file id and is skipped. Markdown emphasis
+around a name (``*Name*``, ``**Name**``, ``_Name_``) is not part of it.
 
 Facade rules (#55):
 
@@ -81,9 +84,13 @@ HISTORY_DOCS = ("CHANGELOG.md",)
 # URLs and Markdown link targets are blanked before the scan, so a name in a
 # path or an anchor is not a symbol; a dot before a name is VBA qualification.
 DOC_URL = re.compile(r"<?[A-Za-z][\w+.-]*://[^\s)>\]]*>?|\]\([^)\s]*")
+# Prefixes match in any case, as VBA names do. A name may open after an
+# underscore only when that underscore is Markdown emphasis, not part of a
+# longer identifier such as TST_DP_RunAll.
 DOC_SYMBOL = re.compile(
-    r"(?<![\w$/#-])((?:DP|M|TST|Ribbon|UF|gDP|mDP|cDP)_\w+|cDatePicker\w+)"
-    r"(?:(\*)|(?=\.[a-z][a-z0-9]{0,4}\b)()|(?!\w))"
+    r"(?<![A-Za-z0-9$/#-])(?<![A-Za-z0-9]_)((?:DP|M|TST|Ribbon|UF|gDP|mDP|cDP)_\w+|cDatePicker\w+)"
+    r"(?:(\*)|(?-i:(?=\.[a-z][a-z0-9]{0,4}\b))()|(?!\w))",
+    re.I,
 )
 
 PROCEDURE = re.compile(
@@ -338,6 +345,7 @@ def code_names(files: dict[str, str]) -> set[str]:
 def document_symbol_findings(docs: dict[str, str], names: set[str]) -> list[str]:
     """Project symbols named in Markdown that the VBA code no longer contains."""
     findings: list[str] = []
+    folded = {name.casefold() for name in names}
     for path, text in sorted(docs.items()):
         if path in HISTORY_DOCS:
             continue
@@ -347,10 +355,21 @@ def document_symbol_findings(docs: dict[str, str], names: set[str]) -> list[str]
                 name, star, file_name = match.group(1), match.group(2), match.group(3)
                 if file_name is not None:
                     continue
+                opener = line[match.start() - 1] if match.start() else ""
+                if opener == "_":
+                    # Underscore emphasis also closes with underscores.
+                    name = name.rstrip("_")
+                if opener == "*":
+                    # Asterisk emphasis: the closing asterisk is not a wildcard.
+                    star = None
+                key = name.casefold()
+                if name == key:
+                    # All lower case (dp_show_picker): a resource or file id, not a VBA name.
+                    continue
                 if star is not None:
-                    if not any(known.startswith(name) for known in names):
+                    if not any(known.startswith(key) for known in folded):
                         findings.append(f"{path}:{number}: no VBA name starts with {name} (named as {name}*)")
-                elif name not in names:
+                elif key not in folded:
                     findings.append(f"{path}:{number}: {name} is not in the VBA code of src/, test/ or demo/")
     return findings
 
