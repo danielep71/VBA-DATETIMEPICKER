@@ -494,6 +494,242 @@ def environment_value_findings(path: str, number: int, job: str | None, value: s
     return []
 
 
+YamlNode = dict[str, Any] | list[Any] | str
+BLOCK_INDICATOR = re.compile(r"[|>][-+1-9]*")
+STEP_KEY = re.compile(r"^([\w.-]+):(?:\s+(.*))?$")
+ERREXIT_OFF = re.compile(r"\bset\b[^;&|\n]*?\s\+(?:[A-Za-z]*e[A-Za-z]*\b|o\s+(?:errexit|pipefail)\b)")
+PIPEFAIL_ON = re.compile(r"\bset\s+-[A-Za-z]*o\s+pipefail\b")
+DIAGNOSTIC_COMMANDS = {"head", "tail", "cat", "echo", "printf"}
+SHELL_SEPARATOR = re.compile(r";|&&|\|\||\||\(|\)|\bthen\b|\bdo\b|\belse\b")
+
+
+def workflow_lines(text: str) -> list[tuple[int, int, str]]:
+    """Non-blank, non-comment lines as (line number, indent, text without the indent)."""
+    lines = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        stripped = raw.strip()
+        if stripped and not stripped.startswith("#"):
+            lines.append((number, len(raw) - len(raw.lstrip()), raw.rstrip().lstrip()))
+    return lines
+
+
+def parse_workflow_block(lines: list[tuple[int, int, str]], start: int, indent: int,
+                         errors: list[tuple[int, str]]) -> tuple[YamlNode, int]:
+    """Parse the plain block mappings and sequences of a workflow from lines[start] at indent.
+
+    Mappings become {key: (line, node)}, sequences [(line, node)], and scalars
+    their text; a block scalar or a continued plain scalar is joined with
+    newlines. Lines in any other form are reported in errors."""
+    if start < len(lines) and lines[start][2].startswith("-") and SEQUENCE_ITEM.match(lines[start][2]):
+        items: list[Any] = []
+        index = start
+        while index < len(lines) and lines[index][1] == indent and SEQUENCE_ITEM.match(lines[index][2]):
+            number, _, content = lines[index]
+            rest = content[1:].lstrip()
+            if not rest:
+                if index + 1 < len(lines) and lines[index + 1][1] > indent:
+                    node, index = parse_workflow_block(lines, index + 1, lines[index + 1][1], errors)
+                else:
+                    node, index = "", index + 1
+            elif not PLAIN_KEY.match(KEY_SPACE.sub(r"\1:", QUOTED_KEY.sub(r"\1\3\4", yaml_unescape(rest)))):
+                parts = [rest]
+                index += 1
+                while index < len(lines) and lines[index][1] > indent:
+                    parts.append(lines[index][2])
+                    index += 1
+                node = "\n".join(parts)
+            else:
+                inner = indent + len(content) - len(rest)
+                lines[index] = (number, inner, rest)
+                node, index = parse_workflow_block(lines, index, inner, errors)
+            items.append((number, node))
+        return items, index
+    mapping: dict[str, Any] = {}
+    index = start
+    while index < len(lines) and lines[index][1] == indent:
+        number, _, content = lines[index]
+        content = KEY_SPACE.sub(r"\1:", QUOTED_KEY.sub(r"\1\3\4", yaml_unescape(content)))
+        found = STEP_KEY.match(re.sub(r"\s+#.*$", "", content))
+        if not found or SEQUENCE_ITEM.match(content):
+            errors.append((number, "uses a form the failure-policy check cannot read; "
+                           "write plain key: lines"))
+            index += 1
+            while index < len(lines) and lines[index][1] > indent:
+                index += 1
+            continue
+        key, value = found.group(1), (found.group(2) or "").strip()
+        index += 1
+        if value:
+            parts = [] if BLOCK_INDICATOR.fullmatch(value) else [value]
+            while index < len(lines) and lines[index][1] > indent:
+                parts.append(lines[index][2])
+                index += 1
+            mapping[key] = (number, "\n".join(parts))
+        elif index < len(lines) and (lines[index][1] > indent or (
+                lines[index][1] == indent and SEQUENCE_ITEM.match(lines[index][2]))):
+            node, index = parse_workflow_block(lines, index, lines[index][1], errors)
+            mapping[key] = (number, node)
+        else:
+            mapping[key] = (number, "")
+    return mapping, index
+
+
+def yaml_get(node: Any, *keys: str) -> Any:
+    """The node at a path of mapping keys, or None."""
+    for key in keys:
+        if not isinstance(node, dict) or key not in node:
+            return None
+        node = node[key][1]
+    return node
+
+
+def yaml_scalar(node: Any) -> str:
+    """A scalar node as text without simple surrounding quotes; '' for anything else."""
+    if not isinstance(node, str):
+        return ""
+    text = node.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+        text = text[1:-1]
+    return text
+
+
+def yaml_text(node: Any) -> str:
+    """Every scalar under a node, joined, so later steps can be searched for references."""
+    if isinstance(node, dict):
+        return "\n".join(key + ": " + yaml_text(value) for key, (_, value) in node.items())
+    if isinstance(node, list):
+        return "\n".join(yaml_text(value) for _, value in node)
+    return node or ""
+
+
+def shell_script_lines(script: str) -> list[str]:
+    """Script lines joined over backslash continuations, with comments, single-quoted
+    strings and ${{ }} expressions blanked so only shell operators remain."""
+    joined = re.sub(r"\\\n", " ", script)
+    lines = []
+    for line in joined.splitlines():
+        line = re.sub(r"\$\{\{.*?\}\}", "EXPR", line)
+        line = re.sub(r"'[^']*'", "''", line)
+        lines.append(re.sub(r"(?:^|\s)#.*$", "", line))
+    return lines
+
+
+def rescue_finding(line: str, script: str, start: int) -> str | None:
+    """Why the || fallback starting at line[start:] discards the failure, or None."""
+    rest = line[start:].lstrip()
+    if rest.startswith("{"):
+        group = rest[1:rest.find("}")] if "}" in rest else rest[1:]
+    else:
+        group = re.split(r";|&&|\|\||\||\)", rest)[0]
+    group = group.strip()
+    if re.search(r"\b(?:exit|return)\b(?!\s+0\b)", group):
+        return None
+    capture = re.fullmatch(r"(\w+)=\$\?", group)
+    if capture:
+        uses = re.findall(r"\$\{?" + capture.group(1) + r"\b", script)
+        return None if uses else f"captures the exit status in {capture.group(1)} but never reads it"
+    words = group.replace(";", " ").split()
+    first = words[0] if words else ""
+    if first in ("exit", "return"):
+        return f"turns a failure into success with {first} 0"
+    if first in ("true", ":"):
+        segments = SHELL_SEPARATOR.split(line[:start - 2])
+        left = segments[-1].split() if segments else []
+        if left and left[0] in DIAGNOSTIC_COMMANDS:
+            return None
+        return f"discards a failure with || {first}"
+    if first in ("echo", "printf"):
+        return f"replaces a failure with {first} and no exit"
+    return None
+
+
+def run_script_findings(path: str, number: int, label: str, script: str, shell: str | None,
+                        windows: bool) -> list[str]:
+    """Failure-policy findings for one run script."""
+    where = f"{path}:{number}: step {label}"
+    if shell is None and windows:
+        return [f"{where} runs on Windows with the default shell; set shell: bash so failures "
+                "can be checked"]
+    if shell not in (None, "bash", "sh"):
+        return [f"{where} uses shell {shell}; this check reads only bash and sh run steps"]
+    findings = []
+    lines = shell_script_lines(script)
+    for line in lines:
+        if ERREXIT_OFF.search(line):
+            findings.append(f"{where} turns off errexit or pipefail with set +; a failing "
+                            "command must fail the step")
+        for match in re.finditer(r"\|\|", line):
+            reason = rescue_finding(line, script, match.end())
+            if reason:
+                findings.append(f"{where} {reason}")
+    if shell != "bash" and not PIPEFAIL_ON.search(script) and any(
+            re.search(r"(?<!\|)\|(?!\|)", line) for line in lines):
+        findings.append(f"{where} pipes commands without pipefail; use shell: bash or "
+                        "set -o pipefail so a failing command is not hidden")
+    return findings
+
+
+def workflow_failure_findings(workflows: dict[str, str]) -> list[str]:
+    """No workflow step may silently discard a failure (#15).
+
+    A job may not set continue-on-error. A step may only when its name says
+    (advisory, or when a later step of the same job reads steps.<id>.outcome
+    to enforce it; .conclusion does not count, because continue-on-error makes
+    it success. Run scripts may not turn errexit or pipefail off, discard a
+    failure with || true, || :, || exit 0 or || echo (|| true after head, tail,
+    cat, echo or printf is diagnostic output and is allowed), or capture $? in
+    a variable they never read. Scripts not run by shell: bash have no pipefail,
+    so a pipe needs set -o pipefail; shells other than bash and sh, and the
+    Windows default shell, fail closed. The reader handles plain block YAML; any
+    other form in the workflow fails closed."""
+    findings: list[str] = []
+    for path, text in sorted(workflows.items()):
+        findings.extend(workflow_failure_file_findings(path, text))
+    return findings
+
+
+def workflow_failure_file_findings(path: str, text: str) -> list[str]:
+    """Failure-policy findings for one workflow file."""
+    errors: list[tuple[int, str]] = []
+    lines = workflow_lines(text)
+    root, _ = parse_workflow_block(lines, 0, lines[0][1] if lines else 0, errors)
+    findings = [f"{path}:{number}: {message}" for number, message in errors]
+    default_shell = yaml_scalar(yaml_get(root, "defaults", "run", "shell")) or None
+    jobs = yaml_get(root, "jobs")
+    if not isinstance(jobs, dict):
+        return findings
+    for job_name, (_job_line, job) in jobs.items():
+        if not isinstance(job, dict):
+            continue
+        if "continue-on-error" in job and yaml_scalar(job["continue-on-error"][1]) != "false":
+            findings.append(f"{path}:{job['continue-on-error'][0]}: job {job_name} sets "
+                            "continue-on-error; a failing job must fail the workflow")
+        shell = yaml_scalar(yaml_get(job, "defaults", "run", "shell")) or default_shell
+        windows = "windows" in yaml_scalar(yaml_get(job, "runs-on")).casefold()
+        steps = yaml_get(job, "steps")
+        for index, (step_line, step) in enumerate(steps if isinstance(steps, list) else []):
+            if not isinstance(step, dict):
+                findings.append(f"{path}:{step_line}: job {job_name} has a step this check "
+                                "cannot read; write each step as a block mapping")
+                continue
+            name = yaml_scalar(yaml_get(step, "name"))
+            label = f"{job_name}/{name or index + 1}"
+            if "continue-on-error" in step and yaml_scalar(step["continue-on-error"][1]) != "false":
+                step_id = yaml_scalar(yaml_get(step, "id"))
+                later = "\n".join(yaml_text(node) for _, node in steps[index + 1:])
+                enforced = bool(step_id) and re.search(
+                    r"\bsteps\." + re.escape(step_id) + r"\.outcome\b", later) is not None
+                if "(advisory" not in name.casefold() and not enforced:
+                    findings.append(f"{path}:{step['continue-on-error'][0]}: step {label} sets "
+                                    "continue-on-error; mark it (advisory) in its name or "
+                                    "enforce steps.<id>.outcome in a later step")
+            if "run" in step:
+                findings.extend(run_script_findings(
+                    path, step["run"][0], label, yaml_scalar(step["run"][1]),
+                    yaml_scalar(yaml_get(step, "shell")) or shell, windows))
+    return findings
+
+
 def run_check(root: Path) -> dict[str, Any]:
     tracked = tracked_files(root)
     findings = [f"Missing tracked source: {p}" for p in sorted(REQUIRED - tracked)]
@@ -529,9 +765,10 @@ def run_check(root: Path) -> dict[str, Any]:
     findings.extend(demo_references_in_production(
         {p: t for p, t in sources.items() if p.startswith("src/")},
         {p: t for p, t in sources.items() if p.startswith("demo/")}))
-    findings.extend(workflow_environment_findings(
-        {p: (root / p).read_text(encoding="utf-8") for p in sorted(tracked)
-         if p.startswith(".github/workflows/") and p.endswith((".yml", ".yaml"))}))
+    workflows = {p: (root / p).read_text(encoding="utf-8") for p in sorted(tracked)
+                 if p.startswith(".github/workflows/") and p.endswith((".yml", ".yaml"))}
+    findings.extend(workflow_environment_findings(workflows))
+    findings.extend(workflow_failure_findings(workflows))
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:

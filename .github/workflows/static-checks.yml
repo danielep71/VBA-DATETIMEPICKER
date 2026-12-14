@@ -68,10 +68,10 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          status=0
           python tools/check_vba_calls.py --root . \
             --output test-results/check_vba_calls.json \
-            --summary test-results/check_vba_calls.md
-          status=$?
+            --summary test-results/check_vba_calls.md || status=$?
           if [[ -f test-results/check_vba_calls.md ]]; then
             cat test-results/check_vba_calls.md >> "$GITHUB_STEP_SUMMARY"
           fi

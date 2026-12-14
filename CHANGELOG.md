@@ -425,6 +425,16 @@ Use only the categories needed by a release.
   `demo/`; a name kept only in a comment does not count. `CHANGELOG.md` is
   exempt, because it names removed symbols on purpose. The README API lists
   were already compared with the public-surface manifest (#234).
+- `check_source` also enforces the workflow failure policy
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with no new gate. No job may set `continue-on-error`; a step may only when its
+  name says `(advisory` or a later step reads its `steps.<id>.outcome`. Run
+  scripts may not turn off `errexit` or `pipefail`, discard a failure with
+  `|| true`, `|| :`, `|| exit 0` or `|| echo`, or capture `$?` without reading
+  it; `|| true` after `head`, `tail`, `cat`, `echo` or `printf` is diagnostic
+  output and is allowed. A pipe outside `shell: bash` needs `set -o pipefail`,
+  and other shells fail closed. The advisory VBA call report in
+  `static-checks.yml` now appends its summary even when the report fails.
 
 ### Fixed
 

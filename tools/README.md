@@ -915,5 +915,26 @@ as anchors or aliases. A backstop then rejects any other non-comment mention of
 the environment's protection rules remain the access control.
 `FormResourceTests` and `AnalyticsEnvironmentTests` hold the negative fixtures.
 
+For the #15 workflow failure policy, `check_source.py` reads each workflow's
+plain block YAML (mappings, sequences, block and continued scalars, quoted
+keys) and rejects any step that can hide a failure:
+
+- a job with `continue-on-error`, or a step with it unless its name contains
+  `(advisory` or a later step of the same job reads `steps.<id>.outcome`
+  (`.conclusion` does not count: `continue-on-error` turns it into success);
+- a run script that turns off `errexit` or `pipefail` (`set +e`,
+  `set +o pipefail`), discards a failure with `|| true`, `|| :`, `|| exit 0`
+  or `|| echo` / `|| printf` without an `exit`, or captures `$?` in a variable
+  it never reads; `|| true` after `head`, `tail`, `cat`, `echo` or `printf` is
+  diagnostic output and is allowed;
+- a pipe in a script not run by `shell: bash` (step, job or workflow
+  default) without `set -o pipefail`, because only `shell: bash` runs with
+  `pipefail`;
+- a shell other than `bash` and `sh`, the Windows default shell, a flow-style
+  step and any line that is not a plain `key:` line or a sequence item.
+
+The check is text-level: it does not prove that an `outcome` check really
+fails the job. `WorkflowFailurePolicyTests` holds the negative fixtures.
+
 The canonical template's provisioning, portfolio, generated-project pilots and
 Wiki publication machinery are not applicable to this existing repository.

@@ -400,6 +400,122 @@ class AnalyticsEnvironmentTests(unittest.TestCase):
         self.assertIn("x.yml:4: job build requests the analytics environment", findings[0])
 
 
+class WorkflowFailurePolicyTests(unittest.TestCase):
+    """No workflow step may silently discard a failure (#15)."""
+
+    def findings(self, text: str) -> list[str]:
+        return check_source.workflow_failure_findings({".github/workflows/x.yml": text})
+
+    def step(self, body: str, job: str = "") -> str:
+        return "jobs:\n  build:\n    runs-on: ubuntu-24.04\n" + job + "    steps:\n" + body
+
+    def test_repository_workflows_pass(self) -> None:
+        workflows = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        texts = {f".github/workflows/{p.name}": p.read_text(encoding="utf-8") for p in workflows.glob("*.yml")}
+        self.assertGreater(len(texts), 5)
+        self.assertEqual(check_source.workflow_failure_findings(texts), [])
+
+    def test_job_continue_on_error_is_rejected(self) -> None:
+        findings = self.findings(self.step("      - run: make\n", job="    continue-on-error: true\n"))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("x.yml:4: job build sets continue-on-error", findings[0])
+        self.assertEqual(self.findings(self.step("      - run: make\n", job="    continue-on-error: false\n")), [])
+
+    def test_step_continue_on_error_needs_advisory_name_or_enforcement(self) -> None:
+        cases = {
+            "      - name: Lint\n        continue-on-error: true\n        run: make\n": 1,
+            "      - name: Lint\n        continue-on-error: ${{ matrix.experimental }}\n        run: make\n": 1,
+            "      - name: Lint (advisory)\n        continue-on-error: true\n        run: make\n": 0,
+            "      - id: lint\n        continue-on-error: true\n        run: make\n"
+            "      - run: test \"$OUT\" = success\n        env:\n          OUT: ${{ steps.lint.outcome }}\n": 0,
+            "      - id: lint\n        continue-on-error: true\n        run: make\n"
+            "      - run: test \"$OUT\" = success\n        env:\n          OUT: ${{ steps.lint.conclusion }}\n": 1,
+            "      - run: test \"$OUT\" = success\n        env:\n          OUT: ${{ steps.lint.outcome }}\n"
+            "      - id: lint\n        continue-on-error: true\n        run: make\n": 1,
+            "      - id: lint\n        continue-on-error: true\n        uses: actions/upload-artifact@0\n": 1,
+        }
+        for body, expected in cases.items():
+            with self.subTest(body=body):
+                findings = self.findings(self.step(body))
+                self.assertEqual(len(findings), expected, findings)
+                if expected:
+                    self.assertIn("sets continue-on-error", findings[0])
+
+    def test_swallowed_exit_codes_are_rejected(self) -> None:
+        cases = {
+            "make || true": "discards a failure with || true",
+            "make || :": "discards a failure with || :",
+            "make || exit 0": "turns a failure into success with exit 0",
+            "make || echo failed": "replaces a failure with echo and no exit",
+            "make || { echo failed; }": "replaces a failure with echo and no exit",
+            "make || rc=$?": "captures the exit status in rc but never reads it",
+            "set +e": "turns off errexit or pipefail",
+            "set +o pipefail": "turns off errexit or pipefail",
+            "set -u +e": "turns off errexit or pipefail",
+            "make \\\n  || true": "discards a failure with || true",
+        }
+        for script, reason in cases.items():
+            with self.subTest(script=script):
+                body = "      - name: Build\n        run: |\n" + "".join(
+                    f"          {line}\n" for line in script.splitlines())
+                findings = self.findings(self.step(body))
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("step build/Build " + reason, findings[0])
+
+    def test_failing_fallbacks_and_diagnostics_pass(self) -> None:
+        for script in ("make || exit 1", "make || { echo failed; exit 1; }", "make || exit \"$status\"",
+                       "status=0\nmake || status=$?\nexit \"$status\"", "head -c 2000 out.txt || true",
+                       "[ \"$a\" -lt 2 ] || [ \"$a\" -ge 3 ]", "make || make retry", "set -euo pipefail",
+                       "set +x", "echo '|| true'", "echo done  # || true",
+                       "echo ${{ inputs.mode || 'full' }}"):
+            with self.subTest(script=script):
+                body = "      - name: Build\n        shell: bash\n        run: |\n" + "".join(
+                    f"          {line}\n" for line in script.splitlines())
+                self.assertEqual(self.findings(self.step(body)), [])
+
+    def test_pipes_need_bash_or_pipefail(self) -> None:
+        body = "      - run: make | tee build.log\n"
+        findings = self.findings(self.step(body))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("pipes commands without pipefail", findings[0])
+        self.assertEqual(self.findings(self.step("      - shell: sh\n        run: |\n"
+                                                 "          set -o pipefail\n          make | tee log\n")), [])
+        self.assertEqual(self.findings(self.step("      - shell: bash\n        run: make | tee log\n")), [])
+        self.assertEqual(self.findings(self.step(body, job="    defaults:\n      run:\n        shell: bash\n")), [])
+        self.assertEqual(self.findings("defaults:\n  run:\n    shell: bash\n" + self.step(body)), [])
+        self.assertEqual(len(self.findings(self.step("      - shell: sh\n        run: make | tee log\n"))), 1)
+
+    def test_uninspectable_shells_fail_closed(self) -> None:
+        findings = self.findings(self.step("      - shell: pwsh\n        run: make\n"))
+        self.assertIn("uses shell pwsh", findings[0])
+        findings = self.findings(self.step("      - shell: bash {0}\n        run: make\n"))
+        self.assertIn("uses shell bash {0}", findings[0])
+        windows = "jobs:\n  build:\n    runs-on: windows-latest\n    steps:\n      - run: make\n"
+        self.assertIn("runs on Windows with the default shell", self.findings(windows)[0])
+
+    def test_unreadable_forms_fail_closed(self) -> None:
+        findings = self.findings(self.step("      - {name: Build, run: make || true}\n"))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("job build has a step this check cannot read", findings[0])
+        findings = self.findings(self.step("      - name: Build\n        ? run\n        : make || true\n"))
+        self.assertIn("uses a form the failure-policy check cannot read", findings[0])
+
+    def test_quoted_inline_scripts_are_read(self) -> None:
+        for body in ("      - run: \"make || true\"\n", "      - run: 'make || true'\n",
+                     "      - run: make\n          || true\n"):
+            with self.subTest(body=body):
+                findings = self.findings(self.step(body))
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("discards a failure with || true", findings[0])
+
+    def test_quoted_keys_and_same_indent_sequences_are_read(self) -> None:
+        text = ("jobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n    - name: Build\n"
+                "      \"continue-on-error\": true\n      run: make\n")
+        findings = self.findings(text)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("x.yml:6: step build/Build sets continue-on-error", findings[0])
+
+
 class HarnessLayoutTests(unittest.TestCase):
     """The split harness keeps one runner, private suites and a complete registry (#61)."""
     RUNNER = ("Option Explicit\n"
