@@ -439,6 +439,12 @@ Use only the categories needed by a release.
 - README shows the OpenSSF Best Practices **passing** badge, linked to the
   project's self-certification
   ([#275](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/275)).
+- Every procedure in `src`, `test` and `demo` now has all nine documentation
+  header fields, from PURPOSE to UPDATED
+  ([#236](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/236)). The
+  last three gaps were two grid-icon cache helpers and the write-back address
+  counter, whose body also moves to the section layout; no executable statement
+  changes.
 
 ### Compatibility
 

@@ -196,6 +196,14 @@ Private Sub M_GridIcon_ClearLastTarget()
 ' ERROR POLICY
 '   Does not raise errors
 '
+' DEPENDENCIES
+'   mDP_GridIconLastAnchorKey
+'   mDP_GridIconLastLeft
+'   mDP_GridIconLastTop
+'
+' NOTES
+'   None
+'
 ' UPDATED
 '   2026-05-17
 '------------------------------------------------------------------------------
@@ -245,6 +253,16 @@ Private Sub M_GridIcon_RememberTarget( _
 '
 ' ERROR POLICY
 '   Does not raise errors
+'
+' DEPENDENCIES
+'   M_GridIcon_ClearLastTarget
+'   mDP_GridIconLastAnchorKey
+'   mDP_GridIconLastLeft
+'   mDP_GridIconLastTop
+'
+' NOTES
+'   A blank key clears the cache instead of storing it, so a blank key can never
+'   match a later target
 '
 ' UPDATED
 '   2026-05-17

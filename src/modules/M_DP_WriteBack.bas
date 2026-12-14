@@ -607,6 +607,11 @@ Private Function M_WriteBack_CountRetainedAddresses( _
 '   Counts the structured worksheet addresses actually retained in one result
 '   field so human omission reporting can be derived from observed output
 '
+' WHY THIS EXISTS
+'   Address fields keep at most DP_WRITEBACK_ADDRESS_LIMIT entries, so the
+'   shortfall description needs the number actually kept to report how many
+'   classified cells were left out of the list
+'
 ' INPUTS
 '   AddressList
 '     Comma-space-delimited structured address field built by AppendAddress
@@ -614,8 +619,15 @@ Private Function M_WriteBack_CountRetainedAddresses( _
 ' RETURNS
 '   Number of retained address entries; zero for a blank or unreadable list
 '
+' BEHAVIOR
+'   Returns zero for a blank list. Otherwise splits the list on the comma-space
+'   separator and returns the number of entries
+'
 ' ERROR POLICY
 '   Best-effort. Returns zero on an unexpected parsing failure
+'
+' DEPENDENCIES
+'   M_WriteBack_AppendAddress (format of the list)
 '
 ' NOTES
 '   This counts the representation emitted by M_WriteBack_AppendAddress. It does
@@ -626,16 +638,34 @@ Private Function M_WriteBack_CountRetainedAddresses( _
 '   2026-09-17
 '------------------------------------------------------------------------------
 
-    Dim AddressParts As Variant
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim AddressParts            As Variant       'Entries split from the list
 
-    On Error GoTo SafeExit
-    If VBA.LenB(VBA.Trim$(AddressList)) = 0 Then Exit Function
-    AddressParts = VBA.Split(AddressList, ", ")
-    M_WriteBack_CountRetainedAddresses = _
-        UBound(AddressParts) - LBound(AddressParts) + 1
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Return zero on an unexpected parsing failure
+        On Error GoTo SafeExit
 
+'------------------------------------------------------------------------------
+' COUNT RETAINED ADDRESSES
+'------------------------------------------------------------------------------
+    'Return zero for a blank list
+        If VBA.LenB(VBA.Trim$(AddressList)) = 0 Then Exit Function
+    'Split the list on the separator written by M_WriteBack_AppendAddress
+        AddressParts = VBA.Split(AddressList, ", ")
+    'Count the retained entries
+        M_WriteBack_CountRetainedAddresses = _
+            UBound(AddressParts) - LBound(AddressParts) + 1
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
 SafeExit:
-    Err.Clear
+    'Clear any suppressed parsing error
+        Err.Clear
 
 End Function
 
