@@ -112,7 +112,8 @@ member list differs between variants records each list under
   `cDatePicker`) that is not in the code of `src/`, `test/` or `demo/` (#15).
   Comments do not count as code; string literals do. `Name*` must match at
   least one name; a name followed by a lower-case file extension is a file
-  name and is left to the link gate.
+  name and is left to the link gate. Both parts of `Module.Member` are
+  checked; URLs and Markdown link targets are skipped.
 
 Changing a supported entry in the manifest is the explicit compatibility
 decision; record it in `CHANGELOG.md` in the same pull request. The gate reads

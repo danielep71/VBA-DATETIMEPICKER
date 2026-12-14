@@ -34,7 +34,8 @@ symbol is a name with a project prefix (``DP_``, ``M_``, ``TST_``, ``Ribbon_``,
 ``UF_``, ``gDP_``, ``mDP_``, ``cDP_``) or ``cDatePicker...``; comments do not
 count as code, string literals do. A name followed by ``*`` is a prefix and
 must match at least one name; a name followed by a lower-case file extension is
-a file name and is left to the link gate.
+a file name and is left to the link gate. Both parts of ``Module.Member`` are
+checked; URLs and Markdown link targets are skipped.
 
 Facade rules (#55):
 
@@ -77,8 +78,11 @@ QUALIFIERS = ("M_GetQualifiedMacroName",)
 README_BLOCKS = ("supported", "callback")
 # Markdown that may name symbols that no longer exist.
 HISTORY_DOCS = ("CHANGELOG.md",)
+# URLs and Markdown link targets are blanked before the scan, so a name in a
+# path or an anchor is not a symbol; a dot before a name is VBA qualification.
+DOC_URL = re.compile(r"<?[A-Za-z][\w+.-]*://[^\s)>\]]*>?|\]\([^)\s]*")
 DOC_SYMBOL = re.compile(
-    r"(?<![\w.$/#-])((?:DP|M|TST|Ribbon|UF|gDP|mDP|cDP)_\w+|cDatePicker\w+)"
+    r"(?<![\w$/#-])((?:DP|M|TST|Ribbon|UF|gDP|mDP|cDP)_\w+|cDatePicker\w+)"
     r"(?:(\*)|(?=\.[a-z][a-z0-9]{0,4}\b)()|(?!\w))"
 )
 
@@ -338,6 +342,7 @@ def document_symbol_findings(docs: dict[str, str], names: set[str]) -> list[str]
         if path in HISTORY_DOCS:
             continue
         for number, line in enumerate(text.splitlines(), start=1):
+            line = DOC_URL.sub(lambda url: " " * len(url.group(0)), line)
             for match in DOC_SYMBOL.finditer(line):
                 name, star, file_name = match.group(1), match.group(2), match.group(3)
                 if file_name is not None:

@@ -237,6 +237,15 @@ class PublicSurfaceTests(unittest.TestCase):
         self.assertEqual(self.run_docs({"CHANGELOG.md": "Removed `DP_Removed`.\n"}), [])
         self.assertEqual(self.run_docs({"docs/A.md": "See https://example.invalid/DP_Removed and #DP_Removed.\n"}),
                          [])
+        self.assertEqual(self.run_docs({"docs/A.md": "[guide](docs/DP_Removed.md#DP_Removed) <http://x.invalid/DP_Gone>\n"}),
+                         [])
+
+    def test_documented_qualified_member_is_checked(self) -> None:
+        self.assertEqual(self.run_docs({"docs/A.md": "Run `\"M_Impl.DP_Open_Impl\"`.\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "Run `\"M_Impl.DP_Missing_Probe\"`.\n"}),
+                           "DP_Missing_Probe is not in the VBA code")
+        self.assertFinding(self.run_docs({"docs/A.md": "Call M_Gone.DP_Open_Impl.\n"}),
+                           "M_Gone is not in the VBA code")
 
     def test_implementation_modules_need_option_private_module(self) -> None:
         implementation = 'Attribute VB_Name = "M_Other"\nOption Explicit\nPrivate Sub Work()\nEnd Sub\n'
