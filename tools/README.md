@@ -856,6 +856,16 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
   is closed by the `End` of the same kind before the next opener, and every
   `Exit Sub` / `Exit Function` / `Exit Property` matches its procedure. `Rem`
   comments are ignored at line start, after a colon and after a numeric label.
+  It also checks the documentation headers (#15): the component header after
+  the `Attribute` and `Option` lines (`MODULE:` for standard modules, forms and
+  document modules, `CLASS:` for class modules, naming the `VB_Name`), and the
+  header after each procedure signature (lone apostrophe, banner, centered
+  UPPERCASE title, banner). Both need the nine fields from PURPOSE to UPDATED in
+  order, each non-empty and indented three spaces, with one valid `YYYY-MM-DD`
+  date under UPDATED; a component may add fields between NOTES and UPDATED.
+  Every banner line must be 79 columns. A signature split by `#If VBA7` is
+  checked once, at the header after its active alternative. Whether an UPDATED
+  date is stale is not checked.
 - CodeQL workflow: adds the `actions` language and a timeout on the eligibility
   job (#151). Dependabot keeps the action pins current, so they can be newer
   than the template's; the actionlint pin matches it. CodeQL action paths are

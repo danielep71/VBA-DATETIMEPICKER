@@ -488,6 +488,29 @@ class ConditionalTests(unittest.TestCase):
         source = 'Sub A()\nGoTo Other\nEnd Sub\nSub B()\nOther:\nEnd Sub'
         self.assertTrue(jumps.analyze_component("test.bas", source))
 
+    def test_split_signature_header_is_checked_once(self) -> None:
+        documented = jumps.documented_component(jumps.documented_procedure(
+            "#If VBA7 Then\nPublic Sub Test(ByVal p As LongPtr)\n#Else\n"
+            "Public Sub Test(ByVal p As Long)\n#End If", "RUN THE TEST"))
+        sources, findings = conditionals.reachable_sources("test.bas", documented)
+        self.assertEqual(findings, [])
+        self.assertEqual(jumps.header_findings("test.bas", documented, sources), [])
+        undocumented = documented[: documented.index("\n'\n", documented.index("#End If"))] + (
+            "\n    Exit Sub\nEnd Sub\n")
+        sources, _ = conditionals.reachable_sources("test.bas", undocumented)
+        missing = jumps.header_findings("test.bas", undocumented, sources)
+        self.assertEqual([f["message"] for f in missing], ["Procedure Test has no documentation header."])
+
+    def test_document_module_may_use_module_header(self) -> None:
+        source = jumps.documented_component().replace(
+            'Attribute VB_Name = "Fixture"\n',
+            'Attribute VB_Name = "Fixture"\nAttribute VB_PredeclaredId = True\n')
+        sources, _ = conditionals.reachable_sources("Fixture.cls", source)
+        self.assertEqual(jumps.header_findings("Fixture.cls", source, sources), [])
+        plain = source.replace("Attribute VB_PredeclaredId = True\n", "")
+        sources, _ = conditionals.reachable_sources("Fixture.cls", plain)
+        self.assertTrue(jumps.header_findings("Fixture.cls", plain, sources))
+
     def test_ribbon_rejects_dtd(self) -> None:
         with self.assertRaises(ValueError):
             check_source.ribbon_callbacks(b'<!DOCTYPE x [<!ENTITY y "hello">]><x/>')

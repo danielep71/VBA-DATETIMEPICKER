@@ -3,10 +3,14 @@
 
 Every Sub, Function or Property opener must be closed by the End statement of the
 same kind before the next opener, and an Exit Sub / Function / Property must match
-the kind of its enclosing procedure (#15)."""
+the kind of its enclosing procedure (#15).
+
+Every component and every procedure must also carry the house documentation header:
+79-column banners, the nine fields in order, and a valid UPDATED date (#15)."""
 
 from __future__ import annotations
 
+import datetime
 import re
 import subprocess
 import sys
@@ -35,6 +39,27 @@ JUMP = re.compile(
     r"\b(GoTo|GoSub|Resume)\b(?:\s+([A-Za-z_]\w*|\d+|-1))?",
     re.IGNORECASE,
 )
+
+HEADER_FIELDS = (
+    "PURPOSE",
+    "WHY THIS EXISTS",
+    "INPUTS",
+    "RETURNS",
+    "BEHAVIOR",
+    "ERROR POLICY",
+    "DEPENDENCIES",
+    "NOTES",
+    "UPDATED",
+)
+BANNER_WIDTH = 79
+BANNER_LINE = re.compile(r"^'([-=])\1{9,}\s*$")
+FIELD_LABEL = re.compile(r"^' ([A-Z][A-Z ]*[A-Z])\s*$")
+FIELD_TEXT = re.compile(r"^'   \s*\S")
+UPDATED_DATE = re.compile(r"^'   (\d{4}-\d{2}-\d{2})\s*$")
+COMPONENT_TITLE = re.compile(r"^' (MODULE|CLASS): ([A-Za-z_]\w*)(?: \([^)]*\))?\s*$")
+VB_NAME = re.compile(r'^Attribute\s+VB_Name\s*=\s*"([^"]*)"', re.IGNORECASE)
+PREDECLARED = re.compile(r"^Attribute\s+VB_PredeclaredId\s*=\s*True\b", re.IGNORECASE)
+PREAMBLE = re.compile(r"^(?:Attribute|Option)\s", re.IGNORECASE)
 
 
 
@@ -289,7 +314,190 @@ def analyze_component(path: str, text: str) -> list[dict[str, Any]]:
     return findings
 
 
-def run_check(root: Path) -> dict[str, Any]:
+def banner_width_findings(path: str, lines: list[str]) -> list[dict[str, Any]]:
+    """Banner lines (an apostrophe and a run of dashes or equals) must be 79 columns."""
+    findings: list[dict[str, Any]] = []
+    for number, line in enumerate(lines, start=1):
+        width = len(line.rstrip())
+        if BANNER_LINE.match(line) and width != BANNER_WIDTH:
+            findings.append(
+                {
+                    "path": path,
+                    "procedure": None,
+                    "line": number,
+                    "message": f"Banner is {width} columns wide, not {BANNER_WIDTH}.",
+                }
+            )
+    return findings
+
+
+def field_findings(
+    lines: list[str], start: int, owner: str, extra_fields: bool = False
+) -> list[tuple[int, str]]:
+    """Problems in the documentation fields that begin at ``lines[start]``.
+
+    The fields run to the first banner after them. The nine house fields must appear
+    once each and in order. With ``extra_fields`` (component headers only), other
+    labels may stand between NOTES and UPDATED. Returns ``(index, message)`` pairs,
+    the index pointing into ``lines``.
+    """
+    problems: list[tuple[int, str]] = []
+    labels: list[tuple[int, str]] = []
+    texts: dict[int, list[int]] = {}
+    index = start
+    while index < len(lines) and lines[index].startswith("'") and not BANNER_LINE.match(lines[index]):
+        line = lines[index].rstrip()
+        label = FIELD_LABEL.match(line)
+        if label:
+            labels.append((index, label.group(1)))
+            texts[index] = []
+        elif line != "'":
+            if not labels:
+                problems.append((index, f"{owner} header has text before its first field."))
+            elif not FIELD_TEXT.match(line):
+                problems.append((index, f"{owner} header text must be indented three spaces."))
+            else:
+                texts[labels[-1][0]].append(index)
+        index += 1
+    if index >= len(lines) or not BANNER_LINE.match(lines[index]):
+        problems.append((min(index, len(lines) - 1), f"{owner} header is not closed by a banner."))
+    names = [name for _, name in labels]
+    house = [name for name in names if name in HEADER_FIELDS]
+    extras_ok = (
+        (extra_fields or len(names) == len(HEADER_FIELDS))
+        and len(house) == len(HEADER_FIELDS)
+        and names[: len(HEADER_FIELDS) - 1] == list(HEADER_FIELDS[:-1])
+        and names[-1:] == ["UPDATED"]
+    )
+    if house != list(HEADER_FIELDS) or not extras_ok:
+        missing = [name for name in HEADER_FIELDS if name not in names]
+        unexpected = [] if extra_fields else [name for name in names if name not in HEADER_FIELDS]
+        if missing:
+            detail = f"missing {', '.join(missing)}"
+        elif unexpected:
+            detail = f"unexpected {', '.join(unexpected)}"
+        else:
+            detail = "fields out of order"
+        problems.append((start, f"{owner} header fields are not the house fields in order ({detail})."))
+        return problems
+    for position, name in labels:
+        if not texts[position]:
+            problems.append((position, f"{owner} header field {name} is empty; write None instead."))
+    updated_at = labels[-1][0]
+    updated = texts[updated_at]
+    date = UPDATED_DATE.match(lines[updated[0]]) if len(updated) == 1 else None
+    valid = False
+    if date:
+        try:
+            datetime.date.fromisoformat(date.group(1))
+            valid = True
+        except ValueError:
+            valid = False
+    if updated and not valid:
+        problems.append((updated_at, f"{owner} header UPDATED must be one valid YYYY-MM-DD date."))
+    return problems
+
+
+def procedure_header_findings(lines: list[str], opener_end: int, name: str) -> list[tuple[int, str]]:
+    """Problems in the header that must follow the signature ending at line ``opener_end``."""
+    owner = f"Procedure {name}"
+    index = opener_end
+    while index < len(lines) and not lines[index].strip():
+        index += 1
+    if index >= len(lines) or not lines[index].startswith("'"):
+        # Report at the first line after the signature, which every reachable
+        # alternative of a conditional signature shares.
+        return [(min(index, len(lines) - 1), f"{owner} has no documentation header.")]
+    shape = lines[index : index + 4]
+    if (
+        len(shape) < 4
+        or shape[0].rstrip() != "'"
+        or not BANNER_LINE.match(shape[1])
+        or not shape[2].startswith("'")
+        or BANNER_LINE.match(shape[2])
+        or not BANNER_LINE.match(shape[3])
+    ):
+        return [
+            (
+                index,
+                f"{owner} header must open with a lone apostrophe, a banner, "
+                "a centered title and a banner.",
+            )
+        ]
+    problems: list[tuple[int, str]] = []
+    title_text = shape[2].rstrip()[1:]
+    title = title_text.strip()
+    lead = len(title_text) - len(title_text.lstrip())
+    if not title or title != title.upper() or lead != (BANNER_WIDTH - 1 - len(title)) // 2:
+        problems.append((index + 2, f"{owner} title must be UPPERCASE and centered."))
+    problems.extend(field_findings(lines, index + 4, owner))
+    return problems
+
+
+def component_header_findings(path: str, lines: list[str]) -> list[dict[str, Any]]:
+    """The component header that must follow the Attribute and Option lines."""
+
+    def finding(index: int, message: str) -> dict[str, Any]:
+        return {"path": path, "procedure": None, "line": index + 1, "message": message}
+
+    vb_name = next((match.group(1) for line in lines if (match := VB_NAME.match(line))), None)
+    first = next((index for index, line in enumerate(lines) if VB_NAME.match(line)), None)
+    if vb_name is None or first is None:
+        return [finding(0, "Component has no VB_Name attribute, so its header cannot be checked.")]
+    index = first
+    while index < len(lines) and (PREAMBLE.match(lines[index]) or not lines[index].strip()):
+        index += 1
+    if index < len(lines) and lines[index].rstrip() == "'":
+        index += 1
+    shape = lines[index : index + 3]
+    title = COMPONENT_TITLE.match(shape[1]) if len(shape) == 3 else None
+    if len(shape) < 3 or not BANNER_LINE.match(shape[0]) or not title or not BANNER_LINE.match(shape[2]):
+        return [finding(index, "Component has no MODULE: or CLASS: header after its Attribute and Option lines.")]
+    findings: list[dict[str, Any]] = []
+    suffix = Path(path).suffix.casefold()
+    document_module = any(PREDECLARED.match(line) for line in lines[first:index])
+    allowed = {"CLASS", "MODULE"} if suffix == ".cls" and document_module else (
+        {"CLASS"} if suffix == ".cls" else {"MODULE"}
+    )
+    if title.group(1) not in allowed:
+        findings.append(finding(index + 1, f"Component header says {title.group(1)}: but the component is a "
+                                f"{' or '.join(sorted(allowed))}."))
+    if title.group(2) != vb_name:
+        findings.append(finding(index + 1, f"Component header names {title.group(2)}, but VB_Name is {vb_name}."))
+    findings.extend(
+        finding(position, message)
+        for position, message in field_findings(lines, index + 3, "Component", extra_fields=True)
+    )
+    return findings
+
+
+def header_findings(path: str, text: str, sources: dict[str, str]) -> list[dict[str, Any]]:
+    """Banner widths, the component header and every procedure header of one component.
+
+    Procedures are found in each reachable conditional source, so a signature split
+    by ``#If VBA7`` is checked once per opener line and its header is the first
+    comment block after the active signature.
+    """
+    lines = text.splitlines()
+    findings = banner_width_findings(path, lines) + component_header_findings(path, lines)
+    seen: set[tuple[int, str]] = set()
+    for source in sources.values():
+        source_lines = source.splitlines()
+        for _, end_line, code in logical_statements(source_lines):
+            opener = PROC_OPEN.match(code)
+            if not opener or " declare " in f" {code.casefold()} ":
+                continue
+            for index, message in procedure_header_findings(source_lines, end_line, opener.group(2)):
+                if (index, message) in seen:
+                    continue
+                seen.add((index, message))
+                findings.append(
+                    {"path": path, "procedure": opener.group(2), "line": index + 1, "message": message}
+                )
+    return findings
+
+
+def run_check(root: Path, headers: bool = True) -> dict[str, Any]:
     paths = tracked_vba(root)
     findings: list[dict[str, Any]] = []
     procedure_count = 0
@@ -301,6 +509,8 @@ def run_check(root: Path) -> dict[str, Any]:
         for environment, source in sources.items():
             for finding in analyze_component(relative, source):
                 findings.append({**finding, "environment": environment})
+        if headers:
+            findings.extend(header_findings(relative, text, sources))
         procedure_count += sum(
             bool(PROC_OPEN.match(code))
             for _, _, code in logical_statements(text.splitlines())
@@ -366,11 +576,148 @@ def init_repo(root: Path, source: str) -> None:
             raise RuntimeError(completed.stderr.decode("utf-8", errors="replace").strip())
 
 
-def fixture_result(source: str) -> dict[str, Any]:
+def fixture_result(source: str, headers: bool = False) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="vba-jump-") as temporary:
         root = Path(temporary)
         init_repo(root, source)
-        return run_check(root)
+        return run_check(root, headers=headers)
+
+
+BANNER = "'" + "-" * (BANNER_WIDTH - 1)
+
+
+def documented_fields(updated: str = "2026-12-14", extra: str = "") -> str:
+    """The nine house fields as fixture text; ``extra`` goes between NOTES and UPDATED."""
+    body = [f"' {name}\n'   None" for name in HEADER_FIELDS[:-1]]
+    if extra:
+        body.append(extra.rstrip("\n"))
+    body.append(f"' UPDATED\n'   {updated}")
+    return "\n'\n".join(body) + "\n"
+
+
+def documented_procedure(signature: str, title: str, statement: str = "    Exit Sub",
+                         closer: str = "End Sub") -> str:
+    """A procedure with a house header, as fixture text."""
+    lead = " " * ((BANNER_WIDTH - 1 - len(title)) // 2)
+    blank = "" if signature.rstrip().endswith(")") and "_\n" in signature else "\n"
+    return (
+        f"{signature}\n{blank}'\n{BANNER}\n'{lead}{title}\n{BANNER}\n"
+        f"{documented_fields()}{BANNER}\n\n{statement}\n\n{closer}\n"
+    )
+
+
+def documented_component(*procedures: str, extra: str = "") -> str:
+    """A standard module with a house component header, as fixture text."""
+    return (
+        'Attribute VB_Name = "Fixture"\nOption Explicit\n\n'
+        f"'\n{BANNER}\n' MODULE: Fixture\n{BANNER}\n{documented_fields(extra=extra)}{BANNER}\n\n"
+        + "\n".join(procedures)
+    )
+
+
+def header_fixtures() -> dict[str, tuple[str, str, str]]:
+    """Header fixtures as ``name: (expected status, phrase in a finding, source)``."""
+    first = documented_procedure("Public Sub First()", "RUN THE FIRST STEP")
+    split = documented_procedure(
+        "#If VBA7 Then\nPublic Function Handle() As LongPtr\n#Else\n"
+        "Public Function Handle() As Long\n#End If",
+        "READ THE HANDLE",
+        "    Handle = 0",
+        "End Function",
+    )
+    multi = documented_procedure(
+        "Private Sub Second( _\n    ByVal Value As Long)", "RUN THE SECOND STEP"
+    )
+    valid = documented_component(first, split, multi, extra="' HOW IT IS USED\n'   By the fixture\n")
+    return {
+        "headers-valid": ("pass", "", valid),
+        "header-missing": (
+            "fail",
+            "Procedure Third has no documentation header",
+            valid + "\nPublic Sub Third()\n    Exit Sub\nEnd Sub\n",
+        ),
+        "header-field-missing": (
+            "fail",
+            "missing ERROR POLICY",
+            valid.replace("' ERROR POLICY\n'   None\n'\n", "", 2),
+        ),
+        "header-field-order": (
+            "fail",
+            "fields out of order",
+            valid.replace("' INPUTS\n'   None\n'\n' RETURNS", "' RETURNS\n'   None\n'\n' INPUTS", 1),
+        ),
+        "header-extra-before-notes": (
+            "fail",
+            "fields out of order",
+            valid.replace("' NOTES\n", "' HISTORY\n'   Old\n'\n' NOTES\n", 1),
+        ),
+        "header-procedure-extra-field": (
+            "fail",
+            "Procedure First header fields are not the house fields in order (unexpected HISTORY)",
+            valid.replace(
+                "' NOTES\n'   None\n'\n' UPDATED\n'   2026-12-14\n" + BANNER + "\n\n    Exit Sub",
+                "' NOTES\n'   None\n'\n' HISTORY\n'   Old\n'\n' UPDATED\n'   2026-12-14\n" + BANNER
+                + "\n\n    Exit Sub",
+                1,
+            ),
+        ),
+        "header-field-empty": (
+            "fail",
+            "field NOTES is empty",
+            valid.replace("' NOTES\n'   None\n", "' NOTES\n", 1),
+        ),
+        "header-date-invalid": (
+            "fail",
+            "UPDATED must be one valid YYYY-MM-DD date",
+            valid.replace("'   2026-12-14", "'   2026-13-01", 2),
+        ),
+        "header-text-indent": (
+            "fail",
+            "indented three spaces",
+            valid.replace("' PURPOSE\n'   None", "' PURPOSE\n' None here", 2),
+        ),
+        "header-not-closed": (
+            "fail",
+            "not closed by a banner",
+            valid.replace(f"'   2026-12-14\n{BANNER}\n\n    Exit Sub", "'   2026-12-14\n\n    Exit Sub", 1),
+        ),
+        "header-doubled-apostrophe": (
+            "fail",
+            "must open with a lone apostrophe",
+            valid.replace("Public Sub First()\n\n'\n", "Public Sub First()\n\n'\n'\n", 1),
+        ),
+        "header-title-off-center": (
+            "fail",
+            "UPPERCASE and centered",
+            valid.replace("'                              RUN THE FIRST STEP",
+                          "'                             RUN THE FIRST STEP", 1),
+        ),
+        "header-title-lowercase": (
+            "fail",
+            "UPPERCASE and centered",
+            valid.replace("RUN THE FIRST STEP", "Run the first step", 1),
+        ),
+        "banner-short": (
+            "fail",
+            "Banner is 78 columns wide",
+            valid.replace(BANNER + "\n' MODULE", BANNER[:-1] + "\n' MODULE", 1),
+        ),
+        "component-header-missing": (
+            "fail",
+            "no MODULE: or CLASS: header",
+            valid.replace("' MODULE: Fixture\n", "", 1),
+        ),
+        "component-name-mismatch": (
+            "fail",
+            "names Other, but VB_Name is Fixture",
+            valid.replace("' MODULE: Fixture", "' MODULE: Other", 1),
+        ),
+        "component-kind-mismatch": (
+            "fail",
+            "says CLASS: but the component is a MODULE",
+            valid.replace("' MODULE: Fixture", "' CLASS: Fixture", 1),
+        ),
+    }
 
 
 def run_self_test() -> int:
@@ -544,6 +891,13 @@ End Sub
         if not any(phrase in item.get("message", "") for item in fixture_result(fixtures[name][1])["findings"]):
             failures.append(f"{name}: diagnostic did not say '{phrase}'")
 
+    for name, (expected, phrase, source) in header_fixtures().items():
+        report = fixture_result(source, headers=True)
+        if report["status"] != expected:
+            failures.append(f"{name}: expected {expected}, got {report['status']} ({report['findings']})")
+        elif phrase and not any(phrase in item.get("message", "") for item in report["findings"]):
+            failures.append(f"{name}: no finding said '{phrase}' ({report['findings']})")
+
     if failures:
         for failure in failures:
             print(f"[FAIL] {failure}")
@@ -553,7 +907,10 @@ End Sub
         "SELF-TEST PASS: procedure End and Exit kinds, unclosed procedures, inline Rem comments, "
         "local handlers, GoSub/Resume, cross-procedure rejection, "
         "same-name separate procedures, duplicate labels, numbered labels, "
-        "continuations, quoted jump text, real jumps after strings, and special error controls passed."
+        "continuations, quoted jump text, real jumps after strings, special error controls, "
+        "and component and procedure headers (missing, fields, order, procedure extra field, empty, "
+        "date, indent, "
+        "closing banner, title, banner width, name and kind) passed."
     )
     return 0
 
