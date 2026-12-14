@@ -407,6 +407,16 @@ Use only the categories needed by a release.
     mappings, anchors, aliases, explicit keys, continuation lines, flow-style
     jobs and indented layouts fail closed), and any other mention of `analytics` in a
     workflow; its UserForm resource checks now have negative fixtures.
+- `check_vba_jumps` also checks the documentation headers
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with no new gate. Every component must open with a `MODULE:` or `CLASS:`
+  header naming its `VB_Name`, every procedure must follow its signature with
+  a lone apostrophe, a banner, a centered UPPERCASE title and a banner, and both
+  must carry the nine fields from PURPOSE to UPDATED in order, none empty, with
+  one valid `YYYY-MM-DD` date under UPDATED. Every banner line must be 79
+  columns. A component may add its own fields between NOTES and UPDATED. The
+  gate does not judge whether an UPDATED date is still current. One procedure
+  header in `M_DP_Runtime` lost a duplicated apostrophe line; no code changed.
 
 ### Fixed
 

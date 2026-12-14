@@ -1647,7 +1647,6 @@ Private Function M_Lifecycle_TryReleaseLease( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'
 '------------------------------------------------------------------------------
 '                     RELEASE THE PROVIDER LEASE, VERIFIED
 '------------------------------------------------------------------------------
