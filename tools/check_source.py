@@ -502,7 +502,7 @@ PIPEFAIL_ON = re.compile(r"(?:^|[;&|({]|\b(?:then|do|else)\b)\s*"
                          r"set\s+(?:-[A-Za-z]+\s+)*-[A-Za-z]*o\s+pipefail\b", re.M)
 DOUBLE_QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"')
 DIAGNOSTIC_COMMANDS = {"head", "tail", "cat", "echo", "printf"}
-SHELL_SEPARATOR = re.compile(r";|&&|\|\||\||\(|\)|\bthen\b|\bdo\b|\belse\b")
+LIST_START = re.compile(r";|\b(?:then|do|else)\b|[{(]")
 
 
 def workflow_lines(text: str) -> list[tuple[int, int, str]]:
@@ -604,31 +604,78 @@ def yaml_text(node: Any) -> str:
     return node or ""
 
 
+def shell_code(line: str) -> str:
+    """One shell line with single-quoted strings blanked and its comment removed.
+
+    The scan tracks quotes, so a # inside a quoted string does not start a comment."""
+    out: list[str] = []
+    quote = ""
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if char == "\\" and quote != "'" and index + 1 < len(line):
+            out.append(line[index:index + 2])
+            index += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = ""
+            if quote != "'":
+                out.append(char)
+        elif char in ("'", '"'):
+            quote = char
+            out.append(char)
+        elif char == "#" and (index == 0 or line[index - 1] in " \t;|&"):
+            break
+        else:
+            out.append(char)
+        index += 1
+    return "".join(out)
+
+
+def open_group_depth(line: str) -> int:
+    """How many braces or parentheses the last || { or || ( fallback leaves open."""
+    openers = list(re.finditer(r"\|\|\s*[{(]", line))
+    if not openers:
+        return 0
+    text = DOUBLE_QUOTED.sub('""', line[openers[-1].start():])
+    return text.count("{") + text.count("(") - text.count("}") - text.count(")")
+
+
 def shell_script_lines(script: str) -> list[str]:
-    """Script lines joined over backslash continuations and over a line that ends with
-    ||, && or |, which bash continues on the next line, with comments, single-quoted
-    strings and ${{ }} expressions blanked so only shell operators remain."""
+    """Script lines as bash reads them, with comments, single-quoted strings and ${{ }}
+    expressions blanked so only shell operators remain.
+
+    A line is joined with the next one after a backslash continuation, after a
+    trailing ||, && or |, and while a || { or || ( fallback group is still open."""
     joined = re.sub(r"\\\n", " ", script)
     lines: list[str] = []
     for line in joined.splitlines():
-        line = re.sub(r"\$\{\{.*?\}\}", "EXPR", line)
-        line = re.sub(r"'[^']*'", "''", line)
-        line = re.sub(r"(?:^|\s)#.*$", "", line)
+        line = shell_code(re.sub(r"\$\{\{.*?\}\}", "EXPR", line))
         if lines and re.search(r"(?:\|\||&&|\|)\s*$", lines[-1]):
             lines[-1] = lines[-1].rstrip() + " " + line.strip()
+        elif lines and open_group_depth(lines[-1]) > 0:
+            lines[-1] = lines[-1].rstrip() + "; " + line.strip()
         else:
             lines.append(line)
     return lines
 
 
+def fallback_group(rest: str) -> str:
+    """The fallback after ||: a whole { } or ( ) group, or one simple command."""
+    if rest[:1] not in ("{", "("):
+        return re.split(r";|&&|\|\||\||\)", rest)[0].strip()
+    depth = 0
+    for index, char in enumerate(rest):
+        depth += (char in "{(") - (char in "})")
+        if depth == 0:
+            return rest[1:index].strip()
+    return rest[1:].strip()
+
+
 def rescue_finding(line: str, script: str, start: int) -> str | None:
     """Why the || fallback starting at line[start:] discards the failure, or None."""
-    rest = line[start:].lstrip()
-    if rest.startswith("{"):
-        group = rest[1:rest.find("}")] if "}" in rest else rest[1:]
-    else:
-        group = re.split(r";|&&|\|\||\||\)", rest)[0]
-    group = group.strip()
+    group = fallback_group(line[start:].lstrip())
     if re.search(r"\b(?:exit|return)\b(?!\s+0\b)", group):
         return None
     capture = re.fullmatch(r"(\w+)=\$\?", group)
@@ -640,9 +687,9 @@ def rescue_finding(line: str, script: str, start: int) -> str | None:
     if first in ("exit", "return"):
         return f"turns a failure into success with {first} 0"
     if first in ("true", ":"):
-        segments = SHELL_SEPARATOR.split(line[:start - 2])
-        left = segments[-1].split() if segments else []
-        if left and left[0] in DIAGNOSTIC_COMMANDS:
+        rescued = LIST_START.split(line[:start - 2])[-1]
+        commands = [command.split() for command in re.split(r"\|\||&&|\|", rescued)]
+        if commands and all(words and words[0] in DIAGNOSTIC_COMMANDS for words in commands):
             return None
         return f"discards a failure with || {first}"
     if first in ("echo", "printf"):

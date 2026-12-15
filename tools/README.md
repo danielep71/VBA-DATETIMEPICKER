@@ -926,8 +926,11 @@ keys) and rejects any step that can hide a failure:
   `set +o pipefail`), discards a failure with `|| true`, `|| :`, `|| exit 0`
   or `|| echo` / `|| printf` without an `exit`, or captures `$?` in a variable
   it never reads; `|| true` after `head`, `tail`, `cat`, `echo` or `printf` is
-  diagnostic output and is allowed. A line that ends with `||`, `&&` or `|`
-  is read together with the next line, as bash runs it;
+  diagnostic output and is allowed only when every command it rescues is one
+  of these. A `{ ... }` or `( ... )` fallback is read as a whole, even over
+  several lines, and a line that ends with `||`, `&&` or `|` is read together
+  with the next line, as bash runs it. Comments are stripped with quote
+  awareness, so a `#` inside a quoted string does not hide the rest of a line;
 - a pipe in a script not run by `shell: bash` (step, job or workflow
   default) without `set -o pipefail` as a command, because only
   `shell: bash` runs with `pipefail`; the words inside a quoted string do not

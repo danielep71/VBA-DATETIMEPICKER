@@ -456,10 +456,17 @@ class WorkflowFailurePolicyTests(unittest.TestCase):
             "make ||\ntrue": "discards a failure with || true",
             "make ||\n\n  :": "discards a failure with || :",
             "make &&\n  make install || true": "discards a failure with || true",
+            "make | cat || true": "discards a failure with || true",
+            "make && cat log || true": "discards a failure with || true",
+            "echo \" # message\"; make || true": "discards a failure with || true",
+            "echo ' # message'; make || true": "discards a failure with || true",
+            "make || {\n  echo failed\n}": "replaces a failure with echo and no exit",
+            "make || (echo failed)": "replaces a failure with echo and no exit",
+            "make || (\n  echo failed\n)": "replaces a failure with echo and no exit",
         }
         for script, reason in cases.items():
             with self.subTest(script=script):
-                body = "      - name: Build\n        run: |\n" + "".join(
+                body = "      - name: Build\n        shell: bash\n        run: |\n" + "".join(
                     f"          {line}\n" for line in script.splitlines())
                 findings = self.findings(self.step(body))
                 self.assertEqual(len(findings), 1, findings)
@@ -470,7 +477,9 @@ class WorkflowFailurePolicyTests(unittest.TestCase):
                        "status=0\nmake || status=$?\nexit \"$status\"", "head -c 2000 out.txt || true",
                        "[ \"$a\" -lt 2 ] || [ \"$a\" -ge 3 ]", "make || make retry", "set -euo pipefail",
                        "set +x", "echo '|| true'", "echo done  # || true",
-                       "echo ${{ inputs.mode || 'full' }}"):
+                       "echo ${{ inputs.mode || 'full' }}", "cat a.log | head -5 || true",
+                       "make || {\n  echo failed\n  exit 1\n}", "make || (echo failed; exit 1)",
+                       "echo \"${#items[@]} # not a comment\" || exit 1"):
             with self.subTest(script=script):
                 body = "      - name: Build\n        shell: bash\n        run: |\n" + "".join(
                     f"          {line}\n" for line in script.splitlines())

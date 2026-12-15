@@ -431,8 +431,8 @@ Use only the categories needed by a release.
   name says `(advisory` or a later step reads its `steps.<id>.outcome`. Run
   scripts may not turn off `errexit` or `pipefail`, discard a failure with
   `|| true`, `|| :`, `|| exit 0` or `|| echo`, or capture `$?` without reading
-  it; `|| true` after `head`, `tail`, `cat`, `echo` or `printf` is diagnostic
-  output and is allowed. A pipe outside `shell: bash` needs `set -o pipefail`,
+  it; `|| true` is allowed only when every command it rescues is `head`,
+  `tail`, `cat`, `echo` or `printf`, as diagnostic output. A pipe outside `shell: bash` needs `set -o pipefail`,
   and other shells fail closed. The advisory VBA call report in
   `static-checks.yml` now appends its summary even when the report fails.
 
