@@ -675,7 +675,7 @@ def fallback_group(rest: str) -> str:
 
 def rescue_finding(line: str, script: str, start: int) -> str | None:
     """Why the || fallback starting at line[start:] discards the failure, or None."""
-    group = fallback_group(line[start:].lstrip())
+    group = DOUBLE_QUOTED.sub('""', fallback_group(line[start:].lstrip()))
     if re.search(r"\b(?:exit|return)\b(?!\s+0\b)", group):
         return None
     capture = re.fullmatch(r"(\w+)=\$\?", group)
@@ -697,6 +697,18 @@ def rescue_finding(line: str, script: str, start: int) -> str | None:
     return None
 
 
+def unprotected_pipe(lines: list[str]) -> bool:
+    """True when a pipe runs before any set -o pipefail, in script order."""
+    for line in lines:
+        executable = DOUBLE_QUOTED.sub('""', line)
+        enabled = PIPEFAIL_ON.search(executable)
+        if re.search(r"(?<!\|)\|(?!\|)", executable[:enabled.start()] if enabled else executable):
+            return True
+        if enabled:
+            return False
+    return False
+
+
 def run_script_findings(path: str, number: int, label: str, script: str, shell: str | None,
                         windows: bool) -> list[str]:
     """Failure-policy findings for one run script."""
@@ -716,9 +728,7 @@ def run_script_findings(path: str, number: int, label: str, script: str, shell: 
             reason = rescue_finding(line, script, match.end())
             if reason:
                 findings.append(f"{where} {reason}")
-    executable = "\n".join(DOUBLE_QUOTED.sub('""', line) for line in lines)
-    if shell != "bash" and not PIPEFAIL_ON.search(executable) and any(
-            re.search(r"(?<!\|)\|(?!\|)", line) for line in lines):
+    if shell != "bash" and unprotected_pipe(lines):
         findings.append(f"{where} pipes commands without pipefail; use shell: bash or "
                         "set -o pipefail so a failing command is not hidden")
     return findings

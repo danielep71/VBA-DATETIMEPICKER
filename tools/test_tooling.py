@@ -463,6 +463,8 @@ class WorkflowFailurePolicyTests(unittest.TestCase):
             "make || {\n  echo failed\n}": "replaces a failure with echo and no exit",
             "make || (echo failed)": "replaces a failure with echo and no exit",
             "make || (\n  echo failed\n)": "replaces a failure with echo and no exit",
+            "make || echo \"exit\"": "replaces a failure with echo and no exit",
+            "make || { echo \"return 1\"; }": "replaces a failure with echo and no exit",
         }
         for script, reason in cases.items():
             with self.subTest(script=script):
@@ -499,13 +501,15 @@ class WorkflowFailurePolicyTests(unittest.TestCase):
         for script in ("echo 'Enable set -o pipefail'\nmake | tee log",
                        "echo \"Enable set -o pipefail\"\nmake | tee log",
                        "echo set -o pipefail\nmake | tee log",
-                       "make |\n  tee log"):
+                       "make |\n  tee log", "make | tee log\nset -o pipefail",
+                       "make | tee log; set -o pipefail"):
             with self.subTest(script=script):
                 body = "      - run: |\n" + "".join(f"          {line}\n" for line in script.splitlines())
                 findings = self.findings(self.step(body))
                 self.assertEqual(len(findings), 1, findings)
                 self.assertIn("pipes commands without pipefail", findings[0])
-        for script in ("set -e -o pipefail\nmake | tee log", "if true; then set -o pipefail; fi\nmake | tee log"):
+        for script in ("set -e -o pipefail\nmake | tee log", "if true; then set -o pipefail; fi\nmake | tee log",
+                       "set -o pipefail; make | tee log"):
             with self.subTest(script=script):
                 body = "      - run: |\n" + "".join(f"          {line}\n" for line in script.splitlines())
                 self.assertEqual(self.findings(self.step(body)), [])
