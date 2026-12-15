@@ -926,12 +926,15 @@ keys) and rejects any step that can hide a failure:
   `set +o pipefail`), discards a failure with `|| true`, `|| :`, `|| exit 0`
   or `|| echo` / `|| printf` without an `exit`, or captures `$?` in a variable
   it never reads; `|| true` after `head`, `tail`, `cat`, `echo` or `printf` is
-  diagnostic output and is allowed;
+  diagnostic output and is allowed. A line that ends with `||`, `&&` or `|`
+  is read together with the next line, as bash runs it;
 - a pipe in a script not run by `shell: bash` (step, job or workflow
-  default) without `set -o pipefail`, because only `shell: bash` runs with
-  `pipefail`;
-- a shell other than `bash` and `sh`, the Windows default shell, a flow-style
-  step and any line that is not a plain `key:` line or a sequence item.
+  default) without `set -o pipefail` as a command, because only
+  `shell: bash` runs with `pipefail`; the words inside a quoted string do not
+  count;
+- a shell other than `bash` and `sh`, the Windows default shell, a `steps`
+  value or a step that is not a block, and any line that is not a plain
+  `key:` line or a sequence item.
 
 The check is text-level: it does not prove that an `outcome` check really
 fails the job. `WorkflowFailurePolicyTests` holds the negative fixtures.

@@ -498,7 +498,9 @@ YamlNode = dict[str, Any] | list[Any] | str
 BLOCK_INDICATOR = re.compile(r"[|>][-+1-9]*")
 STEP_KEY = re.compile(r"^([\w.-]+):(?:\s+(.*))?$")
 ERREXIT_OFF = re.compile(r"\bset\b[^;&|\n]*?\s\+(?:[A-Za-z]*e[A-Za-z]*\b|o\s+(?:errexit|pipefail)\b)")
-PIPEFAIL_ON = re.compile(r"\bset\s+-[A-Za-z]*o\s+pipefail\b")
+PIPEFAIL_ON = re.compile(r"(?:^|[;&|({]|\b(?:then|do|else)\b)\s*"
+                         r"set\s+(?:-[A-Za-z]+\s+)*-[A-Za-z]*o\s+pipefail\b", re.M)
+DOUBLE_QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"')
 DIAGNOSTIC_COMMANDS = {"head", "tail", "cat", "echo", "printf"}
 SHELL_SEPARATOR = re.compile(r";|&&|\|\||\||\(|\)|\bthen\b|\bdo\b|\belse\b")
 
@@ -603,14 +605,19 @@ def yaml_text(node: Any) -> str:
 
 
 def shell_script_lines(script: str) -> list[str]:
-    """Script lines joined over backslash continuations, with comments, single-quoted
+    """Script lines joined over backslash continuations and over a line that ends with
+    ||, && or |, which bash continues on the next line, with comments, single-quoted
     strings and ${{ }} expressions blanked so only shell operators remain."""
     joined = re.sub(r"\\\n", " ", script)
-    lines = []
+    lines: list[str] = []
     for line in joined.splitlines():
         line = re.sub(r"\$\{\{.*?\}\}", "EXPR", line)
         line = re.sub(r"'[^']*'", "''", line)
-        lines.append(re.sub(r"(?:^|\s)#.*$", "", line))
+        line = re.sub(r"(?:^|\s)#.*$", "", line)
+        if lines and re.search(r"(?:\|\||&&|\|)\s*$", lines[-1]):
+            lines[-1] = lines[-1].rstrip() + " " + line.strip()
+        else:
+            lines.append(line)
     return lines
 
 
@@ -662,7 +669,8 @@ def run_script_findings(path: str, number: int, label: str, script: str, shell: 
             reason = rescue_finding(line, script, match.end())
             if reason:
                 findings.append(f"{where} {reason}")
-    if shell != "bash" and not PIPEFAIL_ON.search(script) and any(
+    executable = "\n".join(DOUBLE_QUOTED.sub('""', line) for line in lines)
+    if shell != "bash" and not PIPEFAIL_ON.search(executable) and any(
             re.search(r"(?<!\|)\|(?!\|)", line) for line in lines):
         findings.append(f"{where} pipes commands without pipefail; use shell: bash or "
                         "set -o pipefail so a failing command is not hidden")
@@ -707,6 +715,9 @@ def workflow_failure_file_findings(path: str, text: str) -> list[str]:
         shell = yaml_scalar(yaml_get(job, "defaults", "run", "shell")) or default_shell
         windows = "windows" in yaml_scalar(yaml_get(job, "runs-on")).casefold()
         steps = yaml_get(job, "steps")
+        if "steps" in job and not isinstance(steps, list):
+            findings.append(f"{path}:{job['steps'][0]}: job {job_name} declares its steps in a "
+                            "form this check cannot read; write steps as a block sequence")
         for index, (step_line, step) in enumerate(steps if isinstance(steps, list) else []):
             if not isinstance(step, dict):
                 findings.append(f"{path}:{step_line}: job {job_name} has a step this check "

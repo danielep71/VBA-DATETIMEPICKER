@@ -453,6 +453,9 @@ class WorkflowFailurePolicyTests(unittest.TestCase):
             "set +o pipefail": "turns off errexit or pipefail",
             "set -u +e": "turns off errexit or pipefail",
             "make \\\n  || true": "discards a failure with || true",
+            "make ||\ntrue": "discards a failure with || true",
+            "make ||\n\n  :": "discards a failure with || :",
+            "make &&\n  make install || true": "discards a failure with || true",
         }
         for script, reason in cases.items():
             with self.subTest(script=script):
@@ -484,6 +487,19 @@ class WorkflowFailurePolicyTests(unittest.TestCase):
         self.assertEqual(self.findings(self.step(body, job="    defaults:\n      run:\n        shell: bash\n")), [])
         self.assertEqual(self.findings("defaults:\n  run:\n    shell: bash\n" + self.step(body)), [])
         self.assertEqual(len(self.findings(self.step("      - shell: sh\n        run: make | tee log\n"))), 1)
+        for script in ("echo 'Enable set -o pipefail'\nmake | tee log",
+                       "echo \"Enable set -o pipefail\"\nmake | tee log",
+                       "echo set -o pipefail\nmake | tee log",
+                       "make |\n  tee log"):
+            with self.subTest(script=script):
+                body = "      - run: |\n" + "".join(f"          {line}\n" for line in script.splitlines())
+                findings = self.findings(self.step(body))
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("pipes commands without pipefail", findings[0])
+        for script in ("set -e -o pipefail\nmake | tee log", "if true; then set -o pipefail; fi\nmake | tee log"):
+            with self.subTest(script=script):
+                body = "      - run: |\n" + "".join(f"          {line}\n" for line in script.splitlines())
+                self.assertEqual(self.findings(self.step(body)), [])
 
     def test_uninspectable_shells_fail_closed(self) -> None:
         findings = self.findings(self.step("      - shell: pwsh\n        run: make\n"))
@@ -497,6 +513,12 @@ class WorkflowFailurePolicyTests(unittest.TestCase):
         findings = self.findings(self.step("      - {name: Build, run: make || true}\n"))
         self.assertEqual(len(findings), 1)
         self.assertIn("job build has a step this check cannot read", findings[0])
+        for steps in ("    steps: [{run: \"make || true\"}]\n", "    steps: make\n"):
+            with self.subTest(steps=steps):
+                findings = self.findings("jobs:\n  build:\n    runs-on: ubuntu-24.04\n" + steps)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("x.yml:4: job build declares its steps in a form this check cannot read",
+                              findings[0])
         findings = self.findings(self.step("      - name: Build\n        ? run\n        : make || true\n"))
         self.assertIn("uses a form the failure-policy check cannot read", findings[0])
 
