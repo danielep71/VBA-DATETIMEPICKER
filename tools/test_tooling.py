@@ -558,6 +558,97 @@ class WorkflowFailurePolicyTests(unittest.TestCase):
         self.assertIn("x.yml:6: step build/Build sets continue-on-error", findings[0])
 
 
+class ScheduledHealthTests(unittest.TestCase):
+    """Every scheduled workflow is followed by an independent health check (#15)."""
+
+    HEALTH = ".github/workflows/workflow-health.yml"
+
+    def scheduled(self, name: str, cron: str = "17 5 * * *") -> str:
+        return f"name: {name}\non:\n  schedule:\n    - cron: \"{cron}\"\njobs: {{}}\n"
+
+    def health(self, names: list[str], types: str = "completed", branch: str = "main") -> str:
+        listed = "".join(f"      - {name}\n" for name in names)
+        return ("name: Health\non:\n  schedule:\n    - cron: \"41 7 * * *\"\n  workflow_run:\n"
+                f"    workflows:\n{listed}    types:\n      - {types}\n    branches:\n      - {branch}\n")
+
+    def findings(self, workflows: dict[str, str]) -> list[str]:
+        return check_source.scheduled_health_findings(workflows)
+
+    def test_repository_workflows_pass(self) -> None:
+        workflows = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        texts = {f".github/workflows/{p.name}": p.read_text(encoding="utf-8") for p in workflows.glob("*.yml")}
+        self.assertIn(self.HEALTH, texts)
+        self.assertEqual(self.findings(texts), [])
+        scheduled, _ = check_source.scheduled_workflows(texts)
+        self.assertEqual(scheduled[".github/workflows/daily-traffic.yml"], ("Daily traffic export", 24))
+        self.assertEqual(scheduled[".github/workflows/codeql.yml"][1], 168)
+
+    def test_cron_cadence(self) -> None:
+        cases = {"17 5 * * *": 24, "0 0 * * *": 24, "23 5 * * 1": 168, "0 6 * * 7": 168,
+                 "*/5 * * * *": None, "0 */6 * * *": None, "0 6 1 * *": None, "0 6 * 1 *": None,
+                 "0 6 * * 1-5": None, "0 6 * * 8": None, "60 6 * * *": None, "0 24 * * *": None,
+                 "0 6 * *": None, "": None}
+        for cron, cadence in cases.items():
+            with self.subTest(cron=cron):
+                self.assertEqual(check_source.cron_cadence_hours(cron), cadence)
+        self.assertEqual(check_source.freshness_hours(24), 54)
+        self.assertEqual(check_source.freshness_hours(168), 342)
+
+    def test_no_scheduled_workflow_needs_no_health_check(self) -> None:
+        self.assertEqual(self.findings({".github/workflows/x.yml": "name: X\non:\n  push:\njobs: {}\n"}), [])
+
+    def test_scheduled_workflow_without_health_check_is_rejected(self) -> None:
+        findings = self.findings({".github/workflows/x.yml": self.scheduled("X")})
+        self.assertEqual(len(findings), 1)
+        self.assertIn("workflow-health.yml: missing or not scheduled", findings[0])
+
+    def test_health_check_must_follow_every_other_scheduled_workflow(self) -> None:
+        base = {".github/workflows/a.yml": self.scheduled("Alpha"),
+                ".github/workflows/b.yml": self.scheduled("Beta", "23 5 * * 1")}
+        self.assertEqual(self.findings({**base, self.HEALTH: self.health(["Alpha", "Beta"])}), [])
+        missing = self.findings({**base, self.HEALTH: self.health(["Alpha"])})
+        self.assertEqual(len(missing), 1)
+        self.assertIn("does not list scheduled workflow 'Beta'", missing[0])
+        extra = self.findings({**base, self.HEALTH: self.health(["Alpha", "Beta", "Gamma"])})
+        self.assertEqual(len(extra), 1)
+        self.assertIn("lists 'Gamma', which is not another scheduled workflow", extra[0])
+        unscheduled = self.findings({".github/workflows/a.yml": "name: Alpha\non:\n  push:\njobs: {}\n",
+                                     self.HEALTH: self.health(["Alpha"])})
+        self.assertEqual(len(unscheduled), 1)
+
+    def test_health_trigger_types_and_branches_are_fixed(self) -> None:
+        base = {".github/workflows/a.yml": self.scheduled("Alpha")}
+        types = self.findings({**base, self.HEALTH: self.health(["Alpha"], types="requested")})
+        self.assertEqual(len(types), 1)
+        self.assertIn("types must be exactly [completed]", types[0])
+        branches = self.findings({**base, self.HEALTH: self.health(["Alpha"], branch="release/**")})
+        self.assertEqual(len(branches), 1)
+        self.assertIn("branches must be exactly [main]", branches[0])
+
+    def test_unreadable_schedule_or_missing_name_is_rejected(self) -> None:
+        cases = {
+            self.scheduled("X", "0 */6 * * *"): "must be one daily or weekly cron",
+            "name: X\non:\n  schedule:\n    - cron: \"1 1 * * *\"\n    - cron: \"2 2 * * *\"\njobs: {}\n":
+                "must be one daily or weekly cron",
+            "on:\n  schedule:\n    - cron: \"1 1 * * *\"\njobs: {}\n": "needs a name",
+        }
+        for text, message in cases.items():
+            with self.subTest(text=text):
+                findings = self.findings({".github/workflows/x.yml": text,
+                                          self.HEALTH: self.health([])})
+                self.assertTrue(any(message in finding for finding in findings), findings)
+        unreadable = self.findings({".github/workflows/x.yml": self.scheduled("X", "0 */6 * * *"),
+                                    self.HEALTH: self.health(["X"])})
+        self.assertEqual(len(unreadable), 1, unreadable)
+
+    def test_duplicate_scheduled_names_are_rejected(self) -> None:
+        findings = self.findings({".github/workflows/a.yml": self.scheduled("Alpha"),
+                                  ".github/workflows/b.yml": self.scheduled("Alpha"),
+                                  self.HEALTH: self.health(["Alpha"])})
+        self.assertEqual(len(findings), 1)
+        self.assertIn("is also used by .github/workflows/a.yml", findings[0])
+
+
 class HarnessLayoutTests(unittest.TestCase):
     """The split harness keeps one runner, private suites and a complete registry (#61)."""
     RUNNER = ("Option Explicit\n"

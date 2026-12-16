@@ -147,7 +147,13 @@ jobs:
               "$url")
 
             if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-              echo "::error::$label failed with HTTP $status"
+              if [ "$status" = "401" ]; then
+                echo "::error::$label failed with HTTP 401: the App token was rejected; check the App key (SECURITY.md)"
+              elif [ "$status" = "403" ] || [ "$status" = "404" ]; then
+                echo "::error::$label failed with HTTP $status: the App lacks Administration: read or is not installed here"
+              else
+                echo "::error::$label failed with HTTP $status"
+              fi
               echo "Response body:"
               head -c 2000 "$output" || true
               echo
