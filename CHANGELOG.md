@@ -436,6 +436,19 @@ Use only the categories needed by a release.
   `shell: bash` needs an unconditional top-level `set -o pipefail` before it,
   and other shells fail closed. Quoted text is not read as shell syntax. The advisory VBA call report in
   `static-checks.yml` now appends its summary even when the report fails.
+- Scheduled workflows are monitored
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)). The new
+  **Scheduled workflow health** workflow runs daily and after each monitored
+  workflow completes on `main`; `tools/workflow_health.py` keeps one alert
+  issue open while a scheduled workflow is disabled, its latest scheduled run
+  failed, or no scheduled run has succeeded within twice its cadence plus six
+  hours (54 h daily, 342 h weekly). The issue names the failed job and step,
+  is updated when the problems change and is closed on recovery. The cadence
+  comes from each cron, and `check_source` rejects a scheduled workflow whose
+  cron is not daily or weekly, that has no name, or that the health
+  workflow's `workflow_run` list does not follow. The traffic export now says
+  whether an HTTP 401 or 403/404 points at a rejected key or a missing
+  permission.
 
 ### Fixed
 

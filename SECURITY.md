@@ -276,6 +276,14 @@ material, and it never leaves the environment secret.
   the workflow manually, then delete the old key in the App settings.
 - **Revoke immediately** on suspected exposure: delete the key in the App
   settings (or suspend the installation), then rotate as above.
+- **Diagnose a failure** from the step that failed: *Mint a short-lived
+  traffic token* means the key or client ID was rejected (wrong, rotated,
+  deleted, or the installation suspended); *Fetch GitHub traffic API data*
+  says HTTP 401 for a rejected token and HTTP 403 or 404 for a missing
+  permission or installation. Neither message contains the key or the token.
+  The **Scheduled workflow health** workflow opens an alert issue naming the
+  failed step, and opens one too if the export stops running (see
+  `tools/README.md`, "Scheduled workflow health").
 - **Never** grant the App further permissions or install it on other
   repositories, and never declare the `analytics` environment in a job that
   builds, tests or runs pull-request code. `tools/check_source.py` fails when

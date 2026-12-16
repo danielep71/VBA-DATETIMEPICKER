@@ -577,6 +577,13 @@ def parse_workflow_block(lines: list[tuple[int, int, str]], start: int, indent: 
     return mapping, index
 
 
+def workflow_root(text: str, errors: list[tuple[int, str]]) -> YamlNode:
+    """The top-level node of a workflow, with lines the reader cannot parse in errors."""
+    lines = workflow_lines(text)
+    root, _ = parse_workflow_block(lines, 0, lines[0][1] if lines else 0, errors)
+    return root
+
+
 def yaml_get(node: Any, *keys: str) -> Any:
     """The node at a path of mapping keys, or None."""
     for key in keys:
@@ -821,8 +828,7 @@ def workflow_failure_findings(workflows: dict[str, str]) -> list[str]:
 def workflow_failure_file_findings(path: str, text: str) -> list[str]:
     """Failure-policy findings for one workflow file."""
     errors: list[tuple[int, str]] = []
-    lines = workflow_lines(text)
-    root, _ = parse_workflow_block(lines, 0, lines[0][1] if lines else 0, errors)
+    root = workflow_root(text, errors)
     findings = [f"{path}:{number}: {message}" for number, message in errors]
     default_shell = yaml_scalar(yaml_get(root, "defaults", "run", "shell")) or None
     jobs = yaml_get(root, "jobs")
@@ -860,6 +866,109 @@ def workflow_failure_file_findings(path: str, text: str) -> list[str]:
                 findings.extend(run_script_findings(
                     path, step["run"][0], label, yaml_scalar(step["run"][1]),
                     yaml_scalar(yaml_get(step, "shell")) or shell, windows))
+    return findings
+
+
+HEALTH_WORKFLOW = ".github/workflows/workflow-health.yml"
+CRON_NUMBER = re.compile(r"\d+")
+
+
+def cron_cadence_hours(cron: str) -> int | None:
+    """Hours between the runs of a daily or weekly cron; None for any other form.
+
+    Daily is "minute hour * * *" and weekly "minute hour * * weekday", each
+    field a single number."""
+    fields = cron.split()
+    if len(fields) != 5 or not all(CRON_NUMBER.fullmatch(field) for field in fields[:2]):
+        return None
+    minute, hour, day, month, weekday = fields
+    if int(minute) > 59 or int(hour) > 23 or day != "*" or month != "*":
+        return None
+    if weekday == "*":
+        return 24
+    if CRON_NUMBER.fullmatch(weekday) and int(weekday) <= 7:
+        return 168
+    return None
+
+
+def freshness_hours(cadence: int) -> int:
+    """Hours without a successful scheduled run before a workflow counts as stale.
+
+    One missed run is tolerated, because GitHub may drop a scheduled run when
+    it is under load, and six more hours cover queueing delays."""
+    return 2 * cadence + 6
+
+
+def scheduled_workflows(workflows: dict[str, str]) -> tuple[dict[str, tuple[str, int]], list[str]]:
+    """Each workflow with on.schedule as path -> (name, cadence in hours), and findings.
+
+    A scheduled workflow must have a name and exactly one daily or weekly cron,
+    so scheduled-run health can follow it and derive its cadence. Workflows
+    with an unreadable schedule are left out of the mapping and reported."""
+    scheduled: dict[str, tuple[str, int]] = {}
+    findings: list[str] = []
+    for path, text in sorted(workflows.items()):
+        root = workflow_root(text, [])
+        schedule = yaml_get(root, "on", "schedule")
+        if schedule is None:
+            continue
+        line = root["on"][0] if isinstance(root, dict) and "on" in root else 1
+        crons = [yaml_scalar(yaml_get(item, "cron")) for _, item in schedule] if isinstance(schedule, list) else []
+        cadence = cron_cadence_hours(crons[0]) if len(crons) == 1 else None
+        name = yaml_scalar(yaml_get(root, "name"))
+        if cadence is None:
+            findings.append(f"{path}:{line}: schedule must be one daily or weekly cron "
+                            "(minute hour * * * or minute hour * * weekday), so scheduled-run "
+                            "health can derive its cadence")
+        if not name:
+            findings.append(f"{path}:{line}: a scheduled workflow needs a name; "
+                            f"{HEALTH_WORKFLOW} follows it by name")
+        if cadence is not None and name:
+            scheduled[path] = (name, cadence)
+    return scheduled, findings
+
+
+def scheduled_health_findings(workflows: dict[str, str]) -> list[str]:
+    """Every scheduled workflow is followed by an independent health check (#15).
+
+    The health workflow must itself be scheduled and must run after each
+    other scheduled workflow completes on main, so a schedule that stops,
+    including its own, is seen by a run that does not depend on it."""
+    scheduled, findings = scheduled_workflows(workflows)
+    names: dict[str, str] = {}
+    for path, (name, _) in sorted(scheduled.items()):
+        if name in names:
+            findings.append(f"{path}: scheduled workflow name {name!r} is also used by {names[name]}; "
+                            "names must be unique so the health check follows the right one")
+        names.setdefault(name, path)
+    if not scheduled and not findings:
+        return findings
+    if HEALTH_WORKFLOW not in scheduled:
+        findings.append(f"{HEALTH_WORKFLOW}: missing or not scheduled; scheduled workflows need "
+                        "an independent health check")
+        return findings
+    root = workflow_root(workflows[HEALTH_WORKFLOW], [])
+    run = yaml_get(root, "on", "workflow_run")
+
+    def values(key: str) -> list[str]:
+        node = yaml_get(run, key)
+        return sorted(yaml_scalar(item) for _, item in node) if isinstance(node, list) else []
+
+    expected = sorted(name for path, (name, _) in scheduled.items() if path != HEALTH_WORKFLOW)
+    unreadable = {yaml_scalar(yaml_get(workflow_root(text, []), "name")) for path, text in workflows.items()
+                  if path not in scheduled and yaml_get(workflow_root(text, []), "on", "schedule") is not None}
+    listed = values("workflows")
+    for name in sorted(set(expected) - set(listed)):
+        findings.append(f"{HEALTH_WORKFLOW}: on.workflow_run.workflows does not list "
+                        f"scheduled workflow {name!r}")
+    for name in sorted(set(listed) - set(expected) - unreadable):
+        findings.append(f"{HEALTH_WORKFLOW}: on.workflow_run.workflows lists {name!r}, "
+                        "which is not another scheduled workflow")
+    if values("types") != ["completed"]:
+        findings.append(f"{HEALTH_WORKFLOW}: on.workflow_run.types must be exactly [completed]")
+    if values("branches") != ["main"]:
+        findings.append(f"{HEALTH_WORKFLOW}: on.workflow_run.branches must be exactly [main], "
+                        "where scheduled workflows run")
     return findings
 
 
@@ -902,6 +1011,7 @@ def run_check(root: Path) -> dict[str, Any]:
                  if p.startswith(".github/workflows/") and p.endswith((".yml", ".yaml"))}
     findings.extend(workflow_environment_findings(workflows))
     findings.extend(workflow_failure_findings(workflows))
+    findings.extend(scheduled_health_findings(workflows))
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:

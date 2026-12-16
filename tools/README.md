@@ -670,6 +670,48 @@ traffic spike, a new star or fork, or a new referrer. It never calls the
 traffic API and never receives the App key or token; see SECURITY.md,
 "Repository automation credentials". Its fixtures run in `tool-tests`.
 
+## Scheduled workflow health
+
+A scheduled workflow can stop running without any failed run to show for it,
+and it cannot notice that itself (#15). The **Scheduled workflow health**
+workflow (`.github/workflows/workflow-health.yml`) runs
+`tools/workflow_health.py` daily and again each time a monitored workflow
+completes on `main`, so its own schedule is checked by runs it does not
+start. For every workflow with an `on.schedule`:
+
+| Item | Rule |
+|---|---|
+| Cadence | From the cron: `minute hour * * *` is daily (24 h), `minute hour * * weekday` weekly (168 h); `check_source` rejects any other form |
+| Freshness threshold | Twice the cadence plus 6 h (54 h daily, 342 h weekly), so one dropped run is tolerated |
+| Unhealthy | The workflow is not `active`; its latest completed scheduled run ended `failure`, `timed_out`, `startup_failure` or `action_required`; or no scheduled run succeeded within the threshold (none ever, once the workflow is older than the threshold) |
+
+While anything is unhealthy one issue titled *Scheduled workflow health alert*
+stays open. It is opened on the first problem, names the failed job and step
+of a failed run (a failed *Mint a short-lived traffic token* step points at the
+traffic App key; see SECURITY.md), gets a new description and a comment when
+the set of problems changes, and is closed with a comment on recovery. A
+cancelled run is not a failure; the threshold covers it. The health run
+succeeds once the issue is up to date and fails only when it cannot read the
+Actions API or write the issue, which the next health run then reports.
+
+`check_source` keeps the arrangement complete: every scheduled workflow needs
+a name and one daily or weekly cron, names are unique, and
+`workflow-health.yml` must be scheduled and list every other scheduled
+workflow under `on.workflow_run.workflows`, with `types: [completed]` and
+`branches: [main]`. A workflow added with a schedule is therefore monitored or
+the gate fails. Not covered: GitHub disabling every scheduled workflow at
+once after 60 days without repository activity, because no run is then left
+to report it.
+
+To check without touching the issue:
+
+```sh
+python tools/workflow_health.py --repo danielep71/VBA-DATETIMEPICKER --no-issue
+```
+
+`ScheduledHealthTests` (in `test_tooling.py`) and `test_workflow_health.py`
+hold the fixtures.
+
 ## Prepare and check one release record
 
 After building the two packages from the exact candidate, prepare one record:
