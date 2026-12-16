@@ -432,8 +432,9 @@ Use only the categories needed by a release.
   scripts may not turn off `errexit` or `pipefail`, discard a failure with
   `|| true`, `|| :`, `|| exit 0` or `|| echo`, or capture `$?` without reading
   it; `|| true` is allowed only when every command it rescues is `head`,
-  `tail`, `cat`, `echo` or `printf`, as diagnostic output. A pipe outside `shell: bash` needs `set -o pipefail`,
-  and other shells fail closed. The advisory VBA call report in
+  `tail`, `cat`, `echo` or `printf`, as diagnostic output. A pipe outside
+  `shell: bash` needs an unconditional top-level `set -o pipefail` before it,
+  and other shells fail closed. Quoted text is not read as shell syntax. The advisory VBA call report in
   `static-checks.yml` now appends its summary even when the report fails.
 
 ### Fixed

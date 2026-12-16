@@ -498,9 +498,10 @@ YamlNode = dict[str, Any] | list[Any] | str
 BLOCK_INDICATOR = re.compile(r"[|>][-+1-9]*")
 STEP_KEY = re.compile(r"^([\w.-]+):(?:\s+(.*))?$")
 ERREXIT_OFF = re.compile(r"\bset\b[^;&|\n]*?\s\+(?:[A-Za-z]*e[A-Za-z]*\b|o\s+(?:errexit|pipefail)\b)")
-PIPEFAIL_ON = re.compile(r"(?:^|[;&|({]|\b(?:then|do|else)\b)\s*"
-                         r"set\s+(?:-[A-Za-z]+\s+)*-[A-Za-z]*o\s+pipefail\b", re.M)
-DOUBLE_QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"')
+PIPEFAIL_ON = re.compile(r"set\s+(?:-[A-Za-z]+\s+)*-[A-Za-z]*o\s+pipefail")
+SHELL_TOKEN = re.compile(r"\|\||&&|[;&|()]|[^;&|()]+")
+BLOCK_OPENERS = {"if", "while", "until", "for", "case", "select", "{"}
+BLOCK_CLOSERS = {"fi", "done", "esac", "}"}
 DIAGNOSTIC_COMMANDS = {"head", "tail", "cat", "echo", "printf"}
 LIST_START = re.compile(r";|\b(?:then|do|else)\b|[{(]")
 
@@ -633,12 +634,53 @@ def shell_code(line: str) -> str:
     return "".join(out)
 
 
+def substitution_end(line: str, start: int) -> int:
+    """Index just past the $( ) or backtick substitution that starts at line[start]."""
+    if line[start] == "`":
+        end = line.find("`", start + 1)
+        return len(line) if end < 0 else end + 1
+    depth = 0
+    for index in range(start + 1, len(line)):
+        depth += (line[index] == "(") - (line[index] == ")")
+        if depth == 0:
+            return index + 1
+    return len(line)
+
+
+def executable_text(line: str) -> str:
+    """A line with the literal text of its double-quoted strings blanked.
+
+    The $( ) and backtick substitutions inside a quoted string still run, so
+    they are kept (and read the same way) instead of being blanked."""
+    out: list[str] = []
+    quoted = False
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if char == "\\" and index + 1 < len(line):
+            out.append("" if quoted else line[index:index + 2])
+            index += 2
+        elif char == '"':
+            quoted = not quoted
+            out.append(char)
+            index += 1
+        elif quoted and (line.startswith("$(", index) or char == "`"):
+            end = substitution_end(line, index)
+            body = line[index + (1 if char == "`" else 2):end - 1]
+            out.append("$(" + executable_text(body) + ")")
+            index = end
+        else:
+            out.append("" if quoted else char)
+            index += 1
+    return "".join(out)
+
+
 def open_group_depth(line: str) -> int:
     """How many braces or parentheses the last || { or || ( fallback leaves open."""
     openers = list(re.finditer(r"\|\|\s*[{(]", line))
     if not openers:
         return 0
-    text = DOUBLE_QUOTED.sub('""', line[openers[-1].start():])
+    text = executable_text(line[openers[-1].start():])
     return text.count("{") + text.count("(") - text.count("}") - text.count(")")
 
 
@@ -675,7 +717,7 @@ def fallback_group(rest: str) -> str:
 
 def rescue_finding(line: str, script: str, start: int) -> str | None:
     """Why the || fallback starting at line[start:] discards the failure, or None."""
-    group = DOUBLE_QUOTED.sub('""', fallback_group(line[start:].lstrip()))
+    group = fallback_group(line[start:].lstrip())
     if re.search(r"\b(?:exit|return)\b(?!\s+0\b)", group):
         return None
     capture = re.fullmatch(r"(\w+)=\$\?", group)
@@ -698,14 +740,36 @@ def rescue_finding(line: str, script: str, start: int) -> str | None:
 
 
 def unprotected_pipe(lines: list[str]) -> bool:
-    """True when a pipe runs before any set -o pipefail, in script order."""
+    """True when a pipe runs before set -o pipefail is in force, in script order.
+
+    Only an unconditional top-level set -o pipefail counts: one at the start of a
+    list, outside any if, loop, case, { } or ( ) and not part of a pipeline."""
+    depth, enabled = 0, False
     for line in lines:
-        executable = DOUBLE_QUOTED.sub('""', line)
-        enabled = PIPEFAIL_ON.search(executable)
-        if re.search(r"(?<!\|)\|(?!\|)", executable[:enabled.start()] if enabled else executable):
-            return True
-        if enabled:
-            return False
+        tokens = [t for t in SHELL_TOKEN.findall(executable_text(line)) if t.strip()]
+        previous = ";"
+        for index, token in enumerate(tokens):
+            following = tokens[index + 1] if index + 1 < len(tokens) else ";"
+            if token == "|":
+                if not enabled:
+                    return True
+            elif token == "(":
+                depth += 1
+            elif token == ")":
+                depth -= 1
+            elif token not in ("||", "&&", ";", "&"):
+                words = token.split()
+                while words and words[0] in ("then", "do", "else", "elif"):
+                    words = words[1:]
+                first = words[0] if words else ""
+                if first in BLOCK_OPENERS:
+                    depth += 1
+                elif first in BLOCK_CLOSERS:
+                    depth -= 1
+                elif (depth == 0 and previous in (";", "&") and following not in ("|", "&&", "||")
+                      and PIPEFAIL_ON.fullmatch(" ".join(words))):
+                    enabled = True
+            previous = token
     return False
 
 
@@ -721,11 +785,12 @@ def run_script_findings(path: str, number: int, label: str, script: str, shell: 
     findings = []
     lines = shell_script_lines(script)
     for line in lines:
-        if ERREXIT_OFF.search(line):
+        executable = executable_text(line)
+        if ERREXIT_OFF.search(executable):
             findings.append(f"{where} turns off errexit or pipefail with set +; a failing "
                             "command must fail the step")
-        for match in re.finditer(r"\|\|", line):
-            reason = rescue_finding(line, script, match.end())
+        for match in re.finditer(r"\|\|", executable):
+            reason = rescue_finding(executable, script, match.end())
             if reason:
                 findings.append(f"{where} {reason}")
     if shell != "bash" and unprotected_pipe(lines):
