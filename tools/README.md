@@ -990,5 +990,30 @@ The check is text-level, not a shell parser: it does not prove that an
 read as plain text. Workflows should keep their run scripts to the forms
 above. `WorkflowFailurePolicyTests` holds the negative fixtures.
 
+For the #15 rule that secret material never reaches diagnostic output,
+`check_source.py` also reads every run script. GitHub masks registered
+secrets and tokens in logs, but not values derived from them, and a shell
+trace prints every expanded word. A workflow fails the gate when:
+
+- a run script expands `${{ secrets.* }}`, `${{ github.token }}` or
+  `${{ steps.<id>.outputs.token }}` itself instead of reading an `env`
+  variable;
+- a script turns on tracing (`set -x`, `set -o xtrace`, `bash -x`), a step's
+  `shell` does, or the workflow sets `ACTIONS_STEP_DEBUG` /
+  `ACTIONS_RUNNER_DEBUG`;
+- in a step whose `env` (step, job or workflow level) holds a credential, the
+  script `echo`es or `printf`s that variable to the log, dumps the environment
+  (`env`, `printenv`, `export -p`, a bare `set`), or derives a value from it
+  with `base64` without an `::add-mask::` in the same script. A print piped
+  into another command, captured by `$( )` or written with `>` is not a log
+  write, and `echo "::add-mask::..."` is allowed.
+
+The audit found the two `AUTHORIZATION: basic` headers of
+`daily-traffic.yml`, which encoded `GITHUB_TOKEN` in base64 without masking
+the result; both are now masked. The check reads text: it does not follow a
+credential copied into another variable, and the Python and Node tools are
+covered by review (none of them prints a token). `SecretOutputTests` holds the
+negative fixtures.
+
 The canonical template's provisioning, portfolio, generated-project pilots and
 Wiki publication machinery are not applicable to this existing repository.

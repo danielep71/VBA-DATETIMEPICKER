@@ -449,6 +449,14 @@ Use only the categories needed by a release.
   workflow's `workflow_run` list does not follow. The traffic export now says
   whether an HTTP 401 or 403/404 points at a rejected key or a missing
   permission.
+- `check_source` keeps secret material out of workflow logs
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with 13 gates. A run script may not expand a secret or token expression
+  itself, turn on shell tracing, print or dump a credential held in its `env`,
+  or encode one with `base64` without masking the result, and no workflow may
+  set `ACTIONS_STEP_DEBUG` or `ACTIONS_RUNNER_DEBUG`. The two
+  `AUTHORIZATION: basic` headers of `daily-traffic.yml`, built from the
+  base64 form of `GITHUB_TOKEN`, are now masked with `::add-mask::`.
 
 ### Fixed
 

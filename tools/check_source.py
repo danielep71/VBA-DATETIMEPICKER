@@ -869,6 +869,95 @@ def workflow_failure_file_findings(path: str, text: str) -> list[str]:
     return findings
 
 
+CREDENTIAL_EXPRESSION = re.compile(
+    r"\$\{\{[^}]*\b(?:secrets\.|github\.token\b|steps\.[\w-]+\.outputs\.token\b)")
+DEBUG_LOGGING = re.compile(r"^(?:ACTIONS_STEP_DEBUG|ACTIONS_RUNNER_DEBUG)$")
+XTRACE = re.compile(r"\bset\s+(?:[-+][A-Za-z]*\s+)*-[A-Za-z]*x|\bset\s+(?:[-+][A-Za-z]*\s+)*-o\s+xtrace\b"
+                    r"|\b(?:bash|sh)\s+-[A-Za-z]*x")
+PRINT_COMMAND = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(echo|printf)\b([^;&|)]*)(.?)")
+DUMP_ENVIRONMENT = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(?:env|printenv|export\s+-p|set)\s*(?:$|[;&|)>])")
+
+
+def credential_names(*envs: Any) -> set[str]:
+    """Names of env entries whose value is a secret, the job token or a minted token."""
+    names: set[str] = set()
+    for env in envs:
+        if isinstance(env, dict):
+            names.update(key for key, (_, value) in env.items()
+                         if isinstance(value, str) and CREDENTIAL_EXPRESSION.search(value))
+    return names
+
+
+def references(text: str, names: set[str]) -> list[str]:
+    """The credential names that text expands as $NAME or ${NAME}."""
+    return sorted(name for name in names
+                  if re.search(r"\$\{?" + re.escape(name) + r"\b", text))
+
+
+def secret_output_findings(workflows: dict[str, str]) -> list[str]:
+    """Secret material is never written to diagnostic output (#15).
+
+    GitHub masks registered secrets in logs, but not values derived from them,
+    and a trace prints every expanded word. A workflow therefore may not:
+    expand a secret or token expression inside a run script (pass it through
+    env instead); turn on shell tracing (set -x, set -o xtrace, bash -x) or
+    set ACTIONS_STEP_DEBUG / ACTIONS_RUNNER_DEBUG; and, in a step whose env
+    holds a credential, echo or printf that credential to the log, dump the
+    environment (env, printenv, export -p, bare set), or derive a value from
+    it with base64 without an ::add-mask:: in the same script. A print piped
+    into another command or written with > is not a log write. The check reads
+    text; it cannot follow a credential copied into another variable."""
+    findings: list[str] = []
+    for path, text in sorted(workflows.items()):
+        for number, line in enumerate(text.splitlines(), 1):
+            key = re.match(r"\s*(?:-\s+)?([\w.-]+)\s*:", line)
+            if key and DEBUG_LOGGING.match(key.group(1)):
+                findings.append(f"{path}:{number}: {key.group(1)} turns on debug logging, which can "
+                                "print secret-derived values; leave it to a one-off re-run")
+        root = workflow_root(text, [])
+        jobs = yaml_get(root, "jobs")
+        for job_name, (_, job) in (jobs.items() if isinstance(jobs, dict) else []):
+            steps = yaml_get(job, "steps")
+            for index, (_step_line, step) in enumerate(steps if isinstance(steps, list) else []):
+                if not isinstance(step, dict):
+                    continue
+                label = f"{job_name}/{yaml_scalar(yaml_get(step, 'name')) or index + 1}"
+                shell = yaml_scalar(yaml_get(step, "shell"))
+                if re.search(r"\s-[A-Za-z]*x", shell):
+                    findings.append(f"{path}:{step['shell'][0]}: step {label} runs its shell with "
+                                    "tracing; a trace prints every expanded value")
+                if "run" not in step:
+                    continue
+                run_line, script = step["run"][0], yaml_scalar(step["run"][1])
+                if CREDENTIAL_EXPRESSION.search(script):
+                    findings.append(f"{path}:{run_line}: step {label} expands a secret or token inside "
+                                    "its script; pass it through env and read the variable")
+                names = credential_names(yaml_get(root, "env"), yaml_get(job, "env"), yaml_get(step, "env"))
+                lines = shell_script_lines(script)
+                masked = any("::add-mask::" in line for line in lines)
+                for line in lines:
+                    if XTRACE.search(line):
+                        findings.append(f"{path}:{run_line}: step {label} turns on shell tracing "
+                                        "(set -x); a trace prints every expanded value")
+                    if not names:
+                        continue
+                    if DUMP_ENVIRONMENT.search(line):
+                        findings.append(f"{path}:{run_line}: step {label} dumps its environment, "
+                                        f"which holds {', '.join(sorted(names))}")
+                    for match in PRINT_COMMAND.finditer(line):
+                        args, after = match.group(2), match.group(3)
+                        printed = references(args, names)
+                        if printed and "::add-mask::" not in args and after not in ("|", ")") and ">" not in args:
+                            findings.append(f"{path}:{run_line}: step {label} prints "
+                                            f"{', '.join(printed)} to the log")
+                    derived = references(line, names)
+                    if derived and re.search(r"\bbase64\b", line) and not masked:
+                        findings.append(f"{path}:{run_line}: step {label} derives a value from "
+                                        f"{', '.join(derived)} with base64; GitHub masks the credential, not values "
+                                        "derived from it, so add ::add-mask:: for the derived value")
+    return findings
+
+
 HEALTH_WORKFLOW = ".github/workflows/workflow-health.yml"
 CRON_NUMBER = re.compile(r"\d+")
 
@@ -1012,6 +1101,7 @@ def run_check(root: Path) -> dict[str, Any]:
     findings.extend(workflow_environment_findings(workflows))
     findings.extend(workflow_failure_findings(workflows))
     findings.extend(scheduled_health_findings(workflows))
+    findings.extend(secret_output_findings(workflows))
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:

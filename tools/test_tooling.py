@@ -649,6 +649,89 @@ class ScheduledHealthTests(unittest.TestCase):
         self.assertIn("is also used by .github/workflows/a.yml", findings[0])
 
 
+class SecretOutputTests(unittest.TestCase):
+    """Secret material is never written to diagnostic output (#15)."""
+
+    def findings(self, steps: str, env: str = "") -> list[str]:
+        text = "jobs:\n  build:\n    runs-on: ubuntu-24.04\n" + env + "    steps:\n" + steps
+        return check_source.secret_output_findings({".github/workflows/x.yml": text})
+
+    def step(self, script: str, env: str = "          TOKEN: ${{ secrets.API_TOKEN }}\n") -> str:
+        body = "".join(f"          {line}\n" for line in script.splitlines())
+        return "      - name: Use\n        shell: bash\n        env:\n" + env + "        run: |\n" + body
+
+    def test_repository_workflows_pass(self) -> None:
+        workflows = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        texts = {f".github/workflows/{p.name}": p.read_text(encoding="utf-8") for p in workflows.glob("*.yml")}
+        self.assertEqual(check_source.secret_output_findings(texts), [])
+
+    def test_expression_inside_a_script_is_rejected(self) -> None:
+        for expression in ("${{ secrets.API_TOKEN }}", "${{ github.token }}", "${{ steps.app.outputs.token }}"):
+            with self.subTest(expression=expression):
+                findings = self.findings(f"      - run: curl -H \"Authorization: Bearer {expression}\" x\n")
+                self.assertEqual(len(findings), 1)
+                self.assertIn("pass it through env", findings[0])
+        self.assertEqual(self.findings("      - run: echo ${{ github.sha }}\n"), [])
+
+    def test_tracing_is_rejected(self) -> None:
+        for script in ("set -x", "set -euxo pipefail", "set -o xtrace", "bash -x build.sh", "set -e -x"):
+            with self.subTest(script=script):
+                findings = self.findings(self.step(script, env="          A: b\n"))
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("tracing", findings[0])
+        self.assertEqual(self.findings(self.step("set -euo pipefail\nset +x", env="          A: b\n")), [])
+        shell = self.findings("      - run: make\n        shell: bash -x {0}\n")
+        self.assertEqual(len(shell), 1)
+        self.assertIn("runs its shell with tracing", shell[0])
+
+    def test_debug_logging_is_rejected(self) -> None:
+        for key in ("ACTIONS_STEP_DEBUG", "ACTIONS_RUNNER_DEBUG"):
+            with self.subTest(key=key):
+                findings = self.findings("      - run: make\n", env=f"    env:\n      {key}: true\n")
+                self.assertEqual(len(findings), 1)
+                self.assertIn("debug logging", findings[0])
+
+    def test_printing_a_credential_is_rejected(self) -> None:
+        for script in ('echo "$TOKEN"', "printf '%s\\n' \"${TOKEN}\"", 'if true; then echo $TOKEN; fi',
+                       'echo "token=$TOKEN" && make'):
+            with self.subTest(script=script):
+                findings = self.findings(self.step(script))
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("prints TOKEN to the log", findings[0])
+        allowed = ('echo "::add-mask::$TOKEN"', 'printf %s "$TOKEN" | gh auth login --with-token',
+                   'value=$(printf %s "$TOKEN")', 'echo "$TOKEN" > token.txt', "echo '$TOKEN'",
+                   'echo "$TOKENS_DIR"', 'curl -H "Authorization: Bearer $TOKEN" https://api.github.com')
+        for script in allowed:
+            with self.subTest(script=script):
+                self.assertEqual(self.findings(self.step(script)), [])
+
+    def test_credentials_come_from_any_env_level(self) -> None:
+        job_env = "    env:\n      TOKEN: ${{ github.token }}\n"
+        findings = self.findings("      - shell: bash\n        run: echo \"$TOKEN\"\n", env=job_env)
+        self.assertEqual(len(findings), 1)
+        plain = self.findings(self.step('echo "$TOKEN"', env="          TOKEN: not-a-secret\n"))
+        self.assertEqual(plain, [])
+
+    def test_environment_dump_is_rejected_when_a_credential_is_present(self) -> None:
+        for script in ("env", "printenv", "export -p", "set", "make; env | sort"):
+            with self.subTest(script=script):
+                findings = self.findings(self.step(script))
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("dumps its environment, which holds TOKEN", findings[0])
+        for script in ("env FOO=1 make", "set -euo pipefail", "printenv HOME"):
+            with self.subTest(script=script):
+                self.assertEqual(self.findings(self.step(script)), [])
+        self.assertEqual(self.findings(self.step("env", env="          A: b\n")), [])
+
+    def test_base64_of_a_credential_needs_a_mask(self) -> None:
+        derive = "basic=$(printf 'x-access-token:%s' \"$TOKEN\" | base64 -w0)\nauth=\"basic $basic\""
+        findings = self.findings(self.step(derive))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("derives a value from TOKEN with base64", findings[0])
+        masked = derive.replace("\nauth", "\necho \"::add-mask::$basic\"\nauth")
+        self.assertEqual(self.findings(self.step(masked)), [])
+
+
 class HarnessLayoutTests(unittest.TestCase):
     """The split harness keeps one runner, private suites and a complete registry (#61)."""
     RUNNER = ("Option Explicit\n"
