@@ -42,6 +42,7 @@ ISSUE_CREATOR = "github-actions[bot]"
 FINGERPRINT = "<!-- workflow-health: {} -->"
 FAILED_CONCLUSIONS = {"failure", "timed_out", "startup_failure", "action_required"}
 API_VERSION = "2022-11-28"
+ISSUE_PAGE = 100
 
 Api = Callable[[str, str, dict[str, str] | None], Any]
 
@@ -179,12 +180,21 @@ def report(workflows: list[Monitored], problems: list[Problem], now: datetime) -
 
 
 def alert_issue(api: Api, repo: str) -> dict[str, Any] | None:
-    """The open alert issue opened by this workflow, or None."""
-    found = api("GET", f"repos/{repo}/issues?state=open&creator={quote(ISSUE_CREATOR)}&per_page=100", None)
-    for issue in found if isinstance(found, list) else []:
-        if issue.get("title") == ISSUE_TITLE and "pull_request" not in issue:
-            return dict(issue)
-    return None
+    """The open alert issue opened by this workflow, or None.
+
+    Every page is read, because the same bot also opens traffic alerts, so the
+    health alert need not be among the first hundred open bot issues."""
+    page = 1
+    while True:
+        found = api("GET", f"repos/{repo}/issues?state=open&creator={quote(ISSUE_CREATOR)}"
+                           f"&per_page={ISSUE_PAGE}&page={page}", None)
+        issues = found if isinstance(found, list) else []
+        for issue in issues:
+            if issue.get("title") == ISSUE_TITLE and "pull_request" not in issue:
+                return dict(issue)
+        if len(issues) < ISSUE_PAGE:
+            return None
+        page += 1
 
 
 def sync_issue(api: Api, repo: str, problems: list[Problem], text: str, now: datetime) -> str:

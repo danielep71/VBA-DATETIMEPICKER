@@ -160,6 +160,15 @@ class AlertIssueTests(unittest.TestCase):
                          [("POST", f"repos/{REPO}/issues/5/comments"), ("PATCH", f"repos/{REPO}/issues/5")])
         self.assertEqual(api.writes[1][2], {"state": "closed", "state_reason": "completed"})
 
+    def test_alert_issue_is_found_after_the_first_page(self) -> None:
+        prefix = f"repos/{REPO}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100"
+        traffic = [{"number": n, "title": f"Traffic alert: {n}", "body": ""} for n in range(100, 200)]
+        api = FakeApi({f"{prefix}&page=1": traffic, f"{prefix}&page=2": [self.issue("old")]})
+        found = health.alert_issue(api, REPO)
+        assert found is not None
+        self.assertEqual(found["number"], 5)
+        self.assertIsNone(health.alert_issue(FakeApi({f"{prefix}&page=1": traffic, f"{prefix}&page=2": []}), REPO))
+
     def test_pull_requests_with_the_title_are_ignored(self) -> None:
         api = self.api([{**self.issue("x"), "pull_request": {}}])
         self.assertIsNone(health.alert_issue(api, REPO))
