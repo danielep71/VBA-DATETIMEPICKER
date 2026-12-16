@@ -263,6 +263,69 @@ class PublicSurfaceTests(unittest.TestCase):
         self.assertFinding(self.run_docs({"docs/A.md": "Call M_Gone.DP_Open_Impl.\n"}),
                            "M_Gone is not in the VBA code")
 
+    def run_claims(self, docs: dict[str, str], manifest: dict[str, Any] | None = None,
+                   wrapper: str = "2026-01-01", impl: str = "2026-02-01") -> list[str]:
+        facade = FACADE_SOURCE.replace("Public Sub DP_Open()\n",
+                                       f"Public Sub DP_Open()\n'\n' UPDATED\n'   {wrapper}\n'\n")
+        implementation = IMPL_SOURCE.replace("Public Sub DP_Open_Impl()\n",
+                                             f"Public Sub DP_Open_Impl()\n'\n' UPDATED\n'   {impl}\n'\n")
+        project = {FACADE: facade, IMPL: implementation, "src/forms/UF_X.frm": FORM_SOURCE,
+                   "test/M_T.bas": TEST_SOURCE}
+        report = surface.analyze(project, manifest or MANIFEST, RIBBON, "", {"README.md": README, **docs})
+        return [str(f) for f in report["findings"] if "public-surface:" not in str(f)]
+
+    def test_claims_need_the_current_contract_date(self) -> None:
+        findings = self.run_claims({"docs/A.md": "Intro\n`DP_Open` opens the picker.\n"})
+        self.assertEqual(findings, [
+            "src/public-surface.json: DP_Open: docs_contract is missing but the contract is dated 2026-02-01 "
+            "(DP_Open_Impl UPDATED); check the claims at README.md:3; docs/A.md:2, then set docs_contract to "
+            "2026-02-01"])
+        self.assertEqual(self.run_claims({}, self.changed("DP_Open", docs_contract="2026-02-01")), [])
+        self.assertFinding(self.run_claims({}, self.changed("DP_Open", docs_contract="2026-01-01")),
+                           "DP_Open: docs_contract is 2026-01-01 but the contract is dated 2026-02-01")
+
+    def test_claim_contract_is_the_later_of_wrapper_and_impl(self) -> None:
+        pinned = self.changed("DP_Open", docs_contract="2026-02-01")
+        self.assertFinding(self.run_claims({}, pinned, wrapper="2026-03-01"),
+                           "the contract is dated 2026-03-01 (DP_Open UPDATED)")
+        self.assertEqual(self.run_claims({}, self.changed("DP_Open", docs_contract="2026-03-01"),
+                                         wrapper="2026-03-01"), [])
+
+    def test_claim_on_an_internal_procedure_uses_its_own_date(self) -> None:
+        docs = {"docs/A.md": "`DP_Open_Impl` does the work.\n"}
+        manifest = self.changed("DP_Open", docs_contract="2026-02-01")
+        self.assertFinding(self.run_claims(docs, manifest),
+                           "DP_Open_Impl: docs_contract is missing but the contract is dated 2026-02-01 "
+                           "(DP_Open_Impl UPDATED); check the claims at docs/A.md:1")
+        for item in manifest["symbols"]:
+            if item["name"] == "DP_Open_Impl":
+                item["docs_contract"] = "2026-02-01"
+        self.assertEqual(self.run_claims(docs, manifest), [])
+
+    def test_claim_pin_rules(self) -> None:
+        pinned = self.changed("DP_Open", docs_contract="2026-02-01")
+        for item in pinned["symbols"]:
+            if item["name"] in ("DP_Click_Impl", "DP_LIMIT"):
+                item["docs_contract"] = "2026-02-01"
+        findings = self.run_claims({"docs/A.md": "`DP_LIMIT` caps it.\n"}, pinned)
+        self.assertFinding(findings, "DP_Click_Impl: no Markdown names it; remove docs_contract")
+        self.assertFinding(findings, "DP_LIMIT: docs_contract is only for procedures")
+        self.assertFinding(self.run_claims({}, self.changed("DP_Open", docs_contract="Feb 2026")),
+                           "DP_Open: docs_contract must be a YYYY-MM-DD date, not 'Feb 2026'")
+
+    def test_claims_skip_prefixes_history_and_undated_procedures(self) -> None:
+        readme_only = {"README.md": ""}
+        self.assertEqual(self.run_claims({**readme_only, "docs/A.md": "The `DP_Op*` procedures.\n",
+                                          "CHANGELOG.md": "Changed `DP_Open`.\n"}), [])
+        # DP_Get has no UPDATED header in the fixture: the banner check reports that, not this one.
+        self.assertEqual(self.run_claims({**readme_only, "docs/A.md": "`DP_Get` returns the mode.\n"}), [])
+
+    def test_claim_contract_takes_the_latest_conditional_definition(self) -> None:
+        source = IMPL_SOURCE.replace("Public Sub DP_Click_Impl()\nEnd Sub\n", (
+            "#If Mac Then\nPublic Sub DP_Click_Impl()\n'\n' UPDATED\n'   2026-04-01\n'\nEnd Sub\n"
+            "#Else\nPublic Sub DP_Click_Impl()\n'\n' UPDATED\n'   2026-05-01\n'\nEnd Sub\n#End If\n"))
+        self.assertEqual(surface.contract_dates({IMPL: source})["dp_click_impl"], "2026-05-01")
+
     def test_implementation_modules_need_option_private_module(self) -> None:
         implementation = 'Attribute VB_Name = "M_Other"\nOption Explicit\nPrivate Sub Work()\nEnd Sub\n'
         findings = self.run_case(files={"src/modules/M_Other.bas": implementation})

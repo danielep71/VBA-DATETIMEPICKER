@@ -668,7 +668,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetNamespace(ByVal NamespaceName As String)"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_SetNamespace_Impl",
@@ -694,7 +695,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetNamespace() As String"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetNamespace_Impl",
@@ -939,7 +941,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetFirstDayOfWeek(ByVal FirstDayOfWeek As Long)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetFirstDayOfWeek_Impl",
@@ -965,7 +968,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetFirstDayOfWeekText(ByVal FirstDayOfWeekText As String)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetFirstDayOfWeekText_Impl",
@@ -991,7 +995,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetUseLocalNames(ByVal UseLocalDayNames As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetUseLocalNames_Impl",
@@ -1030,7 +1035,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetEnableKeyboardShortcut_Impl",
@@ -1056,7 +1062,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetUseWinAPI(ByVal UseWinAPI As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetUseWinAPI_Impl",
@@ -1082,7 +1089,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetAllowOutsideMonthSelection(ByVal AllowOutsideMonthSelection As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetAllowOutsideMonthSelection_Impl",
@@ -1108,7 +1116,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetHighlightWeekends(ByVal HighlightWeekends As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetHighlightWeekends_Impl",
@@ -1134,7 +1143,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetCloseAfterSelection(ByVal CloseAfterSelection As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetCloseAfterSelection_Impl",
@@ -1160,7 +1170,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetClockMode(ByVal ClockMode As DP_ClockMode)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetClockMode_Impl",
@@ -1186,7 +1197,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetSizeMode(ByVal SizeMode As DP_SizeMode)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetSizeMode_Impl",
@@ -1212,7 +1224,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetHolidayCallback_Impl",
@@ -1238,7 +1251,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetShowRightClick_Impl",
@@ -1264,7 +1278,8 @@
       ],
       "signatures": [
         "Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_SetShowGridIcon_Impl",
@@ -1290,7 +1305,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetFirstDayOfWeek() As Long"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetFirstDayOfWeek_Impl",
@@ -1316,7 +1332,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetUseLocalNames() As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetUseLocalNames_Impl",
@@ -1342,7 +1359,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetAllowOutsideMonthSelection() As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetAllowOutsideMonthSelection_Impl",
@@ -1368,7 +1386,8 @@
       "signatures": [
         "Function M_Settings_GetFirstDayOfWeekText() As String"
       ],
-      "note": "Getter of the FirstDayOfWeekText setting pair."
+      "note": "Getter of the FirstDayOfWeekText setting pair.",
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetFirstDayOfWeekText_Impl",
@@ -1394,7 +1413,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetShowRightClick() As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetShowRightClick_Impl",
@@ -1420,7 +1440,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetShowGridIcon() As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetShowGridIcon_Impl",
@@ -1446,7 +1467,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetEnableKeyboardShortcut() As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetEnableKeyboardShortcut_Impl",
@@ -1472,7 +1494,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetUseWinAPI() As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetUseWinAPI_Impl",
@@ -1498,7 +1521,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetClockMode() As DP_ClockMode"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetClockMode_Impl",
@@ -1524,7 +1548,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetSizeMode() As DP_SizeMode"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetSizeMode_Impl",
@@ -1550,7 +1575,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetHighlightWeekends() As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetHighlightWeekends_Impl",
@@ -1576,7 +1602,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetCloseAfterSelection() As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetCloseAfterSelection_Impl",
@@ -1602,7 +1629,8 @@
       ],
       "signatures": [
         "Function M_Settings_GetHolidayCallback() As String"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Settings_GetHolidayCallback_Impl",
@@ -1655,7 +1683,8 @@
       "signatures": [
         "Sub M_Picker_EnsureManager()"
       ],
-      "note": "Advanced maintenance helper, not supported API (v1.2.2 CHANGELOG). Parameterless since v1.2.2; the optional EventsDisabledByCaller argument was removed with a documented source break. It still preserves the caller's EnableEvents state."
+      "note": "Advanced maintenance helper, not supported API (v1.2.2 CHANGELOG). Parameterless since v1.2.2; the optional EventsDisabledByCaller argument was removed with a documented source break. It still preserves the caller's EnableEvents state.",
+      "docs_contract": "2026-09-03"
     },
     {
       "name": "DP_Preload",
@@ -1670,7 +1699,8 @@
       ],
       "signatures": [
         "Sub DP_Preload()"
-      ]
+      ],
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "DP_Preload_Impl",
@@ -1697,7 +1727,8 @@
       ],
       "signatures": [
         "Sub DP_ForceReleaseProviderLease()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "DP_ForceReleaseProviderLease_Impl",
@@ -2054,7 +2085,8 @@
       ],
       "signatures": [
         "Function M_Lease_EnsureAdmitted(ByVal EntryPoint As String, Optional ByVal ReportToUser As Boolean = True) As Boolean"
-      ]
+      ],
+      "docs_contract": "2026-08-25"
     },
     {
       "name": "M_Lease_ReadOwner",
@@ -2093,7 +2125,8 @@
       ],
       "signatures": [
         "Sub DP_Start()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "DP_Start_Impl",
@@ -2120,7 +2153,8 @@
       ],
       "signatures": [
         "Sub DP_Show()"
-      ]
+      ],
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "DP_Show_Impl",
@@ -2133,7 +2167,8 @@
       "signatures": [
         "Sub DP_Show_Impl()"
       ],
-      "note": "Implementation of the facade procedure DP_Show; internal code calls it instead of the facade wrapper."
+      "note": "Implementation of the facade procedure DP_Show; internal code calls it instead of the facade wrapper.",
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "DP_Click",
@@ -2147,7 +2182,8 @@
       ],
       "signatures": [
         "Sub DP_Click()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "DP_Click_Impl",
@@ -2174,7 +2210,8 @@
       ],
       "signatures": [
         "Sub DP_OpenForActiveCell()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "DP_OpenForActiveCell_Impl",
@@ -2201,7 +2238,8 @@
       ],
       "signatures": [
         "Sub DP_RepairRuntime()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "DP_RepairRuntime_Impl",
@@ -2229,7 +2267,8 @@
       ],
       "signatures": [
         "Sub DP_Close()"
-      ]
+      ],
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "DP_Close_Impl",
@@ -2255,7 +2294,8 @@
       ],
       "signatures": [
         "Sub DP_Hide()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "DP_Hide_Impl",
@@ -2283,7 +2323,8 @@
       ],
       "signatures": [
         "Sub DP_Stop()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "DP_Stop_Impl",
@@ -2308,7 +2349,8 @@
       ],
       "signatures": [
         "Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Object"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_FormBridge_ConsumeInitialDate",
@@ -2347,7 +2389,8 @@
       ],
       "signatures": [
         "Sub DP_Today()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "DP_Today_Impl",
@@ -2373,7 +2416,8 @@
       ],
       "signatures": [
         "Sub DP_Now()"
-      ]
+      ],
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "DP_Now_Impl",
@@ -2400,7 +2444,8 @@
       ],
       "signatures": [
         "Function DP_FillTableColumn(ByVal ValueToWrite As Date, Optional ByVal ConfirmFill As Boolean = True, Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult"
-      ]
+      ],
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "DP_FillTableColumn_Impl",
@@ -2427,7 +2472,8 @@
       "signatures": [
         "Function M_WriteBack_Apply(ByVal iType As DP_WriteAction, ByVal ValueToWrite As Date, Optional ByVal NoTableGrow As Boolean = True, Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult"
       ],
-      "note": "Compatibility decision (#25): internal. Hosts write through DP_FillTableColumn, DP_Today or DP_Now. DP_WriteAction and DP_WriteResult stay supported."
+      "note": "Compatibility decision (#25): internal. Hosts write through DP_FillTableColumn, DP_Today or DP_Now. DP_WriteAction and DP_WriteResult stay supported.",
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "M_WriteBack_Test_SetFaultInjection",
@@ -2439,7 +2485,8 @@
       ],
       "signatures": [
         "Sub M_WriteBack_Test_SetFaultInjection(ByVal FailInAreaOrdinal As Long, Optional ByVal FailAfterWrittenCellsInArea As Long = 0)"
-      ]
+      ],
+      "docs_contract": "2026-08-25"
     },
     {
       "name": "M_WriteBack_ReportShortfall",
@@ -2589,7 +2636,8 @@
       "signatures": [
         "Sub M_Timer_EnsureHealthy(ByVal EntryPoint As String)"
       ],
-      "note": "Called by the picker form (#27)."
+      "note": "Called by the picker form (#27).",
+      "docs_contract": "2026-09-01"
     },
     {
       "name": "M_Timer_Test_ArmScheduleFault",
@@ -2712,7 +2760,8 @@
       ],
       "signatures": [
         "Sub M_Timer_Tick()"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Timer_Tick_Impl",
@@ -2775,7 +2824,8 @@
       ],
       "signatures": [
         "Sub M_Window_Test_SetFaultInjection(ByVal PrimaryFailurePoint As Long, Optional ByVal RollbackFailurePoint As Long = 0)"
-      ]
+      ],
+      "docs_contract": "2026-08-23"
     },
     {
       "name": "M_Window_RemoveTitleBar",
@@ -2789,7 +2839,8 @@
       "signatures": [
         "Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleResult"
       ],
-      "note": "Compatibility decision (#25): internal; only the picker form calls it. DP_WindowStyleResult stays a supported result type (v1.2.0)."
+      "note": "Compatibility decision (#25): internal; only the picker form calls it. DP_WindowStyleResult stays a supported result type (v1.2.0).",
+      "docs_contract": "2026-08-23"
     },
     {
       "name": "M_Window_BeginUserFormDrag",
@@ -2838,7 +2889,8 @@
       ],
       "signatures": [
         "Function M_GetQualifiedMacroName(ByVal ProcedureName As String) As String"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_GetQualifiedMacroName_ClearCache",
@@ -2865,7 +2917,8 @@
       "signatures": [
         "Sub M_ContextMenu_Update()"
       ],
-      "note": "Documented recovery step in the README recovery guide."
+      "note": "Documented recovery step in the README recovery guide.",
+      "docs_contract": "2026-05-06"
     },
     {
       "name": "M_ContextMenu_EnsureForRightClick",
@@ -2917,7 +2970,8 @@
       "signatures": [
         "Sub M_KeyboardShortcut_Update()"
       ],
-      "note": "Documented recovery step in the README recovery guide."
+      "note": "Documented recovery step in the README recovery guide.",
+      "docs_contract": "2026-05-06"
     },
     {
       "name": "M_KeyboardShortcut_Remove",
@@ -3022,7 +3076,8 @@
       "signatures": [
         "Sub M_GridIcon_PurgeAll()"
       ],
-      "note": "Supported because the documented host template calls it from Workbook_BeforeSave and Workbook_BeforePrint."
+      "note": "Supported because the documented host template calls it from Workbook_BeforeSave and Workbook_BeforePrint.",
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_GridIcon_PurgeAll_Impl",
@@ -3120,7 +3175,8 @@
       ],
       "signatures": [
         "Sub M_FormBridge_SetInitialDate(ByVal InitialDate As Date, ByVal HasInitialDate As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "M_FormBridge_SetSelectedDate",
@@ -3133,7 +3189,8 @@
       ],
       "signatures": [
         "Sub M_FormBridge_SetSelectedDate(ByVal SelectedDate As Date, ByVal HasSelectedDate As Boolean)"
-      ]
+      ],
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "M_FormBridge_IsKnownClickHandler",
@@ -3607,7 +3664,8 @@
       ],
       "signatures": [
         "Sub M_SettingsPanel_Test_ArmSaveFault(ByVal ErrorNumber As Long)"
-      ]
+      ],
+      "docs_contract": "2026-12-05"
     },
     {
       "name": "M_Settings_UseLocalNames",
@@ -3620,7 +3678,8 @@
       "signatures": [
         "Sub M_Settings_UseLocalNames(ByVal UseLocalDayNames As Boolean)"
       ],
-      "note": "Legacy alias of M_Settings_SetUseLocalNames, kept for older callers."
+      "note": "Legacy alias of M_Settings_SetUseLocalNames, kept for older callers.",
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "M_Settings_UseLocalNames_Impl",
@@ -3646,7 +3705,8 @@
       ],
       "signatures": [
         "Sub Ribbon_ShowPicker(ByVal control As IRibbonControl)"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "Ribbon_ShowPicker_Impl",
@@ -3671,7 +3731,8 @@
       ],
       "signatures": [
         "Sub Ribbon_Today(ByVal control As IRibbonControl)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "Ribbon_Today_Impl",
@@ -3696,7 +3757,8 @@
       ],
       "signatures": [
         "Sub Ribbon_Now(ByVal control As IRibbonControl)"
-      ]
+      ],
+      "docs_contract": "2026-12-06"
     },
     {
       "name": "Ribbon_Now_Impl",
@@ -3721,7 +3783,8 @@
       ],
       "signatures": [
         "Sub Ribbon_Reset(ByVal control As IRibbonControl)"
-      ]
+      ],
+      "docs_contract": "2026-12-04"
     },
     {
       "name": "Ribbon_Reset_Impl",
@@ -3807,7 +3870,8 @@
       ],
       "signatures": [
         "Sub Ribbon_Demo(ByVal control As IRibbonControl)"
-      ]
+      ],
+      "docs_contract": "2026-12-05"
     },
     {
       "name": "Ribbon_Demo_Impl",

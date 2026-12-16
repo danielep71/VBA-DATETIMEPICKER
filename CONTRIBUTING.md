@@ -289,6 +289,14 @@ impact and record it in `CHANGELOG.md`. Keep new helpers `Private` unless
 another component genuinely needs them, and never classify a `*_Test_*` seam as
 anything but `internal`.
 
+A procedure named in the documentation carries `docs_contract` in the
+manifest: the UPDATED date of the code its claims were last checked against
+(for a facade wrapper, the later of the wrapper's and its `_Impl`'s). A change
+that moves UPDATED makes `tools/check_public_surface.py` list every Markdown
+line naming the procedure; re-read those claims, correct them, and set
+`docs_contract` to the new date in the same pull request. `CHANGELOG.md` is
+history and is not checked.
+
 `M_DatePicker` is the non-private facade: supported declarations, the public
 types and enums they use, and callbacks live there. Every other production
 standard module must start with `Option Private Module`, which keeps its public
@@ -299,7 +307,7 @@ manifest records the issue that hides it in `pending`.
 The facade holds nothing else: no `Declare`, constant, variable, private
 member or logic. Each wrapper is one statement that calls `<Name>_Impl` in a
 private module, qualified with the module name, for example
-`M_DP_Core.DP_Show_Impl`. Calls flow one way, from the facade to the private
+`M_DP_Picker.DP_Show_Impl`. Calls flow one way, from the facade to the private
 modules: internal code (other modules, the form and the classes) calls the
 `_Impl` procedure, never the wrapper. Callback names registered with Excel
 are strings that name the facade procedure. The add-in's own `ThisWorkbook`

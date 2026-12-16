@@ -117,6 +117,17 @@ member list differs between variants records each list under
   case-insensitively, as VBA resolves them; an all-lower-case token such as
   `dp_show_picker` is a resource id and is skipped. Markdown emphasis
   (`*Name*`, `**Name**`, `_Name_`) is not part of a name.
+- a manifest procedure named in that Markdown has no `docs_contract`, or its
+  `docs_contract` is not the date of its current contract (#15, criterion 9).
+  The contract date is the procedure's UPDATED date; for a facade wrapper, the
+  later of the wrapper's and its `_Impl` procedure's (with `#If` variants, the
+  latest). The finding lists every line naming the procedure: re-read those
+  claims against the code, fix them, then set `docs_contract` to the date.
+  `docs_contract` on a procedure no Markdown names, or on a declaration that
+  is not a procedure, also fails. The association is by name: a claim that
+  does not name the procedure, a `Name*` prefix and a change inside a helper
+  the procedure calls are not seen; a procedure with no UPDATED date is left
+  to `check_vba_jumps`.
 
 Changing a supported entry in the manifest is the explicit compatibility
 decision; record it in `CHANGELOG.md` in the same pull request. The gate reads

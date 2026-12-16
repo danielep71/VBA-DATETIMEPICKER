@@ -463,6 +463,14 @@ Use only the categories needed by a release.
   with 13 gates: a procedure whose code changed since the base must carry a
   later UPDATED date. Comments, layout, identifier case and the house-style
   reformat are ignored, so a pure restyle keeps its date.
+- `check_public_surface` ties behavioural claims in the documentation to the
+  code they describe ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)),
+  still with 13 gates. A manifest procedure named in a tracked Markdown file
+  other than `CHANGELOG.md` records in `docs_contract` the UPDATED date its
+  claims were checked against; for a facade wrapper the date is the later of
+  the wrapper's and its `_Impl` procedure's. When the code changes and UPDATED
+  moves, the gate lists every line naming the procedure until the claims are
+  re-read and the date is updated.
 
 ### Fixed
 
