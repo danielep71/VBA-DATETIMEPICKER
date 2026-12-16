@@ -872,10 +872,11 @@ def workflow_failure_file_findings(path: str, text: str) -> list[str]:
 CREDENTIAL_EXPRESSION = re.compile(
     r"\$\{\{[^}]*\b(?:secrets\.|github\.token\b|steps\.[\w-]+\.outputs\.token\b)")
 DEBUG_LOGGING = re.compile(r"^(?:ACTIONS_STEP_DEBUG|ACTIONS_RUNNER_DEBUG)$")
-XTRACE = re.compile(r"\bset\s+(?:[-+][A-Za-z]*\s+)*-[A-Za-z]*x|\bset\s+(?:[-+][A-Za-z]*\s+)*-o\s+xtrace\b"
-                    r"|\b(?:bash|sh)\s+-[A-Za-z]*x")
+XTRACE = re.compile(r"\b(?:set|bash|sh)\s+(?:(?:[-+][A-Za-z]*o\s+[\w-]+|[-+][A-Za-z]+|--[\w-]+)\s+)*"
+                    r"(?:-[A-Za-z]*x|-[A-Za-z]*o\s+xtrace\b)")
+FILE_REDIRECT = re.compile(r"(?<![2-9>])>>?(?!&)\s*(?!/dev/(?:stderr|stdout|tty|fd/[12])\b)[^\s&|;)]")
 TRACING_SHELL = re.compile(r"\s-[A-Za-z]*x|\s-o\s+xtrace\b")
-PRINT_COMMAND = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(echo|printf)\b([^;&|)]*)(.?)")
+PRINT_COMMAND = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(echo|printf)\b((?:[^;&|)]|[<>]&|&>)*)(.?)")
 DUMP_ENVIRONMENT = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(?:env|printenv|export\s+-p|set)\s*(?:$|[;&|)>])")
 
 
@@ -903,11 +904,20 @@ def defaults_shell(node: Any) -> tuple[int, str] | None:
     return None
 
 
+def writes_to_log(match: re.Match[str]) -> bool:
+    """Whether an echo or printf matched by PRINT_COMMAND writes to the job log.
+
+    Output piped into a command, captured by $( ) or redirected to a file is
+    not a log write; stderr and /dev/stdout redirections still are."""
+    return match.group(3) not in ("|", ")") and not FILE_REDIRECT.search(executable_text(match.group(2)))
+
+
 def derived_value_masked(lines: list[str], index: int) -> bool:
     """Whether lines[index] assigns a derived value that is masked before any other use.
 
     The line must be NAME=$( ... ) with nothing after the substitution, and the
-    first later line that expands $NAME must be its ::add-mask:: line."""
+    first later line that expands $NAME must echo or printf its ::add-mask::
+    line to stdout, with no redirection, so that the runner reads it."""
     line = lines[index]
     assignment = re.match(r'\s*(?:(?:export|local|declare|readonly)\s+)?([A-Za-z_]\w*)=("?)\$\(', line)
     if not assignment:
@@ -918,7 +928,10 @@ def derived_value_masked(lines: list[str], index: int) -> bool:
     name = assignment.group(1)
     for later in lines[index + 1:]:
         if references(later, {name}):
-            return re.search(r"::add-mask::\$\{?" + re.escape(name) + r"\b", later) is not None
+            mask = re.compile(r"::add-mask::\$\{?" + re.escape(name) + r"\b")
+            return any(mask.search(match.group(2)) and writes_to_log(match)
+                       and ">" not in executable_text(match.group(2))
+                       for match in PRINT_COMMAND.finditer(later))
     return False
 
 
@@ -933,11 +946,12 @@ def secret_output_findings(workflows: dict[str, str]) -> list[str]:
     holds a credential, echo or printf that credential to the log, dump the
     environment (env, printenv, export -p, bare set), or derive a value from
     it with base64 unless the value is assigned to a variable whose first later
-    use is its ::add-mask:: line. Tracing counts in a step shell and in
-    defaults.run.shell at workflow or job level; text inside quoted strings is
-    not a command. A print piped into another command or written with > is not
-    a log write. The check reads text; it cannot follow a credential copied
-    into another variable."""
+    use prints its ::add-mask:: line to stdout. Tracing counts in a step shell
+    and in defaults.run.shell at workflow or job level; text inside quoted
+    strings is not a command. A print piped into another command, captured by
+    $( ) or redirected to a file is not a log write; one sent to stderr is. The
+    check reads text; it cannot follow a credential copied into another
+    variable."""
     findings: list[str] = []
     for path, text in sorted(workflows.items()):
         for number, line in enumerate(text.splitlines(), 1):
@@ -984,9 +998,8 @@ def secret_output_findings(workflows: dict[str, str]) -> list[str]:
                         findings.append(f"{path}:{run_line}: step {label} dumps its environment, "
                                         f"which holds {', '.join(sorted(names))}")
                     for match in PRINT_COMMAND.finditer(line):
-                        args, after = match.group(2), match.group(3)
-                        printed = references(args, names)
-                        if printed and "::add-mask::" not in args and after not in ("|", ")") and ">" not in args:
+                        printed = references(match.group(2), names)
+                        if printed and "::add-mask::" not in match.group(2) and writes_to_log(match):
                             findings.append(f"{path}:{run_line}: step {label} prints "
                                             f"{', '.join(printed)} to the log")
                     derived = references(line, names)

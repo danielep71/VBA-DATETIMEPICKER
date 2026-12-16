@@ -674,12 +674,15 @@ class SecretOutputTests(unittest.TestCase):
         self.assertEqual(self.findings("      - run: echo ${{ github.sha }}\n"), [])
 
     def test_tracing_is_rejected(self) -> None:
-        for script in ("set -x", "set -euxo pipefail", "set -o xtrace", "bash -x build.sh", "set -e -x"):
+        for script in ("set -x", "set -euxo pipefail", "set -o xtrace", "bash -x build.sh", "set -e -x",
+                       "bash -e -x build.sh", "set -o pipefail -o xtrace", "bash --norc -eo pipefail -x b.sh"):
             with self.subTest(script=script):
                 findings = self.findings(self.step(script, env="          A: b\n"))
                 self.assertEqual(len(findings), 1, findings)
                 self.assertIn("tracing", findings[0])
-        self.assertEqual(self.findings(self.step("set -euo pipefail\nset +x", env="          A: b\n")), [])
+        for script in ("set -euo pipefail\nset +x", "set +o xtrace", "bash -e build.sh", "ssh -x host"):
+            with self.subTest(script=script):
+                self.assertEqual(self.findings(self.step(script, env="          A: b\n")), [])
         shell = self.findings("      - run: make\n        shell: bash -x {0}\n")
         self.assertEqual(len(shell), 1)
         self.assertIn("runs its shell with tracing", shell[0])
@@ -711,13 +714,16 @@ class SecretOutputTests(unittest.TestCase):
 
     def test_printing_a_credential_is_rejected(self) -> None:
         for script in ('echo "$TOKEN"', "printf '%s\\n' \"${TOKEN}\"", 'if true; then echo $TOKEN; fi',
-                       'echo "token=$TOKEN" && make'):
+                       'echo "token=$TOKEN" && make', 'echo "$TOKEN" >&2', 'echo "$TOKEN" 1>&2',
+                       "printf '%s\\n' \"${TOKEN:0:8}\" > /dev/stderr", 'echo "$TOKEN" 2>/dev/null',
+                       'echo "a > b $TOKEN"'):
             with self.subTest(script=script):
                 findings = self.findings(self.step(script))
                 self.assertEqual(len(findings), 1, findings)
                 self.assertIn("prints TOKEN to the log", findings[0])
         allowed = ('echo "::add-mask::$TOKEN"', 'printf %s "$TOKEN" | gh auth login --with-token',
                    'value=$(printf %s "$TOKEN")', 'echo "$TOKEN" > token.txt', "echo '$TOKEN'",
+                   'echo "$TOKEN">>"$RUNNER_TEMP/t"', 'echo "$TOKEN" &> out.log',
                    'echo "$TOKENS_DIR"', 'curl -H "Authorization: Bearer $TOKEN" https://api.github.com')
         for script in allowed:
             with self.subTest(script=script):
@@ -752,7 +758,8 @@ class SecretOutputTests(unittest.TestCase):
                     derive + '\necho "::add-mask::$basic"',
                     derive.replace("\nauth", '\necho "::add-mask::$other"\nauth'),
                     'echo "$(printf %s "$TOKEN" | base64)"\necho "::add-mask::x"',
-                    "basic=$(printf %s \"$TOKEN\" | base64); echo \"$basic\"\necho \"::add-mask::$basic\"")
+                    "basic=$(printf %s \"$TOKEN\" | base64); echo \"$basic\"\necho \"::add-mask::$basic\"",
+                    derive.replace("\nauth", '\necho "::add-mask::$basic" > mask.txt\nauth'))
         for script in unmasked:
             with self.subTest(script=script):
                 findings = self.findings(self.step(script))
