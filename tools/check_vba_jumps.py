@@ -566,7 +566,7 @@ def updated_date(lines: list[str], opener_end: int) -> tuple[int, str] | None:
     return None
 
 
-LOCAL_DECLARATION = re.compile(r"^(?:dim|static|const|redim(?: preserve)?) (.*)$")
+LOCAL_DECLARATION = re.compile(r"^(?:dim|static|const) (.*)$")
 STRING_LITERAL = re.compile(r'("(?:[^"]|"")*"?)')
 
 
@@ -579,7 +579,9 @@ def house_style_form(statements: list[str]) -> list[str]:
     ``""`` with ``vbNullString``, split ``:`` statements, release local objects
     with ``Set x = Nothing`` when nothing uses them afterwards, and add an empty
     ``Case Else`` or an ``Exit`` just before the procedure's ``End``.
-    Each of these is mapped back to one canonical form here."""
+    Each of these is mapped back to one canonical form here. Only names that
+    ``Dim``, ``Static`` or ``Const`` declare in the procedure count as locals: a
+    ``ReDim`` alone may resize a module-level array, so its target keeps its name."""
     names: list[str] = []
     for statement in statements[1:]:
         declaration = LOCAL_DECLARATION.match(statement)
@@ -631,14 +633,18 @@ def redundant_release(local: str, later: list[str]) -> bool:
     return True
 
 
-def procedure_fingerprints(text: str) -> dict[str, tuple[str, str, tuple[int, str] | None]]:
-    """Each procedure's name, comparable code, and UPDATED line and date.
+Fingerprint = tuple[str, str, "tuple[int, str] | None"]
+
+
+def procedure_fingerprints(text: str) -> dict[str, list[Fingerprint]]:
+    """Each procedure's definitions: name, comparable code, and UPDATED line and date.
 
     The key is the kind and name, case-folded (``property get value``). A second
     signature met before the End statement (a ``#If VBA7`` pair) belongs to the
-    first; a later duplicate key is ignored."""
+    first; a whole second definition (``#If Mac`` / ``#Else`` implementations) is
+    kept after the first, in source order."""
     lines = text.splitlines()
-    procedures: dict[str, tuple[str, str, tuple[int, str] | None]] = {}
+    procedures: dict[str, list[Fingerprint]] = {}
     current: tuple[str, str, int, tuple[int, str] | None] | None = None
     for start, end, code in logical_statements(lines):
         opener = PROC_OPEN.match(code)
@@ -668,7 +674,7 @@ def procedure_fingerprints(text: str) -> dict[str, tuple[str, str, tuple[int, st
                 statements.extend(item for item in split if item)
                 pending = ""
             body = "\n".join(house_style_form(statements))
-            procedures.setdefault(key, (name, body, updated))
+            procedures.setdefault(key, []).append((name, body, updated))
             current = None
     return procedures
 
@@ -677,17 +683,19 @@ def stale_header_findings(path: str, text: str, base_text: str, base: str) -> li
     """Procedures whose code changed since ``base`` while UPDATED did not move forward."""
     findings: list[dict[str, Any]] = []
     before = procedure_fingerprints(base_text)
-    for key, (name, code, updated) in procedure_fingerprints(text).items():
-        if key not in before or updated is None:
+    for key, definitions in procedure_fingerprints(text).items():
+        if key not in before:
             continue
-        _, old_code, old_updated = before[key]
-        if code == old_code or old_updated is None or updated[1] > old_updated[1]:
-            continue
-        findings.append({
-            "path": path, "procedure": name, "line": updated[0] + 1,
-            "message": (f"Procedure {name} changed since {base[:7]} but UPDATED stays {updated[1]}; "
-                        "set it to the date of this change."),
-        })
+        old_codes = [old_code for _, old_code, _ in before[key]]
+        old_dates = [old[1] for _, _, old in before[key] if old is not None]
+        for name, code, updated in definitions:
+            if updated is None or code in old_codes or not old_dates or updated[1] > max(old_dates):
+                continue
+            findings.append({
+                "path": path, "procedure": name, "line": updated[0] + 1,
+                "message": (f"Procedure {name} changed since {base[:7]} but UPDATED stays {updated[1]}; "
+                            "set it to the date of this change."),
+            })
     return findings
 
 
@@ -892,6 +900,12 @@ def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
     use = "    Dim Box As Object\n    Set Box = New Collection\n    Box.Add 1"
     changed = STALE_BASE.replace('Len("ab")', 'Len("abc")')
     split = "#If VBA7 Then\nPublic Function Handle() As LongPtr\n#Else\nPublic Function Handle() As Long\n#End If"
+
+    def branches(windows: str) -> str:
+        mac = documented_procedure("Public Sub First()", "RUN THE FIRST STEP", "    Beep", "End Sub", "2026-12-14")
+        other = documented_procedure("Public Sub First()", "RUN THE FIRST STEP", windows, "End Sub", "2026-12-14")
+        return documented_component(f"#If Mac Then\n{mac}#Else\n{other}#End If\n")
+
     return {
         "stale-unchanged": ("pass", "", base, base),
         "stale-restyled": ("pass", "", base, component(STALE_RESTYLED).replace(
@@ -922,6 +936,12 @@ def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
                                 component(STALE_BASE + "\n    Set mState = Nothing")),
         "stale-early-exit": ("fail", "Procedure First changed", base,
                              component(STALE_BASE.replace("    Set Box", "    Exit Sub\n    Set Box"))),
+        "stale-module-redim": ("fail", "Procedure First changed", component("    ReDim mFirst(3)"),
+                               component("    ReDim mSecond(3)")),
+        "stale-local-redim": ("pass", "", component("    Dim Items() As Long\n    ReDim Items(3)"),
+                              component("    Dim Values() As Long\n    ReDim Values(3)")),
+        "stale-second-definition": ("fail", "Procedure First changed", branches('    MsgBox "before"'),
+                                    branches('    MsgBox "after"')),
         "stale-split-signature": ("fail", "Procedure Handle changed", component("    Handle = 0", signature=split,
                                                                                 closer="End Function"),
                                   component("    Handle = 1", signature=split, closer="End Function")),
@@ -1236,7 +1256,8 @@ End Sub
         "house-style restyle, changed, dated, backdated, new procedure, ByVal, trailing and assigned "
         "literals, continued literal, one-line If, Exit in a block, release before a use or in a loop, "
         "conditional compilation, "
-        "module state released, early Exit, split signature) passed."
+        "module state released, early Exit, split signature, module-level and local ReDim, "
+        "second conditional definition) passed."
     )
     return 0
 

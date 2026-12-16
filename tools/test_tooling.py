@@ -853,7 +853,7 @@ class StaleDateTests(unittest.TestCase):
     def test_restyle_forms_compare_equal(self) -> None:
         def body(statements: str) -> str:
             source = f"Sub A(x As Long)\n{statements}\nEnd Sub\n"
-            return jumps.procedure_fingerprints(source)["sub a"][1]
+            return jumps.procedure_fingerprints(source)["sub a"][0][1]
 
         self.assertEqual(body('    Dim s As String\n    s = Left("ab", 1): Exit Sub'),
                          body('    Dim Text As String\n    Text = VBA.Left$("ab", 1)\n    Exit Sub'))

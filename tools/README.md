@@ -923,14 +923,16 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
   changed since the merge base must carry a later UPDATED date than it had
   there. Code is compared without comments, blank lines, indentation, line
   continuations or identifier case, and with the house-style reformat undone
-  (renamed locals, `VBA.` qualifiers, `$` string functions, a named `Next`
+  (renamed locals declared with `Dim`, `Static` or `Const` in the procedure, so a
+  `ReDim` of a module-level array keeps its name; `VBA.` qualifiers, `$` string functions, a named `Next`
   counter, an explicit default `ByRef`, `vbNullString` for `""`, split `:`
   statements (except in a single-line `If`, whose colon statements stay
   conditional), a `Set local = Nothing` with no later use and no loop closing
   after it, an empty `Case Else`, and an `Exit` just before the procedure's
   `End`),
   so a pure restyle keeps its date as the house style requires. Any other
-  change, string literals included, needs a new date. New, removed and moved
+  change, string literals included, needs a new date. Each definition of a
+  procedure given in several `#If` branches is compared. New, removed and moved
   procedures are not compared, and the component header's own UPDATED date is
   not checked. Without `--base` (local runs and pushes) the stale check is
   skipped; an unresolvable base fails the gate.
