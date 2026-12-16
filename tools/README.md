@@ -999,14 +999,18 @@ trace prints every expanded word. A workflow fails the gate when:
   `${{ steps.<id>.outputs.token }}` itself instead of reading an `env`
   variable;
 - a script turns on tracing (`set -x`, `set -o xtrace`, `bash -x`), a step's
-  `shell` does, or the workflow sets `ACTIONS_STEP_DEBUG` /
-  `ACTIONS_RUNNER_DEBUG`;
+  `shell` or a workflow- or job-level `defaults.run.shell` does, or the
+  workflow sets `ACTIONS_STEP_DEBUG` / `ACTIONS_RUNNER_DEBUG`. Text inside a
+  quoted string is not a command, so `echo "Do not enable set -x"` passes;
 - in a step whose `env` (step, job or workflow level) holds a credential, the
   script `echo`es or `printf`s that variable to the log, dumps the environment
   (`env`, `printenv`, `export -p`, a bare `set`), or derives a value from it
-  with `base64` without an `::add-mask::` in the same script. A print piped
-  into another command, captured by `$( )` or written with `>` is not a log
-  write, and `echo "::add-mask::..."` is allowed.
+  with `base64` without masking that value. The derived value must be
+  assigned on its own line (`NAME=$( ... | base64 )`), and the first later
+  line that expands `$NAME` must be `echo "::add-mask::$NAME"`; masking the
+  original credential does not mask its encoding. A print piped into another
+  command, captured by `$( )` or written with `>` is not a log write, and
+  `echo "::add-mask::..."` is allowed.
 
 The audit found the two `AUTHORIZATION: basic` headers of
 `daily-traffic.yml`, which encoded `GITHUB_TOKEN` in base64 without masking

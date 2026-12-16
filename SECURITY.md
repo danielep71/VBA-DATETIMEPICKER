@@ -279,7 +279,7 @@ material, and it never leaves the environment secret.
 - **Keep secrets out of logs:** a workflow reads a credential only from
   `env`, never turns on shell tracing or debug logging, never prints or dumps
   a credential, and masks any value derived from it with `::add-mask::`
-  before use. `tools/check_source.py` enforces these rules (#15).
+  before its first use. `tools/check_source.py` enforces these rules (#15).
 - **Diagnose a failure** from the step that failed: *Mint a short-lived
   traffic token* means the key or client ID was rejected (wrong, rotated,
   deleted, or the installation suspended); *Fetch GitHub traffic API data*

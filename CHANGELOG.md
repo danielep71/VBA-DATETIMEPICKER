@@ -452,9 +452,10 @@ Use only the categories needed by a release.
 - `check_source` keeps secret material out of workflow logs
   ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
   with 13 gates. A run script may not expand a secret or token expression
-  itself, turn on shell tracing, print or dump a credential held in its `env`,
-  or encode one with `base64` without masking the result, and no workflow may
-  set `ACTIONS_STEP_DEBUG` or `ACTIONS_RUNNER_DEBUG`. The two
+  itself, turn on shell tracing (also through `defaults.run.shell`), print or
+  dump a credential held in its `env`, or encode one with `base64` unless the
+  encoded value is masked before its first use, and no workflow may set
+  `ACTIONS_STEP_DEBUG` or `ACTIONS_RUNNER_DEBUG`. The two
   `AUTHORIZATION: basic` headers of `daily-traffic.yml`, built from the
   base64 form of `GITHUB_TOKEN`, are now masked with `::add-mask::`.
 

@@ -874,6 +874,7 @@ CREDENTIAL_EXPRESSION = re.compile(
 DEBUG_LOGGING = re.compile(r"^(?:ACTIONS_STEP_DEBUG|ACTIONS_RUNNER_DEBUG)$")
 XTRACE = re.compile(r"\bset\s+(?:[-+][A-Za-z]*\s+)*-[A-Za-z]*x|\bset\s+(?:[-+][A-Za-z]*\s+)*-o\s+xtrace\b"
                     r"|\b(?:bash|sh)\s+-[A-Za-z]*x")
+TRACING_SHELL = re.compile(r"\s-[A-Za-z]*x|\s-o\s+xtrace\b")
 PRINT_COMMAND = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(echo|printf)\b([^;&|)]*)(.?)")
 DUMP_ENVIRONMENT = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(?:env|printenv|export\s+-p|set)\s*(?:$|[;&|)>])")
 
@@ -894,6 +895,33 @@ def references(text: str, names: set[str]) -> list[str]:
                   if re.search(r"\$\{?" + re.escape(name) + r"\b", text))
 
 
+def defaults_shell(node: Any) -> tuple[int, str] | None:
+    """The line and value of defaults.run.shell in a workflow or job, or None."""
+    run = yaml_get(node, "defaults", "run")
+    if isinstance(run, dict) and "shell" in run:
+        return run["shell"][0], yaml_scalar(run["shell"][1])
+    return None
+
+
+def derived_value_masked(lines: list[str], index: int) -> bool:
+    """Whether lines[index] assigns a derived value that is masked before any other use.
+
+    The line must be NAME=$( ... ) with nothing after the substitution, and the
+    first later line that expands $NAME must be its ::add-mask:: line."""
+    line = lines[index]
+    assignment = re.match(r'\s*(?:(?:export|local|declare|readonly)\s+)?([A-Za-z_]\w*)=("?)\$\(', line)
+    if not assignment:
+        return False
+    end = substitution_end(line, assignment.end() - 2)
+    if line[end:].strip() != assignment.group(2):
+        return False
+    name = assignment.group(1)
+    for later in lines[index + 1:]:
+        if references(later, {name}):
+            return re.search(r"::add-mask::\$\{?" + re.escape(name) + r"\b", later) is not None
+    return False
+
+
 def secret_output_findings(workflows: dict[str, str]) -> list[str]:
     """Secret material is never written to diagnostic output (#15).
 
@@ -904,9 +932,12 @@ def secret_output_findings(workflows: dict[str, str]) -> list[str]:
     set ACTIONS_STEP_DEBUG / ACTIONS_RUNNER_DEBUG; and, in a step whose env
     holds a credential, echo or printf that credential to the log, dump the
     environment (env, printenv, export -p, bare set), or derive a value from
-    it with base64 without an ::add-mask:: in the same script. A print piped
-    into another command or written with > is not a log write. The check reads
-    text; it cannot follow a credential copied into another variable."""
+    it with base64 unless the value is assigned to a variable whose first later
+    use is its ::add-mask:: line. Tracing counts in a step shell and in
+    defaults.run.shell at workflow or job level; text inside quoted strings is
+    not a command. A print piped into another command or written with > is not
+    a log write. The check reads text; it cannot follow a credential copied
+    into another variable."""
     findings: list[str] = []
     for path, text in sorted(workflows.items()):
         for number, line in enumerate(text.splitlines(), 1):
@@ -915,15 +946,23 @@ def secret_output_findings(workflows: dict[str, str]) -> list[str]:
                 findings.append(f"{path}:{number}: {key.group(1)} turns on debug logging, which can "
                                 "print secret-derived values; leave it to a one-off re-run")
         root = workflow_root(text, [])
+        declared = defaults_shell(root)
+        if declared and TRACING_SHELL.search(declared[1]):
+            findings.append(f"{path}:{declared[0]}: defaults.run.shell runs every step's shell with "
+                            "tracing; a trace prints every expanded value")
         jobs = yaml_get(root, "jobs")
         for job_name, (_, job) in (jobs.items() if isinstance(jobs, dict) else []):
+            declared = defaults_shell(job)
+            if declared and TRACING_SHELL.search(declared[1]):
+                findings.append(f"{path}:{declared[0]}: job {job_name} defaults.run.shell runs every "
+                                "step's shell with tracing; a trace prints every expanded value")
             steps = yaml_get(job, "steps")
             for index, (_step_line, step) in enumerate(steps if isinstance(steps, list) else []):
                 if not isinstance(step, dict):
                     continue
                 label = f"{job_name}/{yaml_scalar(yaml_get(step, 'name')) or index + 1}"
                 shell = yaml_scalar(yaml_get(step, "shell"))
-                if re.search(r"\s-[A-Za-z]*x", shell):
+                if TRACING_SHELL.search(shell):
                     findings.append(f"{path}:{step['shell'][0]}: step {label} runs its shell with "
                                     "tracing; a trace prints every expanded value")
                 if "run" not in step:
@@ -934,14 +973,14 @@ def secret_output_findings(workflows: dict[str, str]) -> list[str]:
                                     "its script; pass it through env and read the variable")
                 names = credential_names(yaml_get(root, "env"), yaml_get(job, "env"), yaml_get(step, "env"))
                 lines = shell_script_lines(script)
-                masked = any("::add-mask::" in line for line in lines)
-                for line in lines:
-                    if XTRACE.search(line):
+                for line_index, line in enumerate(lines):
+                    command = executable_text(line)
+                    if XTRACE.search(command):
                         findings.append(f"{path}:{run_line}: step {label} turns on shell tracing "
                                         "(set -x); a trace prints every expanded value")
                     if not names:
                         continue
-                    if DUMP_ENVIRONMENT.search(line):
+                    if DUMP_ENVIRONMENT.search(command):
                         findings.append(f"{path}:{run_line}: step {label} dumps its environment, "
                                         f"which holds {', '.join(sorted(names))}")
                     for match in PRINT_COMMAND.finditer(line):
@@ -951,10 +990,12 @@ def secret_output_findings(workflows: dict[str, str]) -> list[str]:
                             findings.append(f"{path}:{run_line}: step {label} prints "
                                             f"{', '.join(printed)} to the log")
                     derived = references(line, names)
-                    if derived and re.search(r"\bbase64\b", line) and not masked:
+                    if (derived and re.search(r"\bbase64\b", command)
+                            and not derived_value_masked(lines, line_index)):
                         findings.append(f"{path}:{run_line}: step {label} derives a value from "
                                         f"{', '.join(derived)} with base64; GitHub masks the credential, not values "
-                                        "derived from it, so add ::add-mask:: for the derived value")
+                                        "derived from it, so assign the derived value to a variable and make "
+                                        "::add-mask:: its first use")
     return findings
 
 

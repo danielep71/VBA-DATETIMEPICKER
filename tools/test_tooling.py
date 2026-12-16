@@ -683,6 +683,24 @@ class SecretOutputTests(unittest.TestCase):
         shell = self.findings("      - run: make\n        shell: bash -x {0}\n")
         self.assertEqual(len(shell), 1)
         self.assertIn("runs its shell with tracing", shell[0])
+        substitution = self.findings(self.step('echo "$(set -x; make)"', env="          A: b\n"))
+        self.assertEqual(len(substitution), 1, substitution)
+        for script in ('echo "Do not enable set -x"', "echo 'run bash -x to debug'"):
+            with self.subTest(script=script):
+                self.assertEqual(self.findings(self.step(script, env="          A: b\n")), [])
+
+    def test_tracing_in_inherited_defaults_is_rejected(self) -> None:
+        defaults = "defaults:\n  run:\n    shell: bash -x {0}\n"
+        text = defaults + "jobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: make\n"
+        findings = check_source.secret_output_findings({".github/workflows/x.yml": text})
+        self.assertEqual(findings, [".github/workflows/x.yml:3: defaults.run.shell runs every step's shell "
+                                    "with tracing; a trace prints every expanded value"])
+        job_defaults = "    defaults:\n      run:\n        shell: bash -e -o xtrace {0}\n"
+        job = self.findings("      - run: make\n", env=job_defaults)
+        self.assertEqual(len(job), 1, job)
+        self.assertIn("job build defaults.run.shell", job[0])
+        plain = self.findings("      - run: make\n", env="    defaults:\n      run:\n        shell: bash -e {0}\n")
+        self.assertEqual(plain, [])
 
     def test_debug_logging_is_rejected(self) -> None:
         for key in ("ACTIONS_STEP_DEBUG", "ACTIONS_RUNNER_DEBUG"):
@@ -730,6 +748,16 @@ class SecretOutputTests(unittest.TestCase):
         self.assertIn("derives a value from TOKEN with base64", findings[0])
         masked = derive.replace("\nauth", "\necho \"::add-mask::$basic\"\nauth")
         self.assertEqual(self.findings(self.step(masked)), [])
+        unmasked = ('echo "::add-mask::$TOKEN"\nprintf %s "$TOKEN" | base64',
+                    derive + '\necho "::add-mask::$basic"',
+                    derive.replace("\nauth", '\necho "::add-mask::$other"\nauth'),
+                    'echo "$(printf %s "$TOKEN" | base64)"\necho "::add-mask::x"',
+                    "basic=$(printf %s \"$TOKEN\" | base64); echo \"$basic\"\necho \"::add-mask::$basic\"")
+        for script in unmasked:
+            with self.subTest(script=script):
+                findings = self.findings(self.step(script))
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("make ::add-mask:: its first use", findings[0])
 
 
 class HarnessLayoutTests(unittest.TestCase):
