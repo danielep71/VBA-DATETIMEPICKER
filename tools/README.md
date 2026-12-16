@@ -1003,7 +1003,8 @@ trace prints every expanded word. A workflow fails the gate when:
   `shell` or a workflow- or job-level `defaults.run.shell` does, or the
   workflow sets `ACTIONS_STEP_DEBUG` / `ACTIONS_RUNNER_DEBUG`. Text inside a
   quoted string is not a command, so `echo "Do not enable set -x"` passes;
-- in a step whose `env` (step, job or workflow level) holds a credential, the
+- in a step whose effective `env` (workflow, job and step levels merged, the
+  step winning) holds a credential, the
   script `echo`es or `printf`s that variable to the log, dumps the environment
   (`env`, `printenv`, `export -p`, a bare `set`), or derives a value from it
   with `base64` without masking that value. The derived value must be
@@ -1011,7 +1012,8 @@ trace prints every expanded word. A workflow fails the gate when:
   line that expands `$NAME` must be `echo "::add-mask::$NAME"`, written to
   stdout with no redirection; masking the original credential does not mask
   its encoding. A print piped into another command, captured by `$( )` or
-  redirected to a file is not a log write, and `echo "::add-mask::..."` is
+  backticks, or redirected to a file is not a log write (a plain `( )`
+  subshell still writes to the log), and `echo "::add-mask::..."` is
   allowed; a print sent to stderr (`>&2`, `/dev/stderr`) still reaches the
   log.
 

@@ -881,13 +881,16 @@ DUMP_ENVIRONMENT = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(?:env|print
 
 
 def credential_names(*envs: Any) -> set[str]:
-    """Names of env entries whose value is a secret, the job token or a minted token."""
-    names: set[str] = set()
+    """Names of env entries whose value is a secret, the job token or a minted token.
+
+    The env mappings are merged in the order given (workflow, job, step), so a
+    later level overrides an earlier one before the values are classified."""
+    effective: dict[str, Any] = {}
     for env in envs:
         if isinstance(env, dict):
-            names.update(key for key, (_, value) in env.items()
-                         if isinstance(value, str) and CREDENTIAL_EXPRESSION.search(value))
-    return names
+            effective.update((key, value) for key, (_, value) in env.items())
+    return {key for key, value in effective.items()
+            if isinstance(value, str) and CREDENTIAL_EXPRESSION.search(value)}
 
 
 def references(text: str, names: set[str]) -> list[str]:
@@ -904,12 +907,37 @@ def defaults_shell(node: Any) -> tuple[int, str] | None:
     return None
 
 
+def inside_substitution(line: str, position: int) -> bool:
+    """Whether line[position] lies inside an open $( ) or backtick substitution.
+
+    A plain ( ) subshell inherits stdout, so only a substitution captures."""
+    groups: list[bool] = []
+    backtick = False
+    index = 0
+    while index < position:
+        if line.startswith("$(", index):
+            groups.append(True)
+            index += 2
+            continue
+        char = line[index]
+        if char == "`":
+            backtick = not backtick
+        elif char == "(":
+            groups.append(False)
+        elif char == ")" and groups:
+            groups.pop()
+        index += 1
+    return backtick or any(groups)
+
+
 def writes_to_log(match: re.Match[str]) -> bool:
     """Whether an echo or printf matched by PRINT_COMMAND writes to the job log.
 
     Output piped into a command, captured by $( ) or redirected to a file is
-    not a log write; stderr and /dev/stdout redirections still are."""
-    return match.group(3) not in ("|", ")") and not FILE_REDIRECT.search(executable_text(match.group(2)))
+    not a log write; stderr and /dev/stdout redirections still are, and so is
+    the output of a plain ( ) subshell."""
+    return (match.group(3) != "|" and not inside_substitution(match.string, match.start(1))
+            and not FILE_REDIRECT.search(executable_text(match.group(2))))
 
 
 def derived_value_masked(lines: list[str], index: int) -> bool:

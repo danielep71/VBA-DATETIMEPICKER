@@ -716,13 +716,14 @@ class SecretOutputTests(unittest.TestCase):
         for script in ('echo "$TOKEN"', "printf '%s\\n' \"${TOKEN}\"", 'if true; then echo $TOKEN; fi',
                        'echo "token=$TOKEN" && make', 'echo "$TOKEN" >&2', 'echo "$TOKEN" 1>&2',
                        "printf '%s\\n' \"${TOKEN:0:8}\" > /dev/stderr", 'echo "$TOKEN" 2>/dev/null',
-                       'echo "a > b $TOKEN"'):
+                       'echo "a > b $TOKEN"', '(echo "${TOKEN:0:8}")', 'x=$(date); (echo "$TOKEN")'):
             with self.subTest(script=script):
                 findings = self.findings(self.step(script))
                 self.assertEqual(len(findings), 1, findings)
                 self.assertIn("prints TOKEN to the log", findings[0])
         allowed = ('echo "::add-mask::$TOKEN"', 'printf %s "$TOKEN" | gh auth login --with-token',
-                   'value=$(printf %s "$TOKEN")', 'echo "$TOKEN" > token.txt', "echo '$TOKEN'",
+                   'value=$(printf %s "$TOKEN")', 'value="$( (echo "$TOKEN") )"', 'value=`echo $TOKEN`',
+                   'echo "$TOKEN" > token.txt', "echo '$TOKEN'",
                    'echo "$TOKEN">>"$RUNNER_TEMP/t"', 'echo "$TOKEN" &> out.log',
                    'echo "$TOKENS_DIR"', 'curl -H "Authorization: Bearer $TOKEN" https://api.github.com')
         for script in allowed:
@@ -735,6 +736,11 @@ class SecretOutputTests(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         plain = self.findings(self.step('echo "$TOKEN"', env="          TOKEN: not-a-secret\n"))
         self.assertEqual(plain, [])
+        overridden = self.findings(self.step('echo "$TOKEN"', env="          TOKEN: public-status\n"),
+                                   env=job_env)
+        self.assertEqual(overridden, [])
+        promoted = self.findings(self.step('echo "$TOKEN"'), env="    env:\n      TOKEN: public-status\n")
+        self.assertEqual(len(promoted), 1, promoted)
 
     def test_environment_dump_is_rejected_when_a_credential_is_present(self) -> None:
         for script in ("env", "printenv", "export -p", "set", "make; env | sort"):
