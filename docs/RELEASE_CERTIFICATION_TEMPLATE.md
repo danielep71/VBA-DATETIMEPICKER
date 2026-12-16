@@ -178,6 +178,7 @@ python tools/check_release.py --evidence test-results/release-evidence.json --as
 | Published-package release-check workflow URL and result | <!-- --> |
 | Downloaded filenames, sizes and SHA-256 comparison | <!-- --> |
 | Installation / packaged entry-path verification | <!-- --> |
+| Wiki commit, pages updated and their stamps | <!-- --> |
 | Deviations and explicitly accepting reviewer | <!-- none or details --> |
 
 The validator checks record consistency and file hashes; it does not execute
