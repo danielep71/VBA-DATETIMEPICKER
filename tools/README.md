@@ -1019,10 +1019,18 @@ trace prints every expanded word. A workflow fails the gate when:
 
 The audit found the two `AUTHORIZATION: basic` headers of
 `daily-traffic.yml`, which encoded `GITHUB_TOKEN` in base64 without masking
-the result; both are now masked. The check reads text: it does not follow a
-credential copied into another variable, and the Python and Node tools are
-covered by review (none of them prints a token). `SecretOutputTests` holds the
-negative fixtures.
+the result; both are now masked. The check reads text, and it has known
+limits:
+
+- it does not follow a credential copied into another variable;
+- it reads each script line on its own, so a `$( )` capture split over several
+  lines is reported as a print: keep a capture on one line;
+- it accepts a mask line that expands the derived variable with a parameter
+  transformation, such as `${NAME:0:8}`, which masks only that fragment:
+  always mask the whole `$NAME`.
+
+The Python and Node tools are covered by review (none of them prints a
+token). `SecretOutputTests` holds the negative fixtures.
 
 The canonical template's provisioning, portfolio, generated-project pilots and
 Wiki publication machinery are not applicable to this existing repository.
