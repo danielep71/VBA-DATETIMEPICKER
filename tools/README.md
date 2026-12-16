@@ -925,7 +925,9 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
   continuations or identifier case, and with the house-style reformat undone
   (renamed locals, `VBA.` qualifiers, `$` string functions, a named `Next`
   counter, an explicit default `ByRef`, `vbNullString` for `""`, split `:`
-  statements, `Set local = Nothing`, an empty `Case Else` and a final `Exit`),
+  statements, a `Set local = Nothing` with no later use and no loop closing
+  after it, an empty `Case Else`, and an `Exit` just before the procedure's
+  `End`),
   so a pure restyle keeps its date as the house style requires. Any other
   change, string literals included, needs a new date. New, removed and moved
   procedures are not compared, and the component header's own UPDATED date is

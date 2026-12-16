@@ -501,13 +501,40 @@ def header_findings(path: str, text: str, sources: dict[str, str]) -> list[dict[
     return findings
 
 
+def code_end(raw: str) -> int:
+    """Where the code of one source line ends: at its comment or ``Rem``, else at its end.
+
+    The boundary is found on a copy with string contents blanked, which keeps the
+    line's length, so a trailing string literal stays part of the code."""
+    masked: list[str] = []
+    in_string = False
+    for index, char in enumerate(raw):
+        if char == '"':
+            in_string = not in_string
+        elif char == "'" and not in_string:
+            return rem_end(raw, "".join(masked), index)
+        masked.append(" " if in_string and char != '"' else char)
+    return rem_end(raw, "".join(masked), len(raw))
+
+
+def rem_end(raw: str, masked: str, end: int) -> int:
+    """``end``, or earlier when the masked code holds a ``Rem`` comment."""
+    if re.match(r"^\s*Rem(?:\s|$)", masked, re.IGNORECASE):
+        return 0
+    numbered = re.match(r"^(\s*\d+)\s+Rem(?:\s|$)", masked, re.IGNORECASE)
+    if numbered:
+        return numbered.end(1)
+    inline = re.search(r":\s*Rem(?:\s|$)", masked, re.IGNORECASE)
+    return inline.start() + 1 if inline else end
+
+
 def normalized_code(raw: str) -> tuple[str, bool]:
     """One source line as comparable code, and whether it continues on the next line.
 
     Comments and Rem are removed; outside string literals, whitespace runs collapse
     to one space (none next to punctuation) and letters are case-folded. String
     literals are kept exactly, since their text is behaviour."""
-    code = raw[: len(strip_vba(raw))]
+    code = raw[: code_end(raw)]
     continued = bool(re.search(r"\s_\s*$", code))
     if continued:
         code = re.sub(r"\s_\s*$", " ", code)
@@ -550,7 +577,8 @@ def house_style_form(statements: list[str]) -> list[str]:
     rename locals, qualify library calls (``VBA.Len``), use the ``$`` string
     functions, name the ``Next`` counter, spell out the default ``ByRef``, replace
     ``""`` with ``vbNullString``, split ``:`` statements, release local objects
-    with ``Set x = Nothing``, and add an empty ``Case Else`` or a final ``Exit``.
+    with ``Set x = Nothing`` when nothing uses them afterwards, and add an empty
+    ``Case Else`` or an ``Exit`` just before the procedure's ``End``.
     Each of these is mapped back to one canonical form here."""
     names: list[str] = []
     for statement in statements[1:]:
@@ -579,14 +607,28 @@ def house_style_form(statements: list[str]) -> list[str]:
     kept: list[str] = []
     for position, statement in enumerate(canonical):
         following = canonical[position + 1] if position + 1 < len(canonical) else ""
-        if re.fullmatch(r"set v\d+=nothing", statement):
+        released = re.fullmatch(r"set (v\d+)=nothing", statement)
+        if released and redundant_release(released.group(1), canonical[position + 1 :]):
             continue
-        if re.fullmatch(r"exit (sub|function|property)", statement) and following.startswith("end "):
+        if re.fullmatch(r"exit (sub|function|property)", statement) and \
+                re.fullmatch(r"end (sub|function|property)", following):
             continue
         if statement == "case else" and following == "end select":
             continue
         kept.append(statement)
     return kept
+
+
+def redundant_release(local: str, later: list[str]) -> bool:
+    """Whether ``Set local = Nothing`` is cleanup: no later use and no loop closing after it."""
+    for statement in later:
+        if re.match(r"(?:next|loop|wend)\b", statement):
+            return False
+        if re.fullmatch(r"set v\d+=nothing", statement):
+            continue
+        if re.search(r"(?<![\w.])" + local + r"\b", "".join(STRING_LITERAL.split(statement)[::2])):
+            return False
+    return True
 
 
 def procedure_fingerprints(text: str) -> dict[str, tuple[str, str, tuple[int, str] | None]]:
@@ -844,6 +886,8 @@ def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
                                                          closer, updated))
 
     base = component(STALE_BASE)
+    block = "    If Value = 0 Then\n        Value = 1\n    End If\n    Value = 2"
+    use = "    Dim Box As Object\n    Set Box = New Collection\n    Box.Add 1"
     changed = STALE_BASE.replace('Len("ab")', 'Len("abc")')
     split = "#If VBA7 Then\nPublic Function Handle() As LongPtr\n#Else\nPublic Function Handle() As Long\n#End If"
     return {
@@ -856,6 +900,16 @@ def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
         "stale-new-procedure": ("pass", "", base, base + documented_procedure("Public Sub Second()", "RUN IT")),
         "stale-byval": ("fail", "Procedure First changed", base, component(STALE_BASE).replace(
             "Public Sub First(Value As Long)", "Public Sub First(ByVal Value As Long)")),
+        "stale-trailing-literal": ("fail", "Procedure First changed", component('    MsgBox "before"'),
+                                   component('    MsgBox "after"')),
+        "stale-assigned-literal": ("fail", "Procedure First changed", component('    Total = "before" \' note'),
+                                   component('    Total = "after" \' note')),
+        "stale-exit-in-block": ("fail", "Procedure First changed", component(block),
+                                component(block.replace("        Value = 1", "        Value = 1\n        Exit Sub"))),
+        "stale-release-before-use": ("fail", "Procedure First changed", component(use),
+                                     component(use.replace("    Box.Add", "    Set Box = Nothing\n    Box.Add"))),
+        "stale-release-in-loop": ("fail", "Procedure First changed", base,
+                                  component(STALE_BASE.replace("    Next", "        Set Box = Nothing\n    Next"))),
         "stale-conditional": ("fail", "Procedure First changed", component("#If Mac Then\n    Beep\n#End If"),
                               component("#If Win64 Then\n    Beep\n#End If")),
         "stale-release-state": ("fail", "Procedure First changed", base,
@@ -1173,7 +1227,8 @@ End Sub
         "and component and procedure headers (missing, fields, order, procedure extra field, empty, "
         "date, indent, "
         "closing banner, title, banner width, name and kind) and stale UPDATED dates (unchanged, "
-        "house-style restyle, changed, dated, backdated, new procedure, ByVal, conditional compilation, "
+        "house-style restyle, changed, dated, backdated, new procedure, ByVal, trailing and assigned "
+        "literals, Exit in a block, release before a use or in a loop, conditional compilation, "
         "module state released, early Exit, split signature) passed."
     )
     return 0
