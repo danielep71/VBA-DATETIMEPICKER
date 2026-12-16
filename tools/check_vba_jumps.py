@@ -653,14 +653,16 @@ def procedure_fingerprints(text: str) -> dict[str, tuple[str, str, tuple[int, st
             pending = ""
             for raw in lines[first - 1 : end]:
                 piece, continued = normalized_code(raw)
-                words = bool(pending and piece and re.match(r"\w\w", pending[-1] + piece[0]))
+                words = bool(pending and piece and re.match(r'[\w"][\w"]', pending[-1] + piece[0]))
                 pending = pending + (" " if words else "") + piece
                 if continued:
                     continue
                 parts = STRING_LITERAL.split(pending)
+                code_only = "".join(parts[::2])
+                one_line_if = bool(re.match(r"if\b", code_only)) and not code_only.endswith("then")
                 split = [""]
                 for index, part in enumerate(parts):
-                    chunks = [part] if index % 2 else re.split(r":(?!=)", part)
+                    chunks = [part] if index % 2 or one_line_if else re.split(r":(?!=)", part)
                     split[-1] += chunks[0]
                     split.extend(chunks[1:])
                 statements.extend(item for item in split if item)
@@ -910,6 +912,10 @@ def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
                                      component(use.replace("    Box.Add", "    Set Box = Nothing\n    Box.Add"))),
         "stale-release-in-loop": ("fail", "Procedure First changed", base,
                                   component(STALE_BASE.replace("    Next", "        Set Box = Nothing\n    Next"))),
+        "stale-continued-literal": ("pass", "", component('    MsgBox "text"'),
+                                    component('    MsgBox _\n        "text"')),
+        "stale-one-line-if": ("fail", "Procedure First changed", component('    If x Then MsgBox "yes": MsgBox "tail"'),
+                              component('    If x Then MsgBox "yes"\n    MsgBox "tail"')),
         "stale-conditional": ("fail", "Procedure First changed", component("#If Mac Then\n    Beep\n#End If"),
                               component("#If Win64 Then\n    Beep\n#End If")),
         "stale-release-state": ("fail", "Procedure First changed", base,
@@ -1228,7 +1234,8 @@ End Sub
         "date, indent, "
         "closing banner, title, banner width, name and kind) and stale UPDATED dates (unchanged, "
         "house-style restyle, changed, dated, backdated, new procedure, ByVal, trailing and assigned "
-        "literals, Exit in a block, release before a use or in a loop, conditional compilation, "
+        "literals, continued literal, one-line If, Exit in a block, release before a use or in a loop, "
+        "conditional compilation, "
         "module state released, early Exit, split signature) passed."
     )
     return 0
