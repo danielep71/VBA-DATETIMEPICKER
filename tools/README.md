@@ -990,5 +990,47 @@ The check is text-level, not a shell parser: it does not prove that an
 read as plain text. Workflows should keep their run scripts to the forms
 above. `WorkflowFailurePolicyTests` holds the negative fixtures.
 
+For the #15 rule that secret material never reaches diagnostic output,
+`check_source.py` also reads every run script. GitHub masks registered
+secrets and tokens in logs, but not values derived from them, and a shell
+trace prints every expanded word. A workflow fails the gate when:
+
+- a run script expands `${{ secrets.* }}`, `${{ github.token }}` or
+  `${{ steps.<id>.outputs.token }}` itself instead of reading an `env`
+  variable;
+- a script turns on tracing (`set -x`, `set -o xtrace`, `bash -x`, also after
+  other options such as `bash -e -x`), a step's
+  `shell` or a workflow- or job-level `defaults.run.shell` does, or the
+  workflow sets `ACTIONS_STEP_DEBUG` / `ACTIONS_RUNNER_DEBUG`. Text inside a
+  quoted string is not a command, so `echo "Do not enable set -x"` passes;
+- in a step whose effective `env` (workflow, job and step levels merged, the
+  step winning) holds a credential, the
+  script `echo`es or `printf`s that variable to the log, dumps the environment
+  (`env`, `printenv`, `export -p`, a bare `set`), or derives a value from it
+  with `base64` without masking that value. The derived value must be
+  assigned on its own line (`NAME=$( ... | base64 )`), and the first later
+  line that expands `$NAME` must be `echo "::add-mask::$NAME"`, written to
+  stdout with no redirection; masking the original credential does not mask
+  its encoding. A print piped into another command, captured by `$( )` or
+  backticks, or redirected to a file is not a log write (a plain `( )`
+  subshell still writes to the log), and `echo "::add-mask::..."` is
+  allowed; a print sent to stderr (`>&2`, `/dev/stderr`) still reaches the
+  log.
+
+The audit found the two `AUTHORIZATION: basic` headers of
+`daily-traffic.yml`, which encoded `GITHUB_TOKEN` in base64 without masking
+the result; both are now masked. The check reads text, and it has known
+limits:
+
+- it does not follow a credential copied into another variable;
+- it reads each script line on its own, so a `$( )` capture split over several
+  lines is reported as a print: keep a capture on one line;
+- it accepts a mask line that expands the derived variable with a parameter
+  transformation, such as `${NAME:0:8}`, which masks only that fragment:
+  always mask the whole `$NAME`.
+
+The Python and Node tools are covered by review (none of them prints a
+token). `SecretOutputTests` holds the negative fixtures.
+
 The canonical template's provisioning, portfolio, generated-project pilots and
 Wiki publication machinery are not applicable to this existing repository.

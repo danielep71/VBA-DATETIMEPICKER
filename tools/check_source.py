@@ -869,6 +869,177 @@ def workflow_failure_file_findings(path: str, text: str) -> list[str]:
     return findings
 
 
+CREDENTIAL_EXPRESSION = re.compile(
+    r"\$\{\{[^}]*\b(?:secrets\.|github\.token\b|steps\.[\w-]+\.outputs\.token\b)")
+DEBUG_LOGGING = re.compile(r"^(?:ACTIONS_STEP_DEBUG|ACTIONS_RUNNER_DEBUG)$")
+XTRACE = re.compile(r"\b(?:set|bash|sh)\s+(?:(?:[-+][A-Za-z]*o\s+[\w-]+|[-+][A-Za-z]+|--[\w-]+)\s+)*"
+                    r"(?:-[A-Za-z]*x|-[A-Za-z]*o\s+xtrace\b)")
+FILE_REDIRECT = re.compile(r"(?<![2-9>])>>?(?!&)\s*(?!/dev/(?:stderr|stdout|tty|fd/[12])\b)[^\s&|;)]")
+TRACING_SHELL = re.compile(r"\s-[A-Za-z]*x|\s-o\s+xtrace\b")
+PRINT_COMMAND = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(echo|printf)\b((?:[^;&|)]|[<>]&|&>)*)(.?)")
+DUMP_ENVIRONMENT = re.compile(r"(?:^|[;&|(]|\b(?:then|do|else)\b)\s*(?:env|printenv|export\s+-p|set)\s*(?:$|[;&|)>])")
+
+
+def credential_names(*envs: Any) -> set[str]:
+    """Names of env entries whose value is a secret, the job token or a minted token.
+
+    The env mappings are merged in the order given (workflow, job, step), so a
+    later level overrides an earlier one before the values are classified."""
+    effective: dict[str, Any] = {}
+    for env in envs:
+        if isinstance(env, dict):
+            effective.update((key, value) for key, (_, value) in env.items())
+    return {key for key, value in effective.items()
+            if isinstance(value, str) and CREDENTIAL_EXPRESSION.search(value)}
+
+
+def references(text: str, names: set[str]) -> list[str]:
+    """The credential names that text expands as $NAME or ${NAME}."""
+    return sorted(name for name in names
+                  if re.search(r"\$\{?" + re.escape(name) + r"\b", text))
+
+
+def defaults_shell(node: Any) -> tuple[int, str] | None:
+    """The line and value of defaults.run.shell in a workflow or job, or None."""
+    run = yaml_get(node, "defaults", "run")
+    if isinstance(run, dict) and "shell" in run:
+        return run["shell"][0], yaml_scalar(run["shell"][1])
+    return None
+
+
+def inside_substitution(line: str, position: int) -> bool:
+    """Whether line[position] lies inside an open $( ) or backtick substitution.
+
+    A plain ( ) subshell inherits stdout, so only a substitution captures."""
+    groups: list[bool] = []
+    backtick = False
+    index = 0
+    while index < position:
+        if line.startswith("$(", index):
+            groups.append(True)
+            index += 2
+            continue
+        char = line[index]
+        if char == "`":
+            backtick = not backtick
+        elif char == "(":
+            groups.append(False)
+        elif char == ")" and groups:
+            groups.pop()
+        index += 1
+    return backtick or any(groups)
+
+
+def writes_to_log(match: re.Match[str]) -> bool:
+    """Whether an echo or printf matched by PRINT_COMMAND writes to the job log.
+
+    Output piped into a command, captured by $( ) or redirected to a file is
+    not a log write; stderr and /dev/stdout redirections still are, and so is
+    the output of a plain ( ) subshell."""
+    return (match.group(3) != "|" and not inside_substitution(match.string, match.start(1))
+            and not FILE_REDIRECT.search(executable_text(match.group(2))))
+
+
+def derived_value_masked(lines: list[str], index: int) -> bool:
+    """Whether lines[index] assigns a derived value that is masked before any other use.
+
+    The line must be NAME=$( ... ) with nothing after the substitution, and the
+    first later line that expands $NAME must echo or printf its ::add-mask::
+    line to stdout, with no redirection, so that the runner reads it."""
+    line = lines[index]
+    assignment = re.match(r'\s*(?:(?:export|local|declare|readonly)\s+)?([A-Za-z_]\w*)=("?)\$\(', line)
+    if not assignment:
+        return False
+    end = substitution_end(line, assignment.end() - 2)
+    if line[end:].strip() != assignment.group(2):
+        return False
+    name = assignment.group(1)
+    for later in lines[index + 1:]:
+        if references(later, {name}):
+            mask = re.compile(r"::add-mask::\$\{?" + re.escape(name) + r"\b")
+            return any(mask.search(match.group(2)) and writes_to_log(match)
+                       and ">" not in executable_text(match.group(2))
+                       for match in PRINT_COMMAND.finditer(later))
+    return False
+
+
+def secret_output_findings(workflows: dict[str, str]) -> list[str]:
+    """Secret material is never written to diagnostic output (#15).
+
+    GitHub masks registered secrets in logs, but not values derived from them,
+    and a trace prints every expanded word. A workflow therefore may not:
+    expand a secret or token expression inside a run script (pass it through
+    env instead); turn on shell tracing (set -x, set -o xtrace, bash -x) or
+    set ACTIONS_STEP_DEBUG / ACTIONS_RUNNER_DEBUG; and, in a step whose env
+    holds a credential, echo or printf that credential to the log, dump the
+    environment (env, printenv, export -p, bare set), or derive a value from
+    it with base64 unless the value is assigned to a variable whose first later
+    use prints its ::add-mask:: line to stdout. Tracing counts in a step shell
+    and in defaults.run.shell at workflow or job level; text inside quoted
+    strings is not a command. A print piped into another command, captured by
+    $( ) or redirected to a file is not a log write; one sent to stderr is. The
+    check reads text; it cannot follow a credential copied into another
+    variable."""
+    findings: list[str] = []
+    for path, text in sorted(workflows.items()):
+        for number, line in enumerate(text.splitlines(), 1):
+            key = re.match(r"\s*(?:-\s+)?([\w.-]+)\s*:", line)
+            if key and DEBUG_LOGGING.match(key.group(1)):
+                findings.append(f"{path}:{number}: {key.group(1)} turns on debug logging, which can "
+                                "print secret-derived values; leave it to a one-off re-run")
+        root = workflow_root(text, [])
+        declared = defaults_shell(root)
+        if declared and TRACING_SHELL.search(declared[1]):
+            findings.append(f"{path}:{declared[0]}: defaults.run.shell runs every step's shell with "
+                            "tracing; a trace prints every expanded value")
+        jobs = yaml_get(root, "jobs")
+        for job_name, (_, job) in (jobs.items() if isinstance(jobs, dict) else []):
+            declared = defaults_shell(job)
+            if declared and TRACING_SHELL.search(declared[1]):
+                findings.append(f"{path}:{declared[0]}: job {job_name} defaults.run.shell runs every "
+                                "step's shell with tracing; a trace prints every expanded value")
+            steps = yaml_get(job, "steps")
+            for index, (_step_line, step) in enumerate(steps if isinstance(steps, list) else []):
+                if not isinstance(step, dict):
+                    continue
+                label = f"{job_name}/{yaml_scalar(yaml_get(step, 'name')) or index + 1}"
+                shell = yaml_scalar(yaml_get(step, "shell"))
+                if TRACING_SHELL.search(shell):
+                    findings.append(f"{path}:{step['shell'][0]}: step {label} runs its shell with "
+                                    "tracing; a trace prints every expanded value")
+                if "run" not in step:
+                    continue
+                run_line, script = step["run"][0], yaml_scalar(step["run"][1])
+                if CREDENTIAL_EXPRESSION.search(script):
+                    findings.append(f"{path}:{run_line}: step {label} expands a secret or token inside "
+                                    "its script; pass it through env and read the variable")
+                names = credential_names(yaml_get(root, "env"), yaml_get(job, "env"), yaml_get(step, "env"))
+                lines = shell_script_lines(script)
+                for line_index, line in enumerate(lines):
+                    command = executable_text(line)
+                    if XTRACE.search(command):
+                        findings.append(f"{path}:{run_line}: step {label} turns on shell tracing "
+                                        "(set -x); a trace prints every expanded value")
+                    if not names:
+                        continue
+                    if DUMP_ENVIRONMENT.search(command):
+                        findings.append(f"{path}:{run_line}: step {label} dumps its environment, "
+                                        f"which holds {', '.join(sorted(names))}")
+                    for match in PRINT_COMMAND.finditer(line):
+                        printed = references(match.group(2), names)
+                        if printed and "::add-mask::" not in match.group(2) and writes_to_log(match):
+                            findings.append(f"{path}:{run_line}: step {label} prints "
+                                            f"{', '.join(printed)} to the log")
+                    derived = references(line, names)
+                    if (derived and re.search(r"\bbase64\b", command)
+                            and not derived_value_masked(lines, line_index)):
+                        findings.append(f"{path}:{run_line}: step {label} derives a value from "
+                                        f"{', '.join(derived)} with base64; GitHub masks the credential, not values "
+                                        "derived from it, so assign the derived value to a variable and make "
+                                        "::add-mask:: its first use")
+    return findings
+
+
 HEALTH_WORKFLOW = ".github/workflows/workflow-health.yml"
 CRON_NUMBER = re.compile(r"\d+")
 
@@ -1012,6 +1183,7 @@ def run_check(root: Path) -> dict[str, Any]:
     findings.extend(workflow_environment_findings(workflows))
     findings.extend(workflow_failure_findings(workflows))
     findings.extend(scheduled_health_findings(workflows))
+    findings.extend(secret_output_findings(workflows))
     ribbon = root / "src/ribbon/customUI.xml"
     if ribbon.is_file():
         try:
