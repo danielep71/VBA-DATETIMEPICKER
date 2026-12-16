@@ -458,6 +458,11 @@ Use only the categories needed by a release.
   `ACTIONS_STEP_DEBUG` or `ACTIONS_RUNNER_DEBUG`. The two
   `AUTHORIZATION: basic` headers of `daily-traffic.yml`, built from the
   base64 form of `GITHUB_TOKEN`, are now masked with `::add-mask::`.
+- `check_vba_jumps` reports a stale UPDATED date in pull requests
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with 13 gates: a procedure whose code changed since the base must carry a
+  later UPDATED date. Comments, layout, identifier case and the house-style
+  reformat are ignored, so a pure restyle keeps its date.
 
 ### Fixed
 

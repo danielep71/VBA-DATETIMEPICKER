@@ -6,7 +6,12 @@ same kind before the next opener, and an Exit Sub / Function / Property must mat
 the kind of its enclosing procedure (#15).
 
 Every component and every procedure must also carry the house documentation header:
-79-column banners, the nine fields in order, and a valid UPDATED date (#15)."""
+79-column banners, the nine fields in order, and a valid UPDATED date (#15).
+
+With ``--base`` (a pull request's base revision), a procedure whose code changed
+since the merge base must also carry a later UPDATED date than it had there. Code
+is compared without comments, blank lines, indentation, line continuations or the
+case of identifiers, so a reformat keeps its date (#15)."""
 
 from __future__ import annotations
 
@@ -19,8 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from _gatelib import git_bytes as git
-from _gatelib import parse_report_args as parse_args
-from _gatelib import run_gate
+from _gatelib import parse_report_args, run_gate
 from check_vba_conditionals import reachable_sources
 
 VBA_SUFFIXES = {".bas", ".cls", ".frm"}
@@ -497,9 +501,228 @@ def header_findings(path: str, text: str, sources: dict[str, str]) -> list[dict[
     return findings
 
 
-def run_check(root: Path, headers: bool = True) -> dict[str, Any]:
+def code_end(raw: str) -> int:
+    """Where the code of one source line ends: at its comment or ``Rem``, else at its end.
+
+    The boundary is found on a copy with string contents blanked, which keeps the
+    line's length, so a trailing string literal stays part of the code."""
+    masked: list[str] = []
+    in_string = False
+    for index, char in enumerate(raw):
+        if char == '"':
+            in_string = not in_string
+        elif char == "'" and not in_string:
+            return rem_end(raw, "".join(masked), index)
+        masked.append(" " if in_string and char != '"' else char)
+    return rem_end(raw, "".join(masked), len(raw))
+
+
+def rem_end(raw: str, masked: str, end: int) -> int:
+    """``end``, or earlier when the masked code holds a ``Rem`` comment."""
+    if re.match(r"^\s*Rem(?:\s|$)", masked, re.IGNORECASE):
+        return 0
+    numbered = re.match(r"^(\s*\d+)\s+Rem(?:\s|$)", masked, re.IGNORECASE)
+    if numbered:
+        return numbered.end(1)
+    inline = re.search(r":\s*Rem(?:\s|$)", masked, re.IGNORECASE)
+    return inline.start() + 1 if inline else end
+
+
+def normalized_code(raw: str) -> tuple[str, bool]:
+    """One source line as comparable code, and whether it continues on the next line.
+
+    Comments and Rem are removed; outside string literals, whitespace runs collapse
+    to one space (none next to punctuation) and letters are case-folded. String
+    literals are kept exactly, since their text is behaviour."""
+    code = raw[: code_end(raw)]
+    continued = bool(re.search(r"\s_\s*$", code))
+    if continued:
+        code = re.sub(r"\s_\s*$", " ", code)
+    parts = re.split(r'("(?:[^"]|"")*"?)', code)
+    out: list[str] = []
+    for index, part in enumerate(parts):
+        if index % 2:
+            out.append(part)
+            continue
+        part = re.sub(r"\s+", " ", part.casefold())
+        out.append(re.sub(r" ?([^\w ]) ?", r"\1", part))
+    return "".join(out).strip(), continued
+
+
+def updated_date(lines: list[str], opener_end: int) -> tuple[int, str] | None:
+    """The UPDATED line and date of the header after the signature ending at ``opener_end``.
+
+    Blank lines, conditional-compilation lines and the other signature of a
+    ``#If VBA7`` pair may stand between the signature and its header."""
+    index = opener_end
+    while index < len(lines) and (not lines[index].strip() or lines[index].lstrip().startswith("#")
+                                  or PROC_OPEN.match(strip_vba(lines[index]))):
+        index += 1
+    while index < len(lines) and lines[index].startswith("'"):
+        if lines[index].rstrip() == "' UPDATED" and index + 1 < len(lines):
+            date = UPDATED_DATE.match(lines[index + 1])
+            return (index + 1, date.group(1)) if date else None
+        index += 1
+    return None
+
+
+LOCAL_DECLARATION = re.compile(r"^(?:dim|static|const) (.*)$")
+STRING_LITERAL = re.compile(r'("(?:[^"]|"")*"?)')
+
+
+def house_style_form(statements: list[str]) -> list[str]:
+    """Statements with the house-style reformat undone, so a restyle compares equal.
+
+    The vba-house-style reformat changes no behaviour, and keeps UPDATED: it may
+    rename locals, qualify library calls (``VBA.Len``), use the ``$`` string
+    functions, name the ``Next`` counter, spell out the default ``ByRef``, replace
+    ``""`` with ``vbNullString``, split ``:`` statements, release local objects
+    with ``Set x = Nothing`` when nothing uses them afterwards, and add an empty
+    ``Case Else`` or an ``Exit`` just before the procedure's ``End``.
+    Each of these is mapped back to one canonical form here. Only names that
+    ``Dim``, ``Static`` or ``Const`` declare in the procedure count as locals: a
+    ``ReDim`` alone may resize a module-level array, so its target keeps its name."""
+    names: list[str] = []
+    for statement in statements[1:]:
+        declaration = LOCAL_DECLARATION.match(statement)
+        if declaration:
+            for part in re.split(r",(?![^(]*\))", declaration.group(1)):
+                found = re.match(r"(?:withevents )?([a-z_]\w*)", part.strip())
+                if found and found.group(1) not in names:
+                    names.append(found.group(1))
+    canonical: list[str] = []
+    for position, statement in enumerate(statements):
+        pieces = STRING_LITERAL.split(statement)
+        for index in range(0, len(pieces), 2):
+            text = re.sub(r"\bvba\.", "", pieces[index])
+            text = re.sub(r"\b([a-z]\w*)\$\(", r"\1(", text)
+            text = re.sub(r"^next [a-z_]\w*$", "next", text)
+            if position == 0:
+                text = re.sub(r"([(,])(optional )?(?!byval |byref |paramarray )(?=[a-z_])", r"\1\2byref ", text)
+            for number, local in enumerate(names):
+                text = re.sub(r"(?<![\w.])" + re.escape(local) + r"\b", f"v{number}", text)
+            pieces[index] = text
+        for index in range(1, len(pieces), 2):
+            if pieces[index] == '""':
+                pieces[index] = "vbnullstring"
+        canonical.append("".join(pieces))
+    kept: list[str] = []
+    for position, statement in enumerate(canonical):
+        following = canonical[position + 1] if position + 1 < len(canonical) else ""
+        released = re.fullmatch(r"set (v\d+)=nothing", statement)
+        if released and redundant_release(released.group(1), canonical[position + 1 :]):
+            continue
+        if re.fullmatch(r"exit (sub|function|property)", statement) and \
+                re.fullmatch(r"end (sub|function|property)", following):
+            continue
+        if statement == "case else" and following == "end select":
+            continue
+        kept.append(statement)
+    return kept
+
+
+def redundant_release(local: str, later: list[str]) -> bool:
+    """Whether ``Set local = Nothing`` is cleanup: no later use and no loop closing after it."""
+    for statement in later:
+        if re.match(r"(?:next|loop|wend)\b", statement):
+            return False
+        if re.fullmatch(r"set v\d+=nothing", statement):
+            continue
+        if re.search(r"(?<![\w.])" + local + r"\b", "".join(STRING_LITERAL.split(statement)[::2])):
+            return False
+    return True
+
+
+Fingerprint = tuple[str, str, "tuple[int, str] | None"]
+
+
+def procedure_fingerprints(text: str) -> dict[str, list[Fingerprint]]:
+    """Each procedure's definitions: name, comparable code, and UPDATED line and date.
+
+    The key is the kind and name, case-folded (``property get value``). A second
+    signature met before the End statement (a ``#If VBA7`` pair) belongs to the
+    first; a whole second definition (``#If Mac`` / ``#Else`` implementations) is
+    kept after the first, in source order."""
+    lines = text.splitlines()
+    procedures: dict[str, list[Fingerprint]] = {}
+    current: tuple[str, str, int, tuple[int, str] | None] | None = None
+    for start, end, code in logical_statements(lines):
+        opener = PROC_OPEN.match(code)
+        if opener and " declare " not in f" {code.casefold()} ":
+            if current is None:
+                key = " ".join(f"{opener.group(1)} {opener.group(2)}".casefold().split())
+                current = (key, opener.group(2), start, updated_date(lines, end))
+            continue
+        if current is not None and PROC_CLOSE.match(code):
+            key, name, first, updated = current
+            statements: list[str] = []
+            pending = ""
+            for raw in lines[first - 1 : end]:
+                piece, continued = normalized_code(raw)
+                words = bool(pending and piece and re.match(r'[\w"][\w"]', pending[-1] + piece[0]))
+                pending = pending + (" " if words else "") + piece
+                if continued:
+                    continue
+                parts = STRING_LITERAL.split(pending)
+                code_only = "".join(parts[::2])
+                one_line_if = bool(re.match(r"if\b", code_only)) and not code_only.endswith("then")
+                split = [""]
+                for index, part in enumerate(parts):
+                    chunks = [part] if index % 2 or one_line_if else re.split(r":(?!=)", part)
+                    split[-1] += chunks[0]
+                    split.extend(chunks[1:])
+                statements.extend(item for item in split if item)
+                pending = ""
+            body = "\n".join(house_style_form(statements))
+            procedures.setdefault(key, []).append((name, body, updated))
+            current = None
+    return procedures
+
+
+def stale_header_findings(path: str, text: str, base_text: str, base: str) -> list[dict[str, Any]]:
+    """Procedures whose code changed since ``base`` while UPDATED did not move forward."""
+    findings: list[dict[str, Any]] = []
+    before = procedure_fingerprints(base_text)
+    for key, definitions in procedure_fingerprints(text).items():
+        if key not in before:
+            continue
+        old_codes = [old_code for _, old_code, _ in before[key]]
+        old_dates = [old[1] for _, _, old in before[key] if old is not None]
+        for name, code, updated in definitions:
+            if updated is None or code in old_codes or not old_dates or updated[1] > max(old_dates):
+                continue
+            findings.append({
+                "path": path, "procedure": name, "line": updated[0] + 1,
+                "message": (f"Procedure {name} changed since {base[:7]} but UPDATED stays {updated[1]}; "
+                            "set it to the date of this change."),
+            })
+    return findings
+
+
+def base_text(root: Path, base: str, relative: str) -> str | None:
+    """The component at ``base``, or None when it did not exist there."""
+    completed = git(root, "cat-file", "-e", f"{base}:{relative}")
+    if completed.returncode != 0:
+        return None
+    shown = git(root, "show", f"{base}:{relative}")
+    if shown.returncode != 0:
+        raise RuntimeError(shown.stderr.decode("utf-8", errors="replace").strip())
+    return shown.stdout.decode("cp1252")
+
+
+def merge_base(root: Path, revision: str) -> str:
+    """The merge base of ``revision`` and HEAD; a missing revision fails the gate."""
+    completed = git(root, "merge-base", revision, "HEAD")
+    if completed.returncode != 0 or not completed.stdout.strip():
+        detail = completed.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"Cannot compute merge base for {revision!r} and HEAD: {detail or 'unknown Git error'}")
+    return completed.stdout.decode("ascii").strip()
+
+
+def run_check(root: Path, headers: bool = True, base: str | None = None) -> dict[str, Any]:
     paths = tracked_vba(root)
     findings: list[dict[str, Any]] = []
+    compared = merge_base(root, base) if base else None
     procedure_count = 0
     for relative in paths:
         data = (root / relative).read_bytes()
@@ -511,6 +734,10 @@ def run_check(root: Path, headers: bool = True) -> dict[str, Any]:
                 findings.append({**finding, "environment": environment})
         if headers:
             findings.extend(header_findings(relative, text, sources))
+        if compared:
+            previous = base_text(root, compared, relative)
+            if previous is not None:
+                findings.extend(stale_header_findings(relative, text, previous, compared))
         procedure_count += sum(
             bool(PROC_OPEN.match(code))
             for _, _, code in logical_statements(text.splitlines())
@@ -520,6 +747,7 @@ def run_check(root: Path, headers: bool = True) -> dict[str, Any]:
         "schema_version": 1,
         "tool": TOOL_NAME,
         "status": "pass" if not findings else "fail",
+        "base": compared,
         "components": len(paths),
         "procedures": procedure_count,
         "findings": findings,
@@ -533,6 +761,7 @@ def markdown_report(report: dict[str, Any]) -> str:
         f"- **Status:** {str(report['status']).upper()}",
         f"- **Components:** {report['components']}",
         f"- **Procedures:** {report['procedures']}",
+        f"- **Stale UPDATED dates checked against:** {report.get('base') or 'not checked (no --base)'}",
         f"- **Findings:** {len(report['findings'])}",
     ]
     if report["findings"]:
@@ -596,13 +825,13 @@ def documented_fields(updated: str = "2026-12-14", extra: str = "") -> str:
 
 
 def documented_procedure(signature: str, title: str, statement: str = "    Exit Sub",
-                         closer: str = "End Sub") -> str:
+                         closer: str = "End Sub", updated: str = "2026-12-14") -> str:
     """A procedure with a house header, as fixture text."""
     lead = " " * ((BANNER_WIDTH - 1 - len(title)) // 2)
     blank = "" if signature.rstrip().endswith(")") and "_\n" in signature else "\n"
     return (
         f"{signature}\n{blank}'\n{BANNER}\n'{lead}{title}\n{BANNER}\n"
-        f"{documented_fields()}{BANNER}\n\n{statement}\n\n{closer}\n"
+        f"{documented_fields(updated)}{BANNER}\n\n{statement}\n\n{closer}\n"
     )
 
 
@@ -613,6 +842,110 @@ def documented_component(*procedures: str, extra: str = "") -> str:
         f"'\n{BANNER}\n' MODULE: Fixture\n{BANNER}\n{documented_fields(extra=extra)}{BANNER}\n\n"
         + "\n".join(procedures)
     )
+
+
+def stale_result(before: str, after: str) -> dict[str, Any]:
+    """The report for ``after`` in the working tree against ``before`` committed as the base."""
+    with tempfile.TemporaryDirectory(prefix="vba-jump-") as temporary:
+        root = Path(temporary)
+        init_repo(root, before)
+        completed = git(root, "commit", "-q", "-m", "base")
+        if completed.returncode != 0:
+            raise RuntimeError(completed.stderr.decode("utf-8", errors="replace").strip())
+        (root / "src" / "Fixture.bas").write_bytes(after.replace("\n", "\r\n").encode("cp1252"))
+        return run_check(root, headers=False, base="HEAD")
+
+
+STALE_BASE = """    Dim Total As Long
+    Dim Index As Long
+    Dim Box As Object
+    For Index = 1 To 3
+        Total = Total + Len("ab")
+    Next
+    Set Box = Nothing
+    Select Case Total
+        Case 1: Total = 2
+    End Select
+    If Total = 0 Then Total = Len("")"""
+STALE_RESTYLED = """    'Declare the running total
+        Dim RunningTotal    As Long     'Sum so far
+        Dim Counter         As Long     'Loop counter
+        Dim Holder          As Object   'Unused object
+    'Add the length of the text three times
+        For Counter = 1 To 3
+            RunningTotal = RunningTotal + VBA.Len("ab")
+        Next Counter
+    'Release the object
+        Set Holder = Nothing
+    'Map the total
+        Select Case RunningTotal
+            Case 1
+                RunningTotal = 2
+            Case Else
+        End Select
+    'Default an empty total
+        If RUNNINGTOTAL = 0 Then RunningTotal = VBA.Len(vbNullString)
+        Exit Sub"""
+
+
+def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
+    """Stale-date fixtures as ``name: (expected status, phrase, base source, head source)``."""
+    def component(statement: str, updated: str = "2026-12-14", signature: str = "Public Sub First(Value As Long)",
+                  closer: str = "End Sub") -> str:
+        return documented_component(documented_procedure(signature, "RUN THE FIRST STEP", statement,
+                                                         closer, updated))
+
+    base = component(STALE_BASE)
+    block = "    If Value = 0 Then\n        Value = 1\n    End If\n    Value = 2"
+    use = "    Dim Box As Object\n    Set Box = New Collection\n    Box.Add 1"
+    changed = STALE_BASE.replace('Len("ab")', 'Len("abc")')
+    split = "#If VBA7 Then\nPublic Function Handle() As LongPtr\n#Else\nPublic Function Handle() As Long\n#End If"
+
+    def branches(windows: str) -> str:
+        mac = documented_procedure("Public Sub First()", "RUN THE FIRST STEP", "    Beep", "End Sub", "2026-12-14")
+        other = documented_procedure("Public Sub First()", "RUN THE FIRST STEP", windows, "End Sub", "2026-12-14")
+        return documented_component(f"#If Mac Then\n{mac}#Else\n{other}#End If\n")
+
+    return {
+        "stale-unchanged": ("pass", "", base, base),
+        "stale-restyled": ("pass", "", base, component(STALE_RESTYLED).replace(
+            "Public Sub First(Value As Long)", "Public Sub First(ByRef Value As Long)")),
+        "stale-changed": ("fail", "Procedure First changed since", base, component(changed)),
+        "stale-dated": ("pass", "", base, component(changed, "2026-12-15")),
+        "stale-backdated": ("fail", "UPDATED stays 2026-12-13", base, component(changed, "2026-12-13")),
+        "stale-new-procedure": ("pass", "", base, base + documented_procedure("Public Sub Second()", "RUN IT")),
+        "stale-byval": ("fail", "Procedure First changed", base, component(STALE_BASE).replace(
+            "Public Sub First(Value As Long)", "Public Sub First(ByVal Value As Long)")),
+        "stale-trailing-literal": ("fail", "Procedure First changed", component('    MsgBox "before"'),
+                                   component('    MsgBox "after"')),
+        "stale-assigned-literal": ("fail", "Procedure First changed", component('    Total = "before" \' note'),
+                                   component('    Total = "after" \' note')),
+        "stale-exit-in-block": ("fail", "Procedure First changed", component(block),
+                                component(block.replace("        Value = 1", "        Value = 1\n        Exit Sub"))),
+        "stale-release-before-use": ("fail", "Procedure First changed", component(use),
+                                     component(use.replace("    Box.Add", "    Set Box = Nothing\n    Box.Add"))),
+        "stale-release-in-loop": ("fail", "Procedure First changed", base,
+                                  component(STALE_BASE.replace("    Next", "        Set Box = Nothing\n    Next"))),
+        "stale-continued-literal": ("pass", "", component('    MsgBox "text"'),
+                                    component('    MsgBox _\n        "text"')),
+        "stale-one-line-if": ("fail", "Procedure First changed", component('    If x Then MsgBox "yes": MsgBox "tail"'),
+                              component('    If x Then MsgBox "yes"\n    MsgBox "tail"')),
+        "stale-conditional": ("fail", "Procedure First changed", component("#If Mac Then\n    Beep\n#End If"),
+                              component("#If Win64 Then\n    Beep\n#End If")),
+        "stale-release-state": ("fail", "Procedure First changed", base,
+                                component(STALE_BASE + "\n    Set mState = Nothing")),
+        "stale-early-exit": ("fail", "Procedure First changed", base,
+                             component(STALE_BASE.replace("    Set Box", "    Exit Sub\n    Set Box"))),
+        "stale-module-redim": ("fail", "Procedure First changed", component("    ReDim mFirst(3)"),
+                               component("    ReDim mSecond(3)")),
+        "stale-local-redim": ("pass", "", component("    Dim Items() As Long\n    ReDim Items(3)"),
+                              component("    Dim Values() As Long\n    ReDim Values(3)")),
+        "stale-second-definition": ("fail", "Procedure First changed", branches('    MsgBox "before"'),
+                                    branches('    MsgBox "after"')),
+        "stale-split-signature": ("fail", "Procedure Handle changed", component("    Handle = 0", signature=split,
+                                                                                closer="End Function"),
+                                  component("    Handle = 1", signature=split, closer="End Function")),
+    }
 
 
 def header_fixtures() -> dict[str, tuple[str, str, str]]:
@@ -898,6 +1231,15 @@ End Sub
         elif phrase and not any(phrase in item.get("message", "") for item in report["findings"]):
             failures.append(f"{name}: no finding said '{phrase}' ({report['findings']})")
 
+    for name, (expected, phrase, before, after) in stale_fixtures().items():
+        report = stale_result(before, after)
+        if report["status"] != expected:
+            failures.append(f"{name}: expected {expected}, got {report['status']} ({report['findings']})")
+        elif phrase and not any(phrase in item.get("message", "") for item in report["findings"]):
+            failures.append(f"{name}: no finding said '{phrase}' ({report['findings']})")
+        elif expected == "fail" and len(report["findings"]) != 1:
+            failures.append(f"{name}: expected one finding, got {report['findings']}")
+
     if failures:
         for failure in failures:
             print(f"[FAIL] {failure}")
@@ -910,7 +1252,12 @@ End Sub
         "continuations, quoted jump text, real jumps after strings, special error controls, "
         "and component and procedure headers (missing, fields, order, procedure extra field, empty, "
         "date, indent, "
-        "closing banner, title, banner width, name and kind) passed."
+        "closing banner, title, banner width, name and kind) and stale UPDATED dates (unchanged, "
+        "house-style restyle, changed, dated, backdated, new procedure, ByVal, trailing and assigned "
+        "literals, continued literal, one-line If, Exit in a block, release before a use or in a loop, "
+        "conditional compilation, "
+        "module state released, early Exit, split signature, module-level and local ReDim, "
+        "second conditional definition) passed."
     )
     return 0
 
@@ -918,10 +1265,10 @@ End Sub
 
 
 def main(argv: list[str] | None = None) -> int:
-    options = parse_args(sys.argv[1:] if argv is None else argv)
+    options = parse_report_args(sys.argv[1:] if argv is None else argv, base=True)
     return run_gate(
         options,
-        build=lambda: run_check(options.root),
+        build=lambda: run_check(options.root, base=options.base),
         markdown=markdown_report,
         errors=(OSError, UnicodeError, RuntimeError, subprocess.SubprocessError),
         self_test=run_self_test,

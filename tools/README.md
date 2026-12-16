@@ -917,8 +917,25 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
   order, each non-empty and indented three spaces, with one valid `YYYY-MM-DD`
   date under UPDATED; a component may add fields between NOTES and UPDATED.
   Every banner line must be 79 columns. A signature split by `#If VBA7` is
-  checked once, at the header after its active alternative. Whether an UPDATED
-  date is stale is not checked.
+  checked once, at the header after its active alternative.
+  With `--base` (`tools/check.py` passes the pull request's base revision in
+  CI), it also reports a stale UPDATED date (#15): a procedure whose code
+  changed since the merge base must carry a later UPDATED date than it had
+  there. Code is compared without comments, blank lines, indentation, line
+  continuations or identifier case, and with the house-style reformat undone
+  (renamed locals declared with `Dim`, `Static` or `Const` in the procedure, so a
+  `ReDim` of a module-level array keeps its name; `VBA.` qualifiers, `$` string functions, a named `Next`
+  counter, an explicit default `ByRef`, `vbNullString` for `""`, split `:`
+  statements (except in a single-line `If`, whose colon statements stay
+  conditional), a `Set local = Nothing` with no later use and no loop closing
+  after it, an empty `Case Else`, and an `Exit` just before the procedure's
+  `End`),
+  so a pure restyle keeps its date as the house style requires. Any other
+  change, string literals included, needs a new date. Each definition of a
+  procedure given in several `#If` branches is compared. New, removed and moved
+  procedures are not compared, and the component header's own UPDATED date is
+  not checked. Without `--base` (local runs and pushes) the stale check is
+  skipped; an unresolvable base fails the gate.
 - CodeQL workflow: adds the `actions` language and a timeout on the eligibility
   job (#151). Dependabot keeps the action pins current, so they can be newer
   than the template's; the actionlint pin matches it. CodeQL action paths are
@@ -1027,7 +1044,13 @@ limits:
   lines is reported as a print: keep a capture on one line;
 - it accepts a mask line that expands the derived variable with a parameter
   transformation, such as `${NAME:0:8}`, which masks only that fragment:
-  always mask the whole `$NAME`.
+  always mask the whole `$NAME`;
+- it accepts the mask anywhere on the first line that uses the derived value,
+  so `echo "$NAME" && echo "::add-mask::$NAME"` passes: put the mask on its
+  own line before any other use;
+- it ends a print's arguments at a `;`, `|`, `&` or `)` even inside a
+  double-quoted string, so `echo "token; ${TOKEN:0:8}"` is not reported: never
+  print any part of a credential.
 
 The Python and Node tools are covered by review (none of them prints a
 token). `SecretOutputTests` holds the negative fixtures.

@@ -839,6 +839,40 @@ class DemoBoundaryTests(unittest.TestCase):
         self.assertEqual(check_source.demo_references_in_production(production, self.DEMO), [])
 
 
+class StaleDateTests(unittest.TestCase):
+    """A procedure whose code changed must carry a later UPDATED date (#15)."""
+
+    def test_fixtures(self) -> None:
+        for name, (expected, phrase, before, after) in jumps.stale_fixtures().items():
+            with self.subTest(name=name):
+                report = jumps.stale_result(before, after)
+                self.assertEqual(report["status"], expected, report["findings"])
+                if phrase:
+                    self.assertIn(phrase, report["findings"][0]["message"])
+
+    def test_restyle_forms_compare_equal(self) -> None:
+        def body(statements: str) -> str:
+            source = f"Sub A(x As Long)\n{statements}\nEnd Sub\n"
+            return jumps.procedure_fingerprints(source)["sub a"][0][1]
+
+        self.assertEqual(body('    Dim s As String\n    s = Left("ab", 1): Exit Sub'),
+                         body('    Dim Text As String\n    Text = VBA.Left$("ab", 1)\n    Exit Sub'))
+        self.assertNotEqual(body('    x = Left("ab", 1)'), body('    x = Left("AB", 1)'))
+        self.assertNotEqual(body("    mCount = 1"), body("    mTotal = 1"))
+
+    def test_removed_or_moved_procedures_are_not_compared(self) -> None:
+        base = jumps.documented_component(jumps.documented_procedure("Public Sub First()", "RUN IT"))
+        self.assertEqual(jumps.stale_result(base, jumps.documented_component())["status"], "pass")
+
+    def test_unresolvable_base_fails_the_gate(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            jumps.init_repo(root, jumps.documented_component())
+            with self.assertRaises(RuntimeError):
+                jumps.run_check(root, base="no-such-revision")
+            self.assertEqual(jumps.main(["--root", str(root), "--base", "no-such-revision"]), 2)
+
+
 class ConditionalTests(unittest.TestCase):
     def test_alternative_procedure_declarations(self) -> None:
         source = ('#If VBA7 Then\nPrivate Sub Test(ByVal p As LongPtr)\n'

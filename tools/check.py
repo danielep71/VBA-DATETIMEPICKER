@@ -27,7 +27,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--output-dir", type=Path, default=Path("test-results"))
     parser.add_argument("--ci", action="store_true", help="Check committed whitespace, not local edits")
-    parser.add_argument("--base", help="PR base revision for committed whitespace")
+    parser.add_argument("--base", help="PR base revision for committed whitespace and stale UPDATED dates")
     args = parser.parse_args()
     root = args.root.resolve()
     output = args.output_dir.resolve()
@@ -46,6 +46,8 @@ def main() -> int:
             command += ["--mode", "committed" if args.ci else "working-tree"]
             if args.ci and args.base:
                 command += ["--base", args.base]
+        if name == "check_vba_jumps" and args.base:
+            command += ["--base", args.base]
         commands.append((name, command))
     for name in NODE_GATES:
         commands.append((name, ["node", f".github/scripts/{name}.mjs", "--policy",
