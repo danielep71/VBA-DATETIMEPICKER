@@ -18,6 +18,7 @@ from unittest import mock
 
 import assemble_release
 import check_release
+import stamp_package
 from test_tooling import write_clean_package
 
 REGISTRY = (
@@ -108,8 +109,7 @@ class AssembleTests(unittest.TestCase):
         self.assets.mkdir()
         self.hashes: dict[str, tuple[str, int]] = {}
         for host_name, name in (("xlam", "DATETIMEPICKER.v1.2.3.xlam"), ("xlsm", "DATETIMEPICKER-demo-v1.2.3.xlsm")):
-            write_clean_package(self.assets / name)
-            self.add_ribbon(self.assets / name)
+            self.write_package(self.assets / name)
             data = (self.assets / name).read_bytes()
             self.hashes[host_name] = (hashlib.sha256(data).hexdigest(), len(data))
         (self.assets / "DATETIMEPICKER-user-manual-v1.2.3.pdf").write_bytes(b"%PDF-1.7 fixture")
@@ -124,7 +124,7 @@ class AssembleTests(unittest.TestCase):
             self.summaries[f"{host_name}-build"] = self.common(assemble_release.BUILDER) | {
                 "kind": assemble_release.KINDS[host_name], "configuration": "packaged-hosts",
                 "package": {"file": "built", "bytes": size, "sha256": digest, "sha256_after_reopen": digest},
-                "metadata": {"status": "PASS"}}
+                "metadata": {"status": "PASS"}, "stamp": {"status": "PASS"}}
             self.summaries[f"{host_name}-run"] = self.common(assemble_release.CERTIFY) | {
                 "mode": "package", "host": host(),
                 "package": {"file": "built", "host": host_name, "bytes": size, "sha256": digest},
@@ -139,13 +139,23 @@ class AssembleTests(unittest.TestCase):
         return {"tool": tool, "candidate_sha": self.sha, "working_tree_clean": True, "result": "PASS",
                 "reasons": []}
 
-    def add_ribbon(self, package: Path, changed: str = "") -> None:
-        """The Ribbon parts as tools/build_ribbon_package.py copies them, optionally one changed."""
-        with zipfile.ZipFile(package, "a") as archive:
+    def write_package(self, package: Path, changed: str = "", stamp: dict[str, str] | None = None) -> None:
+        """A minimal package as tools/Build-Addin.ps1 leaves it: the Ribbon parts as
+        tools/build_ribbon_package.py copies them (optionally one changed), then the build stamp."""
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/'
+                             '2006/content-types"></Types>')
+            archive.writestr("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/'
+                             '2006/relationships"></Relationships>')
+            archive.writestr("xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/'
+                             'spreadsheetml/2006/main"/>')
             for name, data in SOURCES.items():
                 if name.startswith("src/ribbon/"):
                     part = "customUI/" + name[len("src/ribbon/"):]
                     archive.writestr(part, data + (b"changed" if part == changed else b""))
+        values = {stamp_package.COMMIT: self.sha, stamp_package.VERSION: "1.2.3",
+                  stamp_package.BUILD_TIME: "2026-11-24T10:00:00Z"} | (stamp or {})
+        stamp_package.stamp(package, values)
 
     def git(self, *args: str) -> str:
         return subprocess.run(["git", "-C", str(self.root), *args], check=True,
@@ -282,6 +292,11 @@ class AssembleTests(unittest.TestCase):
         self.assertNotEqual(check_release.candidate_inputs(self.root, later), manifest["inputs"])
         self.summaries = {name: summary | {"candidate_sha": later} if "candidate_sha" in summary else summary
                           for name, summary in self.summaries.items()}
+        # A new commit needs new builds: these packages carry the later commit's stamp.
+        self.sha = later
+        for host_name, name in (("xlam", "DATETIMEPICKER.v1.2.3.xlam"), ("xlsm", "DATETIMEPICKER-demo-v1.2.3.xlsm")):
+            self.write_package(self.assets / name)
+            self.rehash(host_name, name)
         self.static["candidate_sha"] = later
         args = self.args()
         args.candidate_sha = later
@@ -294,17 +309,51 @@ class AssembleTests(unittest.TestCase):
                                 ("xlsm", "DATETIMEPICKER-demo-v1.2.3.xlsm")):
             with self.subTest(host_name):
                 self.setUp()
-                write_clean_package(self.assets / name)
-                self.add_ribbon(self.assets / name, changed="customUI/images/dp_today.png")
-                data = (self.assets / name).read_bytes()
-                digest, size = hashlib.sha256(data).hexdigest(), len(data)
-                self.summaries[f"{host_name}-build"]["package"] |= {"bytes": size, "sha256": digest,
-                                                                    "sha256_after_reopen": digest}
-                self.summaries[f"{host_name}-run"]["package"] |= {"bytes": size, "sha256": digest}
-                for pack in self.summaries[f"{host_name}-run"]["packs"].values():
-                    pack["sha256_after"] = digest
+                self.write_package(self.assets / name, changed="customUI/images/dp_today.png")
+                self.rehash(host_name, name)
                 with self.assertRaisesRegex(ValueError, rf"{name}: Ribbon parts \['customUI/images/dp_today.png'\]"):
                     self.assemble()
+
+    def rehash(self, host_name: str, name: str) -> None:
+        """Record a rewritten package as built and tested, so only its content can fail."""
+        data = (self.assets / name).read_bytes()
+        digest, size = hashlib.sha256(data).hexdigest(), len(data)
+        self.summaries[f"{host_name}-build"]["package"] |= {"bytes": size, "sha256": digest,
+                                                            "sha256_after_reopen": digest}
+        self.summaries[f"{host_name}-run"]["package"] |= {"bytes": size, "sha256": digest}
+        for pack in self.summaries[f"{host_name}-run"]["packs"].values():
+            pack["sha256_after"] = digest
+
+    def test_packages_must_carry_the_release_stamp(self) -> None:
+        name = "DATETIMEPICKER-demo-v1.2.3.xlsm"
+        for stamp, message in (({stamp_package.COMMIT: "0" * 40}, "stamped 000000000000 1.2.3, not"),
+                               ({stamp_package.VERSION: "1.2.2"}, r"stamped \w+ 1\.2\.2, not \w+ 1\.2\.3")):
+            with self.subTest(stamp=stamp):
+                self.write_package(self.assets / name, stamp=stamp)
+                self.rehash("xlsm", name)
+                with self.assertRaisesRegex(ValueError, f"{name}: {message}"):
+                    self.assemble()
+        write_clean_package(self.assets / name)
+        self.rehash("xlsm", name)
+        with self.assertRaisesRegex(ValueError, f"{name}: Ribbon parts"):
+            self.assemble()
+
+    def test_unstamped_package_fails(self) -> None:
+        name = "DATETIMEPICKER.v1.2.3.xlam"
+        with zipfile.ZipFile(self.assets / name) as source:
+            entries = {entry.filename: source.read(entry.filename) for entry in source.infolist()}
+        with zipfile.ZipFile(self.assets / name, "w") as target:
+            for part, data in entries.items():
+                if part != stamp_package.CUSTOM_PART:
+                    target.writestr(part, data)
+        self.rehash("xlam", name)
+        with self.assertRaisesRegex(ValueError, f"{name}: build stamp: .* has no docProps/custom.xml"):
+            self.assemble()
+
+    def test_build_without_stamp_fails(self) -> None:
+        self.summaries["xlam-build"]["stamp"] = {"status": "FAIL"}
+        with self.assertRaisesRegex(ValueError, "xlam build: the build stamp was not added"):
+            self.assemble()
 
     def test_build_of_another_configuration_fails(self) -> None:
         self.summaries["xlam-build"]["configuration"] = "addin-without-demo"

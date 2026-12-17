@@ -159,6 +159,8 @@ def package_asset(host: str, build_dir: Path, run_dir: Path, assets_dir: Path, v
     require(built.get("sha256_after_reopen") == digest, f"{label}: the package changed after reopening")
     require(as_object(build.get("metadata"), label).get("status") == "PASS",
             f"{label}: build-machine metadata was not removed")
+    require(as_object(build.get("stamp"), label).get("status") == "PASS",
+            f"{label}: the build stamp was not added")
 
     label = f"{host} package run"
     run = load_summary(run_dir, label)

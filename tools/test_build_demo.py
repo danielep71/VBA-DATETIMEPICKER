@@ -193,6 +193,16 @@ class DemoBuildTests(unittest.TestCase):
         self.assertEqual(assemble_release.KINDS, {"xlam": "addin", "xlsm": "demo"})
         self.assertIn('$kind = $(if ($Demo) { "demo" } else { "addin" })', self.code)
 
+    def test_package_is_stamped_after_sanitizing_and_before_hashing(self) -> None:
+        sanitize = self.code.index('$sanitizer = Join-Path $RepoRoot "tools\\sanitize_package.py"')
+        stamp = self.code.index('$stamper = Join-Path $RepoRoot "tools\\stamp_package.py"')
+        hashed = self.code.index("$summary.package.sha256 = (Get-FileHash")
+        self.assertLess(sanitize, stamp)
+        self.assertLess(stamp, hashed)
+        self.assertIn('"--commit", $sha, "--version", $version', self.code[stamp:hashed])
+        self.assertIn('if ($stamped.Code -ne 0) {', self.code[stamp:hashed])
+        self.assertIn('if ($summary.stamp.status -ne "PASS") { $summary.reasons += "Build stamp:', self.code)
+
     def test_launcher_passes_demo(self) -> None:
         launcher = LAUNCHER.read_text(encoding="ascii")
         self.assertIn('-File "%SCRIPT%" -Demo %*', launcher)

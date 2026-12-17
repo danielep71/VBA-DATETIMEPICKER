@@ -389,6 +389,12 @@ reproducible, and the manifest, the evidence and the files are published by the
 same account. The `release-evidence.json` it names records the Excel results
 and the test environment.
 
+Each package from v1.3.0 also names its build in Excel, under **File > Info >
+Properties > Advanced Properties > Custom**: `DateTimePicker.SourceCommit`,
+`DateTimePicker.Version` and `DateTimePicker.BuildTime`. That stamp helps tell
+which build a file came from; it is not a check, because anyone can edit
+document properties. Only the SHA-256 comparison above verifies a file.
+
 ---
 
 <a id="automation"></a>

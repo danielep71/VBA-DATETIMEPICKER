@@ -472,7 +472,10 @@ The run:
    - verifies the result before replacing the file;
    - refuses a package that already has a Ribbon;
 7. removes the build machine's metadata with `tools/sanitize_package.py` (see
-   [Remove build-machine metadata](#remove-build-machine-metadata-from-a-package));
+   [Remove build-machine metadata](#remove-build-machine-metadata-from-a-package)),
+   then stamps the commit, version and UTC build time with
+   `tools/stamp_package.py` (see
+   [Stamp a package with its build](#stamp-a-package-with-its-build));
 8. records the package size and SHA-256, and runs `tools/inspect_vba_package.py`
    on it. The inspection is advisory and its verdict does not decide the build;
 9. opens the package read-only in a fresh Excel instance with a blank workbook,
@@ -620,6 +623,35 @@ Before replacing anything, it checks the result:
 `tools/Build-Addin.cmd` runs it before reopening and hashing the add-in, and
 `check_release.py` refuses a package that still carries any of it.
 
+## Stamp a package with its build
+
+`tools/stamp_package.py` adds `docProps/custom.xml` to a built package, with
+three custom document properties
+([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)):
+
+| Property | Value |
+| --- | --- |
+| `DateTimePicker.SourceCommit` | The full commit the package was built from |
+| `DateTimePicker.Version` | `VERSION` at that commit |
+| `DateTimePicker.BuildTime` | The build time, UTC, `YYYY-MM-DDTHH:MM:SSZ` |
+
+```sh
+python tools/stamp_package.py --package <package> --commit <full-sha> --version <x.y.z> [--report <file.json>]
+```
+
+Excel shows them under **File > Info > Properties > Advanced Properties >
+Custom**. The stamp is a diagnostic convenience: it tells which build a file
+came from, while the [release manifest](../RELEASING.md#release-manifest)'s
+SHA-256 binds the published bytes. The tool refuses a package that already has
+custom document properties (a fresh build has none), copies every other part
+unchanged, and checks that the stamp reads back before it replaces the file.
+`tools/Build-Addin.ps1` runs it after `sanitize_package.py`, before the package
+is hashed and reopened, and records it as `stamp` in `summary.json`;
+`tools/assemble_release.py` refuses a build whose stamp did not pass, and
+`check_release.py` refuses a v1.3.0 or later package whose stamp does not name
+the release commit and version. `tools/test_stamp_package.py` holds the
+fixtures.
+
 ## Render the user manual to PDF
 
 `tools/render_manual.py` turns `docs/USER_MANUAL.md` into one self-contained
@@ -763,7 +795,9 @@ From v1.3.0 validation also needs `--manifest release-assets/release-manifest.js
 ([format](../RELEASING.md#release-manifest)). The validator recomputes the
 manifest from Git at the candidate, the record, the PDF and the exact
 `--evidence` bytes, refuses any difference, and requires the `customUI/` parts
-of both packages to be the `src/ribbon/` inputs byte for byte. For a record
+of both packages to be the `src/ribbon/` inputs byte for byte and their
+[build stamp](#stamp-a-package-with-its-build) to name the candidate and its
+version. For a record
 filled by hand, `--write-manifest <new file>` with `--evidence` and
 `--assets-dir` writes it; it never overwrites a file.
 

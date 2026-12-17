@@ -561,6 +561,15 @@ Use only the categories needed by a release.
   **Verify published release evidence** workflow checks the published one.
   RELEASING documents the format, and SECURITY shows how to check a download
   and its source against it.
+- Each built package carries its build stamp
+  ([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)): custom
+  document properties `DateTimePicker.SourceCommit`, `DateTimePicker.Version`
+  and `DateTimePicker.BuildTime` (UTC), visible in Excel under File > Info >
+  Properties > Advanced Properties. `tools/stamp_package.py` adds them;
+  `tools/Build-Addin.ps1` runs it after removing the build-machine metadata and
+  before hashing, and `tools/check_release.py` refuses a v1.3.0 or later
+  package whose stamp does not name the release commit and version. The stamp
+  is diagnostic; the manifest's hashes remain what verifies a file.
 
 ### Compatibility
 
