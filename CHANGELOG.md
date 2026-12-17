@@ -477,6 +477,12 @@ Use only the categories needed by a release.
   job of the workflow succeeded, so it can be the one required status check on
   `main`: GitHub reads a skipped required check as passing. A tool test fails
   when its `needs` list misses a job or its condition is not `always()`.
+- `SECURITY.md` records the live protections of the `analytics` environment
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)):
+  deployments limited to `main`, no required reviewers or wait timer,
+  administrator bypass allowed, and the names of its one secret and one
+  variable. The branch restriction was added during the inventory; before it,
+  any branch could deploy to the environment.
 
 ### Fixed
 

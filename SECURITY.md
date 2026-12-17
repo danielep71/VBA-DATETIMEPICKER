@@ -270,6 +270,24 @@ the **Daily traffic export** workflow, because the traffic API requires
 No personal access token is used. The private key is the only long-lived
 material, and it never leaves the environment secret.
 
+The `analytics` environment's own settings, as last inventoried from the
+repository settings on 2026-12-17 (#15):
+
+| Setting | Value |
+|---|---|
+| Deployment branches and tags | Selected: `main` only |
+| Required reviewers | None, so the daily scheduled run needs no approval |
+| Wait timer | None |
+| Administrators may bypass protection rules | Yes |
+| Environment secrets | `TRAFFIC_APP_PRIVATE_KEY` |
+| Environment variables | `TRAFFIC_APP_CLIENT_ID` |
+
+The branch restriction is the environment's own barrier: a workflow on any
+other branch that names `analytics` gets no secret, even before
+`tools/check_source.py` sees it. GitHub does not expose these settings to the
+static checks, so re-read them in the repository settings whenever the App,
+the secret or `daily-traffic.yml` changes, and update this table.
+
 - **Rotate the key** at least yearly, after a maintainer change, or if the
   workflow is ever modified by someone other than the maintainer: generate a
   new private key in the App settings, replace `TRAFFIC_APP_PRIVATE_KEY`, run
