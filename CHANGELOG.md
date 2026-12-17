@@ -550,6 +550,17 @@ Use only the categories needed by a release.
   referenced from freeze step 1 without renumbering the steps. It covers what
   the gates do not check, the slow patterns to look for on frequent paths, and
   where findings go. It is not part of certification.
+- Each release from v1.3.0 publishes `release-manifest.json`
+  ([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)). It
+  records the certified commit and the SHA-256 of every source, test and
+  build-tool file at that commit, with its role (VBE import, document module,
+  Ribbon package part, tooling), and of each published file, including
+  `release-evidence.json`. `tools/assemble_release.py` writes it,
+  `tools/Release.cmd` publishes it, and `tools/check_release.py` recomputes it
+  and checks that both packages carry the Ribbon parts byte for byte; the
+  **Verify published release evidence** workflow checks the published one.
+  RELEASING documents the format, and SECURITY shows how to check a download
+  and its source against it.
 
 ### Compatibility
 

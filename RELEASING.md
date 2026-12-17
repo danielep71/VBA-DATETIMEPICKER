@@ -128,11 +128,13 @@ It stops at the first failure and runs, in order:
 7. the six manual checks, recorded as NOT RUN and accepted by the Git
    `user.name` of the checkout; the release notes list them as accepted gaps;
 8. the evidence, with `tools/assemble_release.py`: `release-evidence.json`
-   validated by `check_release.py`, the tag message and the release notes
-   (sections 8 and 9);
+   and its [release manifest](#release-manifest), validated by
+   `check_release.py`, the tag message and the release notes (sections 8 and
+   9);
 9. a final confirmation: you type the tag;
 10. the annotated tag, pushed, and the GitHub Release with the two packages, the
-    PDF and `release-evidence.json` (sections 9 and 10). The published files
+    PDF, `release-evidence.json` and `release-manifest.json` (sections 9 and
+    10). The published files
     are downloaded again and validated with `--require-tag`, and the
     **Verify published release evidence** workflow runs on its own (section 11).
 
@@ -497,6 +499,19 @@ python tools/check_release.py --evidence test-results/release-evidence.json --as
 ([tools/README.md](tools/README.md#assemble-the-record-from-the-evidence-folders));
 `tools/Release.cmd` runs it (step 8 of [One command](#one-command)).
 
+From v1.3.0 the validator also needs the [release manifest](#release-manifest),
+which `tools/assemble_release.py` writes with the record. For a record filled
+by hand, write it from the final record and the files to publish, then
+validate both:
+
+```sh
+python tools/check_release.py --evidence test-results/release-evidence.json --assets-dir release-assets --write-manifest release-assets/release-manifest.json
+python tools/check_release.py --evidence test-results/release-evidence.json --assets-dir release-assets --static-report test-results/static-checks.json --manifest release-assets/release-manifest.json
+```
+
+Publish exactly the `release-evidence.json` bytes that were hashed: the
+manifest records its SHA-256, so a record edited or re-saved afterwards fails.
+
 Use [the certification template](docs/RELEASE_CERTIFICATION_TEMPLATE.md) alongside
 that JSON. Record both per-host environments, standard/UI-smoke counts and all
 six manual records. Blank or NOT RUN compile/harness fields block validation.
@@ -561,7 +576,7 @@ tag to hide a mistake.
 Retain at least:
 
 - candidate commit SHA
-- `release-evidence.json` and the validator output
+- `release-evidence.json`, `release-manifest.json` and the validator output
 - exact-candidate `static-checks.json` with all thirteen gates and successful main push-run URL
 - separate Ribbon-resource command, candidate SHA and successful output
 - all six named manual records: `provider-ownership`, `clock-lifecycle`,
@@ -581,6 +596,48 @@ Retain at least:
 
 A release note summarizes evidence; it does not replace it.
 
+<a id="release-manifest"></a>
+### Release manifest
+
+From v1.3.0 every release publishes `release-manifest.json` next to its files
+([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)). It binds
+the published files to the commit they were built and certified from.
+`tools/check_release.py` (`release_manifest`) computes it, and validation
+recomputes it and refuses any difference. Schema version 1:
+
+| Field | Content |
+| --- | --- |
+| `schema_version` | `1` |
+| `hash_algorithm` | `sha256`: every `sha256` below is a lowercase hexadecimal SHA-256 of the exact bytes |
+| `candidate_sha`, `version`, `tag` | The certified commit, `VERSION` at that commit, and `vX.Y.Z`; equal to `release-evidence.json` |
+| `configuration` | `packaged-hosts`, the `tools/vba-projects.json` configuration both packages are built from |
+| `inputs` | One entry per tracked file under `src/`, `demo/`, `test/` and `tools/`, plus `.gitattributes`, `VERSION` and `.github/scripts/check-ribbon-resources.py`, sorted by `path` |
+| `assets` | One entry per published file but the manifest itself: the add-in, the demo workbook, the user manual PDF and `release-evidence.json`, sorted by `filename` |
+
+Each `inputs` entry has `path`, `size`, `sha256` and a `role`:
+
+| Role | Files |
+| --- | --- |
+| `vbe-import` | The modules, classes and forms the configuration imports through the VBE, with each form's `.frx` |
+| `document-module` | `src/addin/ThisWorkbook.cls`, written into the workbook's own module, never imported |
+| `package-part` | `src/ribbon/`, copied into the package as Open XML parts; `part` names the part (`customUI/...`) |
+| `tooling` | `tools/` and the Ribbon resource check: the build, certification and release tools |
+| `other` | Everything else, such as `VERSION`, `.gitattributes` and `src/public-surface.json` |
+
+An input's bytes are those of a fresh checkout of the candidate: line endings
+as its `.gitattributes` sets them (CRLF for VBA source, Windows scripts and the
+Ribbon XML). That is what the builds read, and what a clone at the tag gives a
+user on any platform. The validator also opens both packages and requires
+their `customUI/` parts to be exactly the `package-part` inputs.
+
+Each `assets` entry has `role` (`addin`, `demo`, `user-manual`, `evidence`),
+`filename`, `size` and `sha256`. The manifest's own SHA-256 is in the
+release notes' download table. These hashes bind the recorded evidence to
+exact bytes. They do not prove that a binary was built from the source (Office
+builds are not reproducible), and all of them are published by the same
+GitHub account. [SECURITY.md](SECURITY.md#verify-a-download) shows how a user
+checks a download.
+
 ## 10. Publish the GitHub Release
 
 Create the release from the annotated tag and include:
@@ -594,8 +651,8 @@ Create the release from the annotated tag and include:
 7. Full changelog comparison link.
 8. Security-reporting link.
 
-Upload the already-hashed artifacts and `release-evidence.json`. Do not rebuild
-between tagging and upload. `tools/assemble_release.py` writes the notes
+Upload the already-hashed artifacts, `release-evidence.json` and
+`release-manifest.json`. Do not rebuild between tagging and upload. `tools/assemble_release.py` writes the notes
 (`release-notes.md`): the dated CHANGELOG section, the downloads with SHA-256,
 both packs on both packages, the environment, the manual checks and the
 deviations. Add any upgrade notes or highlights by editing the CHANGELOG section
@@ -603,8 +660,9 @@ before the candidate is frozen, not the generated file.
 
 Publishing the release starts `release-check.yml` on its own. It takes the
 candidate from the tag and the record from the `release-evidence.json` asset,
-retrieves the successful main push-run static report and both published
-packages, then validates the annotated tag and downloaded hashes. It can also be
+retrieves the successful main push-run static report, both published
+packages, the PDF and the published manifest, then validates the annotated
+tag, the downloaded hashes and the manifest. It can also be
 dispatched by hand with `candidate_sha` and the completed JSON. Retain its
 report and disclose any accepted manual limitations.
 
@@ -614,7 +672,7 @@ report and disclose any accepted manual limitations.
 | --- | :---: |
 | Tag resolves to the certified SHA | ☐ |
 | `VERSION` and changelog match the tag | ☐ |
-| Assets download and hashes match | ☐ |
+| Assets download and hashes match `release-manifest.json` | ☐ |
 | Installation links and examples work | ☐ |
 | Packaged artifact opens and passes its smoke test | ☐ |
 | Packaged Ribbon is present; intended custom images render and callbacks dispatch | ☐ |

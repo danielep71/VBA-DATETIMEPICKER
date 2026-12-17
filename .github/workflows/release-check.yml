@@ -104,14 +104,44 @@ jobs:
             --pattern "DATETIMEPICKER.${RELEASE_TAG}.xlam" \
             --pattern "DATETIMEPICKER-demo-${RELEASE_TAG}.xlsm" \
             --dir "$RUNNER_TEMP/release-assets"
-      - name: Verify evidence, annotated tag and downloaded hashes
+          # release-manifest.json (#16) binds the published files to the commit
+          # from v1.3.0; check_release.py refuses a v1.3.0 or later release
+          # without it. Its evidence hash is of the published record's bytes.
+          # Earlier releases have no manifest, so only the files a release has
+          # are downloaded.
+          names="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.assets[].name')"
+          patterns=()
+          for name in release-evidence.json "DATETIMEPICKER-user-manual-${RELEASE_TAG}.pdf" release-manifest.json; do
+            if grep -qxF "$name" <<< "$names"; then patterns+=(--pattern "$name"); fi
+          done
+          if (( ${#patterns[@]} )); then
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${patterns[@]}" \
+              --dir "$RUNNER_TEMP/release-assets"
+          fi
+      - name: Verify evidence, manifest, annotated tag and downloaded hashes
         shell: bash
         run: |
+          set -euo pipefail
           git fetch --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          published="$RUNNER_TEMP/release-assets/release-evidence.json"
+          manifest=()
+          if [[ -f "$RUNNER_TEMP/release-assets/release-manifest.json" ]]; then
+            [[ -f "$published" ]] || { echo "release-manifest.json without release-evidence.json"; exit 1; }
+            python - <<'PY'
+          import json, os
+          from pathlib import Path
+          temp = Path(os.environ["RUNNER_TEMP"])
+          if json.loads((temp / "release-evidence.json").read_text()) != json.loads(
+                  (temp / "release-assets" / "release-evidence.json").read_text()):
+              raise SystemExit("The evidence differs from the published release-evidence.json")
+          PY
+            cp "$published" "$RUNNER_TEMP/release-evidence.json"
+            manifest=(--manifest "$RUNNER_TEMP/release-assets/release-manifest.json")
+          fi
           python tools/check_release.py \
             --evidence "$RUNNER_TEMP/release-evidence.json" \
             --assets-dir "$RUNNER_TEMP/release-assets" \
-            --static-report "$RUNNER_TEMP/static-evidence/static-checks.json" --require-tag
+            --static-report "$RUNNER_TEMP/static-evidence/static-checks.json" --require-tag "${manifest[@]}"
       - name: Retain verification reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

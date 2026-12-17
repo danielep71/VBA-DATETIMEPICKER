@@ -29,8 +29,9 @@ first failure:
  7. the six manual checks of RELEASING section 8, recorded as NOT RUN and
     accepted by the Git user.name of the checkout: nothing is asked, and the
     release notes list them as accepted gaps;
- 8. the evidence (tools/assemble_release.py): release-evidence.json, the tag
-    message and the release notes, validated with tools/check_release.py;
+ 8. the evidence (tools/assemble_release.py): release-evidence.json,
+    release-manifest.json (#16), the tag message and the release notes,
+    validated with tools/check_release.py;
  9. a final confirmation: you type the tag to publish;
 10. the annotated tag, pushed, and the GitHub Release with its assets
     (GitHub CLI). The published files are downloaded again and validated
@@ -52,8 +53,9 @@ steps from 2 that passed before, in a row, are kept, and the run continues
 from the first one that did not. A step that runs again moves its earlier
 folders aside (.failed-<time>), because the tools never overwrite evidence.
 tools/assemble_release.py then cross-checks everything that was kept, and
-step 9 always checks the packages, the PDF and release-evidence.json in the
-assets folder against the evidence again, so files changed after a kept
+step 9 always checks the packages, the PDF, release-evidence.json and
+release-manifest.json in the assets folder against the evidence again, so
+files changed after a kept
 step 8 are never published. Every step writes into one release folder next
 to the checkout, DATETIMEPICKER-release-vX.Y.Z-<sha12>-<yyyyMMdd-HHmmss>, which ends
 with release.txt and release.json.
@@ -596,8 +598,10 @@ try {
         $evidence = Invoke-Python -Python $python -Arguments $assemble
         foreach ($line in $evidence.Output) { Write-Session "  $line" }
         if ($evidence.Code -ne 0) { Stop-Release $step "tools/assemble_release.py refused the evidence." }
-        Copy-Item -LiteralPath (Join-Path $folders.evidence "release-evidence.json") -Destination $assetsDir
-        Complete-Step $step "release-evidence.json validated: $(($evidence.Output | Select-Object -Last 1))"
+        foreach ($name in @("release-evidence.json", "release-manifest.json")) {
+            Copy-Item -LiteralPath (Join-Path $folders.evidence $name) -Destination $assetsDir
+        }
+        Complete-Step $step "release-evidence.json and release-manifest.json validated: $(($evidence.Output | Select-Object -Last 1))"
     }
 
     # ------------------------------------------------------------------------
@@ -610,12 +614,17 @@ try {
     # published are checked again against the evidence, every time: a package,
     # the PDF or the record changed since then is never tagged or published.
     $recordPath = Join-Path $assetsDir "release-evidence.json"
-    if ((Get-Sha256 $recordPath) -ne (Get-Sha256 (Join-Path $folders.evidence "release-evidence.json"))) {
-        Stop-Release $step "release-evidence.json in $assetsDir differs from the assembled record."
+    $manifestPath = Join-Path $assetsDir "release-manifest.json"
+    foreach ($name in @("release-evidence.json", "release-manifest.json")) {
+        $published = Join-Path $assetsDir $name
+        if (-not (Test-Path -LiteralPath $published -PathType Leaf) -or
+            (Get-Sha256 $published) -ne (Get-Sha256 (Join-Path $folders.evidence $name))) {
+            Stop-Release $step "$name in $assetsDir is missing or differs from the assembled one."
+        }
     }
     $recheck = Invoke-Python -Python $python -Arguments @((Join-Path $RepoRoot "tools\check_release.py"),
         "--root", $RepoRoot, "--evidence", $recordPath, "--assets-dir", $assetsDir,
-        "--static-report", (Join-Path $folders.static "static-checks.json"),
+        "--static-report", (Join-Path $folders.static "static-checks.json"), "--manifest", $manifestPath,
         "--output", (Join-Path $releaseDir "assets-check-$stamp.json"))
     foreach ($line in $recheck.Output) { Write-Session "  $line" }
     if ($recheck.Code -ne 0) { Stop-Release $step "check_release.py refused the files in $assetsDir." }
@@ -624,7 +633,7 @@ try {
         (Get-Sha256 $pdfPath) -ne [string]$documents[0].sha256) {
         Stop-Release $step "$pdfName differs from the PDF recorded in release-evidence.json."
     }
-    Write-Session "The packages, the PDF and release-evidence.json in $assetsDir match the evidence."
+    Write-Session "The packages, the PDF, release-evidence.json and release-manifest.json in $assetsDir match the evidence."
     Write-Host ""
     Write-Host "Tag message:"
     Write-Host ""
@@ -659,7 +668,7 @@ try {
         if ($pushed.Code -ne 0) { Stop-Release $step "git push of $tag failed: $($pushed.Output -join ' ')" }
         Write-Session "Pushed the annotated tag $tag"
         $assets = @((Join-Path $assetsDir $addinName), (Join-Path $assetsDir $demoName), $pdfPath,
-            (Join-Path $assetsDir "release-evidence.json"))
+            (Join-Path $assetsDir "release-evidence.json"), $manifestPath)
         $created = Invoke-Native -Program "gh" -Arguments (@("release", "create", $tag, "--repo", $Repository,
                 "--verify-tag", "--title", "$tag $([char]0x2014) $Title", "--notes-file", $notesPath) + $assets)
         foreach ($line in $created.Output) { Write-Session "  $line" }
@@ -679,6 +688,7 @@ try {
         $check = Invoke-Python -Python $python -Arguments @((Join-Path $RepoRoot "tools\check_release.py"),
             "--root", $RepoRoot, "--evidence", (Join-Path $folders.published "release-evidence.json"),
             "--assets-dir", $folders.published, "--static-report", (Join-Path $folders.static "static-checks.json"),
+            "--manifest", (Join-Path $folders.published "release-manifest.json"),
             "--require-tag", "--output", (Join-Path $releaseDir "published-check.json"))
         if ($check.Code -ne 0) { Stop-Release $step "check_release.py --require-tag refused the published release." }
         Complete-Step $step "$tag published; downloads match the tested files and validate with the tag"

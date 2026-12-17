@@ -208,8 +208,18 @@ class ManualAndResumeTests(unittest.TestCase):
         self.assertIn('"--evidence", $recordPath, "--assets-dir", $assetsDir', recheck)
         self.assertNotIn("--require-tag", recheck)
         self.assertIn('if ($recheck.Code -ne 0) { Stop-Release $step', recheck)
-        self.assertIn('(Get-Sha256 (Join-Path $folders.evidence "release-evidence.json"))', recheck)
+        self.assertIn('(Get-Sha256 $published) -ne (Get-Sha256 (Join-Path $folders.evidence $name))', recheck)
         self.assertIn("(Get-Sha256 $pdfPath) -ne [string]$documents[0].sha256", recheck)
+
+    def test_the_manifest_is_checked_published_and_checked_again(self) -> None:
+        start = self.code.index('$step = Start-Step "9. Final confirmation"')
+        recheck = self.code[start:self.code.index("    if ($DryRun) {", start)]
+        self.assertIn('foreach ($name in @("release-evidence.json", "release-manifest.json"))', recheck)
+        self.assertIn('"--manifest", $manifestPath', recheck)
+        publish = self.code[self.code.index('$step = Start-Step "10. Tag'):]
+        self.assertIn('(Join-Path $assetsDir "release-evidence.json"), $manifestPath)', publish)
+        self.assertIn('"--manifest", (Join-Path $folders.published "release-manifest.json")', publish)
+        self.assertIn("--require-tag", publish)
 
     def test_a_step_that_runs_again_moves_its_outputs_aside(self) -> None:
         self.assertIn('$aside = $path + ".failed-" + $stamp', self.code)
@@ -246,6 +256,14 @@ class ReleaseCheckWorkflowTests(unittest.TestCase):
         self.assertIn('candidate="$(git rev-parse "refs/tags/$RELEASE_TAG_INPUT^{commit}")"', self.text)
         self.assertIn("--pattern release-evidence.json", self.text)
         self.assertIn("--require-tag", self.text)
+
+    def test_the_published_manifest_and_record_are_verified(self) -> None:
+        self.assertIn('for name in release-evidence.json "DATETIMEPICKER-user-manual-${RELEASE_TAG}.pdf" '
+                      "release-manifest.json; do", self.text)
+        self.assertIn('patterns+=(--pattern "$name")', self.text)
+        self.assertIn('manifest=(--manifest "$RUNNER_TEMP/release-assets/release-manifest.json")', self.text)
+        self.assertIn('--require-tag "${manifest[@]}"', self.text)
+        self.assertIn("The evidence differs from the published release-evidence.json", self.text)
 
     def test_untrusted_values_reach_the_shell_only_through_the_environment(self) -> None:
         for line in self.text.splitlines():
