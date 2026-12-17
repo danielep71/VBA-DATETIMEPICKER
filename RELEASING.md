@@ -160,8 +160,8 @@ Collect reviewed task PRs there, following
 
 1. Stop feature work and review the complete delta from the previous release tag.
 2. Complete version, changelog and documentation preparation (sections 2–4).
-3. Pass PR checks and record final-head review, then integrate into `main` with
-   a merge commit. Recreate the release branch at `main` if it was deleted;
+3. Pass PR checks, audit the release tracker (below) and record final-head
+   review, then integrate into `main` with a merge commit. Recreate the release branch at `main` if it was deleted;
    restore open task PR bases. No sync PR is needed after recreation at that SHA.
 4. Fetch `origin/main`, check out the exact integration commit and record its
    full SHA as `candidate_sha`. This **main commit after integration** is the
@@ -183,6 +183,33 @@ between the source actually released last time and the source being proposed
 now. Review the full diff as needed after the stat/name-status pass.
 
 A dirty tree, unknown generated file, or unreviewed binary delta is blocking.
+
+### Audit the release tracker
+
+Run this once the scope is frozen and before the integration PR is merged. It
+checks the issues and pull requests of the release, not the source. Page through
+every list to the end and name anything you did not examine.
+
+1. **Closed issues of the milestone.** Reopen or correct an issue that is closed
+   without evidence. Each ticked criterion must hold against the merge commit,
+   the CI result and the review of the final head, and the resolution line must
+   name the pull request, the squash commit, the CI and that review.
+2. **Open issues.** Check that the text matches the current state, that links
+   still resolve, that the `blocked` label has a real open dependency and the
+   dependency still exists, and that the Schedule section is aligned (Start,
+   Target, milestone due date). Close an issue only with evidence; defer one
+   explicitly, with the reason, if it will not ship.
+3. **Release pull requests.** Resolve a review thread only when it is addressed.
+   The Final-head record names the head that is merged, and keeps self-review,
+   automated review, CI and manual testing apart.
+4. **Repository text.** Look for references copied from another repository,
+   and for third-person wording about the maintainer in text written on their
+   behalf. Keep employer, client and personal data out of everything public.
+5. **Record.** Note the date, what was covered, what was fixed and what was not
+   examined, in the certification record (section 6, release tracker audit).
+
+The maintainer may also clear personal GitHub notifications for the repository.
+That is not part of the audit: the repository cannot show it.
 
 ## 2. Synchronize version surfaces
 
@@ -613,6 +640,7 @@ Do not silently replace assets or move the tag.
 | 11 | GitHub Release published | ☐ |
 | 12 | Post-publication checks pass | ☐ |
 | 13 | Wiki reviewed against the candidate and published after the release | ☐ |
+| 14 | Release tracker audited before integration and the result recorded | ☐ |
 
 ## 📚 Related documents
 

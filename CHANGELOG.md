@@ -517,6 +517,12 @@ Use only the categories needed by a release.
   each page stamped with the release and the certified commit. The final
   checklist and the certification record gain a wiki row, and CONTRIBUTING asks
   pull requests to name the wiki pages they make wrong.
+- RELEASING adds a release tracker audit to the freeze, before the integration
+  PR is merged ([#301](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/301)).
+  It re-checks closed and open milestone issues, release pull request threads and
+  Final-head records, and the repository text, and records the result in the
+  certification record. The final checklist gains a row and CONTRIBUTING points
+  to the audit.
 
 ### Compatibility
 
