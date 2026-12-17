@@ -228,9 +228,9 @@ section 11:
   section.
 - In a local clone of the wiki, correct each listed page against the frozen
   release branch.
-- Set each changed page's `Applies to` stamp to the new version. A page checked
-  only in part says it is a targeted update and keeps the commit of its last
-  full review.
+- Set each changed page's `Applies to` stamp to the new version, and note
+  whether the page had a full or a targeted review. A page checked only in part
+  keeps the commit of its last full review (section 11 shows the stamp).
 - Add the release section to `UPDATE_NOTES`: the pages changed, why, and
   whether each review was full or targeted.
 - Do not push yet. Until the GitHub Release exists, wiki readers still use the
@@ -568,9 +568,11 @@ report and disclose any accepted manual limitations.
 | Wiki prepared in section 4 is published, with stamps naming the release and the certified SHA | ☐ |
 
 Publish the wiki only after the GitHub Release exists. Set each changed page's
-`Reviewed commit` to the certified SHA, push the wiki clone, then open each
-changed page and `UPDATE_NOTES` on GitHub and check the stamps. Record the wiki
-commit in the certification record.
+`Reviewed commit` to the certified SHA. On a page with a targeted review, mark
+that SHA `(targeted update)` and keep the earlier `full review at` commit in the
+same stamp, so the page does not claim a full review it did not have. Push the
+wiki clone, then open each changed page and `UPDATE_NOTES` on GitHub and check
+the stamps. Record the wiki commit in the certification record.
 
 Do not announce broad availability until these checks pass.
 
