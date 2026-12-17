@@ -97,6 +97,25 @@ class WorkflowTriggerTests(unittest.TestCase):
         jobs = self.read("static-checks.yml").split("\njobs:\n", 1)[1]
         self.assertIsNone(re.search(r"^    if:.*github\.event_name", jobs, re.MULTILINE))
 
+    def test_static_checks_complete_needs_every_job(self) -> None:
+        # The required status check is the complete job. It must wait for every
+        # other job, run even when one fails or is skipped, and have no other
+        # condition, so a skipped or failed job cannot leave it green (#15).
+        jobs = self.read("static-checks.yml").split("\njobs:\n", 1)[1]
+        names = re.findall(r"^  ([A-Za-z0-9_-]+):\s*$", jobs, re.MULTILINE)
+        self.assertIn("complete", names)
+        body = jobs.split("\n  complete:\n", 1)[1]
+        body = re.split(r"^  \S", body, maxsplit=1, flags=re.MULTILINE)[0]
+        self.assertIn("    name: Static checks complete\n", body)
+        needs = re.search(r"^    needs: \[(.*)\]\s*$", body, re.MULTILINE)
+        self.assertIsNotNone(needs, "complete must list its needs in flow style")
+        assert needs is not None
+        listed = {item.strip() for item in needs.group(1).split(",") if item.strip()}
+        self.assertEqual(listed, set(names) - {"complete"})
+        self.assertEqual(re.findall(r"^    if:.*$", body, re.MULTILINE), ["    if: always()"])
+        self.assertIn("needs.*.result", body)
+        self.assertNotIn("continue-on-error", body)
+
     def test_release_check_reads_the_push_run_on_main(self) -> None:
         text = self.read("release-check.yml")
         self.assertIn("static-checks.yml", text)

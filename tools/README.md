@@ -18,6 +18,12 @@ requiring a clean tree; PR runs also supply `--base <base-sha>`.
 Both modes read tracked VBA from the working tree. Local results explicitly
 record dirty state and cannot be used as clean committed release evidence.
 
+The static workflow's last job, **Static checks complete**, waits for every
+other job of the workflow and passes only when each of them succeeded; a
+skipped, cancelled or failed job fails it. It is the status check to require
+on `main`, because GitHub reads a required check that was skipped as passing.
+`tools/test_workflow_triggers.py` keeps its `needs` list complete.
+
 The static workflow also runs checksum-pinned actionlint. CodeQL analyzes the
 Python and JavaScript tooling and the workflow files, not VBA. PR analysis is
 read-only. None of these checks compiles VBA, executes Excel or proves 32-bit

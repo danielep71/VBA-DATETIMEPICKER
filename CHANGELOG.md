@@ -471,6 +471,12 @@ Use only the categories needed by a release.
   the wrapper's and its `_Impl` procedure's. When the code changes and UPDATED
   moves, the gate lists every line naming the procedure until the claims are
   re-read and the date is updated.
+- `static-checks.yml` ends with a **Static checks complete** job
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)). It runs
+  even when another job fails or is skipped, and passes only when every other
+  job of the workflow succeeded, so it can be the one required status check on
+  `main`: GitHub reads a skipped required check as passing. A tool test fails
+  when its `needs` list misses a job or its condition is not `always()`.
 
 ### Fixed
 
