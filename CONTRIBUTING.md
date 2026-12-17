@@ -466,6 +466,8 @@ Update the README, affected wiki/contract pages, examples, installation/recovery
 
 The wiki is a separate repository, so a pull request cannot change it. When a change makes a wiki page wrong or incomplete, name the page and what changes in the pull request description. The maintainer reviews those pages against the frozen release branch and publishes them after the GitHub Release ([RELEASING.md](RELEASING.md), sections 4 and 11).
 
+Keep issue and pull request text accurate as work lands: ticked criteria need evidence, and links and the `blocked` label must match the current state. The maintainer audits the release tracker before every release ([RELEASING.md](RELEASING.md#audit-the-release-tracker)).
+
 Documentation must say:
 
 - what users can rely on;
