@@ -510,11 +510,12 @@ the checkout (or `-BundleDir`), holds:
 
 | File | Content |
 | --- | --- |
-| `build.txt` | Verdict, commit, host, package hash, each automated package check and, with `-RibbonCheck`, the Ribbon answers |
+| `build.txt` | Verdict, commit, host, build stamp, package hash, each automated package check and, with `-RibbonCheck`, the Ribbon answers |
 | `summary.json` | The same, machine-readable, with the reasons for a FAIL; the checks are under `package_checks` |
 | `DATETIMEPICKER-build-<sha12>.xlam` | The package (`-PackageName` sets another name) |
 | `ribbon-injection.json` | Each injected part with its size and SHA-256, and the root relationship |
 | `package-metadata.json` | The metadata found and removed, and the parts removed or edited |
+| `package-stamp.json` | The build stamp added: source commit, version and UTC build time |
 | `package-inspection.json`, `.md` | The advisory package inspection |
 | `session.log` | Each step with its time |
 

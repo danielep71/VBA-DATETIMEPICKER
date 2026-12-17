@@ -202,6 +202,7 @@ class DemoBuildTests(unittest.TestCase):
         self.assertIn('"--commit", $sha, "--version", $version', self.code[stamp:hashed])
         self.assertIn('if ($stamped.Code -ne 0) {', self.code[stamp:hashed])
         self.assertIn('if ($summary.stamp.status -ne "PASS") { $summary.reasons += "Build stamp:', self.code)
+        self.assertIn('"Build stamp:     $($summary.stamp.status) - ', self.code)
 
     def test_launcher_passes_demo(self) -> None:
         launcher = LAUNCHER.read_text(encoding="ascii")

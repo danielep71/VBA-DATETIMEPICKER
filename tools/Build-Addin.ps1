@@ -1096,6 +1096,7 @@ $report = @(
     "Save as ${extension}:   $($summary.save.status)",
     "Ribbon inject:   $($summary.ribbon_injection.status)",
     "Metadata:        $($summary.metadata.status) - save folder, author, label and printer removed",
+    "Build stamp:     $($summary.stamp.status) - source commit, version and build time as custom properties",
     "Excel cleanup:   $($summary.cleanup.status)",
     "",
     "Package:         $PackageName",
