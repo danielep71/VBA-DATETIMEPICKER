@@ -158,7 +158,8 @@ Collect reviewed task PRs there, following
 
 ### Freeze and integrate
 
-1. Stop feature work and review the complete delta from the previous release tag.
+1. Stop feature work and review the complete delta from the previous release tag
+   (optionally with the VBA style and performance review below).
 2. Complete version, changelog and documentation preparation (sections 2–4).
 3. Pass PR checks, audit the release tracker (below) and record final-head
    review, then integrate into `main` with a merge commit. Recreate the release branch at `main` if it was deleted;
@@ -183,6 +184,33 @@ between the source actually released last time and the source being proposed
 now. Review the full diff as needed after the stat/name-status pass.
 
 A dirty tree, unknown generated file, or unreviewed binary delta is blocking.
+
+### Optional: review style and performance of the VBA delta
+
+Not required for certification. It is worth running when the release changes a
+lot of VBA, during step 1, while fixes can still land through task pull
+requests. List the changed components with:
+
+```bash
+git diff --stat <previous-tag>..HEAD -- '*.bas' '*.cls' '*.frm'
+```
+
+- **Style.** Read the changed procedures against the house style.
+  `check_vba_jumps` already enforces banners, header fields and the Author and
+  Updated lines; look for what it does not check: intent comments and
+  indentation, aligned declarations, naming, `Next` with its counter, explicit
+  compare modes, `Select Case` with `Case Else`, and error handlers that read
+  `Err` before any cleanup.
+- **Performance.** On the paths users run often (showing the picker,
+  write-back, table fill), look for sheet access inside a loop where one array
+  read or write would do, `Select` or `Activate`, a string or array grown inside
+  a loop, a lookup per row, and `ScreenUpdating`, `Calculation` or
+  `EnableEvents` left off on an error path. Claim a speed-up only from a
+  before-and-after timing on the same data.
+- **Outcome.** Fix findings through ordinary task pull requests, with behavior
+  unchanged and Updated moved where code changes. Open an issue in the next
+  milestone for anything deferred. A finding whose fix changes behavior is a
+  release decision, not a cleanup.
 
 ### Audit the release tracker
 

@@ -544,6 +544,12 @@ Use only the categories needed by a release.
   Final-head records, and the repository text, and records the result in the
   certification record. The final checklist gains a row and CONTRIBUTING points
   to the audit.
+- RELEASING section 1 has an optional style and performance review of the VBA
+  changed since the previous tag
+  ([#308](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/308)),
+  referenced from freeze step 1 without renumbering the steps. It covers what
+  the gates do not check, the slow patterns to look for on frequent paths, and
+  where findings go. It is not part of certification.
 
 ### Compatibility
 
