@@ -401,6 +401,21 @@ under review.
 
 A source regression pass does not by itself certify a packaged `.xlam` or demo workbook. Release evidence must establish the relationship among the tested source, rebuilt asset, artifact hash, release notes, and tag.
 
+A release is built, certified and recorded in this order, all at one frozen
+commit: build both packages from it (`tools/Build-Addin.cmd`,
+`tools/Build-Demo.cmd`); run both packs on the source and inside each built
+package (`tools/Certify-Excel.cmd`, with `-Package`); assemble
+`release-evidence.json` and `release-manifest.json` from those results and the
+tested bytes (`tools/assemble_release.py`); tag and publish; download the
+release again and verify it. `tools/Release.cmd` runs the whole chain
+([RELEASING.md](RELEASING.md#one-command)). A package rebuilt or edited after
+its test is a different, uncertified file, and a new commit needs new builds
+and certification: the tools refuse results from another commit, a dirty
+checkout or a changed file. The [release manifest](RELEASING.md#release-manifest)
+records the SHA-256 of every source, test and tool file of the commit and of
+every published file, and [SECURITY.md](SECURITY.md#verify-a-download) shows
+how a user checks a download against it.
+
 ### Evidence principles
 
 - Test the behavior, not only the implementation path.

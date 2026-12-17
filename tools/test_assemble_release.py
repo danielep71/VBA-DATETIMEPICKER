@@ -11,8 +11,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import assemble_release
 import check_release
@@ -36,6 +38,27 @@ CHANGELOG = (
     "## [1.2.2] - 2026-10-01\n\n"
     "- Older.\n"
 )
+ATTRIBUTES = ("* text=auto eol=lf\n*.bas text eol=crlf\n*.cls text eol=crlf\n*.frm text eol=crlf\n"
+              "*.frx binary\n*.png binary\nsrc/ribbon/*.xml text eol=crlf\n")
+PROJECTS = {"configurations": {"packaged-hosts": {
+    "modules": ["src/modules/M_DatePicker.bas", "src/forms/UF_DatePicker.frm", "test/M_cDP_TestSupport.bas"],
+    "document_modules": ["src/addin/ThisWorkbook.cls"], "ribbon": "src/ribbon/customUI.xml"}}}
+# Checkout bytes: CRLF where .gitattributes asks for it, so the working tree is what a checkout writes.
+SOURCES = {
+    "src/modules/M_DatePicker.bas": b'Attribute VB_Name = "M_DatePicker"\r\nOption Explicit\r\n',
+    "src/forms/UF_DatePicker.frm": b"VERSION 5.00\r\n",
+    "src/forms/UF_DatePicker.frx": b"\x00\x01\r\n\x02",
+    "src/addin/ThisWorkbook.cls": b"VERSION 1.0 CLASS\r\n",
+    "src/public-surface.json": b"{}\n",
+    "src/ribbon/customUI.xml": b"<customUI/>\r\n",
+    "src/ribbon/_rels/customUI.xml.rels": b"<Relationships/>\n",
+    "src/ribbon/images/dp_today.png": b"\x89PNG\r\n\x1a\n",
+    "demo/M_DP_DEMO.bas": b'Attribute VB_Name = "M_DP_DEMO"\r\n',
+    "tools/Build-Addin.ps1": b"# build\n",
+    "tools/vba-projects.json": json.dumps(PROJECTS).encode("ascii") + b"\n",
+    ".github/scripts/check-ribbon-resources.py": b"# check\n",
+    ".github/workflows/other.yml": b"name: not an input\n",
+}
 TOTALS = {"standard": 20, "ui_smoke": 23}
 SUITES = {"standard": 2, "ui_smoke": 3}
 
@@ -72,6 +95,10 @@ class AssembleTests(unittest.TestCase):
         (self.root / "CHANGELOG.md").write_text(CHANGELOG)
         (self.root / "test").mkdir()
         (self.root / "test" / "M_cDP_TestSupport.bas").write_bytes(REGISTRY.encode("ascii"))
+        (self.root / ".gitattributes").write_text(ATTRIBUTES)
+        for name, data in SOURCES.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_bytes(data)
         self.git("add", ".")
         self.git("commit", "-qm", "candidate")
         self.sha = self.git("rev-parse", "HEAD").strip()
@@ -82,6 +109,7 @@ class AssembleTests(unittest.TestCase):
         self.hashes: dict[str, tuple[str, int]] = {}
         for host_name, name in (("xlam", "DATETIMEPICKER.v1.2.3.xlam"), ("xlsm", "DATETIMEPICKER-demo-v1.2.3.xlsm")):
             write_clean_package(self.assets / name)
+            self.add_ribbon(self.assets / name)
             data = (self.assets / name).read_bytes()
             self.hashes[host_name] = (hashlib.sha256(data).hexdigest(), len(data))
         (self.assets / "DATETIMEPICKER-user-manual-v1.2.3.pdf").write_bytes(b"%PDF-1.7 fixture")
@@ -94,7 +122,7 @@ class AssembleTests(unittest.TestCase):
         for host_name in ("xlam", "xlsm"):
             digest, size = self.hashes[host_name]
             self.summaries[f"{host_name}-build"] = self.common(assemble_release.BUILDER) | {
-                "kind": assemble_release.KINDS[host_name],
+                "kind": assemble_release.KINDS[host_name], "configuration": "packaged-hosts",
                 "package": {"file": "built", "bytes": size, "sha256": digest, "sha256_after_reopen": digest},
                 "metadata": {"status": "PASS"}}
             self.summaries[f"{host_name}-run"] = self.common(assemble_release.CERTIFY) | {
@@ -110,6 +138,14 @@ class AssembleTests(unittest.TestCase):
     def common(self, tool: str) -> dict[str, Any]:
         return {"tool": tool, "candidate_sha": self.sha, "working_tree_clean": True, "result": "PASS",
                 "reasons": []}
+
+    def add_ribbon(self, package: Path, changed: str = "") -> None:
+        """The Ribbon parts as tools/build_ribbon_package.py copies them, optionally one changed."""
+        with zipfile.ZipFile(package, "a") as archive:
+            for name, data in SOURCES.items():
+                if name.startswith("src/ribbon/"):
+                    part = "customUI/" + name[len("src/ribbon/"):]
+                    archive.writestr(part, data + (b"changed" if part == changed else b""))
 
     def git(self, *args: str) -> str:
         return subprocess.run(["git", "-C", str(self.root), *args], check=True,
@@ -151,6 +187,174 @@ class AssembleTests(unittest.TestCase):
         self.assertEqual(xlam["ui_smoke"]["expected_suites"], 3)
         self.assertEqual(xlam["environment"]["other_addins"], "none")
         self.assertEqual(record["documents"][0]["filename"], "DATETIMEPICKER-user-manual-v1.2.3.pdf")
+
+    def test_manifest_binds_inputs_ribbon_parts_and_published_files(self) -> None:
+        files = self.assemble()
+        manifest = json.loads(files["release-manifest.json"])
+        self.assertEqual((manifest["schema_version"], manifest["hash_algorithm"], manifest["candidate_sha"],
+                          manifest["tag"], manifest["configuration"]),
+                         (1, "sha256", self.sha, "v1.2.3", "packaged-hosts"))
+        inputs = {item["path"]: item for item in manifest["inputs"]}
+        self.assertNotIn(".github/workflows/other.yml", inputs)
+        self.assertNotIn("CHANGELOG.md", inputs)
+        for name, data in SOURCES.items():
+            if name.startswith(".github/workflows/"):
+                continue
+            self.assertEqual((inputs[name]["sha256"], inputs[name]["size"]),
+                             (hashlib.sha256(data).hexdigest(), len(data)), name)
+        roles = {path: item["role"] for path, item in inputs.items()}
+        self.assertEqual(roles["src/modules/M_DatePicker.bas"], "vbe-import")
+        self.assertEqual(roles["src/forms/UF_DatePicker.frx"], "vbe-import")
+        self.assertEqual(roles["src/addin/ThisWorkbook.cls"], "document-module")
+        self.assertEqual(roles["src/ribbon/images/dp_today.png"], "package-part")
+        self.assertEqual(inputs["src/ribbon/_rels/customUI.xml.rels"]["part"], "customUI/_rels/customUI.xml.rels")
+        self.assertEqual(roles["tools/Build-Addin.ps1"], "tooling")
+        self.assertEqual(roles[".github/scripts/check-ribbon-resources.py"], "tooling")
+        self.assertEqual(roles["VERSION"], "other")
+        assets = {item["role"]: item for item in manifest["assets"]}
+        evidence = files["release-evidence.json"].encode("utf-8")
+        self.assertEqual(assets["evidence"], {"role": "evidence", "filename": "release-evidence.json",
+                                              "size": len(evidence),
+                                              "sha256": hashlib.sha256(evidence).hexdigest()})
+        self.assertEqual(assets["addin"]["sha256"], self.hashes["xlam"][0])
+        self.assertEqual(assets["user-manual"]["filename"], "DATETIMEPICKER-user-manual-v1.2.3.pdf")
+        self.assertTrue(json.loads(files["release-check.json"])["manifest_verified"])
+        notes = files["release-notes.md"]
+        manifest_hash = hashlib.sha256(files["release-manifest.json"].encode("utf-8")).hexdigest()
+        self.assertIn(f"| `release-manifest.json` | {len(files['release-manifest.json'])} | `{manifest_hash}` |",
+                      notes)
+        self.assertIn(f"`{hashlib.sha256(evidence).hexdigest()}`", notes)
+
+    def test_input_hashes_follow_the_candidate_attributes(self) -> None:
+        expected = check_release.candidate_inputs(self.root, self.sha)
+        (self.root / ".gitattributes").write_text("* -text\n")
+        self.assertEqual(check_release.checkout_options(self.root, self.sha), [f"--attr-source={self.sha}"])
+        self.assertEqual(check_release.candidate_inputs(self.root, self.sha), expected)
+
+    def validate_with(self, files: dict[str, str], manifest: dict[str, Any] | None = None,
+                      evidence: str | None = None) -> dict[str, Any]:
+        record = json.loads(files["release-evidence.json"])
+        return check_release.validate(
+            self.root, record, self.assets, self.static,
+            manifest=json.loads(files["release-manifest.json"]) if manifest is None else manifest,
+            evidence=(files["release-evidence.json"] if evidence is None else evidence).encode("utf-8"))
+
+    def test_changed_manifest_fails(self) -> None:
+        files = self.assemble()
+        self.assertTrue(self.validate_with(files)["manifest_verified"])
+        manifest = json.loads(files["release-manifest.json"])
+        manifest["inputs"][0]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "Manifest inputs differ .*: " + manifest["inputs"][0]["path"]):
+            self.validate_with(files, manifest)
+        manifest = json.loads(files["release-manifest.json"])
+        manifest["inputs"].pop()
+        with self.assertRaisesRegex(ValueError, "Manifest inputs differ"):
+            self.validate_with(files, manifest)
+        manifest = json.loads(files["release-manifest.json"])
+        manifest["assets"][0]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "Manifest assets differ"):
+            self.validate_with(files, manifest)
+        manifest = json.loads(files["release-manifest.json"])
+        manifest["note"] = "extra"
+        with self.assertRaisesRegex(ValueError, "fields that differ"):
+            self.validate_with(files, manifest)
+        manifest = json.loads(files["release-manifest.json"])
+        manifest["hash_algorithm"] = "sha1"
+        with self.assertRaisesRegex(ValueError, "must use sha256"):
+            self.validate_with(files, manifest)
+
+    def test_evidence_bytes_must_be_the_hashed_file(self) -> None:
+        files = self.assemble()
+        with self.assertRaisesRegex(ValueError, "Manifest assets differ"):
+            self.validate_with(files, evidence=files["release-evidence.json"].rstrip("\n"))
+        record = json.loads(files["release-evidence.json"])
+        record["manual"]["grid-ownership"]["detail"] = "Edited"
+        with self.assertRaisesRegex(ValueError, "bytes are not this record"):
+            self.validate_with(files, evidence=json.dumps(record))
+
+    def test_changed_source_after_build_fails(self) -> None:
+        files = self.assemble()
+        (self.root / "src/modules/M_DatePicker.bas").write_bytes(b"changed\r\n")
+        self.git("commit", "-qam", "changed after the build")
+        later = self.git("rev-parse", "HEAD").strip()
+        self.git("update-ref", "refs/remotes/origin/main", later)
+        manifest = json.loads(files["release-manifest.json"])
+        self.assertNotEqual(check_release.candidate_inputs(self.root, later), manifest["inputs"])
+        self.summaries = {name: summary | {"candidate_sha": later} if "candidate_sha" in summary else summary
+                          for name, summary in self.summaries.items()}
+        self.static["candidate_sha"] = later
+        args = self.args()
+        args.candidate_sha = later
+        args.output_dir = self.evidence / "later"
+        built = assemble_release.assemble(args)
+        self.assertNotEqual(json.loads(built["release-manifest.json"])["inputs"], manifest["inputs"])
+
+    def test_packages_must_carry_the_ribbon_source(self) -> None:
+        for host_name, name in (("xlam", "DATETIMEPICKER.v1.2.3.xlam"),
+                                ("xlsm", "DATETIMEPICKER-demo-v1.2.3.xlsm")):
+            with self.subTest(host_name):
+                self.setUp()
+                write_clean_package(self.assets / name)
+                self.add_ribbon(self.assets / name, changed="customUI/images/dp_today.png")
+                data = (self.assets / name).read_bytes()
+                digest, size = hashlib.sha256(data).hexdigest(), len(data)
+                self.summaries[f"{host_name}-build"]["package"] |= {"bytes": size, "sha256": digest,
+                                                                    "sha256_after_reopen": digest}
+                self.summaries[f"{host_name}-run"]["package"] |= {"bytes": size, "sha256": digest}
+                for pack in self.summaries[f"{host_name}-run"]["packs"].values():
+                    pack["sha256_after"] = digest
+                with self.assertRaisesRegex(ValueError, rf"{name}: Ribbon parts \['customUI/images/dp_today.png'\]"):
+                    self.assemble()
+
+    def test_build_of_another_configuration_fails(self) -> None:
+        self.summaries["xlam-build"]["configuration"] = "addin-without-demo"
+        with self.assertRaisesRegex(ValueError, "xlam build: configuration 'addin-without-demo'"):
+            self.assemble()
+
+    def test_manifest_is_required_from_1_3_0(self) -> None:
+        files = self.assemble()
+        record = json.loads(files["release-evidence.json"])
+        self.assertFalse(check_release.validate(self.root, record, self.assets, self.static)["manifest_verified"])
+        with mock.patch.object(check_release, "MANIFEST_SINCE", (1, 2, 3)):
+            with self.assertRaisesRegex(ValueError, "release-manifest.json is required from v1.2.3"):
+                check_release.validate(self.root, record, self.assets, self.static)
+            self.assertTrue(self.validate_with(files)["manifest_verified"])
+
+    def test_validator_command_checks_the_manifest(self) -> None:
+        files = self.assemble()
+        folder = self.evidence / "cli"
+        folder.mkdir(parents=True)
+        for name in ("release-evidence.json", "release-manifest.json"):
+            (folder / name).write_text(files[name], encoding="utf-8", newline="\n")
+        static = folder / "static-checks.json"
+        static.write_text(json.dumps(self.static))
+        command = [sys.executable, str(Path(check_release.__file__)), "--root", str(self.root),
+                   "--evidence", str(folder / "release-evidence.json"), "--assets-dir", str(self.assets),
+                   "--static-report", str(static), "--manifest", str(folder / "release-manifest.json"),
+                   "--output", str(folder / "check.json")]
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(json.loads((folder / "check.json").read_text())["manifest_verified"])
+        (folder / "release-evidence.json").write_text(files["release-evidence.json"] + "\n")
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Manifest assets differ", result.stdout)
+
+    def test_manifest_can_be_written_for_a_record_filled_by_hand(self) -> None:
+        files = self.assemble()
+        folder = self.evidence / "by-hand"
+        folder.mkdir(parents=True)
+        evidence = folder / "release-evidence.json"
+        evidence.write_text(files["release-evidence.json"], encoding="utf-8", newline="\n")
+        output = folder / "release-manifest.json"
+        command = [sys.executable, str(Path(check_release.__file__)), "--root", str(self.root),
+                   "--evidence", str(evidence), "--assets-dir", str(self.assets), "--write-manifest", str(output)]
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(output.read_text(encoding="utf-8"), files["release-manifest.json"])
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Refusing to overwrite", result.stdout)
 
     def test_tag_message_follows_the_template(self) -> None:
         self.assertEqual(self.assemble()["tag-message.txt"], (

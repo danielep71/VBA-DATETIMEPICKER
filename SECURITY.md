@@ -341,6 +341,54 @@ it was built from the stated source, or that it executed successfully in Excel.
 Source hashes, artifact hashes, source-to-artifact provenance, Excel execution
 evidence, and signing identity are distinct claims and must not be conflated.
 
+<a id="verify-a-download"></a>
+
+### Verify a download
+
+From v1.3.0 every release publishes `release-manifest.json`
+([format](RELEASING.md#release-manifest)). It records the commit the release
+was certified at and the SHA-256 of every published file and of every source,
+test and build-tool file at that commit. Download it into the folder that holds
+the files you downloaded, then run in Windows PowerShell:
+
+```powershell
+$manifest = Get-Content -LiteralPath .\release-manifest.json -Raw | ConvertFrom-Json
+foreach ($asset in $manifest.assets) {
+    if (Test-Path -LiteralPath $asset.filename) {
+        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $asset.filename).Hash.ToLowerInvariant()
+        "{0}  {1}" -f $(if ($hash -eq $asset.sha256) { "OK     " } else { "DIFFERS" }), $asset.filename
+    }
+}
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\release-manifest.json).Hash.ToLowerInvariant()
+```
+
+Every file you downloaded must print `OK`, and the last line must equal the
+SHA-256 of `release-manifest.json` in the release page's download table. Do
+not enable macros in a file that prints `DIFFERS`.
+
+To relate the files to the source, clone the repository with Git's default
+settings, check out the release tag, and compare each input with the same
+manifest (`$manifest` from above). The tag must point to the manifest's
+`candidate_sha`; the loop prints nothing when every file matches:
+
+```powershell
+git clone https://github.com/danielep71/VBA-DATETIMEPICKER.git
+Set-Location VBA-DATETIMEPICKER
+git checkout vX.Y.Z
+git rev-parse "vX.Y.Z^{commit}"
+foreach ($file in $manifest.inputs) {
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.path).Hash.ToLowerInvariant()
+    if ($hash -ne $file.sha256) { "DIFFERS  $($file.path)" }
+}
+```
+
+A match shows that your files are the bytes the release evidence describes and
+that the source is the certified commit. It does not show that the files are
+safe, or that the binaries were built from that source: Office builds are not
+reproducible, and the manifest, the evidence and the files are published by the
+same account. The `release-evidence.json` it names records the Excel results
+and the test environment.
+
 ---
 
 <a id="automation"></a>

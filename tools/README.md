@@ -759,10 +759,20 @@ python tools/check_release.py --evidence test-results/release-evidence.json \
   --assets-dir release-assets --static-report test-results/static-checks.json
 ```
 
+From v1.3.0 validation also needs `--manifest release-assets/release-manifest.json`
+([format](../RELEASING.md#release-manifest)). The validator recomputes the
+manifest from Git at the candidate, the record, the PDF and the exact
+`--evidence` bytes, refuses any difference, and requires the `customUI/` parts
+of both packages to be the `src/ribbon/` inputs byte for byte. For a record
+filled by hand, `--write-manifest <new file>` with `--evidence` and
+`--assets-dir` writes it; it never overwrites a file.
+
 After tagging, add `--require-tag` to verify the annotated tag and its target.
 After publication, the **Verify published release evidence** manual workflow
 accepts the candidate SHA and completed JSON, downloads the two published
-packages and validates their hashes. It uses trusted `main` tooling and reads
+packages, the PDF, `release-evidence.json` and, when the release has one,
+`release-manifest.json`, and validates their hashes. It runs on its own when a
+release is published. It uses trusted `main` tooling and reads
 the successful exact-candidate static workflow artifact (30-day retention),
 without executing candidate code. It makes no repository changes. If that
 artifact has expired, use the local commands with retained evidence; the hosted
@@ -816,15 +826,16 @@ expected total is the source run's total for the same commit, so a package that
 runs fewer assertions than its source fails. The record is then validated with
 `check_release.py`.
 
-It writes four files into a new or empty `--output-dir` and never overwrites
-one:
+It also refuses a build of any configuration but `packaged-hosts`. It writes
+five files into a new or empty `--output-dir` and never overwrites one:
 
 | File | Content |
 | --- | --- |
 | `release-evidence.json` | The record, with the PDF under `documents` |
+| `release-manifest.json` | The [release manifest](../RELEASING.md#release-manifest) (#16): the SHA-256 of every build and test input at the candidate, of the published files and of `release-evidence.json` as written |
 | `release-check.json` | `check_release.py`'s result: `pass` or `pass_with_limitations` |
 | `tag-message.txt` | The annotated tag's message in the RELEASING §9 template |
-| `release-notes.md` | The candidate's dated CHANGELOG section with links resolved at the tag, the downloads with SHA-256, the results of both packs on both packages, the environment, the manual checks and the deviations |
+| `release-notes.md` | The candidate's dated CHANGELOG section with links resolved at the tag, the downloads with SHA-256 (the manifest's included), the results of both packs on both packages, the environment, the manual checks and the deviations |
 
 A manual check `NOT RUN` with a named `accepted_by` becomes a deviation in the
 tag message and the notes. The tool tags nothing and publishes nothing.
@@ -865,7 +876,7 @@ holds:
 | `addin-build/`, `demo-build/` | The builds, with the release file names |
 | `addin-run/`, `demo-run/` | The package runs of `Certify-Excel.ps1 -Package` |
 | `manual/`, `manual-checks.json` | The PDF as downloaded from CI with the commit it was rendered from, and the six manual records |
-| `release-assets/` | The two packages, the PDF and `release-evidence.json`, as published |
+| `release-assets/` | The two packages, the PDF, `release-evidence.json` and `release-manifest.json`, as published |
 | `evidence/` | The output of `tools/assemble_release.py` |
 | `assets-check-<stamp>.json` | The check of `release-assets/` against the evidence before the confirmation |
 | `published/`, `published-check.json` | The release downloaded again, and its validation with the tag |
@@ -894,8 +905,9 @@ first moves its earlier folders aside as `<name>.failed-<yyyyMMdd-HHmmss>`,
 because the tools never write into a folder that is not empty. A release
 resumes only at the same commit; a rehearsal may keep steps that ran at an
 earlier commit of the tools, and `release.txt` says so. Whether step 8 was
-kept or not, the final confirmation step first checks the packages, the PDF
-and `release-evidence.json` in `release-assets/` against the evidence again
+kept or not, the final confirmation step first checks the packages, the PDF,
+`release-evidence.json` and `release-manifest.json` in `release-assets/`
+against the evidence again
 (`assets-check-<stamp>.json`), so files changed after an earlier run are never
 published.
 
