@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Window
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Owns the production Windows API declarations and the native window
 '   operations of the picker form
@@ -53,11 +53,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE TYPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Type POINTAPI
         X As Long                   'Mouse or screen X position in pixels
         Y As Long                   'Mouse or screen Y position in pixels
@@ -77,9 +77,9 @@ Option Private Module
         dwFlags As Long             'Monitor flags
     End Type
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WINDOWS API DECLARATIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     #If Mac Then
     #Else
         #If VBA7 Then
@@ -205,9 +205,9 @@ Option Private Module
         #End If
     #End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const GWL_STYLE                As Long = -16        'Window style index
     Private Const MONITOR_DEFAULTTONEAREST As Long = 2          'Monitor nearest flag
     Private Const SWP_NOSIZE               As Long = &H1        'SetWindowPos no-size flag
@@ -221,9 +221,9 @@ Option Private Module
     Private Const DP_WM_NCLBUTTONDOWN      As Long = &HA1       'Non-client left-button down message
     Private Const DP_HTCAPTION             As Long = 2          'Title-bar hit-test code
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TEST FAULT INJECTION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Armed failure point for the next borderless-styling call, zero when disarmed
     Private mDP_TestWindowPrimaryFailure    As Long
     'Armed rollback failure point for that same call, zero when disarmed
@@ -231,19 +231,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                               WINDOW SERVICES
+'                                WINDOW SERVICES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_Platform_ShouldUseWinAPI() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          PLATFORM SHOULD USE WINAPI
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether optional DatePicker WinAPI styling should be enabled
 '
@@ -286,13 +286,13 @@ Public Function M_Platform_ShouldUseWinAPI() As Boolean
 '   Settings load / save routines already use M_Platform_CanUseWinAPI to avoid
 '   circular policy dependencies while normalizing gDP_UseWinAPI.
 '
-' UPDATED
-'   2026-05-10
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-10
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN POLICY DECISION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return whether optional WinAPI-dependent behavior should be used
         M_Platform_ShouldUseWinAPI = (M_Platform_CanUseWinAPI And gDP_UseWinAPI)
 
@@ -305,9 +305,9 @@ Private Sub M_Window_RollbackStyle(ByVal hWndForm As Long, ByVal OriginalStyle A
 #End If
 
 '
-'------------------------------------------------------------------------------
-'                            ROLLBACK WINDOW STYLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ROLLBACK WINDOW STYLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores the window style captured before a committed change, after a later
 '   step in the same operation failed
@@ -361,13 +361,13 @@ Private Sub M_Window_RollbackStyle(ByVal hWndForm As Long, ByVal OriginalStyle A
 '   A restored style still needs a frame refresh. Restoring the bits without it
 '   reproduces the same half-applied state in the opposite direction
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Window_RollbackStyle"
 
     Const FAULT_ROLLBACK_STYLE  As Long = 1     'Fail the rollback style restore
@@ -383,18 +383,18 @@ Private Sub M_Window_RollbackStyle(ByVal hWndForm As Long, ByVal OriginalStyle A
     Dim ApiResult               As Long          'Generic WinAPI Boolean-style result
     Dim LastApiError            As Long          'WinAPI last-error code
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A rollback must never raise into the operation it is recovering
         On Error Resume Next
     'Report the failure that caused the rollback, not the rollback itself
         Result.FailedStep = FailedStep
         Result.LastApiError = FailedApiError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE ORIGINAL STYLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the WinAPI last-error state before restoring
         SetLastError 0
     'Skip the restore entirely when a regression test has armed this point.
@@ -429,9 +429,9 @@ Private Sub M_Window_RollbackStyle(ByVal hWndForm As Long, ByVal OriginalStyle A
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFRESH RESTORED FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build non-client refresh flags
         WindowFlags = SWP_NOMOVE Or SWP_NOSIZE Or SWP_NOZORDER Or _
             SWP_NOACTIVATE Or SWP_FRAMECHANGED
@@ -457,9 +457,9 @@ Private Sub M_Window_RollbackStyle(ByVal hWndForm As Long, ByVal OriginalStyle A
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT ROLLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The window is back as it was found, so the native title bar is usable
         Result.RolledBack = True
     'Clear any suppressed rollback error
@@ -471,9 +471,9 @@ Public Sub M_Window_Test_SetFaultInjection( _
     ByVal PrimaryFailurePoint As Long, _
     Optional ByVal RollbackFailurePoint As Long = 0)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       ARM WINDOW-STYLE FAULT INJECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Arms a single forced failure inside the next borderless-styling call
 '
@@ -523,13 +523,13 @@ Public Sub M_Window_Test_SetFaultInjection( _
 '   No state is persisted. Nothing is written to the registry, a workbook, or
 '   any Excel object
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM INJECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Arm the requested primary failure point for the next call only
         mDP_TestWindowPrimaryFailure = PrimaryFailurePoint
     'Arm the requested rollback failure point for the next call only
@@ -540,9 +540,9 @@ End Sub
 Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleResult
 
 '
-'------------------------------------------------------------------------------
-'                          REMOVE USERFORM TITLE BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           REMOVE USERFORM TITLE BAR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the borderless DatePicker window style, as one transaction that
 '   either completes or leaves the window as it was found
@@ -623,13 +623,13 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
 '   success while the result described a failure, which is the opposite of what
 '   these paths exist to reproduce
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Window_RemoveTitleBar"
 
     Const FAULT_STYLE_READ      As Long = 1     'Fail the style read
@@ -661,9 +661,9 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
     Dim ErrorNumber             As Long                 'Captured VBA error number
     Dim ErrorDescription        As String               'Captured VBA error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress borderless styling errors through the local cleanup path
         On Error GoTo CleanExit
     'Initialize diagnostic step
@@ -675,25 +675,25 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
         mDP_TestWindowPrimaryFailure = 0
         mDP_TestWindowRollbackFailure = 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate input"
     'Exit if no form was supplied
         If Frm Is Nothing Then GoTo CleanExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK WINAPI POLICY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Check WinAPI policy"
     'Leave the native title bar in place when WinAPI use is disabled
         If Not M_Platform_ShouldUseWinAPI Then GoTo CleanExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE FORM HANDLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve form handle"
     'Resolve the native window behind the UserForm
@@ -701,9 +701,9 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
     'Exit when the window cannot be resolved
         If FormHwnd = 0 Then GoTo CleanExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ WINDOW STYLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Read window style"
     'Clear the WinAPI last-error state before reading
@@ -734,9 +734,9 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE WINDOW STYLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Write window style"
     'Build the borderless style without losing the original
@@ -782,9 +782,9 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
     'The style is now committed. Everything after this point must recover
         Result.Committed = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFRESH NON-CLIENT FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Refresh non-client frame"
     'Build non-client refresh flags
@@ -812,9 +812,9 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REDRAW FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Redraw frame"
     'Clear the WinAPI last-error state before DrawMenuBar
@@ -838,15 +838,15 @@ Public Function M_Window_RemoveTitleBar(ByVal Frm As Object) As DP_WindowStyleRe
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The borderless style is fully in effect
         Result.Applied = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Capture any suppressed VBA error number
         ErrorNumber = Err.Number
@@ -876,9 +876,9 @@ End Function
 Public Sub M_Window_BeginUserFormDrag(ByVal TargetForm As Object)
 
 '
-'------------------------------------------------------------------------------
-'                             BEGIN USERFORM DRAG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              BEGIN USERFORM DRAG
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts native Windows drag movement for a borderless UserForm
 '
@@ -920,57 +920,57 @@ Public Sub M_Window_BeginUserFormDrag(ByVal TargetForm As Object)
 '   This routine uses capability only, not the optional styling setting. Mouse
 '   movement is safe on Windows even when optional WinAPI styling is disabled
 '
-' UPDATED
-'   2026-08-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-21
+'-------------------------------------------------------------------------------
 
 #If Mac Then
     'Exit because this helper is Windows-only
         Exit Sub
 #Else
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     #If VBA7 Then
         Dim FormHandle As LongPtr       'Resolved UserForm window handle
     #Else
         Dim FormHandle As Long          'Resolved UserForm window handle
     #End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress drag helper errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when WinAPI calls are not available
         If Not M_Platform_CanUseWinAPI Then Exit Sub
     'Exit when the target form reference is missing
         If TargetForm Is Nothing Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE USERFORM WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the handle through the single module resolver
         FormHandle = M_Window_GetUserFormHwnd(TargetForm)
     'Exit when the UserForm window cannot be resolved
         If FormHandle = 0 Then GoTo CleanExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' START NATIVE DRAG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release current mouse capture
         ReleaseCapture
     'Ask Windows to move the form as if the title bar were being dragged
         SendMessage FormHandle, DP_WM_NCLBUTTONDOWN, DP_HTCAPTION, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Clear any suppressed drag error
         Err.Clear
@@ -989,9 +989,9 @@ Public Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long
 #End If
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           WINDOW GET USERFORM HWND
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the native window handle for a loaded UserForm
 '
@@ -1040,80 +1040,80 @@ Public Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long
 '   their own FindWindow lookup, so the caption policy and the blank-caption
 '   guard apply to every WinAPI-dependent routine
 '
-' UPDATED
-'   2026-08-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-21
+'-------------------------------------------------------------------------------
 
 #If Mac Then
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MAC SAFE DEFAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return zero on Mac
         M_Window_GetUserFormHwnd = 0
 
 #Else
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Window_GetUserFormHwnd"
 
     Dim FormCaption             As String        'Current form caption
     Dim ErrorNumber             As Long          'Captured error number
     Dim ErrorDescription        As String        'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the safe default unless lookup succeeds
         M_Window_GetUserFormHwnd = 0
     'Suppress handle lookup errors through the local fail-safe path
         On Error GoTo FailSafe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit if no form was supplied
         If Frm Is Nothing Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK WINAPI CAPABILITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the current platform cannot use WinAPI calls
         If Not M_Platform_CanUseWinAPI Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ FORM CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the current form caption
         FormCaption = VBA.CStr(Frm.Caption)
     'Exit if the caption is blank
         If VBA.LenB(FormCaption) = 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TRY PRIMARY USERFORM WINDOW CLASS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Try the most common MSForms UserForm window class
         M_Window_GetUserFormHwnd = FindWindow("ThunderDFrame", FormCaption)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TRY ALTERNATE USERFORM WINDOW CLASS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Try the alternate MSForms UserForm window class
         If M_Window_GetUserFormHwnd = 0 Then
             M_Window_GetUserFormHwnd = FindWindow("ThunderXFrame", FormCaption)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after lookup
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 FailSafe:
     'Capture the lookup error number
         ErrorNumber = Err.Number
@@ -1140,9 +1140,9 @@ Public Sub M_Window_MoveFormToMouse( _
     Optional ByVal OffsetYPx As Long = 12, _
     Optional ByVal CenterOnMouse As Boolean = False)
 '
-'------------------------------------------------------------------------------
-'                          WINDOW MOVE FORM TO MOUSE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           WINDOW MOVE FORM TO MOUSE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Moves a DatePicker UserForm near the current mouse position on Windows
 '
@@ -1212,23 +1212,23 @@ Public Sub M_Window_MoveFormToMouse( _
 '   The nearest monitor work area is used so the picker remains visible in
 '   multi-monitor setups
 '
-' UPDATED
-'   2026-08-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-21
+'-------------------------------------------------------------------------------
 
 #If Mac Then
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MAC SAFE EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Do nothing on Mac
         Exit Sub
 
 #Else
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Window_MoveFormToMouse"
 
     Dim CursorPoint             As POINTAPI      'Mouse cursor position
@@ -1259,47 +1259,47 @@ Public Sub M_Window_MoveFormToMouse( _
     Dim ApiResult               As Long          'Generic WinAPI Boolean-style result
     Dim LastApiError            As Long          'WinAPI last-error code
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress positioning errors through the local cleanup path
         On Error GoTo CleanExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit if no form was supplied
         If Frm Is Nothing Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK WINAPI CAPABILITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the current platform cannot use WinAPI calls
         If Not M_Platform_CanUseWinAPI Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ MOUSE POSITION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit if the cursor position cannot be read
         If GetCursorPos(CursorPoint) = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE FORM HANDLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the native UserForm window handle
         FormHwnd = M_Window_GetUserFormHwnd(Frm)
     'Exit if the form window handle is unavailable
         If FormHwnd = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ FORM RECTANGLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit if the form window rectangle cannot be read
         If GetWindowRect(FormHwnd, FormRect) = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALCULATE FORM SIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Calculate the form width in pixels
         FormWidthPx = FormRect.Right - FormRect.Left
     'Calculate the form height in pixels
@@ -1307,9 +1307,9 @@ Public Sub M_Window_MoveFormToMouse( _
     'Exit if resolved form size is invalid
         If FormWidthPx <= 0 Or FormHeightPx <= 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD CURSOR RECTANGLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set cursor rectangle left edge
         CursorRect.Left = CursorPoint.X
     'Set cursor rectangle top edge
@@ -1319,25 +1319,25 @@ Public Sub M_Window_MoveFormToMouse( _
     'Set cursor rectangle bottom edge
         CursorRect.Bottom = CursorPoint.Y + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE NEAREST MONITOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the nearest monitor handle
         MonitorHandle = MonitorFromRect(CursorRect, MONITOR_DEFAULTTONEAREST)
     'Exit if the monitor handle is unavailable
         If MonitorHandle = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ MONITOR WORK AREA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Initialize the monitor-info structure size
         MonitorInfoData.cbSize = Len(MonitorInfoData)
     'Exit if monitor information cannot be read
         If GetMonitorInfo(MonitorHandle, MonitorInfoData) = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALCULATE WORK AREA SIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Calculate the monitor work-area width
         WorkWidthPx = MonitorInfoData.rcWork.Right - MonitorInfoData.rcWork.Left
     'Calculate the monitor work-area height
@@ -1345,9 +1345,9 @@ Public Sub M_Window_MoveFormToMouse( _
     'Exit if monitor work area is invalid
         If WorkWidthPx <= 0 Or WorkHeightPx <= 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALCULATE TARGET POSITION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Use the mouse position as the default top-left anchor
         TargetX = CursorPoint.X + OffsetXPx
     'Use the mouse position as the default top-left anchor
@@ -1358,9 +1358,9 @@ Public Sub M_Window_MoveFormToMouse( _
             TargetY = CursorPoint.Y - (FormHeightPx \ 2) + OffsetYPx
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLAMP TARGET X POSITION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Anchor X to the work-area left edge when the form is wider than the work area
         If FormWidthPx >= WorkWidthPx Then
             TargetX = MonitorInfoData.rcWork.Left
@@ -1372,9 +1372,9 @@ Public Sub M_Window_MoveFormToMouse( _
             TargetX = MonitorInfoData.rcWork.Right - FormWidthPx
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLAMP TARGET Y POSITION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Anchor Y to the work-area top edge when the form is taller than the work area
         If FormHeightPx >= WorkHeightPx Then
             TargetY = MonitorInfoData.rcWork.Top
@@ -1386,9 +1386,9 @@ Public Sub M_Window_MoveFormToMouse( _
             TargetY = MonitorInfoData.rcWork.Bottom - FormHeightPx
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MOVE FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build movement flags
         MoveFlags = SWP_NOSIZE Or SWP_NOZORDER Or SWP_NOACTIVATE Or SWP_SHOWWINDOW
     'Clear the WinAPI last-error state before moving the form
@@ -1404,9 +1404,9 @@ Public Sub M_Window_MoveFormToMouse( _
                 " | LastError=" & VBA.CStr(LastApiError)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Capture any suppressed error number
         ErrorNumber = Err.Number

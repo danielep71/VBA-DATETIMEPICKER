@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Runtime
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Owns the runtime manager and the lifecycle transactions: start, stop,
 '   repair and the verified shutdown cleanup
@@ -55,16 +55,16 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-04
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public gDP_Manager                  As cDatePickerManager   'DatePicker manager/controller
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Issue #50 lifecycle transaction / deterministic fault state
     Private mDP_LifecycleFaultStep                  As String   'One-shot lifecycle fault step, blank when disarmed
     Private mDP_LifecycleFaultNumber                As Long     'One-shot lifecycle fault number
@@ -84,19 +84,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                            RUNTIME AND LIFECYCLE
+'                             RUNTIME AND LIFECYCLE
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_Picker_EnsureManager()
 
 '
-'------------------------------------------------------------------------------
-'                          ENSURE DATEPICKER MANAGER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           ENSURE DATEPICKER MANAGER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Ensures the global DatePicker manager object is instantiated and hooked
 '
@@ -153,13 +153,13 @@ Public Sub M_Picker_EnsureManager()
 '
 '   DP_RepairRuntime is the only entry point that force-enables Excel events
 '
-' UPDATED
-'   2026-09-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Picker_EnsureManager"
 
     Dim ManagerNeedsCreate      As Boolean      'True when manager must be created
@@ -167,15 +167,15 @@ Public Sub M_Picker_EnsureManager()
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the error handler
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY RUNTIME ADMISSION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prove ownership before any side effect. This is the backstop for direct
     'calls to this technically public bootstrapper: supported entry paths admit
     'themselves first and exit quietly, so reaching here unadmitted means the
@@ -186,15 +186,15 @@ Public Sub M_Picker_EnsureManager()
                 "this Excel session, or ownership could not be verified"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure persisted DatePicker settings are available before manager startup
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE MANAGER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Detect missing manager
         ManagerNeedsCreate = (gDP_Manager Is Nothing)
     'Check hook state only when a manager already exists
@@ -202,26 +202,26 @@ Public Sub M_Picker_EnsureManager()
             ManagerNeedsRecreate = Not gDP_Manager.Is_Hooked
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECREATE STALE MANAGER IF NEEDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release stale manager when the Application event hook is not active
         If ManagerNeedsRecreate Then
             Set gDP_Manager = Nothing
             ManagerNeedsCreate = True
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENSURE MANAGER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Instantiate the manager when missing or after stale-manager release
         If ManagerNeedsCreate Then
             Set gDP_Manager = New cDatePickerManager
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE MANAGER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject failed manager creation
         If gDP_Manager Is Nothing Then
             Err.Raise vbObjectError + 513, PROC_NAME, "DatePicker manager was not created"
@@ -231,15 +231,15 @@ Public Sub M_Picker_EnsureManager()
             Err.Raise vbObjectError + 514, PROC_NAME, "DatePicker manager was created but Application events are not hooked"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -254,9 +254,9 @@ End Sub
 Private Sub M_Lifecycle_ResetObservation()
 
 '
-'------------------------------------------------------------------------------
-'                         RESET LIFECYCLE OBSERVATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RESET LIFECYCLE OBSERVATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears every field describing the previous lifecycle operation
 '
@@ -289,13 +289,13 @@ Private Sub M_Lifecycle_ResetObservation()
 '   This clears observation only. It never touches the provider lease, the
 '   manager, the timer or any Excel state
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET OBSERVATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the cleanup trace and its first failure detail
         mDP_LifecycleLastTrace = VBA.vbNullString
         mDP_LifecycleLastCleanupDetail = VBA.vbNullString
@@ -323,9 +323,9 @@ Private Sub M_Lifecycle_SetPrimaryFailure( _
     ByVal StepName As String, _
     ByVal ErrorDescription As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          RECORD THE PRIMARY FAILURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records the failure that caused a lifecycle operation to stop
 '
@@ -363,13 +363,13 @@ Private Sub M_Lifecycle_SetPrimaryFailure( _
 '   values here. Reading the live Err object after cleanup would report whatever
 '   the last suppressed cleanup operation left behind
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the captured primary failure
         mDP_LifecycleLastPrimaryNumber = ErrorNumber
         mDP_LifecycleLastPrimaryStep = StepName
@@ -382,9 +382,9 @@ Private Function M_Lifecycle_TryConsumeFault( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                     CONSUME AN INJECTED LIFECYCLE FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      CONSUME AN INJECTED LIFECYCLE FAULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a fault is armed for the named transaction step, and consumes
 '   it when it is
@@ -426,29 +426,29 @@ Private Function M_Lifecycle_TryConsumeFault( _
 '   The comparison is binary, so a step name that differs only in case does not
 '   match. Callers pass literals that must equal the literals the tests arm
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default outputs
         ErrorNumber = 0
         ErrorDescription = VBA.vbNullString
         M_Lifecycle_TryConsumeFault = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MATCH THE ARMED STEP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Do nothing when no fault is armed
         If mDP_LifecycleFaultNumber = 0 Then Exit Function
     'Do nothing when the fault is armed for another step
         If VBA.StrComp(mDP_LifecycleFaultStep, StepName, vbBinaryCompare) <> 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONSUME THE FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Hand back the armed number and a description naming the step
         ErrorNumber = mDP_LifecycleFaultNumber
         ErrorDescription = "Injected lifecycle fault at " & StepName
@@ -463,9 +463,9 @@ End Function
 Private Sub M_Lifecycle_RaiseIfFault(ByVal StepName As String)
 
 '
-'------------------------------------------------------------------------------
-'                      RAISE AN INJECTED LIFECYCLE FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RAISE AN INJECTED LIFECYCLE FAULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Raises an armed fault outward, for boundaries that report failure by raising
 '
@@ -496,21 +496,21 @@ Private Sub M_Lifecycle_RaiseIfFault(ByVal StepName As String)
 '   The raised Source is M_Lifecycle_TestFault rather than the calling routine,
 '   so an injected failure is never mistaken for a real one in a trace
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_Runtime.M_Lifecycle_RaiseIfFault"
 
     Dim ErrorNumber         As Long             'Armed error number
     Dim ErrorDescription    As String           'Description naming the step
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise the armed fault when one is armed for this step
         If M_Lifecycle_TryConsumeFault(StepName, ErrorNumber, ErrorDescription) Then
             Err.Raise ErrorNumber, "M_Lifecycle_TestFault", ErrorDescription
@@ -525,9 +525,9 @@ Private Sub M_Lifecycle_RecordCleanupStep( _
     ByVal ErrorDescription As String, _
     Optional ByVal CountFailure As Boolean = True)
 '
-'------------------------------------------------------------------------------
-'                           RECORD ONE CLEANUP STEP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RECORD ONE CLEANUP STEP
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Appends one step outcome to the cleanup trace and accounts for its failure
 '
@@ -576,20 +576,20 @@ Private Sub M_Lifecycle_RecordCleanupStep( _
 '   part of the critical set, so an optional step cannot make a clean teardown
 '   look incomplete
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Runtime.M_Lifecycle_RecordCleanupStep"
 
     Dim StepText        As String           'Trace entry for this step
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE TRACE ENTRY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe the step outcome, with the error number when there is one
         If Succeeded Then
             StepText = StepName & "=PASS"
@@ -598,9 +598,9 @@ Private Sub M_Lifecycle_RecordCleanupStep( _
             If ErrorNumber <> 0 Then StepText = StepText & "(" & VBA.CStr(ErrorNumber) & ")"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPEND TO THE TRACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the trace or append to it
         If VBA.LenB(mDP_LifecycleLastTrace) = 0 Then
             mDP_LifecycleLastTrace = StepText
@@ -608,9 +608,9 @@ Private Sub M_Lifecycle_RecordCleanupStep( _
             mDP_LifecycleLastTrace = mDP_LifecycleLastTrace & " > " & StepText
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACCOUNT FOR A FAILURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the failure unless the caller opted out, and keep the first detail
         If Not Succeeded Then
             If CountFailure Then
@@ -635,9 +635,9 @@ End Sub
 Public Sub M_Lifecycle_Test_ArmFault(ByVal StepName As String, ByVal ErrorNumber As Long)
 
 '
-'------------------------------------------------------------------------------
-'                            ARM A LIFECYCLE FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ARM A LIFECYCLE FAULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Arms a one-shot fault for one named transaction boundary
 '
@@ -668,13 +668,14 @@ Public Sub M_Lifecycle_Test_ArmFault(ByVal StepName As String, ByVal ErrorNumber
 '   Public only because the regression harness is a separate module. It takes an
 '   argument, so it does not appear in the macro dialog, and #25 classifies it as
 '   internal rather than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Arm the named step with the error number to raise there
         mDP_LifecycleFaultStep = VBA.Trim$(StepName)
         mDP_LifecycleFaultNumber = ErrorNumber
@@ -684,9 +685,9 @@ End Sub
 Public Sub M_Lifecycle_Test_Reset(ByVal ResetState As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          RESET LIFECYCLE TEST STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Disarms any armed fault and clears the observation fields
 '
@@ -715,19 +716,20 @@ Public Sub M_Lifecycle_Test_Reset(ByVal ResetState As Boolean)
 '   Public only because the regression harness is a separate module. It takes an
 '   argument, so it does not appear in the macro dialog, and #25 classifies it as
 '   internal rather than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Do nothing unless the caller asks for a reset
         If Not ResetState Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disarm any armed fault
         mDP_LifecycleFaultStep = VBA.vbNullString
         mDP_LifecycleFaultNumber = 0
@@ -739,9 +741,9 @@ End Sub
 Public Function M_Lifecycle_Test_LastTrace() As String
 
 '
-'------------------------------------------------------------------------------
-'                               READ LAST TRACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                READ LAST TRACE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports the step-by-step trace of the last operation
 '
@@ -768,13 +770,14 @@ Public Function M_Lifecycle_Test_LastTrace() As String
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the trace of the last lifecycle call
         M_Lifecycle_Test_LastTrace = mDP_LifecycleLastTrace
 
@@ -783,9 +786,9 @@ End Function
 Public Function M_Lifecycle_Test_LastCleanupDetail() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           READ LAST CLEANUP DETAIL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports the first cleanup failure detail of the last operation
 '
@@ -812,13 +815,14 @@ Public Function M_Lifecycle_Test_LastCleanupDetail() As String
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the first cleanup failure detail of the last lifecycle call
         M_Lifecycle_Test_LastCleanupDetail = mDP_LifecycleLastCleanupDetail
 
@@ -827,9 +831,9 @@ End Function
 Public Function M_Lifecycle_Test_LastCriticalClean() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           READ LAST CRITICAL CLEAN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether every critical cleanup step succeeded
 '
@@ -856,13 +860,14 @@ Public Function M_Lifecycle_Test_LastCriticalClean() As Boolean
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the critical-clean verdict of the last lifecycle call
         M_Lifecycle_Test_LastCriticalClean = mDP_LifecycleLastCriticalClean
 
@@ -871,9 +876,9 @@ End Function
 Public Function M_Lifecycle_Test_LastLeaseReleased() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           READ LAST LEASE RELEASED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether the provider lease was actually released
 '
@@ -900,13 +905,14 @@ Public Function M_Lifecycle_Test_LastLeaseReleased() As Boolean
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the lease-release verdict of the last lifecycle call
         M_Lifecycle_Test_LastLeaseReleased = mDP_LifecycleLastLeaseReleased
 
@@ -915,9 +921,9 @@ End Function
 Public Function M_Lifecycle_Test_HasLocalOwnerToken() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          READ HAS LOCAL OWNER TOKEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether this project still holds its lease ownership token
 '
@@ -945,13 +951,13 @@ Public Function M_Lifecycle_Test_HasLocalOwnerToken() As Boolean
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report whether this project holds a lease token
         M_Lifecycle_Test_HasLocalOwnerToken = (VBA.LenB(M_Lease_LocalOwnerId()) > 0)
 
@@ -960,9 +966,9 @@ End Function
 Public Function M_Lifecycle_Test_LastPrimaryNumber() As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           READ LAST PRIMARY NUMBER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports the error number that stopped the last operation
 '
@@ -989,13 +995,14 @@ Public Function M_Lifecycle_Test_LastPrimaryNumber() As Long
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the primary failure number of the last lifecycle call
         M_Lifecycle_Test_LastPrimaryNumber = mDP_LifecycleLastPrimaryNumber
 
@@ -1004,9 +1011,9 @@ End Function
 Public Function M_Lifecycle_Test_LastPrimaryStep() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            READ LAST PRIMARY STEP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports the transaction step that produced the primary failure
 '
@@ -1033,13 +1040,14 @@ Public Function M_Lifecycle_Test_LastPrimaryStep() As String
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the primary failure step of the last lifecycle call
         M_Lifecycle_Test_LastPrimaryStep = mDP_LifecycleLastPrimaryStep
 
@@ -1048,9 +1056,9 @@ End Function
 Public Function M_Lifecycle_Test_LastPrimaryDescription() As String
 
 '
-'------------------------------------------------------------------------------
-'                        READ LAST PRIMARY DESCRIPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         READ LAST PRIMARY DESCRIPTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports the description of the primary failure
 '
@@ -1077,13 +1085,14 @@ Public Function M_Lifecycle_Test_LastPrimaryDescription() As String
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the primary failure description of the last lifecycle call
         M_Lifecycle_Test_LastPrimaryDescription = mDP_LifecycleLastPrimaryDescription
 
@@ -1092,9 +1101,9 @@ End Function
 Public Function M_Lifecycle_Test_LastOperation() As String
 
 '
-'------------------------------------------------------------------------------
-'                             READ LAST OPERATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              READ LAST OPERATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports the name of the last lifecycle operation attempted
 '
@@ -1121,13 +1130,14 @@ Public Function M_Lifecycle_Test_LastOperation() As String
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the operation name of the last lifecycle call
         M_Lifecycle_Test_LastOperation = mDP_LifecycleLastOperation
 
@@ -1136,9 +1146,9 @@ End Function
 Public Function M_Lifecycle_Test_LastSucceeded() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                             READ LAST SUCCEEDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              READ LAST SUCCEEDED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether the last lifecycle operation succeeded
 '
@@ -1165,13 +1175,14 @@ Public Function M_Lifecycle_Test_LastSucceeded() As Boolean
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the operation outcome of the last lifecycle call
         M_Lifecycle_Test_LastSucceeded = mDP_LifecycleLastSucceeded
 
@@ -1180,9 +1191,9 @@ End Function
 Public Function M_Lifecycle_Test_LastCleanupAttempted() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                         READ LAST CLEANUP ATTEMPTED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          READ LAST CLEANUP ATTEMPTED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a cleanup transaction ran at all
 '
@@ -1209,13 +1220,14 @@ Public Function M_Lifecycle_Test_LastCleanupAttempted() As Boolean
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the cleanup-attempted flag of the last lifecycle call
         M_Lifecycle_Test_LastCleanupAttempted = mDP_LifecycleLastCleanupAttempted
 
@@ -1224,9 +1236,9 @@ End Function
 Public Function M_Lifecycle_Test_LastCleanupFailureCount() As Long
 
 '
-'------------------------------------------------------------------------------
-'                       READ LAST CLEANUP FAILURE COUNT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        READ LAST CLEANUP FAILURE COUNT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports how many cleanup steps failed
 '
@@ -1253,13 +1265,14 @@ Public Function M_Lifecycle_Test_LastCleanupFailureCount() As Long
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the cleanup failure count of the last lifecycle call
         M_Lifecycle_Test_LastCleanupFailureCount = mDP_LifecycleLastCleanupFailureCount
 
@@ -1268,9 +1281,9 @@ End Function
 Public Function M_Lifecycle_Test_LastLeaseWasAlreadyOwned() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                      READ LAST LEASE WAS ALREADY OWNED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       READ LAST LEASE WAS ALREADY OWNED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether the lease pre-existed the last operation
 '
@@ -1297,13 +1310,14 @@ Public Function M_Lifecycle_Test_LastLeaseWasAlreadyOwned() As Boolean
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the pre-owned lease flag of the last lifecycle call
         M_Lifecycle_Test_LastLeaseWasAlreadyOwned = mDP_LifecycleLastLeaseWasAlreadyOwned
 
@@ -1312,9 +1326,9 @@ End Function
 Public Function M_Lifecycle_Test_LastLeaseAcquiredThisCall() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      READ LAST LEASE ACQUIRED THIS CALL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether the last operation acquired the lease itself
 '
@@ -1341,13 +1355,14 @@ Public Function M_Lifecycle_Test_LastLeaseAcquiredThisCall() As Boolean
 '   Public only because the regression harness is a separate module. Functions do
 '   not appear in the macro dialog, and #25 classifies this as internal rather
 '   than supported API
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the acquired-this-call flag of the last lifecycle call
         M_Lifecycle_Test_LastLeaseAcquiredThisCall = mDP_LifecycleLastLeaseAcquiredThisCall
 
@@ -1357,9 +1372,9 @@ Private Function M_Lifecycle_TryReleaseManager( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                        RELEASE THE MANAGER, VERIFIED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         RELEASE THE MANAGER, VERIFIED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Releases the global manager reference and proves it is gone
 '
@@ -1388,27 +1403,27 @@ Private Function M_Lifecycle_TryReleaseManager( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_Runtime.M_Lifecycle_TryReleaseManager"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the Failed handler
         On Error GoTo Failed
     'Set safe default outputs
         ErrorNumber = 0
         ErrorDescription = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE THE MANAGER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the manager reference
         Set gDP_Manager = Nothing
     'Prove the reference is gone
@@ -1418,15 +1433,15 @@ Private Function M_Lifecycle_TryReleaseManager( _
             ErrorDescription = "DatePicker manager reference remained live after release"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1442,9 +1457,9 @@ Private Function M_Lifecycle_TryClosePickerForm( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                       CLOSE THE PICKER FORM, VERIFIED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        CLOSE THE PICKER FORM, VERIFIED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Unloads the picker form, clears the initial-date bridge, and proves no form
 '   remains loaded
@@ -1476,29 +1491,30 @@ Private Function M_Lifecycle_TryClosePickerForm( _
 ' NOTES
 '   The bridge state is cleared between the unload and the verification, so a
 '   stale initial date cannot survive into the next runtime
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Runtime.M_Lifecycle_TryClosePickerForm"
 
     Dim LoadedForm      As Object           'Loaded DatePicker form, if any
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the Failed handler
         On Error GoTo Failed
     'Set safe default outputs
         ErrorNumber = 0
         ErrorDescription = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNLOAD THE FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Hide and unload the loaded form, if any
         Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
         If Not LoadedForm Is Nothing Then
@@ -1507,15 +1523,15 @@ Private Function M_Lifecycle_TryClosePickerForm( _
         End If
         Set LoadedForm = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR THE INITIAL DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Drop the initial date staged for the next form instance
         M_FormBridge_SetInitialDate 0, False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prove no DatePicker form is still loaded
         Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
         M_Lifecycle_TryClosePickerForm = (LoadedForm Is Nothing)
@@ -1526,15 +1542,15 @@ Private Function M_Lifecycle_TryClosePickerForm( _
     'Release the form reference
         Set LoadedForm = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1552,9 +1568,9 @@ Private Function M_Lifecycle_TryRestoreEnableEvents( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     RESTORE APPLICATION EVENTS, VERIFIED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.EnableEvents to a caller-chosen value and proves it took
 '
@@ -1588,27 +1604,27 @@ Private Function M_Lifecycle_TryRestoreEnableEvents( _
 '   condition repair exists to fix. That decision belongs to the caller, which is
 '   why the desired value is a parameter here rather than a policy
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_Runtime.M_Lifecycle_TryRestoreEnableEvents"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the Failed handler
         On Error GoTo Failed
     'Set safe default outputs
         ErrorNumber = 0
         ErrorDescription = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE EVENTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assign the requested state and prove it reads back
         Excel.Application.EnableEvents = DesiredValue
         If Excel.Application.EnableEvents <> DesiredValue Then
@@ -1617,21 +1633,21 @@ Private Function M_Lifecycle_TryRestoreEnableEvents( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report the verified restore
         M_Lifecycle_TryRestoreEnableEvents = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1647,9 +1663,9 @@ Private Function M_Lifecycle_TryReleaseLease( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     RELEASE THE PROVIDER LEASE, VERIFIED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Releases the provider lease through the verified release, after the
 '   Lease.Delete fault seam
@@ -1685,28 +1701,28 @@ Private Function M_Lifecycle_TryReleaseLease( _
 '   lease whose marker still carries this project's token. Every other case is
 '   classified by M_Lease_TryRelease exactly as before
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_DP_Runtime.M_Lifecycle_TryReleaseLease"
 
     Dim FaultErrNumber          As Long             'Injected fault number
     Dim FaultErrDescription     As String           'Injected fault description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default outputs
         ErrorNumber = 0
         ErrorDescription = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY AN INJECTED FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Fail here when this project owns the lease and a test armed Lease.Delete
         If M_Lease_IsOwner() Then
             If M_Lifecycle_TryConsumeFault("Lease.Delete", FaultErrNumber, FaultErrDescription) Then
@@ -1716,9 +1732,9 @@ Private Function M_Lifecycle_TryReleaseLease( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delegate the verified release to the lease module
         M_Lifecycle_TryReleaseLease = M_Lease_TryRelease(ErrorNumber, ErrorDescription)
 
@@ -1730,9 +1746,9 @@ Private Function M_Lifecycle_Cleanup( _
     Optional ByVal RestoreApplicationEvents As Boolean = False, _
     Optional ByVal DesiredEnableEvents As Boolean = True) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       THE SHUTDOWN CLEANUP TRANSACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs every teardown boundary, records each outcome, and releases the provider
 '   lease only when the critical steps are proven clean
@@ -1788,13 +1804,13 @@ Private Function M_Lifecycle_Cleanup( _
 '   The keyboard step contributes to critical cleanliness but cannot verify its
 '   own outcome; see M_KeyboardShortcut_TryRemove
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_Runtime.M_Lifecycle_Cleanup"
 
     Dim StepSucceeded       As Boolean  'Outcome of the current step
@@ -1802,9 +1818,9 @@ Private Function M_Lifecycle_Cleanup( _
     Dim StepErrDescription  As String   'Error description of the current step
     Dim CriticalClean       As Boolean  'True while every critical step succeeded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reset the observation fields for this transaction
         mDP_LifecycleLastTrace = VBA.vbNullString
         mDP_LifecycleLastCleanupDetail = VBA.vbNullString
@@ -1815,9 +1831,9 @@ Private Function M_Lifecycle_Cleanup( _
     'Assume clean until a critical step fails
         CriticalClean = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE THE MANAGER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Attempt the step unless a test armed a fault for it
         StepErrNumber = 0
         StepErrDescription = VBA.vbNullString
@@ -1830,9 +1846,9 @@ Private Function M_Lifecycle_Cleanup( _
         M_Lifecycle_RecordCleanupStep "Manager", StepSucceeded, StepErrNumber, StepErrDescription
         CriticalClean = CriticalClean And StepSucceeded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STOP THE TIMER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Attempt the step unless a test armed a fault for it
         StepErrNumber = 0
         StepErrDescription = VBA.vbNullString
@@ -1845,9 +1861,9 @@ Private Function M_Lifecycle_Cleanup( _
         M_Lifecycle_RecordCleanupStep "Timer", StepSucceeded, StepErrNumber, StepErrDescription
         CriticalClean = CriticalClean And StepSucceeded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNLOAD THE FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Attempt the step unless a test armed a fault for it
         StepErrNumber = 0
         StepErrDescription = VBA.vbNullString
@@ -1860,9 +1876,9 @@ Private Function M_Lifecycle_Cleanup( _
         M_Lifecycle_RecordCleanupStep "Form", StepSucceeded, StepErrNumber, StepErrDescription
         CriticalClean = CriticalClean And StepSucceeded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURGE THE GRID ICONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Attempt the step unless a test armed a fault for it
         StepErrNumber = 0
         StepErrDescription = VBA.vbNullString
@@ -1875,9 +1891,9 @@ Private Function M_Lifecycle_Cleanup( _
         M_Lifecycle_RecordCleanupStep "Grid", StepSucceeded, StepErrNumber, StepErrDescription
         CriticalClean = CriticalClean And StepSucceeded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE THE CONTEXT MENU
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Attempt the step unless a test armed a fault for it
         StepErrNumber = 0
         StepErrDescription = VBA.vbNullString
@@ -1890,9 +1906,9 @@ Private Function M_Lifecycle_Cleanup( _
         M_Lifecycle_RecordCleanupStep "ContextMenu", StepSucceeded, StepErrNumber, StepErrDescription
         CriticalClean = CriticalClean And StepSucceeded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE THE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Attempt the step unless a test armed a fault for it
         StepErrNumber = 0
         StepErrDescription = VBA.vbNullString
@@ -1905,9 +1921,9 @@ Private Function M_Lifecycle_Cleanup( _
         M_Lifecycle_RecordCleanupStep "Keyboard", StepSucceeded, StepErrNumber, StepErrDescription
         CriticalClean = CriticalClean And StepSucceeded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR THE CALLBACK CACHE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the cache and capture any error without raising
         On Error Resume Next
         Err.Clear
@@ -1920,9 +1936,9 @@ Private Function M_Lifecycle_Cleanup( _
         StepSucceeded = (StepErrNumber = 0)
         M_Lifecycle_RecordCleanupStep "CallbackCache", StepSucceeded, StepErrNumber, StepErrDescription
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE EVENTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore Application.EnableEvents only when the caller asked for it
         If RestoreApplicationEvents Then
             StepErrNumber = 0
@@ -1937,9 +1953,9 @@ Private Function M_Lifecycle_Cleanup( _
             CriticalClean = CriticalClean And StepSucceeded
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE THE LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Publish critical cleanliness before deciding on the lease
         mDP_LifecycleLastCriticalClean = CriticalClean
     'Release the lease only over a clean runtime; otherwise record why it stays
@@ -1968,16 +1984,16 @@ Private Function M_Lifecycle_Cleanup( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report success only when the critical steps and any requested release succeeded
         M_Lifecycle_Cleanup = CriticalClean
         If ReleaseLease Then M_Lifecycle_Cleanup = (CriticalClean And mDP_LifecycleLastLeaseReleased)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT AN INCOMPLETE CLEANUP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave a diagnostic line when the transaction did not complete
         If Not M_Lifecycle_Cleanup Then
             Debug.Print EntryPoint & " | Incomplete cleanup | " & _
@@ -1990,9 +2006,9 @@ Public Sub M_Lifecycle_GetLastOutcome( _
     ByRef Operation As String, _
     ByRef Succeeded As Boolean)
 '
-'------------------------------------------------------------------------------
-'                       READ THE LAST LIFECYCLE OUTCOME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        READ THE LAST LIFECYCLE OUTCOME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports which lifecycle entry point ran last and whether it succeeded
 '
@@ -2023,13 +2039,13 @@ Public Sub M_Lifecycle_GetLastOutcome( _
 ' NOTES
 '   Production counterpart of M_Lifecycle_Test_LastOperation and _LastSucceeded
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report the last lifecycle operation and its outcome
         Operation = mDP_LifecycleLastOperation
         Succeeded = mDP_LifecycleLastSucceeded
@@ -2039,9 +2055,9 @@ End Sub
 Public Sub DP_Start_Impl()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               START DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Start
 '
@@ -2074,13 +2090,13 @@ Public Sub DP_Start_Impl()
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "DP_Start"
 
     Dim HandlerStep             As String   'Step reported when a failure occurs
@@ -2092,26 +2108,26 @@ Public Sub DP_Start_Impl()
     Dim PreOwned                As Boolean  'True when this project held the lease on entry
     Dim AcquiredThisCall        As Boolean  'True when this call acquired the lease
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the error handler
         On Error GoTo ErrorHandler
     'Start a fresh lifecycle observation for this operation
         M_Lifecycle_ResetObservation
         mDP_LifecycleLastOperation = PROC_NAME
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CALLER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remember the caller event state so it can be restored
         HandlerStep = "Capture caller event state"
         CallerEnableEvents = Excel.Application.EnableEvents
         HasCallerEnableEvents = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACQUIRE THE PROVIDER LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Classify the lease before admission
         HandlerStep = "Classify existing provider lease"
         PreOwned = M_Lease_IsOwner()
@@ -2125,9 +2141,9 @@ Public Sub DP_Start_Impl()
         HandlerStep = "After provider admission"
         M_Lifecycle_RaiseIfFault "Start.AfterAdmission"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Create the manager
         HandlerStep = "Ensure manager"
         M_Picker_EnsureManager
@@ -2149,9 +2165,9 @@ Public Sub DP_Start_Impl()
         gDP_Manager.Handle_SelectionChange
         M_Lifecycle_RaiseIfFault "Start.AfterRefresh"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Restore the caller event state
         HandlerStep = "Restore caller event state"
@@ -2160,9 +2176,9 @@ CleanExit:
         mDP_LifecycleLastSucceeded = M_Lease_IsOwner()
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -2201,9 +2217,9 @@ End Sub
 Public Sub DP_RepairRuntime_Impl()
 
 '
-'------------------------------------------------------------------------------
-'                          REPAIR DATEPICKER RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           REPAIR DATEPICKER RUNTIME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_RepairRuntime
 '
@@ -2231,13 +2247,13 @@ Public Sub DP_RepairRuntime_Impl()
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "DP_RepairRuntime"
 
     Dim HandlerStep         As String   'Step reported when a failure occurs
@@ -2245,9 +2261,9 @@ Public Sub DP_RepairRuntime_Impl()
     Dim ErrorDescription    As String   'Captured error description
     Dim ErrorSource         As String   'Captured error source
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the error handler
         On Error GoTo ErrorHandler
     'Start a fresh lifecycle observation for this operation
@@ -2256,9 +2272,9 @@ Public Sub DP_RepairRuntime_Impl()
         mDP_LifecycleLastLeaseWasAlreadyOwned = M_Lease_IsOwner()
         mDP_LifecycleLastLeaseAcquiredThisCall = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY OWNERSHIP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Refuse to repair a runtime this project does not own
         HandlerStep = "Verify provider ownership"
         If Not M_Lease_IsOwner() Then
@@ -2266,9 +2282,9 @@ Public Sub DP_RepairRuntime_Impl()
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN THE EXISTING RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Re-enable Excel events
         HandlerStep = "Re-enable Excel events"
         Excel.Application.EnableEvents = True
@@ -2280,9 +2296,9 @@ Public Sub DP_RepairRuntime_Impl()
                 mDP_LifecycleLastCleanupDetail
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REBUILD THE RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Recreate the manager
         HandlerStep = "Recreate manager"
         M_Picker_EnsureManager
@@ -2300,21 +2316,21 @@ Public Sub DP_RepairRuntime_Impl()
         If Not gDP_Manager Is Nothing Then gDP_Manager.Handle_SelectionChange
         M_Lifecycle_RaiseIfFault "Repair.AfterRefresh"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report the completed repair
         mDP_LifecycleLastSucceeded = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -2348,9 +2364,9 @@ End Sub
 Public Sub DP_Stop_Impl()
 
 '
-'------------------------------------------------------------------------------
-'                               STOP DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                STOP DATEPICKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_Stop
 '
@@ -2379,39 +2395,39 @@ Public Sub DP_Stop_Impl()
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "DP_Stop"
 
     Dim CallerEnableEvents      As Boolean  'Caller Application.EnableEvents state
     Dim HasCallerEnableEvents   As Boolean  'True when the caller state was captured
     Dim OwnedOnEntry            As Boolean  'True when this project can prove ownership
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stop never raises: suppress every error
         On Error Resume Next
     'Start a fresh lifecycle observation for this operation
         M_Lifecycle_ResetObservation
         mDP_LifecycleLastOperation = "DP_Stop"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CALLER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remember the caller event state so cleanup can restore it
         CallerEnableEvents = Excel.Application.EnableEvents
         HasCallerEnableEvents = (Err.Number = 0)
         Err.Clear
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ESTABLISH OWNERSHIP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Classify the lease on entry
         OwnedOnEntry = M_Lease_IsOwner()
         mDP_LifecycleLastLeaseWasAlreadyOwned = OwnedOnEntry
@@ -2429,16 +2445,16 @@ Public Sub DP_Stop_Impl()
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN UP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the shutdown transaction and release the lease
         mDP_LifecycleLastSucceeded = M_Lifecycle_Cleanup( _
             True, "DP_Stop", HasCallerEnableEvents, CallerEnableEvents)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Clear any suppressed error and restore normal error handling
         Err.Clear

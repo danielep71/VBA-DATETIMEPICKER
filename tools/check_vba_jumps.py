@@ -6,10 +6,13 @@ same kind before the next opener, and an Exit Sub / Function / Property must mat
 the kind of its enclosing procedure (#15).
 
 Every component and every procedure must also carry the house documentation header:
-79-column banners, the nine fields in order, and a valid UPDATED date (#15).
+80-column banners and the house fields in order. A component header ends with a valid
+UPDATED date; a procedure header ends with the inline ``' Author: <name>`` and
+``' Updated: YYYY-MM-DD`` lines instead (#15, #305).
 
 With ``--base`` (a pull request's base revision), a procedure whose code changed
-since the merge base must also carry a later UPDATED date than it had there. Code
+since the merge base must also carry a later Updated date than it had there; the
+base may still use the former UPDATED field. Code
 is compared without comments, blank lines, indentation, line continuations or the
 case of identifiers, so a reformat keeps its date (#15)."""
 
@@ -55,11 +58,15 @@ HEADER_FIELDS = (
     "NOTES",
     "UPDATED",
 )
-BANNER_WIDTH = 79
+PROCEDURE_FIELDS = HEADER_FIELDS[:-1]
+BANNER_WIDTH = 80
 BANNER_LINE = re.compile(r"^'([-=])\1{9,}\s*$")
 FIELD_LABEL = re.compile(r"^' ([A-Z][A-Z ]*[A-Z])\s*$")
 FIELD_TEXT = re.compile(r"^'   \s*\S")
 UPDATED_DATE = re.compile(r"^'   (\d{4}-\d{2}-\d{2})\s*$")
+SIGNOFF = re.compile(r"^' (?:Author|Updated):")
+AUTHOR_LINE = re.compile(r"^' Author: (\S.*?)\s*$")
+UPDATED_LINE = re.compile(r"^' Updated: (\d{4}-\d{2}-\d{2})\s*$")
 COMPONENT_TITLE = re.compile(r"^' (MODULE|CLASS): ([A-Za-z_]\w*)(?: \([^)]*\))?\s*$")
 VB_NAME = re.compile(r'^Attribute\s+VB_Name\s*=\s*"([^"]*)"', re.IGNORECASE)
 PREDECLARED = re.compile(r"^Attribute\s+VB_PredeclaredId\s*=\s*True\b", re.IGNORECASE)
@@ -319,7 +326,7 @@ def analyze_component(path: str, text: str) -> list[dict[str, Any]]:
 
 
 def banner_width_findings(path: str, lines: list[str]) -> list[dict[str, Any]]:
-    """Banner lines (an apostrophe and a run of dashes or equals) must be 79 columns."""
+    """Banner lines (an apostrophe and a run of dashes or equals) must be 80 columns."""
     findings: list[dict[str, Any]] = []
     for number, line in enumerate(lines, start=1):
         width = len(line.rstrip())
@@ -335,21 +342,33 @@ def banner_width_findings(path: str, lines: list[str]) -> list[dict[str, Any]]:
     return findings
 
 
+def is_date(text: str) -> bool:
+    """Whether ``text`` is a real ``YYYY-MM-DD`` date."""
+    try:
+        datetime.date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def field_findings(
-    lines: list[str], start: int, owner: str, extra_fields: bool = False
+    lines: list[str], start: int, owner: str, extra_fields: bool = False, procedure: bool = False
 ) -> list[tuple[int, str]]:
     """Problems in the documentation fields that begin at ``lines[start]``.
 
-    The fields run to the first banner after them. The nine house fields must appear
-    once each and in order. With ``extra_fields`` (component headers only), other
-    labels may stand between NOTES and UPDATED. Returns ``(index, message)`` pairs,
-    the index pointing into ``lines``.
+    The fields run to the first banner after them. A component header holds the nine
+    house fields once each and in order; with ``extra_fields``, other labels may stand
+    between NOTES and UPDATED. A procedure header (``procedure``) holds the first eight,
+    then a lone apostrophe, ``' Author: <name>`` and ``' Updated: YYYY-MM-DD``. Returns
+    ``(index, message)`` pairs, the index pointing into ``lines``.
     """
+    fields = PROCEDURE_FIELDS if procedure else HEADER_FIELDS
     problems: list[tuple[int, str]] = []
     labels: list[tuple[int, str]] = []
     texts: dict[int, list[int]] = {}
     index = start
-    while index < len(lines) and lines[index].startswith("'") and not BANNER_LINE.match(lines[index]):
+    while (index < len(lines) and lines[index].startswith("'") and not BANNER_LINE.match(lines[index])
+           and not (procedure and SIGNOFF.match(lines[index]))):
         line = lines[index].rstrip()
         label = FIELD_LABEL.match(line)
         if label:
@@ -363,19 +382,27 @@ def field_findings(
             else:
                 texts[labels[-1][0]].append(index)
         index += 1
+    signoff = index
+    if procedure:
+        problems.extend(signoff_findings(lines, signoff, owner, labels))
+        index = signoff + 2 if signoff < len(lines) and SIGNOFF.match(lines[signoff]) else signoff
     if index >= len(lines) or not BANNER_LINE.match(lines[index]):
         problems.append((min(index, len(lines) - 1), f"{owner} header is not closed by a banner."))
-    names = [name for _, name in labels]
-    house = [name for name in names if name in HEADER_FIELDS]
-    extras_ok = (
-        (extra_fields or len(names) == len(HEADER_FIELDS))
-        and len(house) == len(HEADER_FIELDS)
-        and names[: len(HEADER_FIELDS) - 1] == list(HEADER_FIELDS[:-1])
-        and names[-1:] == ["UPDATED"]
-    )
-    if house != list(HEADER_FIELDS) or not extras_ok:
-        missing = [name for name in HEADER_FIELDS if name not in names]
-        unexpected = [] if extra_fields else [name for name in names if name not in HEADER_FIELDS]
+    # In a procedure, a former UPDATED field is reported once, by signoff_findings.
+    names = [name for _, name in labels if not (procedure and name == "UPDATED")]
+    house = [name for name in names if name in fields]
+    if procedure:
+        in_order = names == list(fields)
+    else:
+        in_order = (
+            (extra_fields or len(names) == len(fields))
+            and len(house) == len(fields)
+            and names[: len(fields) - 1] == list(fields[:-1])
+            and names[-1:] == ["UPDATED"]
+        )
+    if house != list(fields) or not in_order:
+        missing = [name for name in fields if name not in names]
+        unexpected = [] if extra_fields else [name for name in names if name not in fields]
         if missing:
             detail = f"missing {', '.join(missing)}"
         elif unexpected:
@@ -385,20 +412,40 @@ def field_findings(
         problems.append((start, f"{owner} header fields are not the house fields in order ({detail})."))
         return problems
     for position, name in labels:
+        if procedure and name == "UPDATED":
+            continue
         if not texts[position]:
             problems.append((position, f"{owner} header field {name} is empty; write None instead."))
+    if procedure:
+        return problems
     updated_at = labels[-1][0]
     updated = texts[updated_at]
     date = UPDATED_DATE.match(lines[updated[0]]) if len(updated) == 1 else None
-    valid = False
-    if date:
-        try:
-            datetime.date.fromisoformat(date.group(1))
-            valid = True
-        except ValueError:
-            valid = False
-    if updated and not valid:
+    if updated and not (date and is_date(date.group(1))):
         problems.append((updated_at, f"{owner} header UPDATED must be one valid YYYY-MM-DD date."))
+    return problems
+
+
+def signoff_findings(
+    lines: list[str], index: int, owner: str, labels: list[tuple[int, str]]
+) -> list[tuple[int, str]]:
+    """Problems in the Author and Updated lines that must end a procedure header at ``index``."""
+    if any(name == "UPDATED" for _, name in labels):
+        position = next(position for position, name in labels if name == "UPDATED")
+        return [(position, f"{owner} header ends with an UPDATED field; write the "
+                           "' Author: <name> and ' Updated: YYYY-MM-DD lines instead.")]
+    if index >= len(lines) or not SIGNOFF.match(lines[index]):
+        return [(min(index, len(lines) - 1), f"{owner} header must end with ' Author: <name> and "
+                                             "' Updated: YYYY-MM-DD before its closing banner.")]
+    problems: list[tuple[int, str]] = []
+    if lines[index - 1].rstrip() != "'":
+        problems.append((index, f"{owner} header needs a lone apostrophe line before ' Author:."))
+    if not AUTHOR_LINE.match(lines[index]):
+        problems.append((index, f"{owner} header must name its author as ' Author: <name>."))
+    updated = UPDATED_LINE.match(lines[index + 1]) if index + 1 < len(lines) else None
+    if not updated or not is_date(updated.group(1)):
+        problems.append((min(index + 1, len(lines) - 1),
+                         f"{owner} header needs ' Updated: YYYY-MM-DD, one valid date, right after ' Author:."))
     return problems
 
 
@@ -434,7 +481,7 @@ def procedure_header_findings(lines: list[str], opener_end: int, name: str) -> l
     lead = len(title_text) - len(title_text.lstrip())
     if not title or title != title.upper() or lead != (BANNER_WIDTH - 1 - len(title)) // 2:
         problems.append((index + 2, f"{owner} title must be UPPERCASE and centered."))
-    problems.extend(field_findings(lines, index + 4, owner))
+    problems.extend(field_findings(lines, index + 4, owner, procedure=True))
     return problems
 
 
@@ -550,15 +597,20 @@ def normalized_code(raw: str) -> tuple[str, bool]:
 
 
 def updated_date(lines: list[str], opener_end: int) -> tuple[int, str] | None:
-    """The UPDATED line and date of the header after the signature ending at ``opener_end``.
+    """The date line and date of the header after the signature ending at ``opener_end``.
 
-    Blank lines, conditional-compilation lines and the other signature of a
-    ``#If VBA7`` pair may stand between the signature and its header."""
+    The date is the ``' Updated:`` line, or, in a source from before #305, the text
+    under the former ``' UPDATED`` field. Blank lines, conditional-compilation lines
+    and the other signature of a ``#If VBA7`` pair may stand between the signature
+    and its header."""
     index = opener_end
     while index < len(lines) and (not lines[index].strip() or lines[index].lstrip().startswith("#")
                                   or PROC_OPEN.match(strip_vba(lines[index]))):
         index += 1
     while index < len(lines) and lines[index].startswith("'"):
+        signoff = UPDATED_LINE.match(lines[index])
+        if signoff:
+            return index, signoff.group(1)
         if lines[index].rstrip() == "' UPDATED" and index + 1 < len(lines):
             date = UPDATED_DATE.match(lines[index + 1])
             return (index + 1, date.group(1)) if date else None
@@ -573,7 +625,7 @@ STRING_LITERAL = re.compile(r'("(?:[^"]|"")*"?)')
 def house_style_form(statements: list[str]) -> list[str]:
     """Statements with the house-style reformat undone, so a restyle compares equal.
 
-    The vba-house-style reformat changes no behaviour, and keeps UPDATED: it may
+    The vba-house-style reformat changes no behaviour, and keeps the date: it may
     rename locals, qualify library calls (``VBA.Len``), use the ``$`` string
     functions, name the ``Next`` counter, spell out the default ``ByRef``, replace
     ``""`` with ``vbNullString``, split ``:`` statements, release local objects
@@ -637,7 +689,7 @@ Fingerprint = tuple[str, str, "tuple[int, str] | None"]
 
 
 def procedure_fingerprints(text: str) -> dict[str, list[Fingerprint]]:
-    """Each procedure's definitions: name, comparable code, and UPDATED line and date.
+    """Each procedure's definitions: name, comparable code, and Updated line and date.
 
     The key is the kind and name, case-folded (``property get value``). A second
     signature met before the End statement (a ``#If VBA7`` pair) belongs to the
@@ -680,7 +732,7 @@ def procedure_fingerprints(text: str) -> dict[str, list[Fingerprint]]:
 
 
 def stale_header_findings(path: str, text: str, base_text: str, base: str) -> list[dict[str, Any]]:
-    """Procedures whose code changed since ``base`` while UPDATED did not move forward."""
+    """Procedures whose code changed since ``base`` while Updated did not move forward."""
     findings: list[dict[str, Any]] = []
     before = procedure_fingerprints(base_text)
     for key, definitions in procedure_fingerprints(text).items():
@@ -693,7 +745,7 @@ def stale_header_findings(path: str, text: str, base_text: str, base: str) -> li
                 continue
             findings.append({
                 "path": path, "procedure": name, "line": updated[0] + 1,
-                "message": (f"Procedure {name} changed since {base[:7]} but UPDATED stays {updated[1]}; "
+                "message": (f"Procedure {name} changed since {base[:7]} but Updated stays {updated[1]}; "
                             "set it to the date of this change."),
             })
     return findings
@@ -761,7 +813,7 @@ def markdown_report(report: dict[str, Any]) -> str:
         f"- **Status:** {str(report['status']).upper()}",
         f"- **Components:** {report['components']}",
         f"- **Procedures:** {report['procedures']}",
-        f"- **Stale UPDATED dates checked against:** {report.get('base') or 'not checked (no --base)'}",
+        f"- **Stale Updated dates checked against:** {report.get('base') or 'not checked (no --base)'}",
         f"- **Findings:** {len(report['findings'])}",
     ]
     if report["findings"]:
@@ -815,12 +867,21 @@ def fixture_result(source: str, headers: bool = False) -> dict[str, Any]:
 BANNER = "'" + "-" * (BANNER_WIDTH - 1)
 
 
-def documented_fields(updated: str = "2026-12-14", extra: str = "") -> str:
-    """The nine house fields as fixture text; ``extra`` goes between NOTES and UPDATED."""
-    body = [f"' {name}\n'   None" for name in HEADER_FIELDS[:-1]]
+FIXTURE_AUTHOR = "Fixture Author"
+
+
+def documented_fields(updated: str = "2026-12-14", extra: str = "", procedure: bool = False) -> str:
+    """House fields as fixture text; ``extra`` goes between NOTES and UPDATED.
+
+    A component gets the nine fields; a procedure (``procedure``) the first eight,
+    then the Author and Updated lines."""
+    body = [f"' {name}\n'   None" for name in PROCEDURE_FIELDS]
     if extra:
         body.append(extra.rstrip("\n"))
-    body.append(f"' UPDATED\n'   {updated}")
+    if procedure:
+        body.append(f"' Author: {FIXTURE_AUTHOR}\n' Updated: {updated}")
+    else:
+        body.append(f"' UPDATED\n'   {updated}")
     return "\n'\n".join(body) + "\n"
 
 
@@ -831,7 +892,7 @@ def documented_procedure(signature: str, title: str, statement: str = "    Exit 
     blank = "" if signature.rstrip().endswith(")") and "_\n" in signature else "\n"
     return (
         f"{signature}\n{blank}'\n{BANNER}\n'{lead}{title}\n{BANNER}\n"
-        f"{documented_fields(updated)}{BANNER}\n\n{statement}\n\n{closer}\n"
+        f"{documented_fields(updated, procedure=True)}{BANNER}\n\n{statement}\n\n{closer}\n"
     )
 
 
@@ -901,6 +962,10 @@ def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
     changed = STALE_BASE.replace('Len("ab")', 'Len("abc")')
     split = "#If VBA7 Then\nPublic Function Handle() As LongPtr\n#Else\nPublic Function Handle() As Long\n#End If"
 
+    def former(source: str) -> str:
+        """``source`` with procedure dates in the UPDATED field used before #305."""
+        return source.replace(f"' Author: {FIXTURE_AUTHOR}\n' Updated: 2026-12-14", "' UPDATED\n'   2026-12-14")
+
     def branches(windows: str) -> str:
         mac = documented_procedure("Public Sub First()", "RUN THE FIRST STEP", "    Beep", "End Sub", "2026-12-14")
         other = documented_procedure("Public Sub First()", "RUN THE FIRST STEP", windows, "End Sub", "2026-12-14")
@@ -912,7 +977,7 @@ def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
             "Public Sub First(Value As Long)", "Public Sub First(ByRef Value As Long)")),
         "stale-changed": ("fail", "Procedure First changed since", base, component(changed)),
         "stale-dated": ("pass", "", base, component(changed, "2026-12-15")),
-        "stale-backdated": ("fail", "UPDATED stays 2026-12-13", base, component(changed, "2026-12-13")),
+        "stale-backdated": ("fail", "Updated stays 2026-12-13", base, component(changed, "2026-12-13")),
         "stale-new-procedure": ("pass", "", base, base + documented_procedure("Public Sub Second()", "RUN IT")),
         "stale-byval": ("fail", "Procedure First changed", base, component(STALE_BASE).replace(
             "Public Sub First(Value As Long)", "Public Sub First(ByVal Value As Long)")),
@@ -942,6 +1007,9 @@ def stale_fixtures() -> dict[str, tuple[str, str, str, str]]:
                               component("    Dim Values() As Long\n    ReDim Values(3)")),
         "stale-second-definition": ("fail", "Procedure First changed", branches('    MsgBox "before"'),
                                     branches('    MsgBox "after"')),
+        "stale-former-field-unchanged": ("pass", "", former(base), base),
+        "stale-former-field-changed": ("fail", "Updated stays 2026-12-14", former(base), component(changed)),
+        "stale-former-field-dated": ("pass", "", former(base), component(changed, "2026-12-15")),
         "stale-split-signature": ("fail", "Procedure Handle changed", component("    Handle = 0", signature=split,
                                                                                 closer="End Function"),
                                   component("    Handle = 1", signature=split, closer="End Function")),
@@ -962,6 +1030,8 @@ def header_fixtures() -> dict[str, tuple[str, str, str]]:
         "Private Sub Second( _\n    ByVal Value As Long)", "RUN THE SECOND STEP"
     )
     valid = documented_component(first, split, multi, extra="' HOW IT IS USED\n'   By the fixture\n")
+    PROCEDURE_SIGNOFF = (f"' NOTES\n'   None\n'\n' Author: {FIXTURE_AUTHOR}\n' Updated: 2026-12-14\n"
+                         f"{BANNER}\n\n    Exit Sub")
     return {
         "headers-valid": ("pass", "", valid),
         "header-missing": (
@@ -988,9 +1058,9 @@ def header_fixtures() -> dict[str, tuple[str, str, str]]:
             "fail",
             "Procedure First header fields are not the house fields in order (unexpected HISTORY)",
             valid.replace(
-                "' NOTES\n'   None\n'\n' UPDATED\n'   2026-12-14\n" + BANNER + "\n\n    Exit Sub",
-                "' NOTES\n'   None\n'\n' HISTORY\n'   Old\n'\n' UPDATED\n'   2026-12-14\n" + BANNER
-                + "\n\n    Exit Sub",
+                PROCEDURE_SIGNOFF,
+                "' NOTES\n'   None\n'\n' HISTORY\n'   Old\n'\n"
+                + PROCEDURE_SIGNOFF.split("' NOTES\n'   None\n'\n", 1)[1],
                 1,
             ),
         ),
@@ -1001,8 +1071,38 @@ def header_fixtures() -> dict[str, tuple[str, str, str]]:
         ),
         "header-date-invalid": (
             "fail",
-            "UPDATED must be one valid YYYY-MM-DD date",
-            valid.replace("'   2026-12-14", "'   2026-13-01", 2),
+            "Component header UPDATED must be one valid YYYY-MM-DD date",
+            valid.replace("'   2026-12-14", "'   2026-13-01", 1),
+        ),
+        "procedure-date-invalid": (
+            "fail",
+            "Procedure First header needs ' Updated: YYYY-MM-DD, one valid date",
+            valid.replace("' Updated: 2026-12-14", "' Updated: 2026-13-01", 1),
+        ),
+        "procedure-former-updated": (
+            "fail",
+            "Procedure First header ends with an UPDATED field",
+            valid.replace(f"' Author: {FIXTURE_AUTHOR}\n' Updated: 2026-12-14", "' UPDATED\n'   2026-12-14", 1),
+        ),
+        "procedure-signoff-missing": (
+            "fail",
+            "Procedure First header must end with ' Author: <name> and ' Updated: YYYY-MM-DD",
+            valid.replace(f"'\n' Author: {FIXTURE_AUTHOR}\n' Updated: 2026-12-14\n", "", 1),
+        ),
+        "procedure-author-empty": (
+            "fail",
+            "Procedure First header must name its author",
+            valid.replace(f"' Author: {FIXTURE_AUTHOR}", "' Author:", 1),
+        ),
+        "procedure-updated-apart": (
+            "fail",
+            "Procedure First header needs ' Updated: YYYY-MM-DD, one valid date, right after ' Author:",
+            valid.replace(f"' Author: {FIXTURE_AUTHOR}\n' Updated:", f"' Author: {FIXTURE_AUTHOR}\n'\n' Updated:", 1),
+        ),
+        "procedure-signoff-no-blank": (
+            "fail",
+            "Procedure First header needs a lone apostrophe line before ' Author:",
+            valid.replace(f"'   None\n'\n' Author: {FIXTURE_AUTHOR}", f"'   None\n' Author: {FIXTURE_AUTHOR}", 1),
         ),
         "header-text-indent": (
             "fail",
@@ -1012,7 +1112,8 @@ def header_fixtures() -> dict[str, tuple[str, str, str]]:
         "header-not-closed": (
             "fail",
             "not closed by a banner",
-            valid.replace(f"'   2026-12-14\n{BANNER}\n\n    Exit Sub", "'   2026-12-14\n\n    Exit Sub", 1),
+            valid.replace(f"' Updated: 2026-12-14\n{BANNER}\n\n    Exit Sub",
+                          "' Updated: 2026-12-14\n\n    Exit Sub", 1),
         ),
         "header-doubled-apostrophe": (
             "fail",
@@ -1032,8 +1133,13 @@ def header_fixtures() -> dict[str, tuple[str, str, str]]:
         ),
         "banner-short": (
             "fail",
-            "Banner is 78 columns wide",
+            "Banner is 79 columns wide, not 80",
             valid.replace(BANNER + "\n' MODULE", BANNER[:-1] + "\n' MODULE", 1),
+        ),
+        "banner-long": (
+            "fail",
+            "Banner is 81 columns wide, not 80",
+            valid.replace(BANNER + "\n' MODULE", BANNER + "-\n' MODULE", 1),
         ),
         "component-header-missing": (
             "fail",
@@ -1251,13 +1357,13 @@ End Sub
         "same-name separate procedures, duplicate labels, numbered labels, "
         "continuations, quoted jump text, real jumps after strings, special error controls, "
         "and component and procedure headers (missing, fields, order, procedure extra field, empty, "
-        "date, indent, "
-        "closing banner, title, banner width, name and kind) and stale UPDATED dates (unchanged, "
+        "date, former UPDATED in a procedure, Author and Updated lines, indent, "
+        "closing banner, title, banner width, name and kind) and stale Updated dates (unchanged, "
         "house-style restyle, changed, dated, backdated, new procedure, ByVal, trailing and assigned "
         "literals, continued literal, one-line If, Exit in a block, release before a use or in a loop, "
         "conditional compilation, "
         "module state released, early Exit, split signature, module-level and local ReDim, "
-        "second conditional definition) passed."
+        "second conditional definition, base with the former UPDATED field) passed."
     )
     return 0
 

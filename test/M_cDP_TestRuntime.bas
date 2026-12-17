@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_cDP_TestRuntime
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the manager, lifecycle, provider-lease, ownership, runtime-admission,
 '   repair, lifecycle-transaction, timer and pre-create regression suites
@@ -52,23 +52,23 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-08
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                RUNTIME SUITES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub TST_DP_RunSuite_Manager()
 
 '
-'------------------------------------------------------------------------------
-'                                MANAGER SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 MANAGER SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates public cDatePickerManager behavior and target gating
 '
@@ -100,13 +100,13 @@ Public Sub TST_DP_RunSuite_Manager()
 '   The ineligible-target assertion checks that no visible grid icon remains,
 '   which allows either the remove or the hide implementation path
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestRuntime.TST_DP_RunSuite_Manager" 'Current procedure name
 
     Dim Manager             As cDatePickerManager   'Manager instance under test
@@ -114,9 +114,9 @@ Public Sub TST_DP_RunSuite_Manager()
     Dim ErrorNumber         As Long                 'Captured error number
     Dim ErrorDescription    As String               'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "Manager"
     'Enable suite-level error handling
@@ -130,9 +130,9 @@ Public Sub TST_DP_RunSuite_Manager()
     'Enable grid icon gating for this suite
         gDP_ShowGridIcon = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STATE PREDICATES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert a freshly created manager is not busy
         TST_DP_AssertFalse "New manager is not busy", Manager.Is_Busy
 
@@ -147,9 +147,9 @@ Public Sub TST_DP_RunSuite_Manager()
         TST_DP_AssertFalse "Is_PickerLoaded is False after DP_Close", _
             Manager.Is_PickerLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SHOULD_SHOWGRIDICON GATING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prepare a cell containing a date value
         gTST_DP_ScratchSheet.Range("D10").Value = VBA.DateSerial(2026, 5, 3)
     'Assert a date value cell is eligible for the grid icon
@@ -174,9 +174,9 @@ Public Sub TST_DP_RunSuite_Manager()
         TST_DP_AssertFalse "Should_ShowGridIcon rejects a multi-cell range", _
             Manager.Should_ShowGridIcon(gTST_DP_ScratchSheet.Range("D10:D11"))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MERGED-CELL NORMALIZATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prepare the merged area
         Set MergedArea = gTST_DP_ScratchSheet.Range("D14:E15")
     'Clear and merge the test area
@@ -190,9 +190,9 @@ Public Sub TST_DP_RunSuite_Manager()
     'Unmerge the area after the assertion
         MergedArea.UnMerge
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SELECTION-CHANGE HANDLING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prepare a date value cell for the selection-change test
         gTST_DP_ScratchSheet.Range("E10").Value = VBA.DateSerial(2026, 9, 9)
     'Handle a selection change to an eligible target cell
@@ -210,9 +210,9 @@ Public Sub TST_DP_RunSuite_Manager()
         TST_DP_AssertFalse "Handle_SelectionChange leaves no visible icon for an ineligible target", _
             TST_DP_ShapeIsVisible(gTST_DP_ScratchSheet, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET BEHAVIOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Show the icon again for the reset test
         Manager.Handle_SelectionChange gTST_DP_ScratchSheet.Range("E10")
     'Reset all DatePicker UI through the manager
@@ -222,18 +222,18 @@ Public Sub TST_DP_RunSuite_Manager()
             0, _
             TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set MergedArea = Nothing
         Set Manager = Nothing
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Capture the escaping error before any On Error statement resets Err
         ErrorNumber = Err.Number
@@ -256,9 +256,9 @@ End Sub
 Public Sub TST_DP_RunSuite_LifecyclePair()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             LIFECYCLE PAIR SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the DP_Start and DP_Stop lifecycle round-trip
 '
@@ -297,28 +297,28 @@ Public Sub TST_DP_RunSuite_LifecyclePair()
 '   re-arm. What DP_Start reports on failure is asserted; what it does to its
 '   own error state is its own business
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestRuntime.TST_DP_RunSuite_LifecyclePair"   'Current procedure name
 
     Dim EventsBeforeStart   As Boolean      'Caller event state before DP_Start
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "LifecyclePair"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIRST STOP - TEARDOWN STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call DP_Stop to tear down the DatePicker runtime
         DP_Stop
 
@@ -331,9 +331,9 @@ Public Sub TST_DP_RunSuite_LifecyclePair()
             0, _
             TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' START AFTER STOP - RECOVERY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the caller event state before the recovery start
         EventsBeforeStart = Excel.Application.EnableEvents
     'Call DP_Start to recreate the DatePicker runtime
@@ -353,9 +353,9 @@ Public Sub TST_DP_RunSuite_LifecyclePair()
                 gDP_Manager.Is_Busy
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SECOND STOP - IDEMPOTENT TEARDOWN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call DP_Stop a second time to verify idempotent behavior
         DP_Stop
 
@@ -371,22 +371,22 @@ Public Sub TST_DP_RunSuite_LifecyclePair()
     'Record that DP_Stop completed without raising after a second call
         TST_DP_RecordPass "DP_Stop is idempotent", vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE MANAGER FOR SUBSEQUENT SUITES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Recreate the manager so later suites have working infrastructure
     'M_Picker_EnsureManager raises outward on failure; SuiteFail handler survives
         M_Picker_EnsureManager
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "LifecyclePair suite failed", _
@@ -403,9 +403,9 @@ End Sub
 Public Sub TST_DP_RunSuite_ProviderLease()
 
 '
-'------------------------------------------------------------------------------
-'                            SUITE: PROVIDER LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             SUITE: PROVIDER LEASE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves the one-provider lease acquires, refuses, releases, and cannot be
 '   released by a provider that does not own it
@@ -450,13 +450,13 @@ Public Sub TST_DP_RunSuite_ProviderLease()
 '   The lease bar is Temporary, so Excel removes it at shutdown. Nothing here
 '   persists past the session even if the suite fails
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_RunSuite_ProviderLease"   'Current procedure name
 
     Dim AcquiredFirst   As Boolean      'Result of the first acquisition
@@ -467,23 +467,23 @@ Public Sub TST_DP_RunSuite_ProviderLease()
     Dim OwnedAsSecond   As Boolean      'Second provider claimed ownership
     Dim LeaseSurvived   As Boolean      'Lease still present after a refused release
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "ProviderLease"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' START FROM A KNOWN STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The run has already started the DatePicker, so this project may hold the
     'lease. Release it to begin from a defined position
         M_Lease_Release
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACQUIRE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A free lease is acquired
         AcquiredFirst = M_Lease_TryAcquire()
         TST_DP_AssertTrue "A free lease is acquired", AcquiredFirst
@@ -494,9 +494,9 @@ Public Sub TST_DP_RunSuite_ProviderLease()
         AcquiredAgain = M_Lease_TryAcquire()
         TST_DP_AssertTrue "Re-acquiring an owned lease succeeds", AcquiredAgain
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A SECOND PROVIDER IS REFUSED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Simulate the state a second provider sees, and the state a VBA project reset
     'leaves behind: the lease exists, this project cannot prove it owns it
         M_Lease_Test_ClearOwnerToken
@@ -507,9 +507,9 @@ Public Sub TST_DP_RunSuite_ProviderLease()
         OwnedAsSecond = M_Lease_IsOwner()
         TST_DP_AssertFalse "A second provider does not own the lease", OwnedAsSecond
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A SECOND PROVIDER CANNOT RELEASE THE OWNER'S LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'This is the half that matters. A refused provider calling release must leave
     'the owner's lease intact
         M_Lease_Release
@@ -517,9 +517,9 @@ Public Sub TST_DP_RunSuite_ProviderLease()
         TST_DP_AssertTrue "A refused provider cannot release the owner's lease", _
             LeaseSurvived
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE OWNER RELEASES ITS OWN LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reclaim ownership the only way a project can once its token is gone: the
     'lease has to be removed by the test, standing in for the owner's own DP_Stop
         TST_DP_ForceClearLeaseForTest
@@ -533,9 +533,9 @@ Public Sub TST_DP_RunSuite_ProviderLease()
         TST_DP_AssertEqualsString "A released lease is gone", _
             VBA.vbNullString, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Leave the run owning the lease, as it did before this suite
         TST_DP_ForceClearLeaseForTest
@@ -543,9 +543,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Provider lease suite", _
@@ -559,9 +559,9 @@ End Sub
 Public Sub TST_DP_RunSuite_StopWithoutOwnership()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         STOP WITHOUT OWNERSHIP SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates that DP_Stop, for a project that does not own the provider lease,
 '   never reports a refusal and touches nothing, and that a vanished lease is
@@ -603,13 +603,13 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
 '   The unreadable lease is a lease bar with no marker control, which is what
 '   M_Lease_ReadOwner classifies as ambiguous
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestRuntime.TST_DP_RunSuite_StopWithoutOwnership"    'Current procedure name
 
     Const LEASE_BAR         As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Runtime-provider lease bar name
@@ -618,17 +618,17 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
     Dim OwnerToken          As String       'Lease token planted as the foreign owner
     Dim AmbiguousBar        As Object       'Lease bar created without a marker
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "StopWithoutOwnership"
     'Silence the modal so a reported refusal is counted instead of shown
         M_Lease_Test_SilenceRefusalReport True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NO TOKEN, NO LEASE: A COPY THAT NEVER STARTED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         TST_DP_ForceClearLeaseForTest
         M_Lease_Test_ClearOwnerToken
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
@@ -642,9 +642,9 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
         TST_DP_AssertEqualsString "Never-started stop creates no lease", _
             VBA.vbNullString, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NO TOKEN, ANOTHER PROVIDER'S LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         TST_DP_AssertTrue "Foreign-lease setup acquires a free lease", _
             M_Lease_TryAcquire()
         OwnerToken = TST_DP_ReadLeaseOwnerForTest()
@@ -656,9 +656,9 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
         TST_DP_AssertEqualsString "Stop under another owner's lease leaves it intact", _
             OwnerToken, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TOKEN HELD, LEASE GONE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         TST_DP_ForceClearLeaseForTest
         TST_DP_AssertTrue "Lost-lease setup acquires a free lease", _
             M_Lease_TryAcquire()
@@ -676,9 +676,9 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
         TST_DP_AssertFalse "Stop with a token but no lease leaves no token", _
             M_Lifecycle_Test_HasLocalOwnerToken()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NO TOKEN, UNREADABLE LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         M_Lease_Test_ClearOwnerToken
         TST_DP_ForceClearLeaseForTest
         Set AmbiguousBar = Excel.Application.CommandBars.Add( _
@@ -691,9 +691,9 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
             TST_DP_LeaseBarExistsForTest()
         Set AmbiguousBar = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Restore reporting so a genuine conflict is never hidden from the operator
         M_Lease_Test_SilenceRefusalReport False
@@ -705,9 +705,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Stop without ownership suite", _
@@ -721,9 +721,9 @@ End Sub
 Private Function TST_DP_LeaseBarExistsForTest() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                          LEASE BAR EXISTS FOR TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           LEASE BAR EXISTS FOR TEST
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a provider lease bar exists, whatever it carries.
 '
@@ -755,42 +755,42 @@ Private Function TST_DP_LeaseBarExistsForTest() As Boolean
 '   The lease bar name is duplicated from DP_LEASE_BAR_NAME of M_DP_Lease,
 '   where it is Private
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_LeaseBarExistsForTest"    'Current procedure name
 
     Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Runtime-provider lease bar name
 
     Dim LeaseBar        As Object       'Resolved lease command bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a probe raise into a test
         On Error Resume Next
     'Set safe default result
         TST_DP_LeaseBarExistsForTest = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE LEASE BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the lease bar by name, whatever it carries
         Set LeaseBar = Excel.Application.CommandBars(LEASE_BAR)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report whether the lease bar resolved
         TST_DP_LeaseBarExistsForTest = Not (LeaseBar Is Nothing)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN UP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set LeaseBar = Nothing
     'Clear any suppressed probe error
@@ -801,9 +801,9 @@ End Function
 Public Sub TST_DP_RunSuite_RuntimeAdmission()
 
 '
-'------------------------------------------------------------------------------
-'                           RUNTIME ADMISSION SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RUNTIME ADMISSION SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves every supported and callback-driven entry path refuses to act while
 '   another provider holds the lease, and succeeds idempotently while this
@@ -863,13 +863,13 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '   The three integration settings are captured on entry and restored, as the
 '   owner, in both exit paths
 '
-' UPDATED
-'   2026-11-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestRuntime.TST_DP_RunSuite_RuntimeAdmission"    'Current procedure name
 
     Dim EventsBefore        As Boolean      'Application.EnableEvents on entry
@@ -885,16 +885,16 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
     Dim MenuBefore          As Long         'Right-click controls before a setter runs
     Dim IconsBefore         As Long         'Grid icons before a setter runs
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "RuntimeAdmission"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' START FROM A KNOWN STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Silence the modal refusal report so the real entry paths stay drivable
         M_Lease_Test_SilenceRefusalReport True
     'Record the caller's Excel event state so the preservation check is honest
@@ -907,9 +907,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_ForceClearLeaseForTest
         Set gDP_Manager = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PLANT A FOREIGN LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Take the lease, then drop the local token. The lease survives, this project
     'can no longer prove it owns it: exactly what a second copy sees
         TST_DP_AssertTrue "Admission setup acquires a free lease", _
@@ -921,9 +921,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertFalse "This project does not own the planted lease", _
             M_Lease_IsOwner()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE + DP_SHOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The shared boundary for every interactive open path
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
         Set gDP_Manager = Nothing
@@ -938,9 +938,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertEqualsString "DP_Show does not disturb the owner's lease", _
             OwnerToken, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE + DP_PRELOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Preload refuses silently, so ownership is what proves it declined
         Set gDP_Manager = Nothing
         DP_Preload
@@ -951,9 +951,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertEqualsString "DP_Preload does not disturb the owner's lease", _
             OwnerToken, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE + DP_CLICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delegates through DP_OpenForActiveCell into DP_Show
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
         Set gDP_Manager = Nothing
@@ -963,9 +963,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertFalse "DP_Click creates no manager under a foreign lease", _
             Not (gDP_Manager Is Nothing)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE + DP_OPENFORACTIVECELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The keyboard and grid-icon paths both arrive here
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
         Set gDP_Manager = Nothing
@@ -976,9 +976,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
             "DP_OpenForActiveCell creates no manager under a foreign lease", _
             Not (gDP_Manager Is Nothing)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE + RIBBON_SHOWPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The Ribbon callback passes an IRibbonControl it never dereferences, so
     'Nothing is a valid stand-in for the Excel-supplied argument
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
@@ -990,9 +990,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
             "Ribbon_ShowPicker creates no manager under a foreign lease", _
             Not (gDP_Manager Is Nothing)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DIRECT MANAGER ADMISSION CANNOT BYPASS THE GUARD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'M_Picker_EnsureManager is technically public. Calling it directly under a
     'foreign lease must fail closed rather than bootstrap a second runtime
         Set gDP_Manager = Nothing
@@ -1009,9 +1009,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
             "Direct admission creates no manager under a foreign lease", _
             Not (gDP_Manager Is Nothing)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE + RIGHT-CLICK SETTER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enabling from a copy that does not own the runtime stores the value and
     'refuses, without adding an entry
         M_ContextMenu_Remove
@@ -1052,9 +1052,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
     'Remove the stand-in entries
         M_ContextMenu_Remove
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE + GRID-ICON SETTER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enabling stores the value and refuses; it creates nothing by itself
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
         M_Settings_SetShowGridIcon True
@@ -1090,9 +1090,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
     'Remove the stand-in icon
         M_GridIcon_PurgeAll
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE + KEYBOARD SHORTCUT SETTER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Application.OnKey has no getter, so the binding cannot be read back (#42).
     'The refusal is reported only on the branch that skips the OnKey update,
     'which is what these assertions prove, together with the stored value
@@ -1113,9 +1113,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
             "SetEnableKeyboardShortcut True is stored under a foreign lease", _
             M_Settings_GetEnableKeyboardShortcut()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE: SETTER VALUES ARE SAVED AND THE LEASE IS UNTOUCHED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reload from persisted storage: a refused setter still saves the preference
         M_Settings_Load
         TST_DP_AssertFalse "Right-click value set under a foreign lease was saved", _
@@ -1128,9 +1128,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertEqualsString "Refused setters do not disturb the owner's lease", _
             OwnerToken, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A REFUSED COPY CANNOT TEAR DOWN THE OWNER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'DP_Stop and DP_RepairRuntime already gate on ownership. This proves the
     'admission work did not weaken that
         DP_Stop
@@ -1142,16 +1142,16 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertEqualsString "A refused copy cannot repair the owner", _
             OwnerToken, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALLER EXCEL EVENT STATE IS PRESERVED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'No refused path may leave Application.EnableEvents changed
         TST_DP_AssertTrue "Refused paths preserve Application.EnableEvents", _
             (Excel.Application.EnableEvents = EventsBefore)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NO LEASE + SETTERS SAVE SILENTLY AND TAKE NOTHING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Before any copy starts, a setter is an ordinary preference write. It must
     'not report a refusal, take the free lease or register anything
         TST_DP_ForceClearLeaseForTest
@@ -1173,9 +1173,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertTrue "SetShowGridIcon is stored while no lease is held", _
             M_Settings_GetShowGridIcon()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OWNER LEASE + SUPPORTED PATHS SUCCEED IDEMPOTENTLY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reclaim the lease the only way a project can once its token is gone
         TST_DP_ForceClearLeaseForTest
         Set gDP_Manager = Nothing
@@ -1211,17 +1211,17 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
             VBA.CStr(RefusalsBefore), _
             VBA.CStr(M_Lease_Test_RefusalReportCount())
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORCE RELEASE REMAINS EXPLICIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Nothing above may have reclaimed a foreign lease automatically. The only
     'route back is the documented explicit call
         TST_DP_AssertTrue "Force release remains an explicit operator action", _
             (VBA.LenB(TST_DP_ReadLeaseOwnerForTest()) > 0)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Never let restoration raise back into the suite handler
         On Error Resume Next
@@ -1242,9 +1242,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Runtime admission suite", _
@@ -1258,9 +1258,9 @@ End Sub
 Private Function TST_DP_PlantGridIconForTest() As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           PLANT GRID ICON FOR TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Leaves exactly one tracked, hidden DatePicker grid icon on the scratch sheet
 '   and returns how many grid icons the host workbook holds.
@@ -1297,13 +1297,13 @@ Private Function TST_DP_PlantGridIconForTest() As Long
 '   ScreenUpdating is raised around creation for the reason the PreCreateHidden
 '   suite records, then returned to the harness run state.
 '
-' UPDATED
-'   2026-11-15
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-15
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PLANT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start from no icon anywhere, so the count below is this helper's alone
         M_GridIcon_PurgeAll
     'Create through the normal cold path with screen updating on
@@ -1319,9 +1319,9 @@ End Function
 Public Sub TST_DP_RunSuite_RepairRuntime()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             REPAIR RUNTIME SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates DP_RepairRuntime behavior after disabled Excel events and after
 '   a simulated stale runtime state
@@ -1374,26 +1374,26 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
 '   The harness's own PrepareApplicationForRun state will be restored by the
 '   cleanup path at the end of the run.
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_RunSuite_RepairRuntime"   'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "RepairRuntime"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SIMULATE DISABLED EVENTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disable Excel events to simulate the failure condition DP_RepairRuntime
     'is designed to recover from
         Excel.Application.EnableEvents = False
@@ -1402,15 +1402,15 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
         TST_DP_AssertFalse "EnableEvents is False before repair", _
             Excel.Application.EnableEvents
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALL DP_REPAIRRUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call DP_RepairRuntime to repair the DatePicker runtime
         DP_RepairRuntime
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT REPAIRED STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert EnableEvents was re-enabled by DP_RepairRuntime
         TST_DP_AssertTrue "EnableEvents is True after DP_RepairRuntime", _
             Excel.Application.EnableEvents
@@ -1425,9 +1425,9 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
                 gDP_Manager.Is_Busy
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' IDEMPOTENT CALL - HEALTHY RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call DP_RepairRuntime again against an already healthy runtime
         DP_RepairRuntime
 
@@ -1443,15 +1443,15 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
         TST_DP_RecordPass "DP_RepairRuntime is safe when runtime is already healthy", _
             vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "RepairRuntime suite failed", _
@@ -1468,9 +1468,9 @@ End Sub
 Private Sub TST_DP_Lifecycle_ForceCleanForTest()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     FORCE CLEAN LIFECYCLE STATE FOR TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Establishes a deterministic blank DatePicker runtime between #50 fault
 '   cases.
@@ -1509,32 +1509,32 @@ Private Sub TST_DP_Lifecycle_ForceCleanForTest()
 '   This is harness-only cleanup and may use the explicit force-clear lease
 '   helper.
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_Lifecycle_ForceCleanForTest"  'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let cleanup raise into a fault case
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISARM FAULT INJECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disarm any armed lifecycle fault
         M_Lifecycle_Test_ArmFault VBA.vbNullString, 0
     'Disarm any armed timer scheduling fault
         M_Timer_Test_ArmScheduleFault 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STOP THE RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stop the live-clock timer and reset its test state
         M_Timer_Stop
         M_Timer_Test_Reset
@@ -1543,9 +1543,9 @@ Private Sub TST_DP_Lifecycle_ForceCleanForTest()
     'Release the global manager
         Set gDP_Manager = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE UI ARTIFACTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove the right-click menu entries
         M_ContextMenu_Remove
     'Remove the keyboard shortcut
@@ -1553,17 +1553,17 @@ Private Sub TST_DP_Lifecycle_ForceCleanForTest()
     'Purge all in-grid DatePicker icons
         M_GridIcon_PurgeAll
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET OWNERSHIP AND LIFECYCLE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove the provider lease outright
         TST_DP_ForceClearLeaseForTest
     'Disarm faults and clear the lifecycle observation fields
         M_Lifecycle_Test_Reset True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE ERROR HANDLING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any suppressed cleanup error
         Err.Clear
     'Restore normal error handling
@@ -1574,9 +1574,9 @@ End Sub
 Public Sub TST_DP_RunSuite_LifecycleTransaction()
 
 '
-'------------------------------------------------------------------------------
-'                         LIFECYCLE TRANSACTION SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          LIFECYCLE TRANSACTION SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves #50 transactional startup, shutdown, repair, and lease-release rules
 '
@@ -1618,13 +1618,13 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
 '   only. Each release's certification issue (#122 for v1.2.3) remains the
 '   final .xlsm/.xlam certification boundary.
 '
-' UPDATED
-'   2026-09-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestRuntime.TST_DP_RunSuite_LifecycleTransaction"    'Current procedure name
 
     Const INJECT_BASE           As Long = vbObjectError + 3600  'Base of the injected error numbers
@@ -1652,16 +1652,16 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
     Dim ArmedError              As Long             'Error of the armed timer registration
     Dim ArmedCalls              As Long             'Call count of the armed timer registration
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Name the suite and route failures to the suite handler
         gTST_DP_CurrentSuite = "LifecycleTransaction"
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CALLER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the caller's events and integration settings
         SavedEvents = Excel.Application.EnableEvents
         SavedShowGrid = M_Settings_GetShowGridIcon()
@@ -1679,9 +1679,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
         gTST_DP_ScratchSheet.Range("D5").NumberFormat = "dd/mm/yyyy"
         gTST_DP_ScratchSheet.Range("D5").Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FRESH START: EVERY POST-MUTATION BOUNDARY ROLLS BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'List every post-mutation startup fault point
         StartupFaults = Array( _
             "Start.AfterAdmission", _
@@ -1746,9 +1746,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
                 Excel.Application.EnableEvents
         Next FaultIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRE-OWNED START FAILURE MUST NOT RELEASE THE EXISTING RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start a runtime this project already owns
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
@@ -1788,9 +1788,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
         M_Lifecycle_Test_Reset True
         DP_Stop
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SHUTDOWN: EVERY CRITICAL BOUNDARY CONTINUES, RETAINS, THEN RETRIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'List every critical shutdown fault point
         StopFaults = Array( _
             "Cleanup.Manager", _
@@ -1856,9 +1856,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
                 VBA.vbNullString, TST_DP_ReadLeaseOwnerForTest()
         Next FaultIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFIED LEASE DELETE FAILURE RETAINS BOTH LIVE LEASE AND LOCAL PROOF
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start an owned runtime and record its lease token
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
@@ -1885,9 +1885,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
         TST_DP_AssertTrue "Lease-delete retry releases cleanly", _
             M_Lifecycle_Test_LastLeaseReleased()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPOUND FAILURE: MANAGER CLEANUP FAULT + REAL #27 UNRESOLVED TIMER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start an owned runtime
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
@@ -1931,9 +1931,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
         TST_DP_AssertTrue "Compound-failure retry releases lease", _
             M_Lifecycle_Test_LastLeaseReleased()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NATURAL #53 GRID FAILURE: OWNED SHAPE ON PROTECTED SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start an owned runtime with no grid icons
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
@@ -1969,9 +1969,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
         TST_DP_AssertEqualsLong "Retry reclaims formerly protected owned grid", _
             0, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPAIR PREPARE FAILURE REFUSES TO REBUILD OVER INCOMPLETE CLEANUP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start an owned runtime and record its lease token
         TST_DP_Lifecycle_ForceCleanForTest
         Excel.Application.EnableEvents = False
@@ -2012,9 +2012,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
         TST_DP_AssertFalse "Successful repair rebuilds manager", _
             (gDP_Manager Is Nothing)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPAIR: EVERY POST-MUTATION REBUILD FAULT CLEANS AGAIN AND RETAINS LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'List every post-mutation repair fault point
         RepairFaults = Array( _
             "Repair.AfterManager", _
@@ -2078,9 +2078,9 @@ Public Sub TST_DP_RunSuite_LifecycleTransaction()
                 (gDP_Manager Is Nothing)
         Next FaultIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Never let restoration raise back into the suite handler
         On Error Resume Next
@@ -2105,9 +2105,9 @@ SuiteExit:
         On Error GoTo 0
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and restore state regardless
         TST_DP_RecordFail "LifecycleTransaction suite failed", _
@@ -2120,9 +2120,9 @@ End Sub
 Public Sub TST_DP_RunSuite_Timer()
 
 '
-'------------------------------------------------------------------------------
-'                                 TIMER SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  TIMER SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates live-clock registration identity, cancellation, the unresolved
 '   registration barrier and its drains, scheduling failure, and dropped-tick
@@ -2185,13 +2185,13 @@ Public Sub TST_DP_RunSuite_Timer()
 '   may do to itself; that case is manual integration evidence on a disposable
 '   copy, alongside the real Application.OnTime smoke
 '
-' UPDATED
-'   2026-09-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestRuntime.TST_DP_RunSuite_Timer"   'Current procedure name
 
     Dim SavedErrNumber      As Long             'Original error number captured on failure
@@ -2230,9 +2230,9 @@ Public Sub TST_DP_RunSuite_Timer()
     Dim CountBridgeRepair   As Long             'Call count captured after a bridge call on an expired timer
     Dim RunBridgeRepair     As Boolean          'Timer state captured after a bridge call on an expired timer
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "Timer"
     'Enable suite-level error handling
@@ -2241,9 +2241,9 @@ Public Sub TST_DP_RunSuite_Timer()
         M_Timer_Stop
         M_Timer_Test_Reset
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REGISTRATION IDENTITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start must record exactly what it asked Excel for, because cancellation has
     'to match the same EarliestTime and Procedure
         M_Timer_Start
@@ -2269,9 +2269,9 @@ Public Sub TST_DP_RunSuite_Timer()
         TST_DP_AssertEqualsLong "A repeated start adds no scheduling call", _
             1, CountAfterRepeat
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CANCELLATION MATCHES THE SCHEDULED IDENTITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The identity captured after the repeated start is what Stop must match
         M_Timer_Stop
         M_Timer_Test_LastRegistration RegEarliest, RegLatest, RegProcedure, _
@@ -2286,9 +2286,9 @@ Public Sub TST_DP_RunSuite_Timer()
         TST_DP_AssertFalse "A successful cancellation leaves nothing unresolved", _
             M_Timer_Test_IsUnresolved()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A FAILED CANCELLATION RETAINS THE REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A cancellation that fails leaves a registration that may still fire. The
     'timer must be logically inactive without claiming clean teardown
         M_Timer_Test_Reset
@@ -2306,9 +2306,9 @@ Public Sub TST_DP_RunSuite_Timer()
         TST_DP_AssertFalse "A failed cancellation leaves the timer inactive", _
             M_Timer_Test_IsRunning()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A RESTART IS REFUSED WHILE THE REGISTRATION IS OUTSTANDING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The retry runs on every attempt, so failing it too is what proves refusal
         M_Timer_Test_ArmScheduleFault 1004
         M_Timer_Start
@@ -2321,9 +2321,9 @@ Public Sub TST_DP_RunSuite_Timer()
         TST_DP_AssertTrue "A refused restart keeps the registration outstanding", _
             M_Timer_Test_IsUnresolved()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A SUCCESSFUL RETRY DRAINS THE REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'With no fault armed the retry cancels the retained identity and the barrier
     'lifts immediately rather than waiting for expiry
         M_Timer_Start
@@ -2338,9 +2338,9 @@ Public Sub TST_DP_RunSuite_Timer()
     'Leave the timer stopped and Excel holding nothing
         M_Timer_Stop
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPIRY DRAINS THE REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Expiry is sound only because every tick carries an explicit LatestTime.
     'Arming a second fault keeps the retry from draining it first
         M_Timer_Test_Reset
@@ -2367,9 +2367,9 @@ Public Sub TST_DP_RunSuite_Timer()
         M_Timer_Stop
         TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A STALE CALLBACK DRAINS WITHOUT WORKING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A callback arriving while the timer is inactive can only be the stale one.
     'It must do no work, reschedule nothing, and drain the barrier
         M_Timer_Test_Reset
@@ -2398,9 +2398,9 @@ Public Sub TST_DP_RunSuite_Timer()
     'Cancel the registration the failed cancellation left armed
         TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A REFUSED SCHEDULE LEAVES THE TIMER INACTIVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The armed state must be established only after Excel accepts the schedule,
     'never before it with an error handler expected to unwind it
         M_Timer_Test_Reset
@@ -2419,9 +2419,9 @@ Public Sub TST_DP_RunSuite_Timer()
         TST_DP_AssertFalse "A refused schedule leaves the timer inactive", _
             M_Timer_Test_IsRunning()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A DROPPED REGISTRATION IS REPAIRED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A tick that misses its bounded window is dropped rather than delayed, which
     'ends the chain while the running flag is still True. The next start repairs
     'it, and must schedule exactly one replacement
@@ -2455,9 +2455,9 @@ Public Sub TST_DP_RunSuite_Timer()
         M_Timer_Stop
         TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' AN ACTIVE TICK WITH NO LOADED FORM STOPS THE TIMER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The live clock exists to refresh a loaded form. A tick that arrives while
     'the timer is active but no form is loaded must stop the clock rather than
     'reschedule, or the chain runs forever against nothing
@@ -2486,9 +2486,9 @@ Public Sub TST_DP_RunSuite_Timer()
         TST_DP_AssertEqualsLong "The stopping tick makes exactly one scheduling call", _
             BaselineCount + 1, CountAfterTick
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE HEALTH BRIDGE THE FORM USES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'UF_DatePicker reaches the health check through M_Timer_EnsureHealthy. It
     'previously went through M_Timer_ApplyClockMode, which stops the timer
     'unconditionally first, so the check was unreachable and a dropped
@@ -2526,22 +2526,22 @@ Public Sub TST_DP_RunSuite_Timer()
         M_Timer_Stop
         TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE TIMER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave the timer stopped and the recorder clean for the suites that follow
         M_Timer_Stop
         M_Timer_Test_Reset
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Capture the original error before any cleanup runs
         SavedErrNumber = Err.Number
@@ -2566,9 +2566,9 @@ End Sub
 Public Sub TST_DP_RunSuite_PreCreateHidden()
 
 '
-'------------------------------------------------------------------------------
-'                           PRE-CREATE HIDDEN SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            PRE-CREATE HIDDEN SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates M_GridIcon_PreCreateHidden startup optimization behavior
 '
@@ -2617,18 +2617,18 @@ Public Sub TST_DP_RunSuite_PreCreateHidden()
 '   reference being set is the correct invariant to assert; Visible state is
 '   a rendering detail that this suite does not assert.
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_RunSuite_PreCreateHidden" 'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "PreCreateHidden"
     'Enable suite-level error handling
@@ -2647,18 +2647,18 @@ Public Sub TST_DP_RunSuite_PreCreateHidden()
             gTST_DP_ScratchSheet.Visible = xlSheetVisible
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE FEATURE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable the grid icon feature via setter
         M_Settings_SetShowGridIcon True
 
     'Purge any stale grid icons before the suite
         M_GridIcon_PurgeAll
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRE-CREATE ON ELIGIBLE CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore ScreenUpdating so M_GridIcon_Create captures True as its
     'PreviousScreenUpdating and restores it on exit
         Excel.Application.ScreenUpdating = True
@@ -2687,9 +2687,9 @@ Public Sub TST_DP_RunSuite_PreCreateHidden()
                 (gDP_GridIconShape.Visible = msoFalse)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' IDEMPOTENT SECOND CALL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call M_GridIcon_PreCreateHidden again when a shape already exists
         M_GridIcon_PreCreateHidden gTST_DP_ScratchSheet.Range("D5")
 
@@ -2701,9 +2701,9 @@ Public Sub TST_DP_RunSuite_PreCreateHidden()
     'Record that PreCreateHidden completed without raising on a second call
         TST_DP_RecordPass "PreCreateHidden does not raise on a second call", vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISABLED FEATURE BEHAVIOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Purge before the disabled test to ensure a clean state
         M_GridIcon_PurgeAll
 
@@ -2717,21 +2717,21 @@ Public Sub TST_DP_RunSuite_PreCreateHidden()
         TST_DP_AssertFalse "PreCreateHidden creates no shape when feature is disabled", _
             TST_DP_ShapeExists(gTST_DP_ScratchSheet, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE FEATURE STATE FOR SUBSEQUENT SUITES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Re-enable the grid icon feature via setter
         M_Settings_SetShowGridIcon True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "PreCreateHidden suite failed", _

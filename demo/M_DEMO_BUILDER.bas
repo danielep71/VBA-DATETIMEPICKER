@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DEMO_BUILDER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds and resets the demo sheets and draws their title / subtitle
 '   template.
@@ -57,11 +57,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE TYPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Type tSheetProtectionState
         WasProtected                As Boolean       'TRUE when the sheet was protected on entry
 
@@ -85,29 +85,29 @@ Option Private Module
         AllowUsingPivotTables       As Boolean       'Original AllowUsingPivotTables flag
     End Type
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Template bands and sheet tab
     Private Const DEMO_COLOR_TITLE_FILL             As Long = 0         'Black - title band
     Private Const DEMO_COLOR_TITLE_FONT             As Long = &HC0FF&   'Amber, RGB(255, 192, 0) - title text
     Private Const DEMO_COLOR_ACCENT                 As Long = 6568980   'Dark blue - subtitle band and sheet tab
     Private Const DEMO_COLOR_SUBTITLE_FONT          As Long = &HFFFFFF  'White - subtitle text
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                           WORKSHEET BUILD / RESET
+'                            WORKSHEET BUILD / RESET
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 Private Function DEMO_Sheet_GetOrCreate( _
     ByVal Wb As Workbook, _
     ByVal SheetName As String) _
     As Worksheet
 '
-'------------------------------------------------------------------------------
-'                             GET OR CREATE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              GET OR CREATE SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an existing worksheet by name, or creates it if missing.
 '
@@ -141,20 +141,21 @@ Private Function DEMO_Sheet_GetOrCreate( _
 '   The name match is case-insensitive, like Excel sheet names
 '
 '   Private: DEMO_Sheet_BuildTemplate is its only caller
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_GetOrCreate"
 
     Dim WS As Worksheet     'Worksheet iterator / result
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a missing workbook reference
         If Wb Is Nothing Then
             Err.Raise vbObjectError + 2001, PROC_NAME, _
@@ -167,9 +168,9 @@ Private Function DEMO_Sheet_GetOrCreate( _
                 "Worksheet name cannot be blank."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEARCH EXISTING SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Search for an existing worksheet with the requested name
         For Each WS In Wb.Worksheets
             If VBA.StrComp(WS.Name, SheetName, vbTextCompare) = 0 Then
@@ -178,18 +179,18 @@ Private Function DEMO_Sheet_GetOrCreate( _
             End If
         Next WS
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Create a new worksheet because the requested one does not yet exist
         Set WS = Wb.Worksheets.Add(After:=Wb.Worksheets(Wb.Worksheets.Count))
 
     'Assign the requested name to the new worksheet
         WS.Name = SheetName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSIGN RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the existing or newly created worksheet
         Set DEMO_Sheet_GetOrCreate = WS
     'Release the local worksheet reference
@@ -215,9 +216,9 @@ Private Sub DEMO_Sheet_Reset( _
     Optional ByVal ProtectPassword As String = vbNullString, _
     Optional ByVal ReProtectAtEnd As Boolean = False)
 '
-'------------------------------------------------------------------------------
-'                                 RESET SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  RESET SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears a worksheet to a clean, reusable state for DEMO-sheet rebuilding.
 '
@@ -331,13 +332,14 @@ Private Sub DEMO_Sheet_Reset( _
 '
 '   Private: DEMO_Sheet_BuildTemplate is its only caller. The options it
 '   leaves at their defaults are kept as a tested reset contract.
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+'
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_Reset"
 
     Dim ItemIndex               As Long                    'Reverse loop index
@@ -348,30 +350,30 @@ Private Sub DEMO_Sheet_Reset( _
     Dim SavedErrSource          As String                  'Captured error source
     Dim SavedErrDescription     As String                  'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a missing worksheet reference
         If WS Is Nothing Then
             Err.Raise vbObjectError + 2101, PROC_NAME, _
                 "Worksheet reference cannot be Nothing."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable structured cleanup on failure
         On Error GoTo CleanFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE PROTECTION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the worksheet protection state on entry
         ProtectState = DEMO_Sheet_CaptureProtectionState(WS)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPTIONAL UNPROTECT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Temporarily unprotect the sheet when protection is active
         If ProtectState.WasProtected Then
             If VBA.Len(ProtectPassword) > 0 Then
@@ -383,9 +385,9 @@ Private Sub DEMO_Sheet_Reset( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE SHAPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete all shapes currently present on the worksheet when requested
         If DeleteShapes Then
             For ItemIndex = WS.Shapes.Count To 1 Step -1
@@ -393,9 +395,9 @@ Private Sub DEMO_Sheet_Reset( _
             Next ItemIndex
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete all ListObjects currently present on the worksheet when requested
         If DeleteTables Then
             For ItemIndex = WS.ListObjects.Count To 1 Step -1
@@ -403,17 +405,17 @@ Private Sub DEMO_Sheet_Reset( _
             Next ItemIndex
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNMERGE CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove any existing merges when requested
         If UnmergeCells Then
             WS.Cells.UnMerge
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR VALIDATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete any data-validation rules from the sheet when requested
         If ClearValidation Then
             On Error Resume Next
@@ -421,17 +423,17 @@ Private Sub DEMO_Sheet_Reset( _
             On Error GoTo CleanFail
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear values, formulas, formats, and general cell state when requested
         If ClearCells Then
             WS.Cells.Clear
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR COMMENTS / NOTES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Explicitly clear comments and notes when requested
         If ClearCommentsAndNotes Then
             On Error Resume Next
@@ -440,17 +442,17 @@ Private Sub DEMO_Sheet_Reset( _
             On Error GoTo CleanFail
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET CELL TEXT LAYOUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove word wrap from all cells when requested
         If ResetWrapText Then
             WS.Cells.WrapText = False
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNHIDE ROWS / COLUMNS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unhide all worksheet rows when requested
         If UnhideRows Then
             WS.Rows.Hidden = False
@@ -461,9 +463,9 @@ Private Sub DEMO_Sheet_Reset( _
             WS.Columns.Hidden = False
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET VIEW-LIKE SHEET PROPERTIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reset column widths to a neutral default when requested
         If ResetColumnWidths Then
             WS.Cells.ColumnWidth = 8.43
@@ -479,9 +481,9 @@ Private Sub DEMO_Sheet_Reset( _
             WS.Tab.ColorIndex = xlColorIndexNone
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE PAGE BREAKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove manual page breaks and hide their indicators on a best-effort basis
         If RemovePageBreaks Then
             On Error Resume Next
@@ -490,9 +492,9 @@ Private Sub DEMO_Sheet_Reset( _
             On Error GoTo CleanFail
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Re-protect the sheet when requested and when it was successfully unprotected here
         If UnprotectedForReset And ReProtectAtEnd Then
@@ -505,9 +507,9 @@ CleanExit:
     'Leave before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanFail:
     'Capture the original error details before cleanup
         SavedErrNumber = Err.Number
@@ -533,9 +535,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     Optional ByVal ShowFormulaBar As Boolean = True, Optional ByVal ShowHorizontalScrollBar As Boolean = True, _
     Optional ByVal ShowVerticalScrollBar As Boolean = True, Optional ByVal ZoomPercent As Long = 0)
 '
-'------------------------------------------------------------------------------
-'                             BUILD DEMO TEMPLATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              BUILD DEMO TEMPLATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates or rebuilds a DEMO worksheet with a standard title / subtitle
 '   layout and configurable base formatting.
@@ -629,13 +631,13 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 '   - The signature keeps two parameters per line: one per line would exceed
 '     VBA's limit of 24 line continuations in one statement.
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_BuildTemplate"
 
     Dim Wb                          As Workbook       'Target workbook
@@ -674,9 +676,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     Dim SavedErrSrc                 As String         'Captured error source
     Dim SavedErrDesc                As String         'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject an empty worksheet name
         If VBA.Len(VBA.Trim$(WS_Name)) = 0 Then
             Err.Raise vbObjectError + 2000, PROC_NAME, _
@@ -721,9 +723,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable structured cleanup on failure
         On Error GoTo CleanFail
 
@@ -748,9 +750,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
                 "TargetWorkbook must be a Workbook object when supplied."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Get or create the target worksheet
         Set WS = DEMO_Sheet_GetOrCreate(Wb, WS_Name)
 
@@ -760,17 +762,17 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     'asleep (#204). A rebuilt template sheet carries no manual page breaks
         DEMO_Sheet_Reset WS, RemovePageBreaks:=False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE WORKSHEET LIMITS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the last available worksheet row
         MaxRow = WS.Rows.Count
     'Capture the last available worksheet column
         MaxCol = WS.Columns.Count
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE HARD ROW BOUNDARIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject freeze-row requests beyond the worksheet last row
         If IsFrozenPane Then
             If FreezeAtRow > MaxRow Then
@@ -784,9 +786,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
                 "BodyRowTo cannot exceed the worksheet last row."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CONTENT COLUMN BLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the trimmed content-column specification
         ContentText = VBA.Trim$(ContentColumns)
     'Reject a blank content-column specification
@@ -829,9 +831,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
         EffectiveContentColumns = DEMO_Sheet_ColumnLetter(ContentFirstColIndex) & ":" & _
             DEMO_Sheet_ColumnLetter(ContentLastColIndex)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DERIVE SEPARATOR / HIDDEN COLUMN LOGIC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Derive the separator column as the next column after the content block
         EffectiveSeparatorColIndex = ContentLastColIndex + 1
     'Derive the first hidden column as the column after the separator
@@ -842,9 +844,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     'Resolve the effective first hidden-column text
         EffectiveHideColumnsFrom = DEMO_Sheet_ColumnLetter(EffectiveHideFromColIndex)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE ROW-HIDE REQUEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject invalid row-hide requests
         If HideRowsFrom < 1 Or HideRowsFrom > MaxRow Then
             Err.Raise vbObjectError + 2019, PROC_NAME, _
@@ -858,9 +860,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY GLOBAL SHEET FORMATTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply the standard tab color
         WS.Tab.Color = DEMO_COLOR_ACCENT
     'Apply base cell formatting
@@ -873,9 +875,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
             .WrapText = False
         End With
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY COLUMN / ROW LAYOUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply the configured left-margin column widths
         If VBA.Len(VBA.Trim$(LeftMarginColumns)) > 0 Then
             WS.Columns(LeftMarginColumns).ColumnWidth = LeftMarginColumnWidth
@@ -891,17 +893,17 @@ Public Sub DEMO_Sheet_BuildTemplate( _
     'Apply the configured body-row height range
         WS.Rows(VBA.CStr(BodyRowFrom) & ":" & VBA.CStr(BodyRowTo)).RowHeight = BodyRowHeight
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TITLE / SUBTITLE BANDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the title-band range from column B to the last content column
         Set TitleBandRange = WS.Range("B1:" & DEMO_Sheet_ColumnLetter(ContentLastColIndex) & "1")
     'Resolve the subtitle-band range from column B to the last content column
         Set SubTitleBandRange = WS.Range("B2:" & DEMO_Sheet_ColumnLetter(ContentLastColIndex) & "2")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT TITLE / SUBTITLE BANDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write and format the title band
         DEMO_Write_BandHeader _
             TargetRange:=TitleBandRange, _
@@ -924,9 +926,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
             IsBorder:=True, _
             IsCentered:=False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HIDE TRAILING ROWS / COLUMNS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Hide all rows from HideRowsFrom to the final worksheet row when requested
         If HideRowsFrom < MaxRow Then
             WS.Rows(VBA.CStr(HideRowsFrom) & ":" & VBA.CStr(MaxRow)).Hidden = True
@@ -936,9 +938,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
             WS.Range(WS.Columns(EffectiveHideFromColIndex), WS.Columns(MaxCol)).EntireColumn.Hidden = True
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY SCROLL AREA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compute the last visible worksheet row
         If HideRowsFrom < MaxRow Then
             LastVisibleRow = HideRowsFrom - 1
@@ -955,9 +957,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
             WS.ScrollArea = vbNullString
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY VIEW SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply window-level view settings only when the target workbook is active
         If Wb Is ActiveWorkbook Then
             'Capture the prior active-sheet / selection / scroll context on a best-effort basis
@@ -1005,9 +1007,9 @@ Public Sub DEMO_Sheet_BuildTemplate( _
 
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release the local object references
         Set PriorSelection = Nothing
@@ -1023,9 +1025,9 @@ CleanExit:
     'Leave before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanFail:
     'Capture the original error before cleanup
         SavedErrNum = Err.Number
@@ -1036,19 +1038,19 @@ CleanFail:
 
 End Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                               PRIVATE HELPERS
+'                                PRIVATE HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 Private Function DEMO_Sheet_ColumnLetter( _
     ByVal ColIndex As Long) _
     As String
 '
-'------------------------------------------------------------------------------
-'                                COLUMN LETTER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 COLUMN LETTER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the Excel column letter for a 1-based column index.
 '
@@ -1076,31 +1078,31 @@ Private Function DEMO_Sheet_ColumnLetter( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-04-24
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-04-24
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_ColumnLetter"
 
     Dim WorkingIndex        As Long          'Working column index
     Dim Remainder           As Long          'Current base-26 remainder
     Dim LetterText          As String        'Accumulated column text
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject invalid column indices
         If ColIndex < 1 Then
             Err.Raise vbObjectError + 2025, PROC_NAME, _
                 "Column index must be >= 1."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONVERT INDEX TO LETTER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Initialize the working index
         WorkingIndex = ColIndex
 
@@ -1111,9 +1113,9 @@ Private Function DEMO_Sheet_ColumnLetter( _
             WorkingIndex = (WorkingIndex - 1) \ 26
         Loop
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSIGN RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the resolved column letter
         DEMO_Sheet_ColumnLetter = LetterText
 
@@ -1123,9 +1125,9 @@ Private Function DEMO_Sheet_CaptureProtectionState( _
     ByVal WS As Worksheet) _
     As tSheetProtectionState
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        CAPTURE SHEET PROTECTION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Captures the main worksheet protection flags and Allow* permissions exposed
 '   by Excel.
@@ -1156,29 +1158,29 @@ Private Function DEMO_Sheet_CaptureProtectionState( _
 ' NOTES
 '   Excel does not expose UserInterfaceOnly, so it is not captured
 '
-' UPDATED
-'   2026-04-24
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-04-24
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_BUILDER.DEMO_Sheet_CaptureProtectionState"
 
     Dim StateOut            As tSheetProtectionState   'Captured protection state
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the default zero state when no worksheet was supplied
         If WS Is Nothing Then
             DEMO_Sheet_CaptureProtectionState = StateOut
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CORE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture whether the worksheet is protected on entry
         StateOut.WasProtected = WS.ProtectContents Or _
             WS.ProtectDrawingObjects Or _
@@ -1190,9 +1192,9 @@ Private Function DEMO_Sheet_CaptureProtectionState( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE EXPOSED PROTECTION FLAGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the main protection flags exposed by Excel
         StateOut.ProtectDrawingObjects = WS.ProtectDrawingObjects
         StateOut.ProtectContents = WS.ProtectContents
@@ -1216,9 +1218,9 @@ Private Function DEMO_Sheet_CaptureProtectionState( _
             StateOut.AllowUsingPivotTables = .AllowUsingPivotTables
         End With
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSIGN RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the captured worksheet protection state
         DEMO_Sheet_CaptureProtectionState = StateOut
 
@@ -1229,9 +1231,9 @@ Private Sub DEMO_Sheet_ReProtectFromState( _
     ByVal ProtectPassword As String, _
     ByRef StateIn As tSheetProtectionState)
 '
-'------------------------------------------------------------------------------
-'                         RE-PROTECT SHEET FROM STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RE-PROTECT SHEET FROM STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Re-protects a worksheet using a previously captured protection snapshot.
 '
@@ -1267,13 +1269,13 @@ Private Sub DEMO_Sheet_ReProtectFromState( _
 '   Excel does not expose the prior UserInterfaceOnly state for an already
 '   protected worksheet, so this helper cannot restore that flag.
 '
-' UPDATED
-'   2026-04-24
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-04-24
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave when no worksheet was supplied
         If WS Is Nothing Then
             Exit Sub
@@ -1284,9 +1286,9 @@ Private Sub DEMO_Sheet_ReProtectFromState( _
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY PROTECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Re-protect the worksheet using the captured accessible protection flags
         WS.Protect Password:=ProtectPassword, _
             DrawingObjects:=StateIn.ProtectDrawingObjects, _
