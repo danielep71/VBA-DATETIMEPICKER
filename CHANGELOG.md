@@ -509,6 +509,14 @@ Use only the categories needed by a release.
   last three gaps were two grid-icon cache helpers and the write-back address
   counter, whose body also moves to the section layout; no executable statement
   changes.
+- RELEASING adds the wiki to the release procedure
+  ([#299](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/299)).
+  Section 4 reviews the wiki pages the release affects against the frozen
+  release branch and prepares the edits and the `UPDATE_NOTES` section without
+  publishing them. Section 11 publishes them after the GitHub Release, with
+  each page stamped with the release and the certified commit. The final
+  checklist and the certification record gain a wiki row, and CONTRIBUTING asks
+  pull requests to name the wiki pages they make wrong.
 
 ### Compatibility
 

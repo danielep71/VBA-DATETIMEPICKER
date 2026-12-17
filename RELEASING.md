@@ -60,6 +60,7 @@ If an invariant is false, stop and repair the candidate. Never compensate by edi
 | Integrity | SHA-256 hashes recorded with the release |
 | Validation | Evidence record retained for the candidate |
 | Vulnerability disclosure | `SECURITY.md` |
+| Wiki guides | Wiki pages, each stamped with the release and commit it applies to; never authoritative over this repository |
 
 <a id="versioning"></a>
 ## 🧮 Versioning
@@ -214,6 +215,29 @@ Move relevant entries from **Unreleased** into a dated `[MAJOR.MINOR.PATCH] - YY
 - Confirm README examples use the supported API and current version.
 - Check [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and license links.
 - Remove stale commands and promises beyond the tested support matrix.
+
+### Prepare the wiki
+
+The [wiki](https://github.com/danielep71/VBA-DATETIMEPICKER/wiki) is a separate
+repository, `VBA-DATETIMEPICKER.wiki.git`; pull requests do not change it.
+Prepare its update here, against the frozen release branch, and publish it in
+section 11:
+
+- List the pages to review: the wiki pages named in the release's pull
+  requests, and every page whose subject has an entry in the dated CHANGELOG
+  section.
+- In a local clone of the wiki, correct each listed page against the frozen
+  release branch.
+- Set each changed page's `Applies to` stamp to the new version, and note
+  whether the page had a full or a targeted review. A page checked only in part
+  keeps the commit of its last full review (section 11 shows the stamp).
+- Add the release section to `UPDATE_NOTES`: the pages changed, why, and
+  whether each review was full or targeted.
+- Do not push yet. Until the GitHub Release exists, wiki readers still use the
+  previous version.
+
+If the release branch changes after this review, check the affected pages
+again.
 
 ## 5. Run static gates
 
@@ -541,6 +565,14 @@ report and disclose any accepted manual limitations.
 | Packaged Ribbon is present; intended custom images render and callbacks dispatch | ☐ |
 | Source archive contains expected VBA **and Open XML/Ribbon resource inputs** | ☐ |
 | Default branch is ready for the next Unreleased cycle | ☐ |
+| Wiki prepared in section 4 is published, with stamps naming the release and the certified SHA | ☐ |
+
+Publish the wiki only after the GitHub Release exists. Set each changed page's
+`Reviewed commit` to the certified SHA. On a page with a targeted review, mark
+that SHA `(targeted update)` and keep the earlier `full review at` commit in the
+same stamp, so the page does not claim a full review it did not have. Push the
+wiki clone, then open each changed page and `UPDATE_NOTES` on GitHub and check
+the stamps. Record the wiki commit in the certification record.
 
 Do not announce broad availability until these checks pass.
 
@@ -580,6 +612,7 @@ Do not silently replace assets or move the tag.
 | 10 | Annotated tag targets certified main SHA | ☐ |
 | 11 | GitHub Release published | ☐ |
 | 12 | Post-publication checks pass | ☐ |
+| 13 | Wiki reviewed against the candidate and published after the release | ☐ |
 
 ## 📚 Related documents
 

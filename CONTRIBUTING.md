@@ -464,6 +464,8 @@ Installation or packaging changes must keep [INSTALLATION.md](INSTALLATION.md) c
 
 Update the README, affected wiki/contract pages, examples, installation/recovery guidance, and the `[Unreleased]` section of `CHANGELOG.md` for user-visible changes.
 
+The wiki is a separate repository, so a pull request cannot change it. When a change makes a wiki page wrong or incomplete, name the page and what changes in the pull request description. The maintainer reviews those pages against the frozen release branch and publishes them after the GitHub Release ([RELEASING.md](RELEASING.md), sections 4 and 11).
+
 Documentation must say:
 
 - what users can rely on;
