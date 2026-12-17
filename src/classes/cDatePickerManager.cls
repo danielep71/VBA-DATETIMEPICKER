@@ -550,8 +550,13 @@ Public Property Get Is_Hooked() As Boolean
 '   the event hook was created successfully
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-03
+' Updated: 2026-12-17
 '-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "cDatePickerManager.Is_Hooked"
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -578,7 +583,7 @@ Public Property Get Is_Hooked() As Boolean
 '-------------------------------------------------------------------------------
 SafeExit:
     'Clear the suppressed error and keep the safe default
-        Err.Clear
+        If Err.Number <> 0 Then Err.Clear
 
 End Property
 
