@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_cDP_TestSettings
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the environment, settings, settings-namespace, date-policy,
 '   holiday-policy and caption regression suites
@@ -51,23 +51,23 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-08
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                               SETTINGS SUITES
+'                                SETTINGS SUITES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub TST_DP_RunSuite_Environment()
 
 '
-'------------------------------------------------------------------------------
-'                              ENVIRONMENT SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               ENVIRONMENT SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates basic DatePicker infrastructure startup and platform helpers
 '
@@ -100,34 +100,34 @@ Public Sub TST_DP_RunSuite_Environment()
 '   The manager Is_Hooked check may report False when Excel is in a transient
 '   state; the assertion records the result without failing on that condition
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSettings.TST_DP_RunSuite_Environment"    'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "Environment"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SETTINGS LOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings load without raising
         M_Settings_EnsureLoaded
     'Record successful settings load
         TST_DP_RecordPass "M_Settings_EnsureLoaded does not raise", vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MANAGER CREATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure the global manager can be created
         M_Picker_EnsureManager
 
@@ -139,9 +139,9 @@ Public Sub TST_DP_RunSuite_Environment()
         TST_DP_AssertFalse "Manager is not busy after startup", _
             gDP_Manager.Is_Busy
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PLATFORM HELPERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert that the platform capability helper returns a Boolean result
         TST_DP_AssertBooleanResult "M_Platform_CanUseWinAPI returns Boolean", _
             M_Platform_CanUseWinAPI
@@ -150,15 +150,15 @@ Public Sub TST_DP_RunSuite_Environment()
         TST_DP_AssertBooleanResult "M_Platform_ShouldUseWinAPI returns Boolean", _
             M_Platform_ShouldUseWinAPI
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "Environment suite failed", _
@@ -170,9 +170,9 @@ End Sub
 Public Sub TST_DP_RunSuite_Settings()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                SETTINGS SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates public DatePicker settings accessors and setters
 '
@@ -200,26 +200,26 @@ Public Sub TST_DP_RunSuite_Settings()
 ' NOTES
 '   Settings are restored by the outer harness cleanup path
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSettings.TST_DP_RunSuite_Settings"   'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "Settings"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIRST-DAY VALIDATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert vbSunday is a supported first-day value
         TST_DP_AssertTrue "vbSunday is a valid first-day setting", _
             M_Settings_IsValidFirstDayOfWeek(vbSunday)
@@ -249,9 +249,9 @@ Public Sub TST_DP_RunSuite_Settings()
     'Assert invalid first-day conversion raises a runtime error
         TST_DP_ExpectError_FirstDayToTextInvalid
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIRST-DAY SETTERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set Sunday as the first day
         M_Settings_SetFirstDayOfWeek vbSunday
 
@@ -282,9 +282,9 @@ Public Sub TST_DP_RunSuite_Settings()
     'Assert unsupported first-day text raises a runtime error
         TST_DP_ExpectError_SetFirstDayInvalidText
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BOOLEAN DISPLAY SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable local names
         M_Settings_SetUseLocalNames True
 
@@ -313,9 +313,9 @@ Public Sub TST_DP_RunSuite_Settings()
         TST_DP_AssertFalse "HighlightWeekends can be disabled", _
             M_Settings_GetHighlightWeekends()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BOOLEAN BEHAVIOR SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable outside-month selection
         M_Settings_SetAllowOutsideMonthSelection True
 
@@ -344,9 +344,9 @@ Public Sub TST_DP_RunSuite_Settings()
         TST_DP_AssertFalse "CloseAfterSelection can be disabled", _
             M_Settings_GetCloseAfterSelection()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FEATURE SETTINGS AND ACCESS-PATH NORMALIZATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable right-click access
         M_Settings_SetShowRightClick True
 
@@ -419,9 +419,9 @@ Public Sub TST_DP_RunSuite_Settings()
     'Restore the shortcut for the following suites
         M_Settings_SetEnableKeyboardShortcut True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' KEYBOARD SHORTCUT REGISTRATION PATHS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exercise the registration path an explicitly enabled shortcut takes. Excel
     'exposes no getter for Application.OnKey, so the binding cannot be read back;
     'what is asserted here is that the operation completes, and the resulting key
@@ -446,9 +446,9 @@ Public Sub TST_DP_RunSuite_Settings()
         M_Settings_SetShowGridIcon True
         M_Settings_SetEnableKeyboardShortcut True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WINAPI SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disable WinAPI styling
         M_Settings_SetUseWinAPI False
 
@@ -464,9 +464,9 @@ Public Sub TST_DP_RunSuite_Settings()
             VBA.CLng(M_Platform_CanUseWinAPI), _
             VBA.CLng(M_Settings_GetUseWinAPI())
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOCK MODE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set static clock mode
         M_Settings_SetClockMode DP_ClockMode_Static
 
@@ -486,9 +486,9 @@ Public Sub TST_DP_RunSuite_Settings()
     'Assert unsupported clock mode raises a runtime error
         TST_DP_ExpectError_SetInvalidClockMode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SIZE MODE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set normal size mode
         M_Settings_SetSizeMode DP_SizeMode_Normal
 
@@ -508,9 +508,9 @@ Public Sub TST_DP_RunSuite_Settings()
     'Assert unsupported size mode raises a runtime error
         TST_DP_ExpectError_SetInvalidSizeMode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HOLIDAY CALLBACK SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set a padded holiday callback name
         M_Settings_SetHolidayCallback "  TST_DP_HolidayCallback  "
 
@@ -527,15 +527,15 @@ Public Sub TST_DP_RunSuite_Settings()
             vbNullString, _
             M_Settings_GetHolidayCallback()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "Settings suite failed", _
@@ -547,9 +547,9 @@ End Sub
 Public Sub TST_DP_RunSuite_SettingsSaveResolution()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        SETTINGS SAVE RESOLUTION SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves a settings-panel save preserves an explicitly disabled keyboard
 '   shortcut, including when right-click and the grid icon are also disabled
@@ -601,13 +601,13 @@ Public Sub TST_DP_RunSuite_SettingsSaveResolution()
 '   setting that selects the register/remove branch. This is a real limitation
 '   of the platform, not of the suite, and the manual matrix covers the rest
 '
-' UPDATED
-'   2026-08-25
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-25
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSettings.TST_DP_RunSuite_SettingsSaveResolution" 'Current procedure name
 
     Dim RightClickState     As Boolean      'Swept right-click input
@@ -619,16 +619,16 @@ Public Sub TST_DP_RunSuite_SettingsSaveResolution()
     Dim GridIconIndex       As Long         'Sweep index for grid icon
     Dim CurrentIndex        As Long         'Sweep index for the current setting
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "SettingsSaveResolution"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE SEAM IS INVARIANT ACROSS EVERY INTEGRATION COMBINATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The two integration arguments must never change the answer. Sweeping all
     'eight combinations is what makes a reintroduced fallback fail here
         SweepHeld = True
@@ -650,17 +650,17 @@ Public Sub TST_DP_RunSuite_SettingsSaveResolution()
             "Save resolution preserves the keyboard setting in all 8 combinations", _
             SweepHeld
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE FORMER FALLBACK CASE SPECIFICALLY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'This is the exact input triple that was forced to True at v1.2.0
         TST_DP_AssertFalse _
             "All three disabled resolves the shortcut to False, not True", _
             M_Settings_ResolveKeyboardShortcutOnSave(False, False, False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ALL THREE ENTRY PATHS DISABLED IS A VALID PERSISTED CONFIGURATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Drive the real setters into the state the panel would save
         M_Settings_SetShowRightClick False
         M_Settings_SetShowGridIcon False
@@ -672,9 +672,9 @@ Public Sub TST_DP_RunSuite_SettingsSaveResolution()
         TST_DP_AssertFalse "Keyboard shortcut stays disabled", _
             M_Settings_GetEnableKeyboardShortcut()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A SAVE IN THAT STATE CHANGES NOTHING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve exactly as the panel save would, then apply it
         Resolved = M_Settings_ResolveKeyboardShortcutOnSave( _
             M_Settings_GetEnableKeyboardShortcut(), _
@@ -685,9 +685,9 @@ Public Sub TST_DP_RunSuite_SettingsSaveResolution()
             "Saving the panel does not re-enable the keyboard shortcut", _
             M_Settings_GetEnableKeyboardShortcut()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE SETTING SURVIVES A PERSISTENCE ROUND TRIP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reload from persisted storage and confirm the disabled value came back
         M_Settings_Save
         M_Settings_Load
@@ -699,9 +699,9 @@ Public Sub TST_DP_RunSuite_SettingsSaveResolution()
         TST_DP_AssertFalse "Persisted grid icon reloads disabled", _
             M_Settings_GetShowGridIcon()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE FOLLOWS THE REMOVAL BRANCH IN THIS STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Application.OnKey cannot be read back, so assert the setting that selects
     'the branch rather than claiming to observe the registration itself
         M_KeyboardShortcut_Update
@@ -709,9 +709,9 @@ Public Sub TST_DP_RunSuite_SettingsSaveResolution()
             "Update leaves the shortcut disabled with zero entry paths", _
             M_Settings_GetEnableKeyboardShortcut()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPLICIT OPT-IN STILL WORKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Removing the fallback must not make the shortcut unreachable
         M_Settings_SetEnableKeyboardShortcut True
         TST_DP_AssertTrue "Explicit opt-in still enables the shortcut", _
@@ -721,9 +721,9 @@ Public Sub TST_DP_RunSuite_SettingsSaveResolution()
             M_Settings_ResolveKeyboardShortcutOnSave( _
                 M_Settings_GetEnableKeyboardShortcut(), False, False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Restore working defaults for the suites that follow
         M_Settings_SetShowRightClick True
@@ -733,9 +733,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Settings save resolution suite", _
@@ -749,9 +749,9 @@ End Sub
 Public Sub TST_DP_RunSuite_SettingsNamespace()
 
 '
-'------------------------------------------------------------------------------
-'                          SUITE: SETTINGS NAMESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           SUITE: SETTINGS NAMESPACE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that an explicit settings namespace isolates persisted configuration,
 '   and that the default namespace still resolves exactly where it always did
@@ -794,13 +794,13 @@ Public Sub TST_DP_RunSuite_SettingsNamespace()
 '   assertion. A leftover key is reported as a cleanup failure rather than left
 '   for the next run to find
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestSettings.TST_DP_RunSuite_SettingsNamespace"  'Current procedure name
 
     Const SECTION_NAME  As String = "Display"               'Section used for the probe
@@ -815,18 +815,18 @@ Public Sub TST_DP_RunSuite_SettingsNamespace()
     Dim RefusedLate     As Boolean      'True when a late namespace change was refused
     Dim RefusedInvalid  As Boolean      'True when an invalid namespace was refused
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "SettingsNamespace"
         AppNameA = DP_SETTINGS_APP_NAME & "__TST_DP_NS_A"
         AppNameB = DP_SETTINGS_APP_NAME & "__TST_DP_NS_B"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE DEFAULT RESOLVES TO THE LEGACY NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'An installation that configures nothing must read and write exactly where
     'earlier releases did
         TST_DP_AssertEqualsString "Default namespace is empty", _
@@ -835,9 +835,9 @@ Public Sub TST_DP_RunSuite_SettingsNamespace()
     'left alone
         LegacyValue = GetSetting(DP_SETTINGS_APP_NAME, SECTION_NAME, KEY_NAME, "<absent>")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE TWO ISOLATED NAMESPACES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Persist a distinct value under each temporary namespace
         SaveSetting AppNameA, SECTION_NAME, KEY_NAME, "value-A"
         SaveSetting AppNameB, SECTION_NAME, KEY_NAME, "value-B"
@@ -845,9 +845,9 @@ Public Sub TST_DP_RunSuite_SettingsNamespace()
         ReadBackA = GetSetting(AppNameA, SECTION_NAME, KEY_NAME, "<absent>")
         ReadBackB = GetSetting(AppNameB, SECTION_NAME, KEY_NAME, "<absent>")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT ISOLATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Each namespace returns its own value
         TST_DP_AssertEqualsString "Namespace A returns its own value", _
             "value-A", ReadBackA
@@ -860,9 +860,9 @@ Public Sub TST_DP_RunSuite_SettingsNamespace()
         TST_DP_AssertEqualsString "Legacy namespace is unaffected", _
             LegacyValue, LegacyAfter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE TIMING LOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Settings are loaded by the time any suite runs, so reconfiguring must be
     'refused rather than silently repointing values already in memory
         On Error Resume Next
@@ -879,9 +879,9 @@ Public Sub TST_DP_RunSuite_SettingsNamespace()
         TST_DP_AssertEqualsString "Refused change leaves the namespace unchanged", _
             VBA.vbNullString, M_Settings_GetNamespace()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT VALIDATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A namespace containing a path separator would make the registry location
     'ambiguous. The lock above fires first, so this asserts only that an invalid
     'namespace is never accepted silently
@@ -894,9 +894,9 @@ Public Sub TST_DP_RunSuite_SettingsNamespace()
         On Error GoTo SuiteFail
         TST_DP_AssertTrue "Invalid namespace is refused", RefusedInvalid
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Remove the temporary registry keys this suite created
         TST_DP_DeleteNamespaceProbe AppNameA, SECTION_NAME
@@ -904,9 +904,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Settings namespace suite", _
@@ -920,9 +920,9 @@ End Sub
 Private Function TST_DP_RegistryAppExists( _
     ByVal ApplicationName As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                         REGISTRY APPLICATION EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          REGISTRY APPLICATION EXISTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a VBA registry application key still exists.
 '
@@ -953,18 +953,18 @@ Private Function TST_DP_RegistryAppExists( _
 '   "Display" is the section TST_DP_RunSuite_SettingsNamespace writes its probe
 '   values to (its SECTION_NAME)
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim Sections        As Variant      'Sections under the application key
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a cleanup probe raise
         On Error Resume Next
     'Set safe default result
@@ -982,9 +982,9 @@ Private Sub TST_DP_DeleteNamespaceProbe( _
     ByVal ApplicationName As String, _
     ByVal SectionName As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          DELETE NAMESPACE PROBE KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes a temporary registry namespace the suite created.
 '
@@ -1023,13 +1023,13 @@ Private Sub TST_DP_DeleteNamespaceProbe( _
 '   Called from the exit path of TST_DP_RunSuite_SettingsNamespace, once for
 '   each of its two temporary namespaces
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress the error raised when the key was never created
         On Error Resume Next
         Err.Clear
@@ -1052,9 +1052,9 @@ End Sub
 Public Sub TST_DP_RunSuite_DatePolicy()
 
 '
-'------------------------------------------------------------------------------
-'                              DATE POLICY SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               DATE POLICY SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates DatePicker date-selection policy behavior
 '
@@ -1082,26 +1082,26 @@ Public Sub TST_DP_RunSuite_DatePolicy()
 ' NOTES
 '   Settings are restored by the outer harness cleanup path
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSettings.TST_DP_RunSuite_DatePolicy" 'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "DatePolicy"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OUTSIDE-MONTH SELECTION ENABLED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable outside-month selection for the first policy branch
         gDP_AllowOutsideMonthSelection = True
 
@@ -1113,9 +1113,9 @@ Public Sub TST_DP_RunSuite_DatePolicy()
         TST_DP_AssertTrue "Outside-month date is selectable when outside-month is enabled", _
             M_DatePolicy_CanSelectDate(VBA.DateSerial(2026, 4, 30), 2026, 5)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OUTSIDE-MONTH SELECTION DISABLED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disable outside-month selection for the second policy branch
         gDP_AllowOutsideMonthSelection = False
 
@@ -1127,9 +1127,9 @@ Public Sub TST_DP_RunSuite_DatePolicy()
         TST_DP_AssertFalse "Outside-month date is rejected when outside-month is disabled", _
             M_DatePolicy_CanSelectDate(VBA.DateSerial(2026, 4, 30), 2026, 5)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVALID DISPLAY PERIODS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert month zero is rejected as an invalid display period
         TST_DP_AssertFalse "Display month 0 is rejected", _
             M_DatePolicy_CanSelectDate(VBA.DateSerial(2026, 5, 3), 2026, 0)
@@ -1142,15 +1142,15 @@ Public Sub TST_DP_RunSuite_DatePolicy()
         TST_DP_AssertFalse "Display year 99 is rejected", _
             M_DatePolicy_CanSelectDate(VBA.DateSerial(2026, 5, 3), 99, 5)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "DatePolicy suite failed", _
@@ -1162,9 +1162,9 @@ End Sub
 Public Sub TST_DP_RunSuite_HolidayPolicy()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             HOLIDAY POLICY SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates optional holiday callback dispatch and fail-safe behavior
 '
@@ -1195,26 +1195,26 @@ Public Sub TST_DP_RunSuite_HolidayPolicy()
 '   The callback name is assigned directly to gDP_HolidayCallbackName to avoid
 '   persisting test callback names through the settings setter
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSettings.TST_DP_RunSuite_HolidayPolicy"  'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "HolidayPolicy"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BLANK CALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the holiday callback name
         gDP_HolidayCallbackName = vbNullString
 
@@ -1222,9 +1222,9 @@ Public Sub TST_DP_RunSuite_HolidayPolicy()
         TST_DP_AssertFalse "Blank holiday callback returns False", _
             M_HolidayPolicy_IsHolidayDate(VBA.DateSerial(2026, 1, 1))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BOOLEAN CALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the deterministic Boolean callback
         gDP_HolidayCallbackName = TST_DP_QualifiedMacroName("TST_DP_HolidayCallback")
 
@@ -1236,9 +1236,9 @@ Public Sub TST_DP_RunSuite_HolidayPolicy()
         TST_DP_AssertFalse "Boolean callback can return False for a non-holiday date", _
             M_HolidayPolicy_IsHolidayDate(VBA.DateSerial(2026, 1, 2))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NON-BOOLEAN CALLBACK RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the non-Boolean callback
         gDP_HolidayCallbackName = TST_DP_QualifiedMacroName("TST_DP_HolidayCallbackNonBoolean")
 
@@ -1246,9 +1246,9 @@ Public Sub TST_DP_RunSuite_HolidayPolicy()
         TST_DP_AssertFalse "Non-Boolean holiday callback result is ignored", _
             M_HolidayPolicy_IsHolidayDate(VBA.DateSerial(2026, 1, 1))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MISSING CALLBACK FAIL-SAFE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set a callback name that does not resolve to any public procedure
         gDP_HolidayCallbackName = "TST_DP_MissingHolidayCallback_DoesNotExist"
 
@@ -1256,9 +1256,9 @@ Public Sub TST_DP_RunSuite_HolidayPolicy()
         TST_DP_AssertFalse "Missing holiday callback returns False", _
             M_HolidayPolicy_IsHolidayDate(VBA.DateSerial(2026, 1, 1))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXCEL ERROR VALUE CALLBACK RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the Excel error value callback
         gDP_HolidayCallbackName = TST_DP_QualifiedMacroName("TST_DP_HolidayCallbackError")
 
@@ -1266,15 +1266,15 @@ Public Sub TST_DP_RunSuite_HolidayPolicy()
         TST_DP_AssertFalse "Excel error holiday callback result is ignored", _
             M_HolidayPolicy_IsHolidayDate(VBA.DateSerial(2026, 1, 1))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "HolidayPolicy suite failed", _
@@ -1286,9 +1286,9 @@ End Sub
 Public Sub TST_DP_RunSuite_Captions()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                CAPTIONS SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates month and date caption helpers
 '
@@ -1323,26 +1323,26 @@ Public Sub TST_DP_RunSuite_Captions()
 '   Localized month and date captions are not asserted against a specific
 '   language because their output depends on the host Office and Windows locale
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSettings.TST_DP_RunSuite_Captions"   'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "Captions"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENGLISH SHORT MONTH CAPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert the short English January caption
         TST_DP_AssertEqualsString "English short month 1 is JAN", _
             "JAN", _
@@ -1356,9 +1356,9 @@ Public Sub TST_DP_RunSuite_Captions()
     'Assert an invalid short English month raises a runtime error
         TST_DP_ExpectError_EnglishMonthShortInvalid
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENGLISH FULL MONTH CAPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert the full English January caption
         TST_DP_AssertEqualsString "English full month 1 is JANUARY", _
             "JANUARY", _
@@ -1372,9 +1372,9 @@ Public Sub TST_DP_RunSuite_Captions()
     'Assert an invalid full English month raises a runtime error
         TST_DP_ExpectError_EnglishMonthFullInvalid
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GETMONTH CAPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert fixed-English GetMonth returns the expected uppercase full month
         TST_DP_AssertEqualsString "GetMonth fixed-English returns uppercase full month", _
             "MAY", _
@@ -1387,9 +1387,9 @@ Public Sub TST_DP_RunSuite_Captions()
     'Assert an invalid GetMonth input raises a runtime error
         TST_DP_ExpectError_GetMonthInvalid
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GETDATE CAPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert fixed-English GetDate returns the expected dd-MMM-yyyy format
         TST_DP_AssertEqualsString "GetDate fixed-English returns dd-MMM-yyyy", _
             "03-MAY-2026", _
@@ -1399,9 +1399,9 @@ Public Sub TST_DP_RunSuite_Captions()
         TST_DP_AssertTrue "GetDate local caption is non-empty", _
             VBA.Len(M_Caption_GetDate(VBA.DateSerial(2026, 5, 3), True)) > 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WEEKDAY CAPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert the fixed-English weekday row of a Sunday week
         TST_DP_AssertEqualsString "Sunday week column 1 is SUN", _
             "SUN", _
@@ -1437,15 +1437,15 @@ Public Sub TST_DP_RunSuite_Captions()
         TST_DP_AssertEqualsLong "English short weekday 0 raises 513", _
             vbObjectError + 513, TST_DP_FormServiceError("EnglishWeekdayShort0")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "Captions suite failed", _
@@ -1455,19 +1455,19 @@ SuiteFail:
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                            EXPECTED-ERROR HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub TST_DP_ExpectError_FirstDayToTextInvalid()
 
 '
-'------------------------------------------------------------------------------
-'               EXPECT ERROR: FIRST-DAY TEXT CONVERSION INVALID
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                EXPECT ERROR: FIRST-DAY TEXT CONVERSION INVALID
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Settings_FirstDayOfWeekToText raises for an invalid
 '   first-day value. A missing error is recorded as a failure
@@ -1495,32 +1495,32 @@ Private Sub TST_DP_ExpectError_FirstDayToTextInvalid()
 ' NOTES
 '   Called by TST_DP_RunSuite_Settings
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call with an invalid first-day value to trigger the expected error
         M_Settings_FirstDayOfWeekToText 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Invalid first-day conversion raises", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Invalid first-day conversion raises", Err.Description
@@ -1531,9 +1531,9 @@ End Sub
 Private Sub TST_DP_ExpectError_SetFirstDayBlank()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    EXPECT ERROR: SET FIRST DAY BLANK TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Settings_SetFirstDayOfWeekText raises for blank text. A
 '   missing error is recorded as a failure
@@ -1561,32 +1561,32 @@ Private Sub TST_DP_ExpectError_SetFirstDayBlank()
 ' NOTES
 '   Called by TST_DP_RunSuite_Settings
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call with a blank first-day text to trigger the expected error
         M_Settings_SetFirstDayOfWeekText vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Blank first-day text raises", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Blank first-day text raises", Err.Description
@@ -1597,9 +1597,9 @@ End Sub
 Private Sub TST_DP_ExpectError_SetFirstDayInvalidText()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                 EXPECT ERROR: SET FIRST DAY UNSUPPORTED TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Settings_SetFirstDayOfWeekText raises for an unsupported day
 '   name. A missing error is recorded as a failure
@@ -1627,32 +1627,32 @@ Private Sub TST_DP_ExpectError_SetFirstDayInvalidText()
 ' NOTES
 '   Called by TST_DP_RunSuite_Settings
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call with an unsupported day name to trigger the expected error
         M_Settings_SetFirstDayOfWeekText "Wednesday"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Unsupported first-day text raises", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Unsupported first-day text raises", Err.Description
@@ -1663,9 +1663,9 @@ End Sub
 Private Sub TST_DP_ExpectError_SetInvalidClockMode()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       EXPECT ERROR: INVALID CLOCK MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Settings_SetClockMode raises for an unsupported clock mode.
 '   A missing error is recorded as a failure
@@ -1693,32 +1693,32 @@ Private Sub TST_DP_ExpectError_SetInvalidClockMode()
 ' NOTES
 '   Called by TST_DP_RunSuite_Settings
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call with an unsupported clock mode value to trigger the expected error
         M_Settings_SetClockMode 99
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Unsupported clock mode raises", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Unsupported clock mode raises", Err.Description
@@ -1729,9 +1729,9 @@ End Sub
 Private Sub TST_DP_ExpectError_SetInvalidSizeMode()
 
 '
-'------------------------------------------------------------------------------
-'                       EXPECT ERROR: INVALID SIZE MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        EXPECT ERROR: INVALID SIZE MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Settings_SetSizeMode raises for an unsupported size mode. A
 '   missing error is recorded as a failure
@@ -1759,32 +1759,32 @@ Private Sub TST_DP_ExpectError_SetInvalidSizeMode()
 ' NOTES
 '   Called by TST_DP_RunSuite_Settings
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call with an unsupported size mode value to trigger the expected error
         M_Settings_SetSizeMode 99
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Unsupported size mode raises", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Unsupported size mode raises", Err.Description
@@ -1795,9 +1795,9 @@ End Sub
 Private Sub TST_DP_ExpectError_EnglishMonthShortInvalid()
 
 '
-'------------------------------------------------------------------------------
-'                  EXPECT ERROR: ENGLISH MONTH SHORT INVALID
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   EXPECT ERROR: ENGLISH MONTH SHORT INVALID
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Caption_GetEnglishMonthShort raises for month 13. A missing
 '   error is recorded as a failure
@@ -1825,32 +1825,32 @@ Private Sub TST_DP_ExpectError_EnglishMonthShortInvalid()
 ' NOTES
 '   Called by TST_DP_RunSuite_Captions
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call with month 13 to trigger the expected error
         M_Caption_GetEnglishMonthShort 13
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Invalid short English month raises", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Invalid short English month raises", Err.Description
@@ -1861,9 +1861,9 @@ End Sub
 Private Sub TST_DP_ExpectError_EnglishMonthFullInvalid()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                   EXPECT ERROR: ENGLISH MONTH FULL INVALID
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Caption_GetEnglishMonthFull raises for month 0. A missing
 '   error is recorded as a failure
@@ -1891,32 +1891,32 @@ Private Sub TST_DP_ExpectError_EnglishMonthFullInvalid()
 ' NOTES
 '   Called by TST_DP_RunSuite_Captions
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call with month 0 to trigger the expected error
         M_Caption_GetEnglishMonthFull 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Invalid full English month raises", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Invalid full English month raises", Err.Description
@@ -1927,9 +1927,9 @@ End Sub
 Private Sub TST_DP_ExpectError_GetMonthInvalid()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     EXPECT ERROR: GETMONTH INVALID INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Caption_GetMonth raises for month 99. A missing error is
 '   recorded as a failure
@@ -1957,32 +1957,32 @@ Private Sub TST_DP_ExpectError_GetMonthInvalid()
 ' NOTES
 '   Called by TST_DP_RunSuite_Captions
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call with month 99 to trigger the expected error
         M_Caption_GetMonth 99, False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Invalid GetMonth input raises", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Invalid GetMonth input raises", Err.Description

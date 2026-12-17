@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_WriteBack
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a picked value to Excel: target resolution, table-column fill,
 '   range population, outcome accounting and shortfall description
@@ -49,16 +49,16 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-04
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_WRITEBACK_ADDRESS_LIMIT        As Long = 25                          'Maximum structured addresses retained per outcome category and operation
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TEST FAULT INJECTION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Armed target area ordinal for a forced write-back failure, zero when disarmed
     Private mDP_TestWriteFailArea           As Long
     'Cells to write inside that area before the forced failure fires
@@ -68,11 +68,11 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                  WRITE-BACK
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function DP_FillTableColumn_Impl( _
@@ -80,9 +80,9 @@ Public Function DP_FillTableColumn_Impl( _
     Optional ByVal ConfirmFill As Boolean = True, _
     Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult
 '
-'------------------------------------------------------------------------------
-'                              FILL TABLE COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               FILL TABLE COLUMN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_FillTableColumn
 '
@@ -112,13 +112,13 @@ Public Function DP_FillTableColumn_Impl( _
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "DP_FillTableColumn"
 
     Dim FillResult      As DP_WriteResult   'Structured outcome of the fill
@@ -133,17 +133,17 @@ Public Function DP_FillTableColumn_Impl( _
     Dim SavedErrSource          As String   'Captured original error source
     Dim SavedErrDescription     As String   'Captured original error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate value"
     'Reject a zero date, which the write engine also rejects
@@ -151,9 +151,9 @@ Public Function DP_FillTableColumn_Impl( _
             Err.Raise vbObjectError + 530, PROC_NAME, "ValueToWrite cannot be zero"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TABLE COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve table column"
     'Report and exit when the selection is not a table data cell
@@ -171,9 +171,9 @@ Public Function DP_FillTableColumn_Impl( _
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONFIRM SCOPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Confirm fill scope"
     'Resolve how many cells the fill is expected to affect
@@ -190,9 +190,9 @@ Public Function DP_FillTableColumn_Impl( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY FILL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Apply table column fill"
     'Write the value through the normal engine with table expansion enabled
@@ -201,9 +201,9 @@ Public Function DP_FillTableColumn_Impl( _
     'Publish the structured outcome
         DP_FillTableColumn_Impl = FillResult
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK PREDICTED SCOPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Check predicted fill scope"
     'The prediction describes the scope, so it is checked against AttemptedCount
@@ -225,9 +225,9 @@ Public Function DP_FillTableColumn_Impl( _
                 " cells but the engine targeted " & VBA.CStr(FillResult.AttemptedCount)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT PARTIAL WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Report partial fill"
     'A legitimate partial write is reported once, and only on the interactive path
@@ -235,18 +235,18 @@ Public Function DP_FillTableColumn_Impl( _
             M_WriteBack_ReportShortfall FillResult
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release object references
         Set TargetColumn = Nothing
     'Exit the procedure
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error before any other statement runs. At v1.2.0
     'cleanup cleared Err before the raise read it, and the caller was handed
@@ -267,9 +267,9 @@ Public Function M_WriteBack_Apply( _
     Optional ByVal NoTableGrow As Boolean = True, _
     Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               APPLY WRITE-BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies a DatePicker write-back action to the current Excel selection
 '
@@ -360,13 +360,13 @@ Public Function M_WriteBack_Apply( _
 '     AttemptedCount = WrittenCount + LockedSkippedCount
 '                    + FormulaSkippedCount + FailedCount
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_WriteBack_Apply" 'Current procedure name
 
     Dim Result                  As DP_WriteResult   'Structured write-back outcome
@@ -383,17 +383,17 @@ Public Function M_WriteBack_Apply( _
 
     Dim HandlerStep             As String       'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE WRITE ACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate write action"
     'Validate the requested write action
@@ -406,9 +406,9 @@ Public Function M_WriteBack_Apply( _
                     "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE PREPARED WRITE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate prepared write value"
     'Reject the zero-date sentinel because ValueToWrite is a Date, not a Variant
@@ -417,9 +417,9 @@ Public Function M_WriteBack_Apply( _
                 "DatePicker write value has not been initialized."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE EXCEL EVENT STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture Excel event state"
     'Capture the current Excel events state
@@ -427,9 +427,9 @@ Public Function M_WriteBack_Apply( _
     'Mark the Excel event state as captured
         EventsStateCaptured = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SUPPRESS EVENTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Suppress Excel events"
     'Disable events only when they are currently enabled
@@ -437,9 +437,9 @@ Public Function M_WriteBack_Apply( _
             Excel.Application.EnableEvents = False
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISPATCH WRITE-BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve and apply write-back target"
     'Apply the requested action to the current selection
@@ -450,9 +450,9 @@ Public Function M_WriteBack_Apply( _
     'Publish the structured outcome
         M_WriteBack_Apply = Result
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOG PARTIAL WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Log partial write"
     'Record a partial write for the developer without interrupting the caller
@@ -462,9 +462,9 @@ Public Function M_WriteBack_Apply( _
                 M_WriteBack_DescribeShortfall(Result)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Protect cleanup from masking the original error
         On Error Resume Next
@@ -500,9 +500,9 @@ CleanExit:
     'Exit the procedure
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         SavedErrNumber = Err.Number
@@ -520,9 +520,9 @@ Private Sub M_WriteBack_AppendAddress( _
     ByVal RecordedCount As Double, _
     ByVal AddressText As String)
 '
-'------------------------------------------------------------------------------
-'                            APPEND RESULT ADDRESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             APPEND RESULT ADDRESS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Appends one real worksheet-qualified address to a structured write-result
 '   address list while enforcing the operation-level reporting budget
@@ -562,32 +562,32 @@ Private Sub M_WriteBack_AppendAddress( _
 '   structured address fields. Exact category totals remain uncapped elsewhere;
 '   M_WriteBack_DescribeShortfall reports the exact omitted count to humans
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let diagnostics break a write
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENFORCE OPERATION-LEVEL ADDRESS BUDGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Once this category has consumed its operation-level budget, retain only the
     'exact classification count and leave the structured address list unchanged
         If RecordedCount > DP_WRITEBACK_ADDRESS_LIMIT Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REQUIRE A STRUCTURED WORKSHEET ADDRESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Structured address fields must contain only worksheet-qualified addresses
         If VBA.InStr(1, AddressText, "!", vbBinaryCompare) <= 1 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPEND ADDRESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the list or extend it with the real address only
         If VBA.LenB(AddressList) = 0 Then
             AddressList = AddressText
@@ -600,9 +600,9 @@ End Sub
 Private Function M_WriteBack_CountRetainedAddresses( _
     ByVal AddressList As String) As Double
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        COUNT RETAINED WRITE ADDRESSES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts the structured worksheet addresses actually retained in one result
 '   field so human omission reporting can be derived from observed output
@@ -634,24 +634,24 @@ Private Function M_WriteBack_CountRetainedAddresses( _
 '   not consult the classification total or the cap, so omitted count remains
 '   exactly: classified count minus addresses actually retained
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim AddressParts            As Variant       'Entries split from the list
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return zero on an unexpected parsing failure
         On Error GoTo SafeExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT RETAINED ADDRESSES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return zero for a blank list
         If VBA.LenB(VBA.Trim$(AddressList)) = 0 Then Exit Function
     'Split the list on the separator written by M_WriteBack_AppendAddress
@@ -660,9 +660,9 @@ Private Function M_WriteBack_CountRetainedAddresses( _
         M_WriteBack_CountRetainedAddresses = _
             UBound(AddressParts) - LBound(AddressParts) + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SafeExit:
     'Clear any suppressed parsing error
         Err.Clear
@@ -673,9 +673,9 @@ Public Sub M_WriteBack_Test_SetFaultInjection( _
     ByVal FailInAreaOrdinal As Long, _
     Optional ByVal FailAfterWrittenCellsInArea As Long = 0)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        ARM WRITE-BACK FAULT INJECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Arms a single forced technical failure inside the next write-back operation
 '
@@ -733,13 +733,13 @@ Public Sub M_WriteBack_Test_SetFaultInjection( _
 '   No state is persisted. Nothing is written to the registry, a workbook, or
 '   any Excel object
 '
-' UPDATED
-'   2026-08-25
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-25
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM INJECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Arm the requested target area for the next write operation only
         mDP_TestWriteFailArea = FailInAreaOrdinal
     'Arm how far into that area the failure fires
@@ -753,9 +753,9 @@ Private Function M_WriteBack_TestFaultShouldFire( _
     ByVal AreaOrdinal As Long, _
     ByVal WrittenInArea As Double) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        RESOLVE ARMED WRITE-BACK FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether an armed write-back fault fires at this point
 '
@@ -785,13 +785,13 @@ Private Function M_WriteBack_TestFaultShouldFire( _
 ' NOTES
 '   Disarmed state is the normal state. Production never arms this
 '
-' UPDATED
-'   2026-08-25
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-25
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default result
         M_WriteBack_TestFaultShouldFire = False
     'Exit when no fault is armed
@@ -801,9 +801,9 @@ Private Function M_WriteBack_TestFaultShouldFire( _
     'Exit until the armed number of cells has been written inside that area
         If WrittenInArea < mDP_TestWriteFailAfterCells Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONSUME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disarm before reporting, so the fault fires exactly once
         mDP_TestWriteFailArea = 0
         mDP_TestWriteFailAfterCells = 0
@@ -815,9 +815,9 @@ End Function
 Private Function M_WriteBack_HasCellOutcomes( _
     ByRef Result As DP_WriteResult) As Boolean
 '
-'------------------------------------------------------------------------------
-'                 REPORT WHETHER A RESULT HOLDS CELL OUTCOMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                  REPORT WHETHER A RESULT HOLDS CELL OUTCOMES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a write result records anything that actually happened to a
 '   cell
@@ -853,13 +853,13 @@ Private Function M_WriteBack_HasCellOutcomes( _
 '   an observation was made that the caller asked for. Both are facts #21 promises
 '   not to discard
 '
-' UPDATED
-'   2026-08-25
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-25
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report whether any cell produced an outcome
         M_WriteBack_HasCellOutcomes = _
             (Result.WrittenCount > 0) Or _
@@ -872,9 +872,9 @@ End Function
 Public Sub M_WriteBack_ReportShortfall( _
     ByRef Result As DP_WriteResult)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            REPORT WRITE SHORTFALL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows one consolidated message describing the cells a write-back did not
 '   write
@@ -910,19 +910,19 @@ Public Sub M_WriteBack_ReportShortfall( _
 '   Interactive entry points call this once, after the whole operation. A
 '   programmatic caller inspects the result and never calls it
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let reporting break a completed write
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SKIP A COMPLETE WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Say nothing when every attempted cell was written
     '
     'A technical failure is always reported, even when the cells that were
@@ -933,9 +933,9 @@ Public Sub M_WriteBack_ReportShortfall( _
             If Not Result.TechnicalFailureOccurred Then Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT THE SHORTFALL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe the whole operation in one message
         MsgBox _
             "Wrote " & VBA.CStr(Result.WrittenCount) & " of " & _
@@ -952,9 +952,9 @@ End Sub
 Public Function M_WriteBack_DescribeShortfall( _
     ByRef Result As DP_WriteResult) As String
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           DESCRIBE WRITE SHORTFALL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds one human-readable description of the cells a write-back did not write
 '
@@ -986,29 +986,29 @@ Public Function M_WriteBack_DescribeShortfall( _
 '   Structured address fields contain only worksheet-qualified addresses. Human
 '   omission text is derived here and is never stored back into DP_WriteResult
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_WriteBack.M_WriteBack_DescribeShortfall"
 
     Dim Description     As String       'Accumulated description
     Dim OmittedCount    As Double       'Exact category count omitted by the cap
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let reporting break a caller
         On Error Resume Next
     'Set safe default result
         M_WriteBack_DescribeShortfall = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DESCRIBE PROTECTED LOCKED CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe the protected locked cells that were skipped
         If Result.LockedSkippedCount > 0 Then
             Description = VBA.CStr(Result.LockedSkippedCount) & " protected locked: " & _
@@ -1021,9 +1021,9 @@ Public Function M_WriteBack_DescribeShortfall( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DESCRIBE PRESERVED FORMULA CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe the formula cells policy left in place
         If Result.FormulaSkippedCount > 0 Then
             If VBA.LenB(Description) > 0 Then Description = Description & VBA.vbCrLf
@@ -1037,9 +1037,9 @@ Public Function M_WriteBack_DescribeShortfall( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DESCRIBE SUPPRESSED FAILURES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe the cells that failed for another reason
         If Result.FailedCount > 0 Then
             If VBA.LenB(Description) > 0 Then Description = Description & VBA.vbCrLf
@@ -1053,9 +1053,9 @@ Public Function M_WriteBack_DescribeShortfall( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DESCRIBE AN UNEXPECTED TECHNICAL FAILURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe an unexpected error that stopped the operation. Cells the operation
     'never reached are absent from every classified count above
         If Result.TechnicalFailureOccurred Then
@@ -1065,9 +1065,9 @@ Public Function M_WriteBack_DescribeShortfall( _
                 Result.TechnicalFailureStep & """. Any remaining cells were not attempted."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN DESCRIPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the accumulated description
         M_WriteBack_DescribeShortfall = Description
 
@@ -1078,9 +1078,9 @@ Private Function M_WriteBack_TryResolveTableColumn( _
     ByRef TableName As String, _
     ByRef ColumnName As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                      TRY RESOLVE SELECTED TABLE COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       TRY RESOLVE SELECTED TABLE COLUMN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the table data column owning the current selection, reporting
 '   whether one was found rather than raising when none was
@@ -1127,13 +1127,13 @@ Private Function M_WriteBack_TryResolveTableColumn( _
 '   This mirrors the expansion rule used by M_WriteBack_ResolveTarget, which
 '   also intersects against DataBodyRange rather than the whole table
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_WriteBack_TryResolveTableColumn"
 
     Dim SelectedObject      As Object           'Current Excel selection object
@@ -1142,9 +1142,9 @@ Private Function M_WriteBack_TryResolveTableColumn( _
     Dim ColumnIndex         As Long             'Resolved table column index
     Dim HandlerStep         As String           'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
@@ -1155,9 +1155,9 @@ Private Function M_WriteBack_TryResolveTableColumn( _
         TableName = VBA.vbNullString
         ColumnName = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CURRENT SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve current Excel selection"
     'Suppress selection access errors temporarily
@@ -1182,17 +1182,17 @@ Private Function M_WriteBack_TryResolveTableColumn( _
     'Use the selection as the candidate anchor
         Set Anchor = SelectedObject
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REQUIRE A SINGLE ANCHOR CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate anchor cell"
     'Return the negative result for a multi-cell selection
         If Anchor.Cells.CountLarge <> 1 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE OWNING TABLE COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve owning table column"
     'Loop through worksheet tables
@@ -1218,9 +1218,9 @@ Private Function M_WriteBack_TryResolveTableColumn( _
             End If
         Next TargetTable
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release object references
         Set TargetTable = Nothing
@@ -1229,9 +1229,9 @@ CleanExit:
     'Exit the function
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, _
@@ -1247,9 +1247,9 @@ Private Sub M_WriteBack_ResolveTarget( _
     ByRef ColumnName As String, _
     Optional ByVal NoTableGrow As Boolean = True)
 '
-'------------------------------------------------------------------------------
-'                          RESOLVE WRITE-BACK TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           RESOLVE WRITE-BACK TARGET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the range the DatePicker would write to, without writing anything
 '
@@ -1305,13 +1305,13 @@ Private Sub M_WriteBack_ResolveTarget( _
 '   It intentionally raises on non-Range selections so callers do not treat a
 '   no-op as a successful resolution
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_WriteBack_ResolveTarget"
 
     Dim SelectedObject      As Object           'Current Excel selection object
@@ -1320,9 +1320,9 @@ Private Sub M_WriteBack_ResolveTarget( _
     Dim ColumnIndex         As Long             'Resolved table column index
     Dim HandlerStep         As String           'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
@@ -1333,9 +1333,9 @@ Private Sub M_WriteBack_ResolveTarget( _
         TableName = VBA.vbNullString
         ColumnName = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CURRENT SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve current Excel selection"
     'Suppress selection access errors temporarily
@@ -1360,9 +1360,9 @@ Private Sub M_WriteBack_ResolveTarget( _
     'Use the current selection as the initial write-back target
         Set Target = SelectedObject
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPAND SINGLE TABLE CELL WHEN ALLOWED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve optional table-column expansion"
     'Consider table expansion only for one selected cell when allowed
@@ -1393,9 +1393,9 @@ Private Sub M_WriteBack_ResolveTarget( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE RESOLVED TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate resolved write-back target"
     'Reject a missing resolved target
@@ -1407,15 +1407,15 @@ Private Sub M_WriteBack_ResolveTarget( _
             Err.Raise vbObjectError + 517, PROC_NAME, "Resolved DatePicker write-back target is empty"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN RESOLVED TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the resolved target to the caller
         Set ResolvedTarget = Target
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release object references
         Set TargetTable = Nothing
@@ -1424,9 +1424,9 @@ CleanExit:
     'Exit the procedure
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, _
@@ -1442,9 +1442,9 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
     ByVal OverwriteFormulas As Boolean, _
     ByRef Result As DP_WriteResult)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       APPLY RESOLVED WRITE-BACK TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the requested DatePicker value to an already-resolved target and
 '   accumulates one result describing the whole target
@@ -1505,29 +1505,29 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
 '   One result is accumulated across every area, so a discontiguous target
 '   reports the whole write rather than its last area
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_WriteBack_ApplyResolvedTarget"
 
     Dim Block               As Range            'Single target area
     Dim HandlerStep         As String           'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE WRITE ACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate write action"
     'Validate the requested write action
@@ -1540,9 +1540,9 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
                     "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate supplied write-back target"
     'Reject a missing target
@@ -1554,18 +1554,18 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
             Err.Raise vbObjectError + 517, PROC_NAME, "Resolved DatePicker write-back target is empty"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT RESOLVED TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Report resolved target address"
     'Report the whole target rather than the last area written
         Result.ResolvedTargetAddress = Target.Worksheet.Name & "!" & _
             Target.Address(False, False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' POPULATE TARGET AREAS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Populate target areas"
     'Reset the per-operation area counter that positions an injected fault. This
@@ -1587,9 +1587,9 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
             If Result.TechnicalFailureOccurred Then Exit For
         Next Block
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FINALIZE OPERATION OUTCOME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Finalize operation outcome"
     'Record a technical failure that survived to the operation level
@@ -1622,18 +1622,18 @@ Private Sub M_WriteBack_ApplyResolvedTarget( _
                 "; Failed=" & VBA.CStr(Result.FailedCount)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release object references
         Set Block = Nothing
     'Exit the procedure
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, _
@@ -1649,9 +1649,9 @@ Private Sub M_WriteBack_ResolveAndApplyTarget( _
     ByVal OverwriteFormulas As Boolean, _
     ByRef Result As DP_WriteResult)
 '
-'------------------------------------------------------------------------------
-'                     RESOLVE AND APPLY WRITE-BACK TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      RESOLVE AND APPLY WRITE-BACK TARGET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the current Excel write-back target, applies the requested DatePicker
 '   write action, and reports both through one accumulating result
@@ -1703,27 +1703,27 @@ Private Sub M_WriteBack_ResolveAndApplyTarget( _
 '   NoTableGrow is required here because the only caller always supplies it. The
 '   safe default lives on the public entry points, not on this private stage
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim Target              As Range            'Resolved target range
     Dim Expanded            As Boolean          'True when expansion occurred
     Dim TableName           As String           'Owning table name when expanded
     Dim ColumnName          As String           'Expanded column name when expanded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the range that will receive the value
         M_WriteBack_ResolveTarget Target, Expanded, TableName, ColumnName, NoTableGrow
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ATTACH RESOLVER METADATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report whether the selection was expanded to a table data column
         Result.ExpandedToTableColumn = Expanded
     'Report the owning table when expansion occurred
@@ -1731,16 +1731,16 @@ Private Sub M_WriteBack_ResolveAndApplyTarget( _
     'Report the resolved column when expansion occurred
         Result.ColumnName = ColumnName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY TO TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the value to the resolved range
         M_WriteBack_ApplyResolvedTarget Target, iType, ValueToWrite, _
             OverwriteFormulas, Result
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set Target = Nothing
 
@@ -1753,9 +1753,9 @@ Public Sub M_WriteBack_PopulateRange( _
     ByRef Result As DP_WriteResult, _
     Optional ByVal OverwriteFormulas As Boolean = False)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                POPULATE RANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current DatePicker value to every cell in a resolved Excel range
 '   and accumulates the outcome into the supplied write result
@@ -1888,13 +1888,13 @@ Public Sub M_WriteBack_PopulateRange( _
 '   This routine intentionally uses Range.Value rather than Range.Value2 so VBA
 '   Date and DateTime values are written through Excel's normal date handling
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_PopulateRange"
 
     Dim AreaResult                  As DP_WriteResult   'Outcome for this range only
@@ -1915,9 +1915,9 @@ Public Sub M_WriteBack_PopulateRange( _
     Dim SavedErrNumber      As Long     'Captured original error number
     Dim SavedErrDescription As String   'Captured original error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
@@ -1932,9 +1932,9 @@ Public Sub M_WriteBack_PopulateRange( _
         AreaResult.FormulaSkippedCount = PriorFormulaSkippedCount
         AreaResult.FailedCount = PriorFailedCount
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD AREA POSITION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Record area position"
     'Record where this area sits in the operation. The counter is reset by
@@ -1953,9 +1953,9 @@ Public Sub M_WriteBack_PopulateRange( _
                 "Injected write-back fault on entering area " & VBA.CStr(AreaOrdinal)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE TARGET RANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate target range"
     'Reject missing target ranges
@@ -1971,9 +1971,9 @@ Public Sub M_WriteBack_PopulateRange( _
     'Capture the discontiguous areas this range covers
         AreaResult.AreasCount = oRange.Areas.Count
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE WRITE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve write value"
     'Resolve the value to write from the requested DatePicker action
@@ -1987,9 +1987,9 @@ Public Sub M_WriteBack_PopulateRange( _
                     "Unsupported DatePicker write action: " & VBA.CStr(VBA.CLng(iType))
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ATTEMPT FAST BULK WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Attempt fast bulk write"
     'Use the bulk path only when it can provide a meaningful benefit
@@ -2039,9 +2039,9 @@ Public Sub M_WriteBack_PopulateRange( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FALL BACK TO SAFE CELL-BY-CELL WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Populate target cells through safe fallback"
     'Fill unprotected areas run by run. A protected sheet keeps the per-cell
@@ -2077,9 +2077,9 @@ Public Sub M_WriteBack_PopulateRange( _
             End If
         Next TargetArea
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE WRITE RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve write result"
     'A zero-write area is an outcome, not an exception, and is accumulated like
@@ -2102,9 +2102,9 @@ Public Sub M_WriteBack_PopulateRange( _
                 "; Failed=" & VBA.CStr(AreaResult.FailedCount - PriorFailedCount)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACCUMULATE RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 AccumulateResult:
     'Track the current handler step
         HandlerStep = "Accumulate write result"
@@ -2153,9 +2153,9 @@ AccumulateResult:
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release object references
         Set Cell = Nothing
@@ -2163,9 +2163,9 @@ CleanExit:
     'Exit the procedure
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error before anything can disturb it. The identity of
     'this error is preserved all the way to the operation-level decision, so a
@@ -2230,9 +2230,9 @@ Private Function M_WriteBack_TryPopulateAreaRuns( _
     ByVal AreaOrdinal As Long, _
     ByRef AreaResult As DP_WriteResult) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           POPULATE AREA RUN BY RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Fills one unprotected target area by writing its plain cells in contiguous
 '   runs and sending only its formula-text cells through the per-cell policy
@@ -2302,13 +2302,13 @@ Private Function M_WriteBack_TryPopulateAreaRuns( _
 '
 '   Excel state such as Calculation and ScreenUpdating is not changed
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_TryPopulateAreaRuns"
 
     Dim FormulaGrid     As Variant  'Formula text of every area cell
@@ -2324,15 +2324,15 @@ Private Function M_WriteBack_TryPopulateAreaRuns( _
     Dim RunEndRow       As Long     'Area row where the open run ends
     Dim RunEndColumn    As Long     'Area column where the open run ends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default result
         M_WriteBack_TryPopulateAreaRuns = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ AREA FORMULA TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the area shape
         RowCount = TargetArea.Rows.Count
         ColumnCount = TargetArea.Columns.Count
@@ -2351,9 +2351,9 @@ Private Function M_WriteBack_TryPopulateAreaRuns( _
         If UBound(FormulaGrid, 1) <> RowCount Then Exit Function
         If UBound(FormulaGrid, 2) <> ColumnCount Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FILL THE AREA IN ROW-MAJOR ORDER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Commit to this path: from here on every area cell is handled below
         M_WriteBack_TryPopulateAreaRuns = True
     'Walk the area in the order the per-cell path walks it
@@ -2410,9 +2410,9 @@ Private Sub M_WriteBack_WriteAreaRun( _
     ByVal AreaOrdinal As Long, _
     ByRef AreaResult As DP_WriteResult)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           WRITE ONE RUN OF AN AREA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes one row-major run of plain area cells as at most three rectangular
 '   blocks
@@ -2476,22 +2476,22 @@ Private Sub M_WriteBack_WriteAreaRun( _
 ' NOTES
 '   In a single-column area every run is one block
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_WriteAreaRun"
 
     Dim BodyStartRow    As Long     'First row written as a whole row
     Dim BodyEndRow      As Long     'Last row written as a whole row
     Dim HasTail         As Boolean  'True when the last row is partial
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE A RUN INSIDE ONE ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write a run that starts and ends in the same row as one block
         If StartRow = EndRow Then
             M_WriteBack_WriteRunBlock _
@@ -2502,9 +2502,9 @@ Private Sub M_WriteBack_WriteAreaRun( _
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE HEAD ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the body at the first row when the run starts at the first column
         BodyStartRow = StartRow
     'Write a partial first row on its own
@@ -2517,9 +2517,9 @@ Private Sub M_WriteBack_WriteAreaRun( _
             BodyStartRow = StartRow + 1
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE WHOLE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave a partial last row for the tail
         HasTail = (EndColumn < ColumnCount)
         BodyEndRow = EndRow
@@ -2535,9 +2535,9 @@ Private Sub M_WriteBack_WriteAreaRun( _
                 WriteValue, OverwriteFormulas, AreaOrdinal, AreaResult
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TAIL ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write a partial last row on its own
         If HasTail Then
             M_WriteBack_WriteRunBlock _
@@ -2556,9 +2556,9 @@ Private Sub M_WriteBack_WriteRunBlock( _
     ByVal AreaOrdinal As Long, _
     ByRef AreaResult As DP_WriteResult)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           WRITE ONE BLOCK OF A RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes one rectangular block of plain cells in one call, and falls back to
 '   the per-cell policy for that block only when the call fails
@@ -2608,20 +2608,20 @@ Private Sub M_WriteBack_WriteRunBlock( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_WriteRunBlock"
 
     Dim Cell    As Range    'Current block cell in the fallback
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE A SINGLE CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Send a one-cell block through the per-cell policy
         If Block.Cells.CountLarge = 1 Then
             M_WriteBack_WriteAreaCell Block, WriteValue, OverwriteFormulas, _
@@ -2629,9 +2629,9 @@ Private Sub M_WriteBack_WriteRunBlock( _
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE BLOCK IN ONE CALL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count every block cell once the bulk write has covered them
         If M_WriteBack_TryBulkWriteRange(Block, WriteValue) Then
             AreaResult.WrittenCount = AreaResult.WrittenCount + Block.Cells.CountLarge
@@ -2639,9 +2639,9 @@ Private Sub M_WriteBack_WriteRunBlock( _
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FALL BACK TO THE PER-CELL POLICY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the block one cell at a time
         For Each Cell In Block.Cells
             M_WriteBack_WriteAreaCell Cell, WriteValue, OverwriteFormulas, _
@@ -2657,9 +2657,9 @@ Private Sub M_WriteBack_WriteAreaCell( _
     ByVal AreaOrdinal As Long, _
     ByRef AreaResult As DP_WriteResult)
 '
-'------------------------------------------------------------------------------
-'                          WRITE ONE CELL OF AN AREA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           WRITE ONE CELL OF AN AREA
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes one target cell through the per-cell policy and counts it when the
 '   write succeeded
@@ -2702,13 +2702,13 @@ Private Sub M_WriteBack_WriteAreaCell( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count only the cells that actually received the value
         If M_WriteBack_TryWriteCell(TargetCell, WriteValue, OverwriteFormulas, AreaResult) Then
             AreaResult.WrittenCount = AreaResult.WrittenCount + 1
@@ -2722,9 +2722,9 @@ Private Sub M_WriteBack_RaiseArmedWriteFault( _
     ByVal AreaOrdinal As Long, _
     ByVal WrittenInArea As Double)
 '
-'------------------------------------------------------------------------------
-'                       RAISE AN ARMED WRITE-BACK FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        RAISE AN ARMED WRITE-BACK FAULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Raises the injected test fault once the armed area has written the armed
 '   number of cells
@@ -2758,18 +2758,18 @@ Private Sub M_WriteBack_RaiseArmedWriteFault( _
 '   The run-by-run path checks once per written block, so the fault can fire
 '   after more cells than the armed threshold. The threshold is a lower bound
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_WriteBack.M_WriteBack_RaiseArmedWriteFault"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RAISE ARMED FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise the injected fault when its threshold has been reached
         If M_WriteBack_TestFaultShouldFire(AreaOrdinal, WrittenInArea) Then
             Err.Raise vbObjectError + 518, PROC_NAME, _
@@ -2784,9 +2784,9 @@ Private Function M_WriteBack_TryBulkWriteRange( _
     ByVal TargetRange As Range, _
     ByVal WriteValue As Variant) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             TRY BULK WRITE RANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to write one DatePicker value to an entire Excel range in one
 '   operation
@@ -2831,47 +2831,47 @@ Private Function M_WriteBack_TryBulkWriteRange( _
 '   This helper does not suppress Application events. Event suppression is owned
 '   by M_WriteBack_Apply
 '
-' UPDATED
-'   2026-05-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default result
         M_WriteBack_TryBulkWriteRange = False
     'Enable safe-default error handling
         On Error GoTo BulkWriteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE TARGET RANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no target range is supplied
         If TargetRange Is Nothing Then Exit Function
     'Exit when the target range has no cells
         If TargetRange.Cells.CountLarge <= 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY BULK WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the DatePicker value to the whole target range in one operation
         TargetRange.Value = WriteValue
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return success after the bulk write has completed
         M_WriteBack_TryBulkWriteRange = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after successful bulk write
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 BulkWriteFail:
     'Suppress the bulk failure and let the caller fall back to cell-by-cell write
         On Error Resume Next
@@ -2890,9 +2890,9 @@ Private Function M_WriteBack_TryWriteCell( _
     ByVal OverwriteFormulas As Boolean, _
     ByRef Result As DP_WriteResult) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                TRY WRITE CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to write one DatePicker value to one Excel cell
 '
@@ -2972,13 +2972,13 @@ Private Function M_WriteBack_TryWriteCell( _
 '
 '   Counters stay exact. Only the reported address lists are capped
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_WriteBack_TryWriteCell"
 
     Dim TargetAddress   As String       'Diagnostic target address
@@ -2986,17 +2986,17 @@ Private Function M_WriteBack_TryWriteCell( _
     Dim ErrorNumber     As Long         'Captured runtime error number
     Dim ErrorText       As String       'Captured runtime error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default result
         M_WriteBack_TryWriteCell = False
     'Enable per-cell fail-safe handling
         On Error GoTo WriteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE TARGET CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count and exit when no target cell is supplied
         If TargetCell Is Nothing Then
             Result.FailedCount = Result.FailedCount + 1
@@ -3013,17 +3013,17 @@ Private Function M_WriteBack_TryWriteCell( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE DIAGNOSTIC CONTEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the target worksheet name for diagnostics
         TargetSheetName = TargetCell.Worksheet.Name
     'Capture the target cell address for diagnostics
         TargetAddress = TargetCell.Address(False, False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SKIP PROTECTED LOCKED CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Skip locked cells on protected sheets
         If TargetCell.Worksheet.ProtectContents Then
             If TargetCell.Locked Then
@@ -3034,9 +3034,9 @@ Private Function M_WriteBack_TryWriteCell( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SKIP CELLS BELONGING TO AN ARRAY FORMULA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Excel accepts a value assignment to an array cell without raising and without
     'writing, so attempting one here would be counted as a successful write
         If TargetCell.HasArray Then
@@ -3048,9 +3048,9 @@ Private Function M_WriteBack_TryWriteCell( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRESERVE FORMULA CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave a formula in place unless the caller explicitly opted into replacing it.
     'A formula that evaluates to a date is still a formula: the user may mean to
     'replace the displayed date without meaning to delete what produced it
@@ -3063,27 +3063,27 @@ Private Function M_WriteBack_TryWriteCell( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE CELL VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the resolved DatePicker value to the target cell
         TargetCell.Value = WriteValue
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return success only after the value has been written
         M_WriteBack_TryWriteCell = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after successful write
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 WriteFail:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -3122,9 +3122,9 @@ End Function
 Private Function M_WriteBack_GetPickedValue(ByVal ValueToWrite As Date) As Date
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            GET PICKED WRITE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the value prepared for Excel write-back and returns it
 '
@@ -3166,13 +3166,13 @@ Private Function M_WriteBack_GetPickedValue(ByVal ValueToWrite As Date) As Date
 '
 '   Now prepares a date-time value upstream
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_WriteBack_GetPickedValue" 'Current procedure name
 
     Dim PickedValue            As Date         'Resolved DatePicker write value
@@ -3180,30 +3180,30 @@ Private Function M_WriteBack_GetPickedValue(ByVal ValueToWrite As Date) As Date
     Dim ErrorNumber            As Long         'Captured error number
     Dim ErrorDescription       As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE WRITE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the value passed by the caller
         PickedValue = ValueToWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INITIALIZATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject the zero-date sentinel
         If PickedValue = 0 Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
                 "DatePicker write value has not been initialized."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE SUPPORTED YEAR RANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the write-value year
         PickedYear = VBA.Year(PickedValue)
     'Reject dates before the supported DatePicker year range
@@ -3219,21 +3219,21 @@ Private Function M_WriteBack_GetPickedValue(ByVal ValueToWrite As Date) As Date
                 VBA.CStr(DP_MAX_YEAR)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the validated DatePicker write value
         M_WriteBack_GetPickedValue = PickedValue
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number

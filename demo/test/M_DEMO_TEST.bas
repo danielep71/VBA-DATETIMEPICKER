@@ -3,9 +3,9 @@ Attribute VB_Name = "M_DEMO_TEST"
 Option Explicit
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DEMO_TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the regression suites of the demo builder, DemoFastMode and
 '   DemoBuilder, as a package that is imported only with demo/
@@ -54,28 +54,28 @@ Option Explicit
 '
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DEMO_TST_ERR_UNKNOWN_SUITE    As Long = vbObjectError + 2870  'Raised for a suite name not run here
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                               HARNESS ENTRY POINTS
+'                             HARNESS ENTRY POINTS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function DEMO_TST_IsInstalled() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                     REPORT THAT THE PACKAGE IS IMPORTED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      REPORT THAT THE PACKAGE IS IMPORTED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Answers True, so the harness knows the demo test package is in the project
 '
@@ -102,13 +102,13 @@ Public Function DEMO_TST_IsInstalled() As Boolean
 ' NOTES
 '   The harness reads any failure to run the probe as "not imported"
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report that this module is part of the project
         DEMO_TST_IsInstalled = True
 
@@ -117,9 +117,9 @@ End Function
 Public Sub DEMO_TST_RunSuite(ByVal SuiteName As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              RUN ONE DEMO SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the demo suite the harness names
 '
@@ -152,18 +152,18 @@ Public Sub DEMO_TST_RunSuite(ByVal SuiteName As String)
 '   Public only so Application.Run can reach it; it takes an argument, so it
 '   does not appear in the Macro dialog
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_TEST.DEMO_TST_RunSuite"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISPATCH SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the suite the harness named
         Select Case VBA.UCase$(VBA.Trim$(SuiteName))
 
@@ -182,19 +182,19 @@ Public Sub DEMO_TST_RunSuite(ByVal SuiteName As String)
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                  DEMO SUITES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub DEMO_TST_Suite_DemoFastMode()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             DEMO FAST MODE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the demo builder's fast-mode entry and exit as a transaction, and
 '   the button-grid specification contract of DEMO_Btn_AddGrid
@@ -264,13 +264,13 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
 '   It is named only in a branch that never executes, which still makes the
 '   project fail to compile if the placeholder is removed or renamed
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_TEST.DEMO_TST_Suite_DemoFastMode"
 
     Const INJECTED_ERROR    As Long = vbObjectError + 2850              'Error number the injected faults report
@@ -320,9 +320,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
     Dim GridErrNumber   As Long         'Error a rejected specification raised
     Dim ActionText      As String       'OnAction text read back from a grid button
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable suite-level error handling
         On Error GoTo SuiteFail
     'Resolve the harness scratch worksheet
@@ -335,9 +335,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
     'Never let an armed fault survive into this suite
         DEMO_FastMode_Test_ArmFault VBA.vbNullString, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENTRY CAPTURES AND APPLIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Put Excel into values that differ from fast mode, so a restoration that does
     'nothing cannot pass by coincidence
         Excel.Application.ScreenUpdating = True
@@ -352,9 +352,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
             (Excel.Application.DisplayAlerts = False) And _
             (Excel.Application.Calculation = xlCalculationManual)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RE-ENTRY ON AN ACTIVE RECORD IS REFUSED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A second Begin would capture the values fast mode just applied and store
     'them as the caller's originals
         On Error Resume Next
@@ -365,9 +365,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
     'Restore this procedure's own handler after its own error-mode change
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT RESTORES EXACTLY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         DEMO_FastMode_End State
         RestoredExact = (Excel.Application.ScreenUpdating = True) And _
             (Excel.Application.DisplayAlerts = True) And _
@@ -375,9 +375,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
             (State.RestoreFailureCount = 0) And _
             (State.Active = False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A SECOND EXIT IS INERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         On Error Resume Next
         Err.Clear
         DEMO_FastMode_End State
@@ -386,9 +386,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
     'Restore this procedure's own handler after its own error-mode change
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' AN EXIT ON A RECORD THAT NEVER ENTERED IS INERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         On Error Resume Next
         Err.Clear
         DEMO_FastMode_End Inert
@@ -397,9 +397,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
     'Restore this procedure's own handler after its own error-mode change
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A PARTIAL ENTRY ROLLS ITSELF BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Fail on the third property, so two are already applied when it stops
         Excel.Application.ScreenUpdating = True
         Excel.Application.DisplayAlerts = True
@@ -421,9 +421,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
             (State.ScreenUpdatingApplied = False) And _
             (State.EnableEventsApplied = False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT ENTRY, EXIT AND ROLLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Entry reports every property it changed
         TST_DP_AssertTrue "Entry captures and applies all four properties", _
             AppliedAll
@@ -445,9 +445,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
         TST_DP_AssertTrue "A failed entry rolls back every applied property", _
             RollbackClean
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ONE FAILED RESTORATION DOES NOT ABANDON THE REST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enter cleanly, then fail the second restoration. The remaining two must
     'still be restored, which is the half of the contract a sequential End lost
         Excel.Application.ScreenUpdating = True
@@ -471,9 +471,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
         TST_DP_AssertFalse "The record is released despite the failure", _
             State.Active
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EVERY ENTRY BOUNDARY ROLLS BACK COMPLETELY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture and apply are eight separate boundaries. Hand-picking one proves
     'only that one, so the whole set is swept and the aggregate asserted
         EntryFaults = VBA.Array( _
@@ -505,9 +505,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
             If Swept.Captured Then EntryStateClean = False
         Next FaultIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EVERY RESTORE BOUNDARY IS INDEPENDENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'One failed restoration must not abandon the others, at every boundary
         ExitFaults = VBA.Array("End.ScreenUpdating", "End.EnableEvents", _
             "End.DisplayAlerts", "End.Calculation")
@@ -542,9 +542,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
             Excel.Application.Calculation = xlCalculationAutomatic
         Next FaultIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A ROLLBACK FAILURE IS RECORDED WITHOUT DISPLACING THE PRIMARY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Fail entry at the third property and fail one of its rollbacks. The entry
     'error must survive, the rollback failure must be counted separately, and the
     'remaining rollback steps must still run
@@ -580,9 +580,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
         Excel.Application.EnableEvents = RunEvents
         DEMO_FastMode_Test_ArmFault VBA.vbNullString, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE BOUNDARY SWEEPS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Every capture and apply boundary reports the failure that stopped it
         TST_DP_AssertTrue "Every entry boundary raises its injected error", _
             EntryPrimaryHeld
@@ -611,9 +611,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
                 vbTextCompare) > 0) And _
             (VBA.InStr(1, CompoundResolved, "EnableEvents", vbBinaryCompare) > 0)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE OPERATION OUTCOME RESOLVER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A clean operation is a success
         ResolverSaysFail = DEMO_FastMode_ResolveFailure(0, VBA.vbNullString, _
             Clean, ResolvedNumber, ResolvedText)
@@ -646,9 +646,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
         TST_DP_AssertTrue "The cleanup failure names the property", _
             VBA.InStr(1, ResolvedText, "EnableEvents", vbBinaryCompare) > 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GRID BUTTONS ARE STYLED AS THEIR SPECIFICATIONS ASK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'One specification of each accepted form: name and caption only, IsPrimary
     'alone, ActionMacro followed by IsPrimary, and IsPrimary True stated. Before
     '#183 all four came out primary, because the colour reached IsPrimary
@@ -674,9 +674,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
             DEMO_COLOR_BUTTON_PRIMARY_FILL, _
             Scratch.Shapes(GRID_PREFIX & "N4").Fill.ForeColor.RGB
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GRID BUTTONS POINT AT A MACRO THAT EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'OnAction is workbook-qualified as 'Book'!Macro, so the macro name is the text
     'after the last "!". Comparing only that part keeps the assertion independent
     'of the host workbook's name
@@ -695,9 +695,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
     'the macro the buttons above point at exists
         If False Then DEMO_DEMOButton_NotAssigned
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ANY OTHER SPECIFICATION ELEMENT IS REJECTED BEFORE A BUTTON IS CREATED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A legacy numeric fill colour in the 3rd element used to be converted
     'silently. It must now raise, and no button may be left for that item
         GridSpecs = VBA.Array( _
@@ -731,9 +731,9 @@ Private Sub DEMO_TST_Suite_DemoFastMode()
         TST_DP_AssertFalse "A rejected 4th grid element creates no button", _
             TST_DP_ShapeExists(Scratch, GRID_PREFIX & "E4")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Disarm any fault and put the run's own Application state back
         On Error Resume Next
@@ -757,9 +757,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "DemoFastMode suite failed", _
@@ -773,9 +773,9 @@ End Sub
 Private Sub DEMO_TST_Suite_DemoBuilder()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              DEMO BUILDER SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the contracts of the demo-builder helpers M_DP_DEMO composes the
 '   demo from: argument validation and error sources, the sheet template, band
@@ -838,13 +838,13 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   Like DemoFastMode, this suite lived in M_cDP_Test until #35 and runs, by
 '   name, when this module is imported
 '
-' UPDATED
-'   2026-12-12
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-12
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DEMO_TEST.DEMO_TST_Suite_DemoBuilder"
     Const TEMPLATE_SHEET    As String = "TST_DP_TEMPLATE"                   'Template sheet the suite builds and deletes
     Const AREA_ADDRESS      As String = "AA200:AF240"                       'Scratch area the suite writes and clears
@@ -865,9 +865,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
     Dim ItemIndex   As Long                 'Shape or table loop index
     Dim MatchCount  As Long                 'Shapes or tables carrying the tested name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable suite-level error handling
         On Error GoTo SuiteFail
     'Resolve the harness scratch worksheet and the workbook that holds it
@@ -877,9 +877,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         Set Area = Scratch.Range(AREA_ADDRESS)
         Area.Clear
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TEMPLATE ARGUMENTS ARE REJECTED BEFORE THE WORKBOOK IS TOUCHED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A blank sheet name raises with the builder's qualified source
         On Error Resume Next
         Err.Clear
@@ -902,9 +902,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         TST_DP_AssertEqualsLong "A freeze row below 2 raises 2013", _
             vbObjectError + 2013, ErrNumber
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE TEMPLATE BUILDS A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build a template sheet with the arguments the harness used for its result
     'sheet until #35
         DEMO_Sheet_BuildTemplate TEMPLATE_SHEET, "DATE PICKER", "Test Sheet", _
@@ -921,9 +921,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         TST_DP_AssertFalse "The template keeps the content columns visible", _
             Template.Columns("M").Hidden
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE DEMO PACKAGE CHECK IS SILENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'This project imports the demo modules, so the check is silent
         On Error Resume Next
         Err.Clear
@@ -934,9 +934,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         TST_DP_AssertEqualsLong "The demo package check is silent when the demo is installed", _
             0, ErrNumber
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FAST-MODE RE-ENTRY NAMES ITS PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A second Begin on an active record raises with the qualified source
         DEMO_FastMode_Begin FastState
         On Error Resume Next
@@ -952,9 +952,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         TST_DP_AssertEqualsString "The re-entry error names its procedure", _
             "M_DEMO_FASTMODE.DEMO_FastMode_Begin", ErrSource
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BAND HEADERS AND INPUT CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A band writes its text in the first cell and centers it without merging
         DEMO_Write_BandHeader Scratch.Range("AA200:AD200"), "Band"
         TST_DP_AssertEqualsString "The band text is in the first cell", _
@@ -982,9 +982,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         TST_DP_AssertEqualsLong "An input cell takes the input fill", _
             DEMO_COLOR_INPUT_FILL, Scratch.Range("AA205").Interior.Color
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TABLE SECTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A section creates a named table with its headers and one blank row
         Set Lo = DEMO_Create_TableSection(Scratch, _
             Scratch.Range("AA207:AC207"), "Section", _
@@ -1018,9 +1018,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         Next ItemIndex
         TST_DP_AssertEqualsLong "Rebuilding leaves one table with the name", 1, MatchCount
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SHAPE BUTTONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A button created twice under one name replaces the first one
         DEMO_Btn_Add Scratch, BUTTON_NAME, "Builder", _
             Area.Cells(30, 1).Left, Area.Cells(30, 1).Top, 80, 20, ACTION_MACRO
@@ -1049,9 +1049,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
             DEMO_COLOR_BUTTON_SECONDARY_FILL, _
             Scratch.Shapes(BUTTON_NAME).Fill.ForeColor.RGB
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Leave fast mode, delete what the suite built and clear the scratch area.
     'The run keeps alerts off, so deleting the template sheet does not prompt
@@ -1071,9 +1071,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "DemoBuilder suite failed", _

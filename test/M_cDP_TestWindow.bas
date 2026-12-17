@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_cDP_TestWindow
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the Application-state, window-style and window-recovery regression
 '   suites
@@ -48,18 +48,18 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-08
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NATIVE DECLARATIONS FOR INDEPENDENT WINDOW-STYLE VERIFICATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '   The window-style suite must be able to read the native style itself. Proving
 '   a transaction only from the result the transaction returns is the function
 '   testing itself
 '
 '   GWL_STYLE and WS_CAPTION are duplicated from M_DP_Window, where they are
 '   Private. They are fixed Windows values and cannot drift
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const TST_DP_GWL_STYLE      As Long = -16           'Window style index
     Private Const TST_DP_WS_CAPTION     As Long = &HC00000      'Window caption style flag
 
@@ -84,19 +84,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                WINDOW SUITES
+'                                 WINDOW SUITES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function TST_DP_IsPickerFormVisibleForTest() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                       IS A PICKER FORM VISIBLE (TEST)
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        IS A PICKER FORM VISIBLE (TEST)
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether any loaded DatePicker instance is actually visible.
 '
@@ -128,18 +128,18 @@ Private Function TST_DP_IsPickerFormVisibleForTest() As Boolean
 '   Called by TST_DP_RunSuite_WindowRecovery after a form load that is expected
 '   to fail
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim LoadedForm      As Object       'Iterated loaded form
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEARCH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a lookup raise into an assertion
         On Error Resume Next
     'Set safe default result
@@ -161,9 +161,9 @@ End Function
 Public Sub TST_DP_RunSuite_ApplicationState()
 
 '
-'------------------------------------------------------------------------------
-'                           APPLICATION STATE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            APPLICATION STATE SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates that the public DatePicker entry points preserve the caller's
 '   Application.EnableEvents state
@@ -210,13 +210,13 @@ Public Sub TST_DP_RunSuite_ApplicationState()
 '   DP_Show is exercised here rather than in the UI smoke suite because event
 '   preservation is a release-blocking assertion and must run unconditionally
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestWindow.TST_DP_RunSuite_ApplicationState" 'Current procedure name
 
     Dim TargetCell          As Excel.Range      'Write-back target under test
@@ -226,9 +226,9 @@ Public Sub TST_DP_RunSuite_ApplicationState()
     Dim ErrorDescription    As String           'Captured error description
     Dim WriteValue          As Date             'Value passed to the write under test
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "ApplicationState"
         On Error GoTo SuiteFail
@@ -237,9 +237,9 @@ Public Sub TST_DP_RunSuite_ApplicationState()
     'Establish the suppressed-caller condition under test
         Excel.Application.EnableEvents = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BOOTSTRAP PRESERVES CALLER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Bootstrap the manager while the caller has events suppressed
         M_Picker_EnsureManager
     'Assert the bootstrapper did not re-enable events
@@ -252,18 +252,18 @@ Public Sub TST_DP_RunSuite_ApplicationState()
         TST_DP_AssertTrue "Is_Hooked is True while events are suppressed", _
             gDP_Manager.Is_Hooked
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DP_START PRESERVES CALLER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the runtime while the caller has events suppressed
         DP_Start
     'Assert DP_Start did not re-enable events
         TST_DP_AssertFalse "DP_Start preserves disabled events", _
             Excel.Application.EnableEvents
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DP_PRELOAD PRESERVES CALLER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore the suppressed condition before the preload check
         Excel.Application.EnableEvents = False
     'Preload the form while the caller has events suppressed
@@ -272,9 +272,9 @@ Public Sub TST_DP_RunSuite_ApplicationState()
         TST_DP_AssertFalse "DP_Preload preserves disabled events", _
             Excel.Application.EnableEvents
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DP_SHOW PRESERVES CALLER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore the suppressed condition before the show check
         Excel.Application.EnableEvents = False
     'Show the picker while the caller has events suppressed
@@ -285,9 +285,9 @@ Public Sub TST_DP_RunSuite_ApplicationState()
     'Close the picker before the write-back checks
         DP_Close
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE-BACK RESTORES THE DISABLED CASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prepare a date-formatted target cell
         Set TargetCell = gTST_DP_ScratchSheet.Range("H10")
         TargetCell.ClearContents
@@ -311,9 +311,9 @@ Public Sub TST_DP_RunSuite_ApplicationState()
             VBA.DateSerial(2026, 8, 21), _
             TargetCell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE-BACK RESTORES THE ENABLED CASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prepare a second date-formatted target cell
         Set TargetCell = gTST_DP_ScratchSheet.Range("H12")
         TargetCell.ClearContents
@@ -333,9 +333,9 @@ Public Sub TST_DP_RunSuite_ApplicationState()
         TST_DP_AssertFalse "Write-back result clears EventsDisabledByCaller", _
             WriteResult.EventsDisabledByCaller
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPAIR STILL FORCE-ENABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Establish the suppressed condition before the repair check
         Excel.Application.EnableEvents = False
     'Repair the runtime, which is the only sanctioned force-enable path
@@ -344,9 +344,9 @@ Public Sub TST_DP_RunSuite_ApplicationState()
         TST_DP_AssertTrue "DP_RepairRuntime force-enables events", _
             Excel.Application.EnableEvents
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore the harness run state
         Excel.Application.EnableEvents = False
     'Release object references
@@ -354,9 +354,9 @@ Public Sub TST_DP_RunSuite_ApplicationState()
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Capture the escaping error before any On Error statement resets Err
         ErrorNumber = Err.Number
@@ -384,9 +384,9 @@ Private Function TST_DP_ReadWindowStyle(ByVal WindowHandle As Long) As Long
 #End If
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           READ NATIVE WINDOW STYLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads a window's style directly, so the window-style suite can verify native
 '   state without asking the routine under test what it did.
@@ -417,13 +417,13 @@ Private Function TST_DP_ReadWindowStyle(ByVal WindowHandle As Long) As Long
 '   The signature is split by #If VBA7 because LongPtr does not exist on
 '   legacy hosts
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ STYLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a verification read raise into a test
         On Error Resume Next
     #If Mac Then
@@ -446,9 +446,9 @@ End Function
 Public Sub TST_DP_RunSuite_WindowRecovery()
 
 '
-'------------------------------------------------------------------------------
-'                            WINDOW RECOVERY SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             WINDOW RECOVERY SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves the UserForm acts on DP_WindowStyleResult instead of discarding it
 '
@@ -501,13 +501,13 @@ Public Sub TST_DP_RunSuite_WindowRecovery()
 '   that then unloads itself from inside its own Activate event, which is not a
 '   state worth creating inside an unattended run
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestWindow.TST_DP_RunSuite_WindowRecovery"   'Current procedure name
 
     Const FAULT_SET_WINDOW_POS  As Long = 3         'Matches M_DP_Window
@@ -516,16 +516,16 @@ Public Sub TST_DP_RunSuite_WindowRecovery()
     Dim LoadRaised              As Boolean          'True when the form load failed
     Dim OldUseWinAPI            As Boolean          'WinAPI styling setting on entry
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "WindowRecovery"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' START FROM A KNOWN STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record the setting so the suite can restore it
         OldUseWinAPI = M_Settings_GetUseWinAPI()
     'Styling must be enabled for the call site to be reached at all
@@ -537,9 +537,9 @@ Public Sub TST_DP_RunSuite_WindowRecovery()
     'Restore this procedure's own handler after its own error-mode change
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A CLEAN CALL LOADS THE FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'No fault armed: styling applies and the form loads normally
         Load UF_DatePicker
         TST_DP_AssertTrue "Clean styling loads the form", _
@@ -548,9 +548,9 @@ Public Sub TST_DP_RunSuite_WindowRecovery()
         TST_DP_AssertFalse "Clean styling unloads cleanly", _
             TST_DP_IsPickerFormLoadedForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A ROLLED-BACK CALL STILL LOADS THE FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A primary failure whose rollback succeeds leaves the window in its known
     'original state, which is a supported outcome and must not block the load
         M_Window_Test_SetFaultInjection FAULT_SET_WINDOW_POS
@@ -559,9 +559,9 @@ Public Sub TST_DP_RunSuite_WindowRecovery()
             TST_DP_IsPickerFormLoadedForTest()
         Unload UF_DatePicker
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A RECOVERY-REQUIRED CALL FAILS THE LOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A primary failure whose rollback also fails leaves no known good state. The
     'form must not be presented, so the load itself has to fail
         M_Window_Test_SetFaultInjection FAULT_SET_WINDOW_POS, FAULT_ROLLBACK_STYLE
@@ -583,9 +583,9 @@ Public Sub TST_DP_RunSuite_WindowRecovery()
     'Clear the orphan so it cannot leak into the cases below
         TST_DP_UnloadAllPickerFormsForTest
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE ARMED FAULT IS CONSUMED, NOT STICKY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The next load must succeed, proving the failure came from the injected fault
     'and not from a state this suite left behind
         Load UF_DatePicker
@@ -593,9 +593,9 @@ Public Sub TST_DP_RunSuite_WindowRecovery()
             TST_DP_IsPickerFormLoadedForTest()
         Unload UF_DatePicker
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A NON-ATTEMPT REMAINS SAFE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'With styling disabled the call site is never reached, so the form loads with
     'its native chrome and nothing is treated as a recovery condition
         M_Settings_SetUseWinAPI False
@@ -606,9 +606,9 @@ Public Sub TST_DP_RunSuite_WindowRecovery()
         TST_DP_AssertFalse "WinAPI-disabled load unloads cleanly", _
             TST_DP_IsPickerFormLoadedForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Disarm any fault the suite armed and leave no loaded form behind, including
     'an instance orphaned by a Load that raised from UserForm_Initialize
@@ -621,9 +621,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "Window recovery suite", _
@@ -637,9 +637,9 @@ End Sub
 Public Sub TST_DP_RunSuite_WindowStyle()
 
 '
-'------------------------------------------------------------------------------
-'                             SUITE: WINDOW STYLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              SUITE: WINDOW STYLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves the borderless window-style transaction, including the failure paths
 '   that leave a window half-styled
@@ -692,13 +692,13 @@ Public Sub TST_DP_RunSuite_WindowStyle()
 '   The suite ends by reapplying the style cleanly, so a rolled-back form is not
 '   left with its native title bar for whatever runs next
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestWindow.TST_DP_RunSuite_WindowStyle"  'Current procedure name
 
     Const FAULT_STYLE_READ      As Long = 1     'Matches M_DP_Window
@@ -725,17 +725,17 @@ Public Sub TST_DP_RunSuite_WindowStyle()
     Dim StyleResult         As DP_WindowStyleResult 'Outcome under test
     Dim PriorUseWinAPI      As Boolean              'WinAPI setting before the suite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "WindowStyle"
         PriorUseWinAPI = gDP_UseWinAPI
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE A REAL WINDOW HANDLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Load the picker form without showing it
         DP_Preload
     'The runtime title is the canonical caption, and the window must still be
@@ -755,9 +755,9 @@ Public Sub TST_DP_RunSuite_WindowStyle()
             GoTo SuiteExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAFE NON-ATTEMPT PATHS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A missing form must not touch anything
         StyleResult = M_Window_RemoveTitleBar(Nothing)
         TST_DP_AssertFalse "Missing form is not attempted", StyleResult.Attempted
@@ -771,9 +771,9 @@ Public Sub TST_DP_RunSuite_WindowStyle()
             StyleResult.RecoveryRequired
         M_Settings_SetUseWinAPI PriorUseWinAPI
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SUCCESSFUL TRANSACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A clean call must fully apply the borderless style
         StyleResult = M_Window_RemoveTitleBar(UF_DatePicker)
         TST_DP_AssertTrue "Clean call applies the borderless style", StyleResult.Applied
@@ -791,9 +791,9 @@ Public Sub TST_DP_RunSuite_WindowStyle()
         TST_DP_AssertTrue "Repeat call still applies the style", StyleResult.Applied
         TST_DP_AssertFalse "Repeat call needs no recovery", StyleResult.RecoveryRequired
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRE-COMMIT FAILURES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A failed style read must abort before anything is changed
         StyleBefore = TST_DP_ReadWindowStyle(FormHandle)
         M_Window_Test_SetFaultInjection FAULT_STYLE_READ
@@ -824,9 +824,9 @@ Public Sub TST_DP_RunSuite_WindowStyle()
         TST_DP_AssertEqualsString "Style-write failure names its step", _
             "Write window style", StyleResult.FailedStep
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' POST-COMMIT FAILURES WITH SUCCESSFUL ROLLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A frame refresh that fails after the commit must roll back
         StyleBefore = TST_DP_ReadWindowStyle(FormHandle)
         M_Window_Test_SetFaultInjection FAULT_SET_WINDOW_POS
@@ -853,9 +853,9 @@ Public Sub TST_DP_RunSuite_WindowStyle()
         TST_DP_AssertEqualsString "DrawMenuBar failure names its step", _
             "Redraw frame", StyleResult.FailedStep
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ROLLBACK FAILURES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A rollback whose style restore fails leaves no known good state. The injected
     'failure skips the restore, so the window is genuinely left committed
         StyleBefore = TST_DP_ReadWindowStyle(FormHandle)
@@ -882,9 +882,9 @@ Public Sub TST_DP_RunSuite_WindowStyle()
         TST_DP_AssertEqualsString "Failed frame rollback keeps the primary step", _
             "Refresh non-client frame", StyleResult.FailedStep
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ONE-SHOT CONSUMPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'An armed fault must affect exactly one call
         M_Window_Test_SetFaultInjection FAULT_SET_WINDOW_POS
         StyleResult = M_Window_RemoveTitleBar(UF_DatePicker)
@@ -902,9 +902,9 @@ Public Sub TST_DP_RunSuite_WindowStyle()
         TST_DP_AssertTrue "Consumed rollback fault leaves the next call clean", _
             StyleResult.Applied
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Disarm the seam before anything else runs
         M_Window_Test_SetFaultInjection 0, 0
@@ -915,9 +915,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Never leave the seam armed after a failed assertion
         M_Window_Test_SetFaultInjection 0, 0

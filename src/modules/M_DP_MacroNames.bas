@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_MacroNames
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the workbook-qualified procedure names that Excel callbacks run,
 '   and caches them per workbook name
@@ -44,29 +44,29 @@ Option Private Module
 '
 ' UPDATED
 '   2026-11-21
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mQualifiedMacroNameCache    As Object               'Scripting.Dictionary: ProcedureName -> qualified macro name
     Private mQualifiedMacroWorkbookName As String               'Workbook name used by the qualified macro-name cache
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                            QUALIFIED MACRO NAMES
+'                             QUALIFIED MACRO NAMES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_GetQualifiedMacroName(ByVal ProcedureName As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           GET QUALIFIED MACRO NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns a workbook-qualified macro name suitable for Excel callbacks
 '
@@ -117,28 +117,28 @@ Public Function M_GetQualifiedMacroName(ByVal ProcedureName As String) As String
 '   Private Module keeps it out of other projects and the macro dialog, and
 '   callers still do not depend on the cache implementation
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME                 As String = "M_GetQualifiedMacroName"
 
     Dim NormalizedProcedureName     As String       'Trimmed callback procedure name
     Dim CurrentWorkbookName         As String       'Current host workbook name
     Dim QualifiedMacroName          As String       'Resolved workbook-qualified macro name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the supplied procedure name once
         NormalizedProcedureName = VBA.Trim$(ProcedureName)
     'Reject an empty procedure name
@@ -146,9 +146,9 @@ Public Function M_GetQualifiedMacroName(ByVal ProcedureName As String) As String
             Err.Raise vbObjectError + 513, PROC_NAME, "ProcedureName cannot be empty"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE WORKBOOK NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the current host workbook name
         CurrentWorkbookName = VBA.CStr(ThisWorkbook.Name)
     'Reject an empty workbook name
@@ -156,9 +156,9 @@ Public Function M_GetQualifiedMacroName(ByVal ProcedureName As String) As String
             Err.Raise vbObjectError + 514, PROC_NAME, "ThisWorkbook.Name cannot be empty"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE OR REFRESH CACHE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Create the cache when it does not exist
         If mQualifiedMacroNameCache Is Nothing Then
             Set mQualifiedMacroNameCache = VBA.CreateObject("Scripting.Dictionary")
@@ -172,43 +172,43 @@ Public Function M_GetQualifiedMacroName(ByVal ProcedureName As String) As String
             mQualifiedMacroWorkbookName = CurrentWorkbookName
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN CACHED VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the cached qualified macro name when available
         If mQualifiedMacroNameCache.Exists(NormalizedProcedureName) Then
             M_GetQualifiedMacroName = VBA.CStr(mQualifiedMacroNameCache(NormalizedProcedureName))
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD QUALIFIED NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the workbook-qualified macro name
         QualifiedMacroName = _
             "'" & VBA.Replace(CurrentWorkbookName, "'", "''") & "'!" & NormalizedProcedureName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CACHE QUALIFIED NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the resolved callback name for reuse
         mQualifiedMacroNameCache.Add NormalizedProcedureName, QualifiedMacroName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN QUALIFIED NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the resolved callback name
         M_GetQualifiedMacroName = QualifiedMacroName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -219,9 +219,9 @@ End Function
 Public Sub M_GetQualifiedMacroName_ClearCache()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       CLEAR QUALIFIED MACRO NAME CACHE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears cached workbook-qualified macro names
 '
@@ -254,27 +254,27 @@ Public Sub M_GetQualifiedMacroName_ClearCache()
 '
 '   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress cleanup errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR CACHE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the qualified macro-name cache
         Set mQualifiedMacroNameCache = Nothing
     'Clear the cached workbook-name marker
         mQualifiedMacroWorkbookName = vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any suppressed cleanup error
         Err.Clear
     'Restore normal error handling

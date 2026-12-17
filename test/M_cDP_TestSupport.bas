@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_cDP_TestSupport
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the regression run engine and holds the code the suite modules share
 '
@@ -78,11 +78,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-08
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE TYPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Type TRegDPSettingsSnapshot
         ShowRightClick              As Boolean  'Right-click feature setting
         ShowGridIcon                As Boolean  'Grid-icon feature setting
@@ -111,9 +111,9 @@ Option Private Module
         StatusBarText               As String   'StatusBar text snapshot
     End Type
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const TST_DP_RESULT_SHEET_NAME  As String = "TST_DP_RESULTS"        'Regression result worksheet name
     Private Const TST_DP_SCRATCH_SHEET_NAME As String = "TST_DP_SCRATCH"        'Regression scratch worksheet name
     Private Const TST_DP_PASS_TEXT          As String = "PASS"                  'Passed test marker
@@ -162,22 +162,22 @@ Option Private Module
     Private Const TST_DP_SUITE_DEMO         As Long = 2     'Demo suite, dispatched when demo/test/M_DEMO_TEST.bas is imported
     Private Const TST_DP_SUITE_UISMOKE      As Long = 3     'UI smoke suite, dispatched by the UI-smoke pack or when named
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Const TST_DP_FAIL_TEXT           As String = "FAIL"                  'Failed test marker
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public gTST_DP_ScratchSheet         As Excel.Worksheet  'Scratch worksheet used by the current run
     Public gTST_DP_HostWorkbook         As Excel.Workbook   'Workbook receiving test sheets
     Public gTST_DP_CurrentSuite         As String           'Suite name currently being executed
     Public gTST_DP_CleanupFails         As Long             'Cleanup steps that did not complete in the current run
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mTST_DP_ResultSheet         As Excel.Worksheet  'Result worksheet used by the current run
     Private mTST_DP_NextResultRow       As Long             'Next available result row on the result sheet
     Private mTST_DP_RunCount            As Long             'Total assertions executed in the current run
@@ -199,11 +199,11 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                  RUN ENTRY
+'                                   RUN ENTRY
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub TST_DP_RunPack( _
@@ -212,9 +212,9 @@ Public Sub TST_DP_RunPack( _
     ByVal SuiteSelection As String, _
     ByVal EntryPointName As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            RUN ONE REGRESSION RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets up, runs and tears down one regression run for a runner entry point
 '
@@ -263,27 +263,27 @@ Public Sub TST_DP_RunPack( _
 '
 '   Before #61 each entry point carried this setup itself
 '
-' UPDATED
-'   2026-12-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_RunPack"  'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report a setup failure with the conditions that caused it, rather than
     'surfacing a bare 1004 from a workbook that cannot accept a worksheet
         On Error GoTo SetupFailed
     'Reset module-level counters and object references before the run
         TST_DP_ResetHarnessState
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the workbook that will receive the result and scratch sheets
         Set gTST_DP_HostWorkbook = TST_DP_GetHostWorkbook()
     'Decide whether the environment is clean before anything in this run changes it
@@ -297,23 +297,23 @@ Public Sub TST_DP_RunPack( _
     'the component runs as an .xlam
         TST_DP_BuildResultSheet gTST_DP_HostWorkbook
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore normal error handling before the run takes over
         On Error GoTo 0
     'Run the selected suites
         TST_DP_RunAllInternal IncludeUISmoke, IsSelectiveRun, SuiteSelection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the setup handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SetupFailed:
     'Report what failed and the workbook conditions behind it
         TST_DP_ReportSetupFailure EntryPointName
@@ -323,9 +323,9 @@ End Sub
 Public Sub TST_DP_PrintEnvironment()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        PRINT HOST WORKBOOK CONDITIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Prints the host workbook conditions that decide whether the harness can set
 '   itself up
@@ -354,13 +354,13 @@ Public Sub TST_DP_PrintEnvironment()
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a diagnostic raise
         On Error Resume Next
     'Resolve the host exactly as a run would
@@ -375,19 +375,19 @@ Public Sub TST_DP_PrintEnvironment()
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                  RUN SETUP
+'                                   RUN SETUP
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub TST_DP_Preflight()
 
 '
-'------------------------------------------------------------------------------
-'                              HARNESS PREFLIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               HARNESS PREFLIGHT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether this run is starting in an environment a previous run left
 '   behind, before anything in this run modifies that environment
@@ -432,37 +432,37 @@ Private Sub TST_DP_Preflight()
 '   A VBA project reset zeroes module-level state, so the flag alone cannot see
 '   the abort it exists to detect. The worksheet is the evidence that survives
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_Preflight"    'Current procedure name
 
     Dim Detail          As String       'Accumulated evidence description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Preflight must never break a run before it starts
         On Error GoTo PreflightUnreadable
     'Assume a clean start until evidence says otherwise
         mTST_DP_DirtyStart = False
         mTST_DP_DirtyDetail = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EVIDENCE: MODULE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A run that set the flag and never cleared it did not reach teardown
         If mTST_DP_RunInProgress Then
             Detail = "the previous run did not complete teardown"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EVIDENCE: LEFTOVER WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The scratch sheet is deleted during teardown, so its presence outlives a
     'project reset that would have cleared the flag above
         If Not gTST_DP_HostWorkbook Is Nothing Then
@@ -476,9 +476,9 @@ Private Sub TST_DP_Preflight()
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE PREFLIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record the verdict for the run to report once it can write results
         If VBA.LenB(Detail) > 0 Then
             mTST_DP_DirtyStart = True
@@ -486,15 +486,15 @@ Private Sub TST_DP_Preflight()
                 ". Results describe an environment this run did not establish."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after a completed preflight
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 PreflightUnreadable:
     'An environment that cannot be inspected is not known to be clean
         mTST_DP_DirtyStart = True
@@ -507,9 +507,9 @@ End Sub
 Private Sub TST_DP_ReportSetupFailure(ByVal EntryPoint As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             REPORT SETUP FAILURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports a failure that happened before the run could start.
 '
@@ -543,21 +543,21 @@ Private Sub TST_DP_ReportSetupFailure(ByVal EntryPoint As String)
 '   Reads the failure from Err, so it is called from the entry point's setup
 '   handler before anything clears Err
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_ReportSetupFailure"   'Current procedure name
 
     Dim ErrorNumber         As Long         'Captured error number
     Dim ErrorDescription    As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the failure before anything can clear it
         ErrorNumber = Err.Number
         ErrorDescription = Err.Description
@@ -584,9 +584,9 @@ End Sub
 Private Sub TST_DP_ReportDirtyStart()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              REPORT DIRTY START
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports a refused run without writing anything to the workbook.
 '
@@ -621,13 +621,13 @@ Private Sub TST_DP_ReportDirtyStart()
 '   Called by TST_DP_RunPack when TST_DP_Preflight has set mTST_DP_DirtyStart.
 '   TST_DP_RunPack exits right after it. The message box waits for the operator
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT AND REFUSE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let reporting raise
         On Error Resume Next
     'Record the refusal where it can be read without a result sheet
@@ -651,9 +651,9 @@ End Sub
 Private Function TST_DP_DescribeHostWorkbook() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            DESCRIBE HOST WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Describes the host workbook conditions that can stop a worksheet being
 '   added
@@ -688,20 +688,20 @@ Private Function TST_DP_DescribeHostWorkbook() As String
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_DescribeHostWorkbook" 'Current procedure name
 
     Dim Description     As String       'Accumulated description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DESCRIBE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a diagnostic raise
         On Error Resume Next
     'Set safe default result
@@ -738,9 +738,9 @@ Public Function TST_DP_SheetExists( _
     ByVal Book As Excel.Workbook, _
     ByVal SheetName As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                 SHEET EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a worksheet of the given name exists in the workbook,
 '   without creating it and without raising when it does not.
@@ -773,20 +773,20 @@ Public Function TST_DP_SheetExists( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_SheetExists"  'Current procedure name
 
     Dim WS              As Excel.Worksheet  'Resolved worksheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress the error raised when the sheet is absent
         On Error Resume Next
     'Set safe default result
@@ -803,11 +803,11 @@ Public Function TST_DP_SheetExists( _
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              RUN ORCHESTRATION
+'                               RUN ORCHESTRATION
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub TST_DP_RunAllInternal( _
@@ -815,9 +815,9 @@ Private Sub TST_DP_RunAllInternal( _
     ByVal IsSelectiveRun As Boolean, _
     ByVal SuiteSelection As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               RUN ALL INTERNAL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Coordinates one complete DatePicker regression run
 '
@@ -873,13 +873,13 @@ Private Sub TST_DP_RunAllInternal( _
 '
 '   The suites and their order come from TST_DP_SuiteRegistry (#61)
 '
-' UPDATED
-'   2026-12-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_RunAllInternal" 'Current procedure name
 
     Dim SettingsSnapshot    As TRegDPSettingsSnapshot               'DatePicker state snapshot
@@ -889,9 +889,9 @@ Private Sub TST_DP_RunAllInternal( _
     Dim HasFatalError       As Boolean                              'True when a fatal error must be re-raised
     Dim HandlerStep         As String                               'Current setup step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled fatal handling
         On Error GoTo FatalHandler
     'Track the current setup step so a fatal names where it happened
@@ -916,9 +916,9 @@ Private Sub TST_DP_RunAllInternal( _
         HandlerStep = "Capture Application state"
         TST_DP_CaptureApplicationState AppSnapshot
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE ISOLATED RUN STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prepare the Excel Application state for the regression run
         HandlerStep = "Prepare Application for run"
         TST_DP_PrepareApplicationForRun
@@ -950,18 +950,18 @@ Private Sub TST_DP_RunAllInternal( _
                 "worksheets, and run again."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN SUITES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Skip every suite when the run did not start clean. A dirty run tears down and
     'reports, but it never executes tests it could not interpret
         If mTST_DP_DirtyStart Then GoTo CleanExit
     'Dispatch the registered suites this run includes, in registration order
         TST_DP_DispatchSuites IncludeUISmoke, IsSelectiveRun, SuiteSelection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY CONDITIONAL FORMATTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply FAIL conditional formatting to the result column
         If Not mTST_DP_ResultSheet Is Nothing Then
             TST_DP_ApplyFailConditionalFormat _
@@ -971,9 +971,9 @@ Private Sub TST_DP_RunAllInternal( _
                     mTST_DP_ResultSheet.Cells(1000, TST_DP_COL_RESULT))
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Suppress cleanup errors so every cleanup step is attempted. Each step is
     'checked individually afterwards, because a suppressed cleanup failure that
@@ -1066,9 +1066,9 @@ CleanExit:
     'Exit the procedure
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 FatalHandler:
     'Capture the fatal error number
         FatalNumber = Err.Number
@@ -1094,9 +1094,9 @@ End Sub
 Private Sub TST_DP_ResetHarnessState()
 
 '
-'------------------------------------------------------------------------------
-'                             RESET HARNESS STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RESET HARNESS STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears module-level counters and object references before a run
 '
@@ -1123,13 +1123,13 @@ Private Sub TST_DP_ResetHarnessState()
 ' NOTES
 '   Object cleanup is handled by the run orchestrator cleanup path
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET COUNTERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reset the total assertion counter
         mTST_DP_RunCount = 0
     'Reset the passed assertion counter
@@ -1141,9 +1141,9 @@ Private Sub TST_DP_ResetHarnessState()
     'Reset the current suite name
         gTST_DP_CurrentSuite = vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET REFERENCES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the result sheet reference
         Set mTST_DP_ResultSheet = Nothing
     'Clear the scratch sheet reference
@@ -1154,19 +1154,19 @@ Private Sub TST_DP_ResetHarnessState()
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                SUITE REGISTRY
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function TST_DP_SuiteRegistry() As Collection
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          LIST THE REGRESSION SUITES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Lists every regression suite with its kind, in dispatch order
 '
@@ -1201,26 +1201,26 @@ Private Function TST_DP_SuiteRegistry() As Collection
 '   also dispatches UISmoke. Without demo/test/M_DEMO_TEST.bas the demo suites
 '   are skipped and the run records why
 '
-' UPDATED
-'   2026-12-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_SuiteRegistry"    'Current procedure name
 
     Dim Registry        As Collection   'Registered suites in dispatch order
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE REGISTRY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start an empty registry
         Set Registry = New Collection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REGISTER SUITES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Register environment and manager smoke checks
         TST_DP_RegisterSuite Registry, "Environment", TST_DP_SUITE_CORE
     'Register settings and persisted-state checks
@@ -1305,9 +1305,9 @@ Private Function TST_DP_SuiteRegistry() As Collection
     'Register optional UF_DatePicker open / close smoke check when requested
         TST_DP_RegisterSuite Registry, "UISmoke", TST_DP_SUITE_UISMOKE
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the registry
         Set TST_DP_SuiteRegistry = Registry
 
@@ -1318,9 +1318,9 @@ Private Sub TST_DP_RegisterSuite( _
     ByVal SuiteName As String, _
     ByVal SuiteKind As Long)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              REGISTER ONE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds one suite and its kind to the registry
 '
@@ -1353,13 +1353,13 @@ Private Sub TST_DP_RegisterSuite( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REGISTER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Append the suite name and kind
         Registry.Add Array(SuiteName, SuiteKind)
 
@@ -1370,9 +1370,9 @@ Private Sub TST_DP_DispatchSuites( _
     ByVal IsSelectiveRun As Boolean, _
     ByVal SuiteSelection As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         DISPATCH THE SELECTED SUITES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the registered suites a run includes, in registration order
 '
@@ -1421,13 +1421,13 @@ Private Sub TST_DP_DispatchSuites( _
 '   The demo probe runs once, at the first demo suite the run includes, which
 '   is where the run asked it before the registry existed
 '
-' UPDATED
-'   2026-12-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_DispatchSuites"   'Current procedure name
 
     Dim Registry        As Collection   'Registered suites in dispatch order
@@ -1441,15 +1441,15 @@ Private Sub TST_DP_DispatchSuites( _
     Dim DemoProbed      As Boolean      'True once the demo probe has run
     Dim DemoInstalled   As Boolean      'Answer of the demo probe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD REGISTRY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the registered suites in dispatch order
         Set Registry = TST_DP_SuiteRegistry()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Fail a selection that names nothing, or names a suite that is not
     'registered, so a typo cannot produce a passing run
         If IsSelectiveRun Then
@@ -1473,9 +1473,9 @@ Private Sub TST_DP_DispatchSuites( _
             Next SelectedName
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISPATCH SUITES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run each registered suite this run includes, in registration order
         For Each Entry In Registry
             'Read the registration
@@ -1519,9 +1519,9 @@ End Sub
 Private Function TST_DP_SelectionNames(ByVal SuiteSelection As String) As Collection
 
 '
-'------------------------------------------------------------------------------
-'                        READ THE SELECTED SUITE NAMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         READ THE SELECTED SUITE NAMES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Splits a selective run's suite list into distinct upper-case names
 '
@@ -1551,13 +1551,13 @@ Private Function TST_DP_SelectionNames(ByVal SuiteSelection As String) As Collec
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_SelectionNames"   'Current procedure name
 
     Dim Names           As Collection   'Distinct selected names
@@ -1565,9 +1565,9 @@ Private Function TST_DP_SelectionNames(ByVal SuiteSelection As String) As Collec
     Dim ItemIndex       As Long         'Current item index
     Dim ItemName        As String       'Current item, trimmed and upper-cased
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SPLIT SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start an empty result
         Set Names = New Collection
     'Split the selection on commas
@@ -1580,9 +1580,9 @@ Private Function TST_DP_SelectionNames(ByVal SuiteSelection As String) As Collec
             End If
         Next ItemIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the distinct names
         Set TST_DP_SelectionNames = Names
 
@@ -1592,9 +1592,9 @@ Private Function TST_DP_SelectionHas( _
     ByVal Names As Collection, _
     ByVal SuiteName As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       CHECK A NAME AGAINST A SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Tells whether a selection holds a suite name
 '
@@ -1624,20 +1624,20 @@ Private Function TST_DP_SelectionHas( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_SelectionHas" 'Current procedure name
 
     Dim Item            As Variant      'One selected name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEARCH SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return True at the first matching name
         For Each Item In Names
             If Item = VBA.UCase$(SuiteName) Then
@@ -1649,19 +1649,19 @@ Private Function TST_DP_SelectionHas( _
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                 SUITE RUNNER
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                RUN SUITE SAFE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one regression suite behind an outer fail-safe boundary
 '
@@ -1697,21 +1697,21 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '   and are reached by name through TST_DP_RunDemoSuite (#35). They pass
 '   through the same boundary, so an error escaping them is recorded here
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_RunSuiteSafe" 'Current procedure name
 
     Dim ErrorNumber         As Long                             'Captured suite error number
     Dim ErrorDescription    As String                           'Captured suite error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name for recording context
         gTST_DP_CurrentSuite = SuiteName
     'Count the dispatch so a suite that never returns can be detected
@@ -1719,9 +1719,9 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
     'Protect the harness from escaping suite failures
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISPATCH SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Dispatch the requested suite by name
         Select Case VBA.UCase$(VBA.Trim$(SuiteName))
 
@@ -1846,21 +1846,21 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD COMPLETION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the suite as completed only when it returned without escaping
         mTST_DP_SuitesCompleted = mTST_DP_SuitesCompleted + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite dispatch completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Capture the escaping error number
         ErrorNumber = Err.Number
@@ -1888,9 +1888,9 @@ End Sub
 Private Function TST_DP_DemoTestPackageInstalled() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                       CHECK FOR THE DEMO TEST PACKAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        CHECK FOR THE DEMO TEST PACKAGE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether demo/test/M_DEMO_TEST.bas is part of this VBA project
 '
@@ -1923,19 +1923,19 @@ Private Function TST_DP_DemoTestPackageInstalled() As Boolean
 '   hide a defect of the demo suites: when the module is imported, its suites
 '   run and report for themselves
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim ProbeAnswer     As Variant  'Value the probe returned
     Dim ProbeFailed     As Boolean  'True when the probe could not be run or raised
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASK THE DEMO TEST PACKAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the probe by name, so the harness keeps no reference to demo code
         On Error Resume Next
         Err.Clear
@@ -1946,9 +1946,9 @@ Private Function TST_DP_DemoTestPackageInstalled() As Boolean
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept only a probe that ran and answered True
         TST_DP_DemoTestPackageInstalled = False
         If Not ProbeFailed Then
@@ -1962,9 +1962,9 @@ End Function
 Private Sub TST_DP_RunDemoSuite(ByVal SuiteName As String)
 
 '
-'------------------------------------------------------------------------------
-'                       RUN A SUITE OF THE DEMO PACKAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        RUN A SUITE OF THE DEMO PACKAGE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one suite of demo/test/M_DEMO_TEST.bas by name
 '
@@ -1996,13 +1996,13 @@ Private Sub TST_DP_RunDemoSuite(ByVal SuiteName As String)
 '   TST_DP_RunAllInternal dispatches the demo suites only after
 '   TST_DP_DemoTestPackageInstalled has answered True
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the named suite in the demo test package
         Excel.Application.Run "'" & VBA.Replace(ThisWorkbook.Name, "'", "''") & _
             "'!" & TST_DP_DEMO_TEST_RUNNER, SuiteName
@@ -2012,9 +2012,9 @@ End Sub
 Public Function TST_DP_GetScratchSheet() As Excel.Worksheet
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         RETURN THE SCRATCH WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the scratch worksheet of the current run
 '
@@ -2041,32 +2041,32 @@ Public Function TST_DP_GetScratchSheet() As Excel.Worksheet
 '   Public for the demo test package (#35). A Function does not appear in the
 '   Macro dialog
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the scratch worksheet of the current run
         Set TST_DP_GetScratchSheet = gTST_DP_ScratchSheet
 
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                           HARNESS SELF-CHECK SUITE
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub TST_DP_RunSuite_HarnessSelfCheck()
 
 '
-'------------------------------------------------------------------------------
-'                          SUITE: HARNESS SELF CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           SUITE: HARNESS SELF CHECK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves the harness run-state machine, the cleanup-failure counter and the
 '   dirty-start preflight, rather than assuming them
@@ -2118,13 +2118,13 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
 '   opposite belief until #32, so the rule is regression-locked rather than
 '   documented
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_RunSuite_HarnessSelfCheck"    'Current procedure name
 
     Dim SavedFail           As Long         'Live assertion failure count
@@ -2153,16 +2153,16 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
     Dim EscapedNumber       As Long         'Error number escaping a self-disarmed procedure
     Dim EscapedDescription  As String       'Description escaping a self-disarmed procedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "HarnessSelfCheck"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAVE LIVE RUN STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Every counter touched below belongs to the run in progress
         SavedFail = mTST_DP_FailCount
         SavedCleanup = gTST_DP_CleanupFails
@@ -2172,9 +2172,9 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
         SavedDirty = mTST_DP_DirtyStart
         SavedDirtyDetail = mTST_DP_DirtyDetail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE THE RUN-STATE MACHINE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clean run
         mTST_DP_FailCount = 0
         gTST_DP_CleanupFails = 0
@@ -2206,9 +2206,9 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
         mTST_DP_FailCount = 1
         StateDirtyOverFail = TST_DP_ResolveRunState()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE CLEANUP FAULT INJECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the probe from a known clean counter
         gTST_DP_CleanupFails = 0
         mTST_DP_CleanupDetail = VBA.vbNullString
@@ -2221,24 +2221,24 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
     'Capture what the counter recorded
         InjectedCount = gTST_DP_CleanupFails
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE THE DIRTY-START PREFLIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run preflight against the live environment. The scratch worksheet exists
     'while the run is using it, which is the evidence an aborted run leaves
         TST_DP_Preflight
         ProbeDirty = mTST_DP_DirtyStart
         ProbeDetail = mTST_DP_DirtyDetail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE THE CONTEXT-MENU READER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exercise the teardown probe while the run is still live
         MenuProbeCount = TST_DP_ContextMenuControlCount()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE PROCEDURE-LOCAL ERROR SCOPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A callee cannot disarm the handler of the procedure that called it, whatever
     'it does to its own error state
         CalleeZeroCaught = TST_DP_ErrorScope_CallerAfterCalleeDisarms()
@@ -2258,9 +2258,9 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
     'Explicit re-arming inside one procedure restores that procedure's handler
         SelfRearmCaught = TST_DP_ErrorScope_SelfRearmAndRaise()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE LIVE RUN STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore before the first assertion, so this suite's own result is honest
         mTST_DP_FailCount = SavedFail
         gTST_DP_CleanupFails = SavedCleanup
@@ -2272,9 +2272,9 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
     'Clear any error left by the injection probe
         Err.Clear
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE RUN-STATE MACHINE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert a clean run reports PASS
         TST_DP_AssertEqualsString "Clean run resolves to PASS", _
             TST_DP_STATE_PASS, StatePass
@@ -2298,35 +2298,35 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
             (StateDirty <> TST_DP_STATE_PASS) And _
             (StateDirtyOverFail <> TST_DP_STATE_PASS)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT CLEANUP FAULT INJECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert a forced cleanup failure is counted, which is what produces
     'FAIL_CLEANUP in a real run
         TST_DP_AssertEqualsLong "Injected cleanup failure is counted", _
             1, InjectedCount
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE DIRTY-START PREFLIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert preflight detects the leftover-worksheet evidence
         TST_DP_AssertTrue "Preflight detects leftover scratch worksheet", ProbeDirty
     'Assert the verdict names what it found
         TST_DP_AssertTrue "Preflight verdict names the leftover worksheet", _
             VBA.InStr(1, ProbeDetail, TST_DP_SCRATCH_SHEET_NAME, vbTextCompare) > 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE CONTEXT-MENU PROBE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert the teardown probe can read the context menus at all. A probe that
     'silently returns zero because it cannot see the bars would report a clean
     'teardown for a menu it never inspected
         TST_DP_AssertTrue "Context-menu probe reads the command bars", _
             MenuProbeCount >= 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT PROCEDURE-LOCAL ERROR SCOPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert a callee ending with On Error GoTo 0 leaves the caller armed
         TST_DP_AssertTrue "Callee On Error GoTo 0 leaves the caller handler armed", _
             CalleeZeroCaught
@@ -2343,15 +2343,15 @@ Private Sub TST_DP_RunSuite_HarnessSelfCheck()
         TST_DP_AssertTrue "Same-procedure re-arm restores the local handler", _
             SelfRearmCaught
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Never leave the injection seam armed
         mTST_DP_InjectCleanupFail = VBA.vbNullString
@@ -2373,9 +2373,9 @@ End Sub
 Private Sub TST_DP_ErrorScope_CalleeDisarms()
 
 '
-'------------------------------------------------------------------------------
-'                     ERROR SCOPE CALLEE - DISARMS ITSELF
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      ERROR SCOPE CALLEE - DISARMS ITSELF
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stands in for a production routine that suppresses its own errors and ends
 '   with On Error GoTo 0
@@ -2405,13 +2405,13 @@ Private Sub TST_DP_ErrorScope_CalleeDisarms()
 '   The On Error GoTo 0 below is the statement the old harness comments claimed
 '   would reach the caller
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SUPPRESS AND RESTORE LOCAL ERROR STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress errors inside this procedure only
         On Error Resume Next
     'Swallow one error so the suppression is not merely declared
@@ -2426,9 +2426,9 @@ End Sub
 Private Sub TST_DP_ErrorScope_CalleeResumes()
 
 '
-'------------------------------------------------------------------------------
-'                   ERROR SCOPE CALLEE - LEAVES OERN ACTIVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    ERROR SCOPE CALLEE - LEAVES OERN ACTIVE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stands in for a routine that returns while On Error Resume Next is still the
 '   active mode in its own scope
@@ -2457,13 +2457,13 @@ Private Sub TST_DP_ErrorScope_CalleeResumes()
 '   Err is cleared before returning so a stale error cannot be mistaken for one
 '   the caller observed
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SUPPRESS AND RETURN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress errors inside this procedure only
         On Error Resume Next
     'Swallow one error so the suppression is not merely declared
@@ -2477,9 +2477,9 @@ End Sub
 Private Sub TST_DP_ErrorScope_SelfDisarmAndRaise()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                  ERROR SCOPE PROBE - SELF DISARM THEN RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Arms a local handler, disarms it in the same procedure and then raises
 '
@@ -2508,13 +2508,13 @@ Private Sub TST_DP_ErrorScope_SelfDisarmAndRaise()
 '   probe fails visibly, rather than silently changing meaning, if the disarm is
 '   ever removed
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM, DISARM, RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Arm a local handler
         On Error GoTo LocalHandler
     'Disarm it again in this same procedure
@@ -2523,15 +2523,15 @@ Private Sub TST_DP_ErrorScope_SelfDisarmAndRaise()
         Err.Raise TST_DP_ERRSCOPE_NUMBER, "TST_DP_ErrorScope_SelfDisarmAndRaise", _
             "Escapes a procedure that disarmed its own handler"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the unreachable handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 LocalHandler:
     'Reached only if the disarm above is removed
         Err.Clear
@@ -2541,9 +2541,9 @@ End Sub
 Private Function TST_DP_ErrorScope_SelfRearmAndRaise() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                  ERROR SCOPE PROBE - SELF REARM THEN RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   ERROR SCOPE PROBE - SELF REARM THEN RAISE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that a procedure which changed its own error mode gets its handler
 '   back by re-arming it explicitly
@@ -2572,21 +2572,21 @@ Private Function TST_DP_ErrorScope_SelfRearmAndRaise() As Boolean
 '   Returns False rather than raising if the raise is somehow not reached, so a
 '   silent no-op cannot be read as a pass
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assume the handler did not catch until it does
         TST_DP_ErrorScope_SelfRearmAndRaise = False
     'Arm a local handler
         On Error GoTo LocalHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHANGE AND RESTORE THIS PROCEDURE'S OWN ERROR MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress errors for one probe
         On Error Resume Next
         Err.Clear
@@ -2595,22 +2595,22 @@ Private Function TST_DP_ErrorScope_SelfRearmAndRaise() As Boolean
     'Re-arm the local handler, which is what the retained suite re-arms do
         On Error GoTo LocalHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RAISE INTO THE RE-ARMED HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise so the re-armed handler is the thing under test
         Err.Raise TST_DP_ERRSCOPE_NUMBER, "TST_DP_ErrorScope_SelfRearmAndRaise", _
             "Caught by a re-armed local handler"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 LocalHandler:
     'Report that the re-armed handler caught the expected error
         TST_DP_ErrorScope_SelfRearmAndRaise = (Err.Number = TST_DP_ERRSCOPE_NUMBER)
@@ -2622,9 +2622,9 @@ End Function
 Private Function TST_DP_ErrorScope_CallerAfterCalleeDisarms() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'              ERROR SCOPE PROBE - CALLER AFTER A CALLEE DISARMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'               ERROR SCOPE PROBE - CALLER AFTER A CALLEE DISARMS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that a callee ending with On Error GoTo 0 leaves this procedure's
 '   handler armed
@@ -2655,13 +2655,13 @@ Private Function TST_DP_ErrorScope_CallerAfterCalleeDisarms() As Boolean
 '   The absence of a re-arm between the call and the raise is the point of the
 '   probe and must not be tidied away
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM, CALL, RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assume the handler did not catch until it does
         TST_DP_ErrorScope_CallerAfterCalleeDisarms = False
     'Arm a local handler
@@ -2673,15 +2673,15 @@ Private Function TST_DP_ErrorScope_CallerAfterCalleeDisarms() As Boolean
             "TST_DP_ErrorScope_CallerAfterCalleeDisarms", _
             "Caught by a handler a callee could not disarm"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 LocalHandler:
     'Report that the original handler was still armed
         TST_DP_ErrorScope_CallerAfterCalleeDisarms = (Err.Number = TST_DP_ERRSCOPE_NUMBER)
@@ -2693,9 +2693,9 @@ End Function
 Private Function TST_DP_ErrorScope_CallerAfterCalleeResumes() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '             ERROR SCOPE PROBE - CALLER AFTER A CALLEE SUPPRESSES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that a callee returning under On Error Resume Next leaves this
 '   procedure's handler armed
@@ -2726,13 +2726,13 @@ Private Function TST_DP_ErrorScope_CallerAfterCalleeResumes() As Boolean
 '   handler would never run and this function would return False rather than
 '   failing silently
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM, CALL, RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assume the handler did not catch until it does
         TST_DP_ErrorScope_CallerAfterCalleeResumes = False
     'Arm a local handler
@@ -2744,15 +2744,15 @@ Private Function TST_DP_ErrorScope_CallerAfterCalleeResumes() As Boolean
             "TST_DP_ErrorScope_CallerAfterCalleeResumes", _
             "Caught by a handler a callee could not suppress"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 LocalHandler:
     'Report that the original handler was still armed
         TST_DP_ErrorScope_CallerAfterCalleeResumes = (Err.Number = TST_DP_ERRSCOPE_NUMBER)
@@ -2762,11 +2762,11 @@ LocalHandler:
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                             SHARED SUITE HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function TST_DP_AddNamedShapeForTest( _
@@ -2774,9 +2774,9 @@ Public Function TST_DP_AddNamedShapeForTest( _
     ByVal ShapeName As String, _
     ByVal AlternativeTextValue As String) As Excel.Shape
 '
-'------------------------------------------------------------------------------
-'                    ADD A NAMED SHAPE FOR OWNERSHIP TESTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     ADD A NAMED SHAPE FOR OWNERSHIP TESTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates a plain worksheet shape with a chosen name and alternative text
 '
@@ -2814,20 +2814,20 @@ Public Function TST_DP_AddNamedShapeForTest( _
 '   The shape is deliberately positioned and sized unlike a real grid icon, so a
 '   test that asserts position or size cannot pass by coincidence
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_AddNamedShapeForTest" 'Current procedure name
 
     Dim NewShape        As Excel.Shape  'Shape being created
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE THE SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add a shape that looks nothing like a grid icon
         Set NewShape = TargetSheet.Shapes.AddShape(msoShapeRectangle, 300#, 300#, 40#, 18#)
     'Apply the name and the marker under test
@@ -2836,9 +2836,9 @@ Public Function TST_DP_AddNamedShapeForTest( _
     'Return the created shape
         Set TST_DP_AddNamedShapeForTest = NewShape
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the local reference without releasing the returned shape
         Set NewShape = Nothing
 
@@ -2847,9 +2847,9 @@ End Function
 Public Function TST_DP_IsPickerFormLoadedForTest() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       IS THE PICKER FORM LOADED (TEST)
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether the DatePicker UserForm is currently loaded.
 '
@@ -2877,20 +2877,20 @@ Public Function TST_DP_IsPickerFormLoadedForTest() As Boolean
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_IsPickerFormLoadedForTest"    'Current procedure name
 
     Dim LoadedForm      As Object       'Iterated loaded form
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEARCH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a lookup raise into an assertion
         On Error Resume Next
     'Set safe default result
@@ -2910,9 +2910,9 @@ End Function
 Public Sub TST_DP_UnloadAllPickerFormsForTest()
 
 '
-'------------------------------------------------------------------------------
-'                     UNLOAD EVERY PICKER INSTANCE (TEST)
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      UNLOAD EVERY PICKER INSTANCE (TEST)
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes every DatePicker instance in VBA.UserForms, including one orphaned
 '   by a Load that raised from UserForm_Initialize.
@@ -2941,20 +2941,20 @@ Public Sub TST_DP_UnloadAllPickerFormsForTest()
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_UnloadAllPickerFormsForTest"  'Current procedure name
 
     Dim Index           As Long         'Reverse index into the loaded-form collection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNLOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let teardown raise into a suite
         On Error Resume Next
     'Walk backwards because unloading removes entries from the collection
@@ -2971,9 +2971,9 @@ End Sub
 Public Function TST_DP_ReadLeaseOwnerForTest() As String
 
 '
-'------------------------------------------------------------------------------
-'                          READ LEASE OWNER FOR TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           READ LEASE OWNER FOR TEST
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the lease owner token from the lease marker directly
 '
@@ -3003,13 +3003,13 @@ Public Function TST_DP_ReadLeaseOwnerForTest() As String
 '   Private. They are fixed identifiers that cannot drift without this suite
 '   failing.
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestSupport.TST_DP_ReadLeaseOwnerForTest"    'Current procedure name
 
     Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Runtime-provider lease bar name
@@ -3018,9 +3018,9 @@ Public Function TST_DP_ReadLeaseOwnerForTest() As String
     Dim LeaseBar        As Object       'Resolved lease command bar
     Dim Ctl             As Object       'Current control while scanning
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a probe raise into a test
         On Error Resume Next
     'Set safe default result
@@ -3049,9 +3049,9 @@ End Function
 Public Sub TST_DP_ForceClearLeaseForTest()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          FORCE CLEAR LEASE FOR TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes the lease bar outright, standing in for an owner's clean shutdown.
 '
@@ -3080,22 +3080,22 @@ Public Sub TST_DP_ForceClearLeaseForTest()
 '   The lease bar name is duplicated from DP_LEASE_BAR_NAME of M_DP_Lease,
 '   where it is Private
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_ForceClearLeaseForTest"   'Current procedure name
 
     Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Runtime-provider lease bar name
 
     Dim LeaseBar        As Object       'Resolved lease command bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let cleanup raise into a test
         On Error Resume Next
     'Resolve and delete the lease bar when it exists
@@ -3114,9 +3114,9 @@ Public Sub TST_DP_CancelRegistrationForTest( _
     ByVal EarliestTime As Date, _
     ByVal ProcedureName As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                  CANCEL A REGISTRATION LEFT ARMED BY A TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Cancels an Application.OnTime registration directly, bypassing the production
 '   scheduling path
@@ -3155,13 +3155,13 @@ Public Sub TST_DP_CancelRegistrationForTest( _
 '   Excel matches a cancellation on EarliestTime and Procedure, so both must be
 '   the exact recorded values
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CANCEL THE REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let test cleanup raise into a caller
         On Error Resume Next
     'Exit when there is nothing identifiable to cancel
@@ -3180,11 +3180,11 @@ Public Sub TST_DP_CancelRegistrationForTest( _
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                             FORM SERVICE HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function TST_DP_FormServiceError( _
@@ -3192,9 +3192,9 @@ Public Function TST_DP_FormServiceError( _
     Optional ByRef DisplayYear As Long, _
     Optional ByRef DisplayMonth As Long) As Long
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                   RUN A FORM SERVICE AND CAPTURE ITS ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one named call into the form services and returns the error it
 '   raised, or 0
@@ -3229,28 +3229,28 @@ Public Function TST_DP_FormServiceError( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME           As String = "M_cDP_TestSupport.TST_DP_FormServiceError"   'Current procedure name
 
     Dim FirstVisibleDate    As Date         'Result of the first-visible-date cases
     Dim FirstDay            As Long         'Result of the first-day case
     Dim Caption             As String       'Result of the caption cases
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture any error the call raises
         On Error GoTo CallFailed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE CALL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the named call
         Select Case CaseName
             Case "ValidateMay2026"
@@ -3296,21 +3296,21 @@ Public Function TST_DP_FormServiceError( _
                     "Unknown form service case: " & CaseName
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report a call that completed
         TST_DP_FormServiceError = 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CallFailed:
     'Report the error the call raised
         TST_DP_FormServiceError = Err.Number
@@ -3319,19 +3319,19 @@ CallFailed:
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              ASSERTION HELPERS
+'                               ASSERTION HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub TST_DP_AssertTrue(ByVal TestName As String, ByVal Condition As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                                 ASSERT TRUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  ASSERT TRUE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records a pass when Condition is True, otherwise a failure
 '
@@ -3364,13 +3364,13 @@ Public Sub TST_DP_AssertTrue(ByVal TestName As String, ByVal Condition As Boolea
 '   harness (#35). It takes arguments, so it does not appear in the Macro
 '   dialog
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record the outcome of the condition
         If Condition Then
             TST_DP_RecordPass TestName, vbNullString
@@ -3383,9 +3383,9 @@ End Sub
 Public Sub TST_DP_AssertFalse(ByVal TestName As String, ByVal Condition As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                 ASSERT FALSE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records a pass when Condition is False, otherwise a failure
 '
@@ -3418,13 +3418,13 @@ Public Sub TST_DP_AssertFalse(ByVal TestName As String, ByVal Condition As Boole
 '   harness (#35). It takes arguments, so it does not appear in the Macro
 '   dialog
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record the outcome of the negated condition
         If Not Condition Then
             TST_DP_RecordPass TestName, vbNullString
@@ -3437,9 +3437,9 @@ End Sub
 Public Sub TST_DP_AssertBooleanResult(ByVal TestName As String, ByVal BooleanValue As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                            ASSERT BOOLEAN RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ASSERT BOOLEAN RESULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records a pass carrying a Boolean value, without asserting either polarity
 '
@@ -3470,13 +3470,13 @@ Public Sub TST_DP_AssertBooleanResult(ByVal TestName As String, ByVal BooleanVal
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record the result and the Boolean value without asserting a specific polarity
         TST_DP_RecordPass TestName, "Value=" & VBA.CStr(BooleanValue)
 
@@ -3487,9 +3487,9 @@ Public Sub TST_DP_AssertEqualsLong( _
     ByVal ExpectedValue As Long, _
     ByVal ActualValue As Long)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              ASSERT EQUALS LONG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records a pass when two Long values are equal, otherwise a failure naming
 '   both
@@ -3525,13 +3525,13 @@ Public Sub TST_DP_AssertEqualsLong( _
 '   harness (#35). It takes arguments, so it does not appear in the Macro
 '   dialog
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record whether the two values are equal
         If ExpectedValue = ActualValue Then
             TST_DP_RecordPass TestName, "Value=" & VBA.CStr(ActualValue)
@@ -3548,9 +3548,9 @@ Public Sub TST_DP_AssertEqualsString( _
     ByVal ExpectedValue As String, _
     ByVal ActualValue As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             ASSERT EQUALS STRING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records a pass when two strings are equal under binary comparison,
 '   otherwise a failure naming both
@@ -3586,13 +3586,13 @@ Public Sub TST_DP_AssertEqualsString( _
 '   harness (#35). It takes arguments, so it does not appear in the Macro
 '   dialog
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record whether the two strings are equal under binary comparison
         If VBA.StrComp(ExpectedValue, ActualValue, vbBinaryCompare) = 0 Then
             TST_DP_RecordPass TestName, "Value=" & ActualValue
@@ -3608,9 +3608,9 @@ Public Sub TST_DP_AssertDateEquals( _
     ByVal ExpectedDate As Date, _
     ByVal ActualDate As Date)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              ASSERT DATE EQUALS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records a pass when two dates hold the same serial value, otherwise a
 '   failure naming both
@@ -3646,13 +3646,13 @@ Public Sub TST_DP_AssertDateEquals( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record whether the two dates hold the same serial value
         If VBA.CDbl(ExpectedDate) = VBA.CDbl(ActualDate) Then
             TST_DP_RecordPass TestName, _
@@ -3670,9 +3670,9 @@ Public Sub TST_DP_AssertCellDateEquals( _
     ByVal ExpectedDate As Date, _
     ByVal TargetCell As Excel.Range)
 '
-'------------------------------------------------------------------------------
-'                           ASSERT CELL DATE EQUALS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            ASSERT CELL DATE EQUALS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that a cell holds a date equal to the expected date. A missing cell
 '   or a non-date value is recorded as a failure
@@ -3708,13 +3708,13 @@ Public Sub TST_DP_AssertCellDateEquals( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a missing cell reference
         If TargetCell Is Nothing Then
             TST_DP_RecordFail TestName, "TargetCell is Nothing"
@@ -3727,28 +3727,28 @@ Public Sub TST_DP_AssertCellDateEquals( _
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delegate to the date equality assertion
         TST_DP_AssertDateEquals TestName, ExpectedDate, VBA.CDate(TargetCell.Value)
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                RESULT HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub TST_DP_RecordPass(ByVal TestName As String, ByVal Details As String)
 
 '
-'------------------------------------------------------------------------------
-'                                 RECORD PASS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  RECORD PASS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records a PASS result for the current suite
 '
@@ -3778,13 +3778,13 @@ Public Sub TST_DP_RecordPass(ByVal TestName As String, ByVal Details As String)
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a PASS row for the current suite
         TST_DP_RecordResult TST_DP_PASS_TEXT, gTST_DP_CurrentSuite, TestName, Details
 
@@ -3793,9 +3793,9 @@ End Sub
 Public Sub TST_DP_RecordFail(ByVal TestName As String, ByVal Details As String)
 
 '
-'------------------------------------------------------------------------------
-'                                 RECORD FAIL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  RECORD FAIL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records a FAIL result for the current suite
 '
@@ -3827,13 +3827,13 @@ Public Sub TST_DP_RecordFail(ByVal TestName As String, ByVal Details As String)
 '   harness (#35). It takes arguments, so it does not appear in the Macro
 '   dialog
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a FAIL row for the current suite
         TST_DP_RecordResult TST_DP_FAIL_TEXT, gTST_DP_CurrentSuite, TestName, Details
 
@@ -3844,9 +3844,9 @@ Public Sub TST_DP_RecordInfo( _
     ByVal TestName As String, _
     ByVal Details As String)
 '
-'------------------------------------------------------------------------------
-'                                 RECORD INFO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  RECORD INFO
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records an INFO result for the given suite
 '
@@ -3879,13 +3879,13 @@ Public Sub TST_DP_RecordInfo( _
 ' NOTES
 '   An INFO row does not change the run counters
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record an INFO row for the given suite
         TST_DP_RecordResult TST_DP_INFO_TEXT, SuiteName, TestName, Details
 
@@ -3897,9 +3897,9 @@ Public Sub TST_DP_RecordResult( _
     ByVal TestName As String, _
     ByVal Details As String)
 '
-'------------------------------------------------------------------------------
-'                                RECORD RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 RECORD RESULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records one regression result row to the Immediate Window and to the result
 '   worksheet
@@ -3940,22 +3940,22 @@ Public Sub TST_DP_RecordResult( _
 ' NOTES
 '   This routine does not record its own failures recursively
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_cDP_TestSupport.TST_DP_RecordResult"    'Current procedure name
 
     Dim ResultLine              As String   'Immediate Window result line
     Dim RecordErrorNumber       As Long     'Captured worksheet-write error number
     Dim RecordErrorDescription  As String   'Captured worksheet-write error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE COUNTERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Increment the total assertion counter for PASS and FAIL results
         If ResultText = TST_DP_PASS_TEXT Or ResultText = TST_DP_FAIL_TEXT Then
             mTST_DP_RunCount = mTST_DP_RunCount + 1
@@ -3969,9 +3969,9 @@ Public Sub TST_DP_RecordResult( _
             mTST_DP_FailCount = mTST_DP_FailCount + 1
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE IMMEDIATE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the Immediate Window result line
         ResultLine = ResultText & _
             " | " & SuiteName & _
@@ -3980,9 +3980,9 @@ Public Sub TST_DP_RecordResult( _
     'Write the result line to the Immediate Window
         Debug.Print ResultLine
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE RESULT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no result sheet is available
         If mTST_DP_ResultSheet Is Nothing Then Exit Sub
 
@@ -4009,15 +4009,15 @@ Public Sub TST_DP_RecordResult( _
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after successful recording
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ResultSheetFail:
     'Capture the worksheet-write error
         RecordErrorNumber = Err.Number
@@ -4039,9 +4039,9 @@ End Sub
 Private Sub TST_DP_CheckCleanupStep(ByVal StepName As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              CHECK CLEANUP STEP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records whether the cleanup step that just ran completed
 '
@@ -4079,22 +4079,22 @@ Private Sub TST_DP_CheckCleanupStep(ByVal StepName As String)
 '   routine reads Err before clearing it, so it must be called immediately after
 '   the step it checks
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_CheckCleanupStep" 'Current procedure name
 
     Dim ErrorNumber         As Long         'Captured error number
     Dim ErrorDescription    As String       'Captured error description
     Dim IsInjected          As Boolean      'True when the failure was staged by a self-check
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE STEP OUTCOME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the outcome of the step that has just run
         ErrorNumber = Err.Number
         ErrorDescription = Err.Description
@@ -4111,9 +4111,9 @@ Private Sub TST_DP_CheckCleanupStep(ByVal StepName As String)
     'Exit when the step completed
         If ErrorNumber = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD FAILURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the failed cleanup step
         gTST_DP_CleanupFails = gTST_DP_CleanupFails + 1
 
@@ -4136,9 +4136,9 @@ Private Sub TST_DP_CheckCleanupStep(ByVal StepName As String)
                 "Cleanup step failed: " & VBA.CStr(ErrorNumber) & " - " & ErrorDescription
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR FOR THE NEXT STEP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the error so the following cleanup steps still run
         Err.Clear
 
@@ -4147,9 +4147,9 @@ End Sub
 Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapshot)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              VERIFY FINAL STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Verifies that the run left no DatePicker or harness artifact behind
 '
@@ -4233,13 +4233,13 @@ Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapsh
 '   Making them observable needs a production-side accessor, which is not a
 '   change this harness should make on its own
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_VerifyFinalState" 'Current procedure name
 
     Dim ManagerPresent      As Boolean          'True when a manager exists after teardown
@@ -4250,15 +4250,15 @@ Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapsh
     Dim WS                  As Excel.Worksheet  'Worksheet scan variable
     Dim Shp                 As Excel.Shape      'Shape scan variable
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress verification errors so teardown always completes
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY PICKER FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve whether the picker form is still loaded
         LeftLoaded = False
         If Not gDP_Manager Is Nothing Then LeftLoaded = gDP_Manager.Is_PickerLoaded
@@ -4271,9 +4271,9 @@ Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapsh
                 "DatePicker form is still loaded after teardown"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY GRID ICONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count DatePicker shapes left on the host workbook
         IconCount = 0
         If Not gTST_DP_HostWorkbook Is Nothing Then
@@ -4294,9 +4294,9 @@ Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapsh
                 VBA.CStr(IconCount) & " DatePicker grid icon shapes remain after teardown"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY APPLICATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record an Application event state that does not match the pre-run snapshot
         If Excel.Application.EnableEvents <> AppSnapshot.EnableEvents Then
             gTST_DP_CleanupFails = gTST_DP_CleanupFails + 1
@@ -4367,9 +4367,9 @@ Private Sub TST_DP_VerifyFinalState(ByRef AppSnapshot As TRegDPApplicationSnapsh
                 "Application.StatusBar still shows the harness message: " & StatusBarText
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set WS = Nothing
         Set Shp = Nothing
@@ -4381,9 +4381,9 @@ End Sub
 Private Function TST_DP_ResolveRunState() As String
 
 '
-'------------------------------------------------------------------------------
-'                              RESOLVE RUN STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               RESOLVE RUN STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the single state that describes the outcome of the run
 '
@@ -4428,13 +4428,13 @@ Private Function TST_DP_ResolveRunState() As String
 '   No run can report PASS unless it started clean. That is the closure invariant
 '   of #19 and it is enforced here rather than by the caller
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report a run that began in an environment it did not establish. Nothing
     'below this line can be trusted if this is true
         If mTST_DP_DirtyStart Then
@@ -4468,9 +4468,9 @@ End Function
 Private Sub TST_DP_WriteSummary()
 
 '
-'------------------------------------------------------------------------------
-'                                WRITE SUMMARY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 WRITE SUMMARY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the run summary to the Immediate Window and to the result worksheet
 '
@@ -4501,13 +4501,13 @@ Private Sub TST_DP_WriteSummary()
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-11-15
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-15
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE IMMEDIATE WINDOW SUMMARY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record the run summary as an INFO result
         TST_DP_RecordInfo "Harness", "Summary", _
             "State=" & TST_DP_ResolveRunState() & _
@@ -4527,9 +4527,9 @@ Private Sub TST_DP_WriteSummary()
             TST_DP_RecordInfo "Harness", "Cleanup", mTST_DP_CleanupDetail
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE RESULT SHEET SUMMARY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no result sheet is available
         If mTST_DP_ResultSheet Is Nothing Then Exit Sub
 
@@ -4576,19 +4576,19 @@ Private Sub TST_DP_WriteSummary()
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              WORKSHEET HELPERS
+'                               WORKSHEET HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function TST_DP_GetHostWorkbook() As Excel.Workbook
 
 '
-'------------------------------------------------------------------------------
-'                              GET HOST WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               GET HOST WORKBOOK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the workbook that will receive the result and scratch sheets
 '
@@ -4618,27 +4618,27 @@ Private Function TST_DP_GetHostWorkbook() As Excel.Workbook
 ' NOTES
 '   Called by TST_DP_RunPack and TST_DP_PrintEnvironment
 '
-' UPDATED
-'   2026-05-26
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-26
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress workbook-resolution failures
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREFER THISWORKBOOK WHEN VISIBLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Use ThisWorkbook when it has a visible Excel window
         If ThisWorkbook.Windows.Count > 0 Then
             Set TST_DP_GetHostWorkbook = ThisWorkbook
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FALL BACK TO ACTIVEWORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Use ActiveWorkbook when ThisWorkbook is not a visible workbook host
         If TST_DP_GetHostWorkbook Is Nothing Then
             If Not Excel.Application.ActiveWorkbook Is Nothing Then
@@ -4646,17 +4646,17 @@ Private Function TST_DP_GetHostWorkbook() As Excel.Workbook
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FINAL FALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Fall back to ThisWorkbook when ActiveWorkbook is unavailable
         If TST_DP_GetHostWorkbook Is Nothing Then
             Set TST_DP_GetHostWorkbook = ThisWorkbook
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any suppressed resolution error
         Err.Clear
 
@@ -4668,9 +4668,9 @@ End Function
 Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
 
 '
-'------------------------------------------------------------------------------
-'                        BUILD THE RESULT SHEET LAYOUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         BUILD THE RESULT SHEET LAYOUT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates or resets the result worksheet in the host workbook and lays out
 '   its title bands, column widths and frozen header rows
@@ -4720,13 +4720,13 @@ Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
 '   tab is not coloured, and the formula bar, headings and scroll bars are not
 '   changed
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_BuildResultSheet" 'Current procedure name
 
     Dim WS              As Excel.Worksheet  'Result worksheet
@@ -4734,9 +4734,9 @@ Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
     Dim PriorSheet      As Object           'Sheet active before the view change
     Dim ItemIndex       As Long             'Reverse index over shapes and tables
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE THE RESULT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reuse an existing result sheet, matching the name as Excel does
         For Each Candidate In HostWorkbook.Worksheets
             If VBA.StrComp(Candidate.Name, TST_DP_RESULT_SHEET_NAME, vbTextCompare) = 0 Then
@@ -4751,9 +4751,9 @@ Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
             WS.Name = TST_DP_RESULT_SHEET_NAME
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR EARLIER CONTENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete the shapes left on the sheet
         For ItemIndex = WS.Shapes.Count To 1 Step -1
             WS.Shapes(ItemIndex).Delete
@@ -4773,9 +4773,9 @@ Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
         Err.Clear
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LAY OUT THE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unhide every row and column and reset the sizes an earlier layout left
         WS.Rows.Hidden = False
         WS.Columns.Hidden = False
@@ -4797,9 +4797,9 @@ Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
         WS.Rows(2).RowHeight = 28
         WS.Rows("3:1000").RowHeight = 20
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TITLE BANDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the title band
         WS.Range("B1").Value = TST_DP_RESULT_TITLE
         With WS.Range("B1:M1")
@@ -4817,9 +4817,9 @@ Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
             .Font.Size = 16
         End With
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET THE WINDOW VIEW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Change the window only when it shows the host workbook
         If HostWorkbook Is Excel.Application.ActiveWorkbook Then
             'Remember the active sheet so the caller's view comes back
@@ -4840,9 +4840,9 @@ Private Sub TST_DP_BuildResultSheet(ByVal HostWorkbook As Excel.Workbook)
             On Error GoTo 0
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE REFERENCES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set PriorSheet = Nothing
         Set Candidate = Nothing
@@ -4853,9 +4853,9 @@ End Sub
 Private Sub TST_DP_PrepareResultSheet(ByVal HostWorkbook As Excel.Workbook)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             PREPARE RESULT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves and initializes the result worksheet for the current run
 '
@@ -4885,19 +4885,19 @@ Private Sub TST_DP_PrepareResultSheet(ByVal HostWorkbook As Excel.Workbook)
 '   The sheet is built earlier by TST_DP_BuildResultSheet in TST_DP_RunPack;
 '   this routine only resolves it by name. Called by TST_DP_RunAllInternal
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE RESULT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the result sheet from the host workbook
         Set mTST_DP_ResultSheet = HostWorkbook.Worksheets(TST_DP_RESULT_SHEET_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE HEADER ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the column headers
         mTST_DP_ResultSheet.Cells(TST_DP_RESULT_FIRST_ROW - 1, TST_DP_COL_SEQ).Value = "#"
         mTST_DP_ResultSheet.Cells(TST_DP_RESULT_FIRST_ROW - 1, TST_DP_COL_TIMESTAMP).Value = "Timestamp"
@@ -4910,9 +4910,9 @@ Private Sub TST_DP_PrepareResultSheet(ByVal HostWorkbook As Excel.Workbook)
             mTST_DP_ResultSheet.Cells(TST_DP_RESULT_FIRST_ROW - 1, TST_DP_COL_SEQ), _
             mTST_DP_ResultSheet.Cells(TST_DP_RESULT_FIRST_ROW - 1, TST_DP_COL_DETAILS)).Font.Bold = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACTIVATE AND RESET POINTER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate the result sheet and select the first data cell
         mTST_DP_ResultSheet.Activate
         mTST_DP_ResultSheet.Cells(TST_DP_RESULT_FIRST_ROW, TST_DP_COL_SEQ).Select
@@ -4924,9 +4924,9 @@ End Sub
 Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
 
 '
-'------------------------------------------------------------------------------
-'                          PREPARE SCRATCH WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           PREPARE SCRATCH WORKSHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates and initializes the worksheet the regression suites write to
 '
@@ -5007,13 +5007,13 @@ Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
 '   sheets share the workbook name namespace and a chart sheet of that name would
 '   survive a worksheet-only delete and then fail the rename
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_PrepareScratchSheet"  'Current procedure name
 
     Dim HandlerStep         As String              'Current setup operation
@@ -5036,9 +5036,9 @@ Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
     Dim AdoptionErrNumber   As Long                'Failure while validating a candidate
     Dim CandidateName       As String              'Name the candidate arrived with
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Treat the whole setup as one transaction
         On Error GoTo ErrorHandler
     'Track the current operation
@@ -5066,9 +5066,9 @@ Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
         mTST_DP_ScratchAddAfter = 0
         mTST_DP_ScratchAddOrphan = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE PREVIOUS SCRATCH WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current operation
         HandlerStep = "Remove previous scratch worksheet"
     'Delete a scratch worksheet an earlier run may have left
@@ -5081,9 +5081,9 @@ Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
                 " still exists after scratch cleanup."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SNAPSHOT WORKSHEET IDENTITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current operation
         HandlerStep = "Snapshot worksheets"
     'Capture object references rather than names
@@ -5096,9 +5096,9 @@ Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
         mTST_DP_ScratchAddBefore = HostWorkbook.Worksheets.Count
         mTST_DP_ScratchAddAfter = mTST_DP_ScratchAddBefore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD SCRATCH WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current operation
         HandlerStep = "Add scratch worksheet"
     'Anchor on Sheets so a trailing chart sheet is handled
@@ -5114,9 +5114,9 @@ Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
     'Publish the worksheet to the harness
         Set gTST_DP_ScratchSheet = CreatedSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NAME AND INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current operation
         HandlerStep = "Name scratch worksheet"
         CreatedSheet.Name = TST_DP_SCRATCH_SHEET_NAME
@@ -5127,26 +5127,26 @@ Private Sub TST_DP_PrepareScratchSheet(ByVal HostWorkbook As Excel.Workbook)
         HandlerStep = "Format scratch worksheet"
         CreatedSheet.Columns("A:J").ColumnWidth = 16
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACTIVATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current operation
         HandlerStep = "Activate scratch worksheet"
     'Use the harness activation helper rather than a raw Activate
         TST_DP_ActivateWorksheetForTest CreatedSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release local references. The module-level reference stays authoritative
         Set CreatedSheet = Nothing
         Set WorksheetsBefore = Nothing
     'Exit after successful setup
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original failure before cleanup can replace it
         ErrorNumber = Err.Number
@@ -5185,9 +5185,9 @@ ErrorHandler:
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADOPT A PARTIAL SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Excel has been observed to create a worksheet and then report 1004 from the
     'same Add call. That is a partial success, not a failure: the workbook
     'mutation happened and only the call's own completion did not. Discarding the
@@ -5238,9 +5238,9 @@ ErrorHandler:
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE AN UNUSABLE CANDIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove only the identified worksheet
         If TST_DP_WorksheetReferenceIsLive(CleanupCandidate) Then
             CleanupName = CleanupCandidate.Name
@@ -5289,9 +5289,9 @@ Private Function TST_DP_AnySheetNameExists( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal SheetName As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                            ANY SHEET NAME EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ANY SHEET NAME EXISTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether any sheet of that name exists, of any type.
 '
@@ -5324,18 +5324,18 @@ Private Function TST_DP_AnySheetNameExists( _
 '   Called by TST_DP_PrepareScratchSheet to confirm that the scratch sheet name
 '   is free after the previous scratch worksheet was deleted
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim SheetObject     As Object       'Resolved sheet of any type
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress the error raised when the name is free
         On Error Resume Next
     'Set safe default result
@@ -5359,9 +5359,9 @@ End Function
 Public Function TST_DP_WorksheetReferenceIsLive( _
     ByVal Candidate As Excel.Worksheet) As Boolean
 '
-'------------------------------------------------------------------------------
-'                         WORKSHEET REFERENCE IS LIVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          WORKSHEET REFERENCE IS LIVE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a worksheet reference still points at a sheet that exists.
 '
@@ -5389,20 +5389,20 @@ Public Function TST_DP_WorksheetReferenceIsLive( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_WorksheetReferenceIsLive" 'Current procedure name
 
     Dim ProbeName       As String       'Probed worksheet name, discarded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a liveness probe raise into a caller
         On Error Resume Next
     'Set safe default result
@@ -5425,9 +5425,9 @@ Private Function TST_DP_WorksheetSnapshotContains( _
     ByVal Snapshot As Collection, _
     ByVal Candidate As Excel.Worksheet) As Boolean
 '
-'------------------------------------------------------------------------------
-'                         WORKSHEET SNAPSHOT CONTAINS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          WORKSHEET SNAPSHOT CONTAINS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a worksheet was present in an identity snapshot, comparing
 '   with Is rather than by name.
@@ -5460,20 +5460,20 @@ Private Function TST_DP_WorksheetSnapshotContains( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_WorksheetSnapshotContains"    'Current procedure name
 
     Dim Existing        As Excel.Worksheet  'Current snapshot entry
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE BY IDENTITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a comparison raise into a caller
         On Error Resume Next
     'Set safe default result
@@ -5505,9 +5505,9 @@ Public Function TST_DP_FindNewWorksheets( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal Snapshot As Collection) As Collection
 '
-'------------------------------------------------------------------------------
-'                             FIND NEW WORKSHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              FIND NEW WORKSHEETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the worksheets present now that were not in the snapshot.
 '
@@ -5542,21 +5542,21 @@ Public Function TST_DP_FindNewWorksheets( _
 '   The caller decides what to do with them. One candidate can be attributed to
 '   the failed call; two or more cannot.
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_FindNewWorksheets"    'Current procedure name
 
     Dim ResultList      As Collection       'Worksheets absent from the snapshot
     Dim WS              As Excel.Worksheet  'Current worksheet while scanning
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COLLECT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a scan raise into a caller
         On Error Resume Next
     'Always return a usable collection
@@ -5585,9 +5585,9 @@ End Function
 Public Sub TST_DP_ActivateWorksheetForTest(ByVal TargetSheet As Excel.Worksheet)
 
 '
-'------------------------------------------------------------------------------
-'                         ACTIVATE WORKSHEET FOR TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          ACTIVATE WORKSHEET FOR TEST
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Activates a worksheet safely for selection-based regression tests
 '
@@ -5618,34 +5618,34 @@ Public Sub TST_DP_ActivateWorksheetForTest(ByVal TargetSheet As Excel.Worksheet)
 ' NOTES
 '   Leaves Application.EnableEvents False. The caller restores event state
 '
-' UPDATED
-'   2026-05-26
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-26
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_ActivateWorksheetForTest" 'Current procedure name
 
     Dim HostWorkbook    As Excel.Workbook       'Parent workbook of the target sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a missing worksheet reference
         If TargetSheet Is Nothing Then
             Err.Raise vbObjectError + 513, PROC_NAME, "TargetSheet cannot be Nothing"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE PARENT WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the parent workbook
         Set HostWorkbook = TargetSheet.Parent
     'Reject a missing parent workbook
@@ -5653,23 +5653,23 @@ Public Sub TST_DP_ActivateWorksheetForTest(ByVal TargetSheet As Excel.Worksheet)
             Err.Raise vbObjectError + 514, PROC_NAME, "TargetSheet parent workbook is not available"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISABLE EVENTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disable Excel events before workbook or worksheet activation
         Excel.Application.EnableEvents = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENSURE SHEET IS VISIBLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Make the target sheet visible before activation
         If TargetSheet.Visible <> xlSheetVisible Then
             TargetSheet.Visible = xlSheetVisible
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACTIVATE WORKBOOK WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate the parent workbook window when one is available
         If HostWorkbook.Windows.Count > 0 Then
             HostWorkbook.Windows(1).Activate
@@ -5678,24 +5678,24 @@ Public Sub TST_DP_ActivateWorksheetForTest(ByVal TargetSheet As Excel.Worksheet)
                 "Parent workbook has no visible window"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACTIVATE WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate the requested worksheet
         TargetSheet.Activate
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release object references
         Set HostWorkbook = Nothing
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Release object references
         Set HostWorkbook = Nothing
@@ -5708,9 +5708,9 @@ End Sub
 Private Sub TST_DP_DeleteScratchSheet()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             DELETE SCRATCH SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes the scratch worksheet after the regression run
 '
@@ -5739,13 +5739,13 @@ Private Sub TST_DP_DeleteScratchSheet()
 '   Called from the CleanExit path of TST_DP_RunAllInternal, which runs under
 '   On Error Resume Next and checks the step with TST_DP_CheckCleanupStep
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE AND RELEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete the scratch sheet if the host workbook is available
         If Not gTST_DP_HostWorkbook Is Nothing Then
             TST_DP_DeleteWorksheetIfExists gTST_DP_HostWorkbook, TST_DP_SCRATCH_SHEET_NAME
@@ -5759,9 +5759,9 @@ Public Sub TST_DP_DeleteWorksheetIfExists( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal SheetName As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          DELETE WORKSHEET IF EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes a named worksheet from a workbook when it exists
 '
@@ -5794,20 +5794,20 @@ Public Sub TST_DP_DeleteWorksheetIfExists( _
 '   The caller is responsible for DisplayAlerts: Worksheet.Delete asks for
 '   confirmation when alerts are on
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_DeleteWorksheetIfExists"  'Current procedure name
 
     Dim TargetSheet     As Excel.Worksheet  'Worksheet to delete
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE AND DELETE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the host workbook is not available
         If HostWorkbook Is Nothing Then Exit Sub
 
@@ -5834,19 +5834,19 @@ Public Sub TST_DP_DeleteWorksheetIfExists( _
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                STATE HELPERS
+'                                 STATE HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               CAPTURE SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Captures all DatePicker settings and transient state into a snapshot
 '
@@ -5875,19 +5875,19 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENSURE SETTINGS ARE LOADED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are in memory before capturing them
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE SETTINGS STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Copy every setting and transient value into the snapshot
         Snapshot.ShowRightClick = gDP_ShowRightClick
         Snapshot.ShowGridIcon = gDP_ShowGridIcon
@@ -5911,9 +5911,9 @@ End Sub
 Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               RESTORE SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores all DatePicker settings and transient state from a snapshot
 '
@@ -5942,13 +5942,13 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE SETTINGS STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Copy every setting and transient value back from the snapshot
         gDP_ShowRightClick = Snapshot.ShowRightClick
         gDP_ShowGridIcon = Snapshot.ShowGridIcon
@@ -5967,9 +5967,9 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
         gDP_SelectedDate = Snapshot.SelectedDate
         gDP_HasSelectedDate = Snapshot.HasSelectedDate
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST AND SYNCHRONIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Persist the restored settings to the registry
         M_Settings_Save
     'Synchronize the context menu with the restored settings
@@ -5986,9 +5986,9 @@ End Sub
 Private Sub TST_DP_CaptureApplicationState(ByRef Snapshot As TRegDPApplicationSnapshot)
 
 '
-'------------------------------------------------------------------------------
-'                          CAPTURE APPLICATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           CAPTURE APPLICATION STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Captures selected Excel Application properties into a snapshot
 '
@@ -6021,13 +6021,13 @@ Private Sub TST_DP_CaptureApplicationState(ByRef Snapshot As TRegDPApplicationSn
 '   Snapshot.StatusBarText is left unchanged when the StatusBar is Excel-owned.
 '   TST_DP_RestoreApplicationState puts back what this captures
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE APPLICATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         Snapshot.ScreenUpdating = Excel.Application.ScreenUpdating
         Snapshot.EnableEvents = Excel.Application.EnableEvents
         Snapshot.DisplayAlerts = Excel.Application.DisplayAlerts
@@ -6044,9 +6044,9 @@ End Sub
 Private Sub TST_DP_PrepareApplicationForRun()
 
 '
-'------------------------------------------------------------------------------
-'                         PREPARE APPLICATION FOR RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          PREPARE APPLICATION FOR RUN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets the Excel Application state used by the regression harness during a run
 '
@@ -6076,13 +6076,13 @@ Private Sub TST_DP_PrepareApplicationForRun()
 '   Called by TST_DP_RunAllInternal after TST_DP_CaptureApplicationState.
 '   Calculation is captured there but not changed here
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET HARNESS APPLICATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         Excel.Application.ScreenUpdating = False
         Excel.Application.EnableEvents = False
         Excel.Application.DisplayAlerts = False
@@ -6093,9 +6093,9 @@ End Sub
 Private Sub TST_DP_RestoreApplicationState(ByRef Snapshot As TRegDPApplicationSnapshot)
 
 '
-'------------------------------------------------------------------------------
-'                          RESTORE APPLICATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           RESTORE APPLICATION STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores the Excel Application state from a snapshot captured before the run
 '
@@ -6128,13 +6128,13 @@ Private Sub TST_DP_RestoreApplicationState(ByRef Snapshot As TRegDPApplicationSn
 ' NOTES
 '   Snapshot is filled by TST_DP_CaptureApplicationState before the run
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE APPLICATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         Excel.Application.Calculation = Snapshot.CalculationMode
         Excel.Application.DisplayAlerts = Snapshot.DisplayAlerts
         Excel.Application.EnableEvents = Snapshot.EnableEvents
@@ -6151,9 +6151,9 @@ End Sub
 Private Sub TST_DP_ResetDatePickerArtifacts()
 
 '
-'------------------------------------------------------------------------------
-'                   RESET DATEPICKER ARTIFACTS (SETUP ONLY)
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    RESET DATEPICKER ARTIFACTS (SETUP ONLY)
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears transient DatePicker UI artifacts before a run, so the run starts from
 '   a known state.
@@ -6197,13 +6197,13 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
 '   single-provider environment, and a genuine two-provider session is a manual
 '   validation case that this pack cannot construct anyway.
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET ARTIFACTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress individual setup failures
         On Error Resume Next
     'Stop the live-clock timer
@@ -6235,9 +6235,9 @@ End Sub
 Public Function TST_DP_ContextMenuControlCount() As Long
 
 '
-'------------------------------------------------------------------------------
-'                         COUNT CONTEXT MENU CONTROLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          COUNT CONTEXT MENU CONTROLS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts the DatePicker's own controls left on the Excel context menus.
 '
@@ -6270,13 +6270,13 @@ Public Function TST_DP_ContextMenuControlCount() As Long
 '   cannot be renamed for backward compatibility, so duplicating it is safe in a
 '   way that duplicating an ordinary constant would not be.
 '
-' UPDATED
-'   2026-11-28
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-28
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_ContextMenuControlCount"  'Current procedure name
 
     Const MENU_TAG          As String = "VBA_DATETIMEPICKER"    'Legacy context-menu tag
@@ -6284,17 +6284,17 @@ Public Function TST_DP_ContextMenuControlCount() As Long
     Dim Bar                 As Object       'Current command bar
     Dim FoundCount          As Long         'DatePicker controls found
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a probe raise into teardown
         On Error Resume Next
     'Set safe default result
         TST_DP_ContextMenuControlCount = 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT TAGGED CONTROLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Walk every command bar the DatePicker registers on
         For Each Bar In Excel.Application.CommandBars
             If TST_DP_IsContextMenuBarForTest(Bar) Then
@@ -6302,9 +6302,9 @@ Public Function TST_DP_ContextMenuControlCount() As Long
             End If
         Next Bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN COUNT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report what was found
         TST_DP_ContextMenuControlCount = FoundCount
     'Release object references
@@ -6317,9 +6317,9 @@ End Function
 Public Function TST_DP_IsContextMenuBarForTest(ByVal Bar As Object) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       IS A DATEPICKER CONTEXT MENU BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a command bar carries one of the names the DatePicker
 '   registers on. An unreadable name is not a match.
@@ -6348,28 +6348,28 @@ Public Function TST_DP_IsContextMenuBarForTest(ByVal Bar As Object) As Boolean
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_IsContextMenuBarForTest"  'Current procedure name
 
     Dim BarName         As String       'Name read from the bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Treat an unreadable bar as no match
         On Error Resume Next
     'Set safe default result
         TST_DP_IsContextMenuBarForTest = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MATCH BAR NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the bar name, leaving it empty when it cannot be read
         BarName = VBA.vbNullString
         BarName = Bar.Name
@@ -6388,9 +6388,9 @@ Public Function TST_DP_MenuCaptionOnBarForTest( _
     ByVal Bar As Object, _
     ByVal MenuTag As String) As String
 '
-'------------------------------------------------------------------------------
-'                      READ THE TAGGED CONTROL'S CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       READ THE TAGGED CONTROL'S CAPTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the caption of the first control on one command bar that carries
 '   the given tag, or an empty string when there is none or it cannot be read.
@@ -6422,29 +6422,29 @@ Public Function TST_DP_MenuCaptionOnBarForTest( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_MenuCaptionOnBarForTest"  'Current procedure name
 
     Dim Ctl             As Object       'Current command bar control
     Dim CtlTag          As String       'Tag read from the control
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Treat an unreadable control as no match
         On Error Resume Next
     'Set safe default result
         TST_DP_MenuCaptionOnBarForTest = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND TAGGED CONTROL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the caption of the first control carrying the tag
         For Each Ctl In Bar.Controls
             'Read the tag, leaving it empty when it cannot be read
@@ -6457,9 +6457,9 @@ Public Function TST_DP_MenuCaptionOnBarForTest( _
             End If
         Next Ctl
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set Ctl = Nothing
     'Clear any suppressed read error
@@ -6471,9 +6471,9 @@ Public Function TST_DP_CountMenuTagOnBarForTest( _
     ByVal Bar As Object, _
     ByVal MenuTag As String) As Long
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       COUNT TAGGED CONTROLS ON ONE BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts the controls on one command bar that carry the given tag. An
 '   unreadable control is not counted.
@@ -6504,28 +6504,28 @@ Public Function TST_DP_CountMenuTagOnBarForTest( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_CountMenuTagOnBarForTest" 'Current procedure name
 
     Dim Ctl             As Object       'Current command bar control
     Dim CtlTag          As String       'Tag read from the control
     Dim FoundCount      As Long         'Tagged controls found
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Treat an unreadable control as no match
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT TAGGED CONTROLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count every control carrying the tag
         For Each Ctl In Bar.Controls
             'Read the tag, leaving it empty when it cannot be read
@@ -6537,9 +6537,9 @@ Public Function TST_DP_CountMenuTagOnBarForTest( _
             End If
         Next Ctl
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the count
         TST_DP_CountMenuTagOnBarForTest = FoundCount
     'Release object references
@@ -6552,9 +6552,9 @@ End Function
 Private Sub TST_DP_RestoreManagerState()
 
 '
-'------------------------------------------------------------------------------
-'                            RESTORE MANAGER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             RESTORE MANAGER STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores the global DatePicker manager to its pre-run state
 '
@@ -6582,19 +6582,19 @@ Private Sub TST_DP_RestoreManagerState()
 '   mTST_DP_HadManager is captured by TST_DP_RunAllInternal before the run.
 '   Errors are suppressed only around M_Picker_EnsureManager
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE CURRENT MANAGER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the current global manager reference
         Set gDP_Manager = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECREATE MANAGER IF NEEDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Recreate the manager only when one existed before the run
         If mTST_DP_HadManager Then
             On Error Resume Next
@@ -6606,20 +6606,20 @@ Private Sub TST_DP_RestoreManagerState()
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                SHAPE HELPERS
+'                                 SHAPE HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function TST_DP_ShapeExists( _
     ByVal TargetSheet As Excel.Worksheet, _
     ByVal ShapeName As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                 SHAPE EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a named shape exists on a worksheet
 '
@@ -6650,20 +6650,20 @@ Public Function TST_DP_ShapeExists( _
 '   Public so the demo suites in demo/test/M_DEMO_TEST.bas can call it (#35).
 '   A Function does not appear in the Macro dialog
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_ShapeExists"  'Current procedure name
 
     Dim TargetShape     As Excel.Shape  'Resolved shape reference
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Default to not found
         TST_DP_ShapeExists = False
     'Exit when the target sheet is not available
@@ -6682,9 +6682,9 @@ Public Function TST_DP_ShapeIsVisible( _
     ByVal TargetSheet As Excel.Worksheet, _
     ByVal ShapeName As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               SHAPE IS VISIBLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a named shape exists and is visible on a worksheet
 '
@@ -6715,20 +6715,20 @@ Public Function TST_DP_ShapeIsVisible( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_ShapeIsVisible"   'Current procedure name
 
     Dim TargetShape     As Excel.Shape  'Resolved shape reference
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE VISIBILITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Default to not visible
         TST_DP_ShapeIsVisible = False
     'Exit when the target sheet is not available
@@ -6750,9 +6750,9 @@ Public Function TST_DP_CountNamedShapes( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal ShapeName As String) As Long
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              COUNT NAMED SHAPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts all shapes with a given name across all worksheets in a workbook
 '
@@ -6786,22 +6786,22 @@ Public Function TST_DP_CountNamedShapes( _
 '   during For Each on some Excel builds, which is why the inner loop
 '   suppresses errors
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_CountNamedShapes" 'Current procedure name
 
     Dim TargetSheet     As Excel.Worksheet  'Worksheet being inspected
     Dim TargetShape     As Excel.Shape      'Shape being inspected
     Dim ShapeCount      As Long             'Running count of matching shapes
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT SHAPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Default to zero
         ShapeCount = 0
     'Exit when the host workbook is not available
@@ -6838,19 +6838,19 @@ Public Function TST_DP_CountNamedShapes( _
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                             CALLBACK RESOLUTION
+'                              CALLBACK RESOLUTION
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function TST_DP_QualifiedMacroName(ByVal MacroName As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             QUALIFIED MACRO NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns a runnable callback macro name for Application.Run regression tests
 '
@@ -6888,13 +6888,13 @@ Public Function TST_DP_QualifiedMacroName(ByVal MacroName As String) As String
 '   date while resolving the runnable name. The regression callbacks used here
 '   are side-effect free
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_cDP_TestSupport.TST_DP_QualifiedMacroName"   'Current procedure name
 
     Dim NormalizedMacroName     As String       'Normalized callback macro name
@@ -6905,26 +6905,26 @@ Public Function TST_DP_QualifiedMacroName(ByVal MacroName As String) As String
     Dim RunErrNumber            As Long         'Application.Run error number
     Dim RunErrDescription       As String       'Application.Run error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Normalize the supplied macro name
         NormalizedMacroName = VBA.Trim$(MacroName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject blank callback names
         If VBA.LenB(NormalizedMacroName) = 0 Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
                 "MacroName cannot be blank"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD CANDIDATE NAMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the workbook qualifier with escaped single quotes
         WorkbookQualifier = "'" & VBA.Replace(ThisWorkbook.Name, "'", "''") & "'!"
     'Candidate 1: workbook and module qualified
@@ -6934,9 +6934,9 @@ Public Function TST_DP_QualifiedMacroName(ByVal MacroName As String) As String
     'Candidate 3: unqualified
         CandidateNames(3) = NormalizedMacroName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE CANDIDATES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Test each candidate in order and return the first that succeeds
         For CandidateIndex = LBound(CandidateNames) To UBound(CandidateNames)
             'Suppress the probe error
@@ -6961,24 +6961,24 @@ Public Function TST_DP_QualifiedMacroName(ByVal MacroName As String) As String
             End If
         Next CandidateIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RAISE RESOLUTION FAILURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise a descriptive error when no candidate succeeded
         Err.Raise vbObjectError + 514, PROC_NAME, _
             "Unable to resolve runnable callback name for '" & NormalizedMacroName & _
             "'. Last Application.Run error: " & VBA.CStr(RunErrNumber) & _
             " - " & RunErrDescription
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -6987,20 +6987,20 @@ ErrorHandler:
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                            CONDITIONAL FORMATTING
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub TST_DP_ApplyFailConditionalFormat( _
     ByVal WS As Excel.Worksheet, _
     ByVal TargetRange As Excel.Range)
 '
-'------------------------------------------------------------------------------
-'                        APPLY FAIL CONDITIONAL FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         APPLY FAIL CONDITIONAL FORMAT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies a text-contains FAIL conditional formatting rule to a supplied
 '   worksheet range
@@ -7037,28 +7037,28 @@ Public Sub TST_DP_ApplyFailConditionalFormat( _
 '
 '   This routine does not select or activate any worksheet or range
 '
-' UPDATED
-'   2026-05-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_ApplyFailConditionalFormat"   'Current procedure name
 
     Dim FailCondition       As Excel.FormatCondition 'Created conditional-formatting rule
     Dim ErrorNumber         As Long                  'Captured error number
     Dim ErrorDescription    As String                'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a missing worksheet reference
         If WS Is Nothing Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
@@ -7075,9 +7075,9 @@ Public Sub TST_DP_ApplyFailConditionalFormat( _
                 "TargetRange must belong to the supplied worksheet"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD CONDITIONAL FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add a text-contains FAIL rule to the target range
         Set FailCondition = TargetRange.FormatConditions.Add( _
             Type:=xlTextString, _
@@ -7087,9 +7087,9 @@ Public Sub TST_DP_ApplyFailConditionalFormat( _
     'Move the new rule to first priority
         FailCondition.SetFirstPriority
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY FORMAT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply bold white font to FAIL cells
         With FailCondition.Font
             .Bold = True
@@ -7108,18 +7108,18 @@ Public Sub TST_DP_ApplyFailConditionalFormat( _
     'Allow lower-priority rules to continue evaluating
         FailCondition.StopIfTrue = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release object references
         Set FailCondition = Nothing
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error
         ErrorNumber = Err.Number

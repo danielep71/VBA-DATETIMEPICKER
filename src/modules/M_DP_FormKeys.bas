@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_FormKeys
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Translates a key pressed in the DatePicker form into one command
 '
@@ -40,19 +40,19 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-05
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_FORMKEY_CTRL_MASK             As Integer = 2           'MSForms Ctrl modifier mask
     Private Const DP_FORMKEY_ALT_MASK              As Integer = 4           'MSForms Alt modifier mask
     Private Const DP_FORMKEY_DAYS_PER_WEEK         As Long = 7              'Days moved by Up and Down
     Private Const DP_FORMKEY_MONTHS_PER_YEAR       As Long = 12             'Months moved by Ctrl+PageUp and Ctrl+PageDown
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC ENUMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Enum DP_FormKeyCommand
         DP_FormKey_None = 0                     'Not handled; the key is not consumed
         DP_FormKey_HideSettings = 1             'Hide the settings panel
@@ -71,11 +71,11 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                 KEY COMMANDS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_FormKeys_Resolve( _
@@ -85,9 +85,9 @@ Public Function M_FormKeys_Resolve( _
     ByVal PickerPanelVisible As Boolean, _
     ByRef Amount As Long) As DP_FormKeyCommand
 '
-'------------------------------------------------------------------------------
-'                             RESOLVE KEY COMMAND
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RESOLVE KEY COMMAND
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the command a key press runs in the DatePicker form
 '
@@ -136,13 +136,13 @@ Public Function M_FormKeys_Resolve( _
 ' NOTES
 '   Alt+arrow keys stay unhandled so Excel and Windows keep them
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_FormKeys.M_FormKeys_Resolve"
 
     Dim CtrlIsPressed       As Boolean              'True when Ctrl is pressed
@@ -150,9 +150,9 @@ Public Function M_FormKeys_Resolve( _
     Dim LetterAllowed       As Boolean              'True when letter shortcuts may run
     Dim Command             As DP_FormKeyCommand    'Resolved command
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start with no command and no amount
         Command = DP_FormKey_None
         Amount = 0
@@ -161,9 +161,9 @@ Public Function M_FormKeys_Resolve( _
         AltIsPressed = ((Shift And DP_FORMKEY_ALT_MASK) <> 0)
         LetterAllowed = Not CtrlIsPressed And Not AltIsPressed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE PANEL KEYS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Let a visible panel own the keyboard; only Escape is handled there
         If SettingsPanelVisible Or PickerPanelVisible Then
             If KeyCode = vbKeyEscape Then
@@ -177,9 +177,9 @@ Public Function M_FormKeys_Resolve( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CALENDAR KEYS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Map the key to a calendar command
         Select Case KeyCode
             Case vbKeyEscape
@@ -226,9 +226,9 @@ Public Function M_FormKeys_Resolve( _
                 Command = DP_FormKey_None
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the command
         M_FormKeys_Resolve = Command
 

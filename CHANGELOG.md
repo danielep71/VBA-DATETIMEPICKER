@@ -483,6 +483,15 @@ Use only the categories needed by a release.
   administrator bypass allowed, and the names of its one secret and one
   variable. The branch restriction was added during the inventory; before it,
   any branch could deploy to the environment.
+- The comment layout of every VBA component follows the updated house style
+  ([#305](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/305)), with
+  no code change: banner lines are 80 columns instead of 79, procedure and
+  group titles are re-centered, and each procedure header ends with
+  `' Author:` and `' Updated:` lines instead of the UPDATED field, keeping its
+  date. Component headers keep UPDATED. `check_vba_jumps` enforces the new
+  layout (still 13 gates) and rejects the former UPDATED field in a procedure;
+  the stale-date check and `docs_contract` read the Updated line, and a pull
+  request base in the former layout is still read.
 
 ### Fixed
 

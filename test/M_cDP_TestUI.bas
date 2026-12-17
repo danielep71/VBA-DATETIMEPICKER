@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_cDP_TestUI
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the calendar-grid, form-key, form-layout, settings-panel, form-bridge,
 '   date-selection and UI smoke regression suites
@@ -53,23 +53,23 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                  UI SUITES
+'                                   UI SUITES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub TST_DP_RunSuite_DateGrid()
 
 '
-'------------------------------------------------------------------------------
-'                               DATE GRID SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                DATE GRID SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the calendar-grid date rules the form takes from M_DP_DateGrid
 '
@@ -105,13 +105,13 @@ Public Sub TST_DP_RunSuite_DateGrid()
 ' NOTES
 '   The suite changes gDP_AllowOutsideMonthSelection and restores it on exit
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_cDP_TestUI.TST_DP_RunSuite_DateGrid" 'Current procedure name
 
     Dim DisplayYear             As Long                 'Display year moved by a shift
@@ -121,9 +121,9 @@ Public Sub TST_DP_RunSuite_DateGrid()
     Dim CellState               As DP_DayCellState      'Resolved day-cell state
     Dim OriginalAllowOutside    As Boolean              'Outside-month setting before the suite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "DateGrid"
     'Enable suite-level error handling
@@ -131,9 +131,9 @@ Public Sub TST_DP_RunSuite_DateGrid()
     'Remember the outside-month setting the cell-state checks change
         OriginalAllowOutside = gDP_AllowOutsideMonthSelection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISPLAY-MONTH GUARD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept an ordinary month and the first and last complete grids
         TST_DP_AssertEqualsLong "Display month May 2026 is accepted", _
             0, TST_DP_FormServiceError("ValidateMay2026")
@@ -156,9 +156,9 @@ Public Sub TST_DP_RunSuite_DateGrid()
         TST_DP_AssertEqualsLong "December 9999 raises 516", _
             vbObjectError + 516, TST_DP_FormServiceError("ValidateDecember9999")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MONTH SHIFTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Move forward across a year boundary
         DisplayYear = 2026
         DisplayMonth = 12
@@ -200,9 +200,9 @@ Public Sub TST_DP_RunSuite_DateGrid()
         TST_DP_AssertEqualsLong "A refused back shift keeps the year", 100, DisplayYear
         TST_DP_AssertEqualsLong "A refused back shift keeps the month", 2, DisplayMonth
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIRST VISIBLE DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the grid of a month beginning on Friday in the week before
         TST_DP_AssertDateEquals "May 2026 Sunday grid starts on 26 April", _
             VBA.DateSerial(2026, 4, 26), _
@@ -223,9 +223,9 @@ Public Sub TST_DP_RunSuite_DateGrid()
         TST_DP_AssertEqualsLong "First visible date of a Tuesday week raises 517", _
             vbObjectError + 517, TST_DP_FormServiceError("FirstVisibleTuesday")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HIGHLIGHTED DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prefer the keyboard date and drop its time
         HasHighlighted = M_DateGrid_ResolveHighlightedDate( _
             True, VBA.DateSerial(2026, 5, 10) + VBA.TimeSerial(14, 30, 0), _
@@ -249,9 +249,9 @@ Public Sub TST_DP_RunSuite_DateGrid()
             HighlightedDate)
         TST_DP_AssertFalse "No keyboard or selected date highlights nothing", HasHighlighted
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DAY-CELL STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe a highlighted Sunday inside the displayed month
         gDP_AllowOutsideMonthSelection = False
         CellState = M_DateGrid_GetDayCellState( _
@@ -286,18 +286,18 @@ Public Sub TST_DP_RunSuite_DateGrid()
             VBA.DateSerial(2026, 5, 15), False, VBA.DateSerial(2026, 5, 10))
         TST_DP_AssertTrue "An outside-month cell is selectable when allowed", CellState.IsSelectable
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Restore the outside-month setting
         gDP_AllowOutsideMonthSelection = OriginalAllowOutside
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "DateGrid suite failed", _
@@ -311,9 +311,9 @@ End Sub
 Public Sub TST_DP_RunSuite_FormKeys()
 
 '
-'------------------------------------------------------------------------------
-'                               FORM KEYS SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                FORM KEYS SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the keyboard map the form takes from M_DP_FormKeys
 '
@@ -341,13 +341,13 @@ Public Sub TST_DP_RunSuite_FormKeys()
 ' NOTES
 '   MSForms reports Shift as 1, Ctrl as 2 and Alt as 4
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_cDP_TestUI.TST_DP_RunSuite_FormKeys" 'Current procedure name
 
     Const NO_MODIFIER           As Integer = 0          'No modifier pressed
@@ -355,17 +355,17 @@ Public Sub TST_DP_RunSuite_FormKeys()
     Const CTRL_MASK             As Integer = 2          'MSForms Ctrl mask
     Const ALT_MASK              As Integer = 4          'MSForms Alt mask
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "FormKeys"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PANEL KEYS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Let Escape hide the open panel, the settings panel first
         TST_DP_AssertFormKey "Escape hides the settings panel", _
             vbKeyEscape, NO_MODIFIER, True, False, DP_FormKey_HideSettings, 0
@@ -379,9 +379,9 @@ Public Sub TST_DP_RunSuite_FormKeys()
         TST_DP_AssertFormKey "M is ignored under the picker panel", _
             vbKeyM, NO_MODIFIER, False, True, DP_FormKey_None, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE AND SELECT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Close on Escape and select on Enter or Space
         TST_DP_AssertFormKey "Escape closes the picker", _
             vbKeyEscape, NO_MODIFIER, False, False, DP_FormKey_Close, 0
@@ -390,9 +390,9 @@ Public Sub TST_DP_RunSuite_FormKeys()
         TST_DP_AssertFormKey "Space selects the keyboard date", _
             vbKeySpace, NO_MODIFIER, False, False, DP_FormKey_SelectDate, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DAY MOVES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Move by a day or a week
         TST_DP_AssertFormKey "Left moves back one day", _
             vbKeyLeft, NO_MODIFIER, False, False, DP_FormKey_MoveDays, -1
@@ -408,9 +408,9 @@ Public Sub TST_DP_RunSuite_FormKeys()
         TST_DP_AssertFormKey "Alt+Left is not handled", _
             vbKeyLeft, ALT_MASK, False, False, DP_FormKey_None, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MONTH MOVES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Move by a month, or a year with Ctrl
         TST_DP_AssertFormKey "PageUp moves back one month", _
             vbKeyPageUp, NO_MODIFIER, False, False, DP_FormKey_MoveMonths, -1
@@ -423,9 +423,9 @@ Public Sub TST_DP_RunSuite_FormKeys()
         TST_DP_AssertFormKey "Alt+PageUp is not handled", _
             vbKeyPageUp, ALT_MASK, False, False, DP_FormKey_None, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MONTH EDGES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Jump to the first or the last day of the month
         TST_DP_AssertFormKey "Home moves to the first day of the month", _
             vbKeyHome, NO_MODIFIER, False, False, DP_FormKey_FirstDayOfMonth, 0
@@ -434,9 +434,9 @@ Public Sub TST_DP_RunSuite_FormKeys()
         TST_DP_AssertFormKey "Alt+End is not handled", _
             vbKeyEnd, ALT_MASK, False, False, DP_FormKey_None, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LETTER SHORTCUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the pickers and run Today and Now
         TST_DP_AssertFormKey "M opens the month picker", _
             vbKeyM, NO_MODIFIER, False, False, DP_FormKey_ShowMonths, 0
@@ -454,22 +454,22 @@ Public Sub TST_DP_RunSuite_FormKeys()
         TST_DP_AssertFormKey "Alt+N is not handled", _
             vbKeyN, ALT_MASK, False, False, DP_FormKey_None, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNKNOWN KEYS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave any other key to Excel
         TST_DP_AssertFormKey "F5 is not handled", _
             vbKeyF5, NO_MODIFIER, False, False, DP_FormKey_None, 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "FormKeys suite failed", _
@@ -481,9 +481,9 @@ End Sub
 Public Sub TST_DP_RunSuite_FormLayout()
 
 '
-'------------------------------------------------------------------------------
-'                              FORM LAYOUT SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               FORM LAYOUT SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the calendar-grid geometry the form takes from M_DP_FormLayout
 '
@@ -514,26 +514,26 @@ Public Sub TST_DP_RunSuite_FormLayout()
 ' NOTES
 '   The expected sizes are the ones the form has used since v1.0
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_cDP_TestUI.TST_DP_RunSuite_FormLayout"   'Current procedure name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "FormLayout"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GRID CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept the shipped grid constants
         TST_DP_AssertEqualsLong "The grid constants describe a valid grid", _
             0, TST_DP_FormServiceError("ValidateCalendarGrid")
@@ -542,24 +542,24 @@ Public Sub TST_DP_RunSuite_FormLayout()
         TST_DP_AssertEqualsLong "The cell count is rows times columns", _
             DP_DAY_GRID_ROWS * DP_DAY_LABELS_PER_ROW, DP_DAY_LABEL_COUNT
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GRID EDGES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Place the grid's right and bottom edges
         TST_DP_AssertTrue "The grid is 198 points wide", _
             M_FormLayout_GetCalendarGridWidth() = 198
         TST_DP_AssertTrue "The grid ends 200 points from the top", _
             M_FormLayout_GetCalendarGridBottom() = 200
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "FormLayout suite failed", _
@@ -571,9 +571,9 @@ End Sub
 Public Sub TST_DP_RunSuite_SettingsPanelSave()
 
 '
-'------------------------------------------------------------------------------
-'                          SETTINGS PANEL SAVE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           SETTINGS PANEL SAVE SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the real settings-panel save without the form
 '
@@ -616,13 +616,13 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
 '   were. Turning WinAPI styling on is skipped where the platform cannot use it,
 '   because loading the settings turns it off there
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_cDP_TestUI.TST_DP_RunSuite_SettingsPanelSave"    'Current procedure name
 
     Const SAVE_FAULT            As Long = 4242                  'Offset of the injected save error
@@ -634,9 +634,9 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
     Dim OriginalKeyboard        As Boolean                      'Keyboard shortcut before the suite
     Dim ErrorNumber             As Long                         'Error a refused save raised
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "SettingsPanelSave"
     'Enable suite-level error handling
@@ -646,9 +646,9 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
         Original = TST_DP_SettingsPanelCurrentValues()
         OriginalKeyboard = gDP_EnableKeyboardShortcut
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIRST-DAY CHOICE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the first day from the list position
         TST_DP_AssertEqualsLong "List item 0 is Sunday", _
             vbSunday, M_SettingsPanel_ResolveFirstDay(0, vbNullString)
@@ -662,18 +662,18 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
         TST_DP_AssertEqualsLong "Typed 'Tuesday' raises 518", _
             vbObjectError + 518, TST_DP_FormServiceError("ResolveFirstDayTuesday")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAVE WITHOUT CHANGES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Save the values already in use
         Values = Original
         Changes = M_SettingsPanel_Commit(Values)
         TST_DP_AssertFalse "A save of the current values reports no change", _
             TST_DP_SettingsPanelAnyChange(Changes)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAVE CHANGING EVERY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Flip every setting the panel shows
         Values = Original
         If Original.FirstDayOfWeek = vbSunday Then
@@ -725,9 +725,9 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
         TST_DP_AssertTrue "The keyboard shortcut survives the save unchanged", _
             gDP_EnableKeyboardShortcut = OriginalKeyboard
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FAILED SAVE ROLLS BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Make the next save fail after the state was changed
         M_SettingsPanel_Test_ArmSaveFault vbObjectError + SAVE_FAULT
         ErrorNumber = TST_DP_SettingsPanelCommitError(Original)
@@ -747,9 +747,9 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
         TST_DP_AssertTrue "The next save succeeds after the fault", _
             TST_DP_SettingsPanelValuesEqual(Current, Original)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVALID FIRST DAY IS REFUSED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Refuse a first day other than Sunday or Monday before changing anything
         Values = Original
         Values.FirstDayOfWeek = vbTuesday
@@ -760,9 +760,9 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
         TST_DP_AssertTrue "A refused save changes no setting", _
             TST_DP_SettingsPanelValuesEqual(Current, Original)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Let a restore error reach TST_DP_RunSuiteSafe instead of looping
         On Error GoTo 0
@@ -772,9 +772,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "SettingsPanelSave suite failed", _
@@ -788,9 +788,9 @@ End Sub
 Public Sub TST_DP_RunSuite_FormBridge()
 
 '
-'------------------------------------------------------------------------------
-'                              FORM BRIDGE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               FORM BRIDGE SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates non-visual DatePicker form bridge state
 '
@@ -825,28 +825,28 @@ Public Sub TST_DP_RunSuite_FormBridge()
 '   This suite never shows UF_DatePicker. The label hook cases load it hidden
 '   and unload every instance before they return
 '
-' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestUI.TST_DP_RunSuite_FormBridge"   'Current procedure name
 
     Dim ConsumedDate    As Date     'Date consumed from the initial-date bridge
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "FormBridge"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIAL DATE CONSUMPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prepare the initial-date bridge value
         gDP_InitialDate = VBA.DateSerial(2026, 5, 3)
 
@@ -870,9 +870,9 @@ Public Sub TST_DP_RunSuite_FormBridge()
         TST_DP_AssertFalse "Initial date cannot be consumed twice", _
             M_FormBridge_ConsumeInitialDate(ConsumedDate)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NO-FORM BRIDGE CALLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Close the picker when no form may be loaded
         DP_Close
 
@@ -886,23 +886,23 @@ Public Sub TST_DP_RunSuite_FormBridge()
         TST_DP_RecordPass "M_FormBridge_RefreshFromCell is safe with no visible form", _
             vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LABEL ACTION CONTRACT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Test the registry the label hooks are checked against
         TST_DP_FormBridge_AssertLabelActions
     'Test valid and invalid label hook bindings on a hidden picker form
         TST_DP_FormBridge_AssertLabelHookBindings
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "FormBridge suite failed", _
@@ -914,9 +914,9 @@ End Sub
 Public Sub TST_DP_RunSuite_SelectDate()
 
 '
-'------------------------------------------------------------------------------
-'                              SELECT DATE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               SELECT DATE SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates M_Picker_SelectDate write-back, state capture, rollback, and
 '   lifecycle behavior
@@ -965,20 +965,20 @@ Public Sub TST_DP_RunSuite_SelectDate()
 '   The target cell is selected before each M_Picker_SelectDate call so that
 '   M_WriteBack_Apply uses the correct Excel selection as its write target.
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestUI.TST_DP_RunSuite_SelectDate"   'Current procedure name
 
     Dim TargetCell      As Excel.Range   'Write-back target cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "SelectDate"
     'Enable suite-level error handling
@@ -1004,9 +1004,9 @@ Public Sub TST_DP_RunSuite_SelectDate()
     'path attempts to close a form that was never opened
         M_Settings_SetCloseAfterSelection False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SUCCESSFUL WRITE-BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Select the target cell before the first SelectDate call
         TargetCell.Select
     'Call M_Picker_SelectDate with a valid date
@@ -1029,9 +1029,9 @@ Public Sub TST_DP_RunSuite_SelectDate()
         TST_DP_AssertTrue "SelectDate writes a date-only value", _
             (VBA.CDbl(TargetCell.Value2) = VBA.Int(VBA.CDbl(TargetCell.Value2)))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPEATED WRITE-BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Select the target cell before the second SelectDate call
         TargetCell.Select
     'Call M_Picker_SelectDate with a different date to verify repeated write-back
@@ -1046,15 +1046,15 @@ Public Sub TST_DP_RunSuite_SelectDate()
         TST_DP_AssertDateEquals "gDP_SelectedDate is updated after repeated write-back", _
             VBA.DateSerial(2026, 12, 31), gDP_SelectedDate
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ZERO DATE REJECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert that M_Picker_SelectDate raises when passed a zero date
         TST_DP_ExpectError_SelectDateZero
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NOTABLEGROW = TRUE PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Select the target cell before the NoTableGrow call
         TargetCell.Select
     'Call M_Picker_SelectDate with NoTableGrow = True
@@ -1066,9 +1066,9 @@ Public Sub TST_DP_RunSuite_SelectDate()
         TST_DP_AssertCellDateEquals "SelectDate writes correctly with NoTableGrow = True", _
             VBA.DateSerial(2026, 3, 15), TargetCell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSEAFTERSELECTION = TRUE PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set CloseAfterSelection = True via setter
         M_Settings_SetCloseAfterSelection True
 
@@ -1091,9 +1091,9 @@ Public Sub TST_DP_RunSuite_SelectDate()
         TST_DP_RecordPass "SelectDate with CloseAfterSelection = True does not raise", _
             vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSEAFTERSELECTION = FALSE PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore CloseAfterSelection = False via setter
         M_Settings_SetCloseAfterSelection False
 
@@ -1112,17 +1112,17 @@ Public Sub TST_DP_RunSuite_SelectDate()
         TST_DP_RecordPass "SelectDate with CloseAfterSelection = False does not raise", _
             vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set TargetCell = Nothing
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Release object references
         Set TargetCell = Nothing
@@ -1136,9 +1136,9 @@ End Sub
 Public Sub TST_DP_RunSuite_UISmoke()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                UI SMOKE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Opens and closes UF_DatePicker as a minimal visual lifecycle smoke test
 '
@@ -1171,21 +1171,21 @@ Public Sub TST_DP_RunSuite_UISmoke()
 '   This suite briefly opens UF_DatePicker and should be run manually before a
 '   release rather than on every development edit
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestUI.TST_DP_RunSuite_UISmoke"  'Current procedure name
 
     Dim ErrorNumber         As Long                 'Captured error number
     Dim ErrorDescription    As String               'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "UISmoke"
     'Enable suite-level error handling
@@ -1199,9 +1199,9 @@ Public Sub TST_DP_RunSuite_UISmoke()
     'Ensure the manager infrastructure is available
         M_Picker_EnsureManager
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPEN FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the DatePicker form
         DP_Show
     'Allow modeless form events to process
@@ -1213,9 +1213,9 @@ Public Sub TST_DP_RunSuite_UISmoke()
         TST_DP_AssertTrue "DP_Show makes the picker visible", _
             gDP_Manager.PickerVisible
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Close the DatePicker form
         DP_Close
     'Allow modeless form events to process
@@ -1224,15 +1224,15 @@ Public Sub TST_DP_RunSuite_UISmoke()
         TST_DP_AssertFalse "DP_Close hides the picker", _
             gDP_Manager.PickerVisible
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Capture the escaping error before any On Error statement resets Err
         ErrorNumber = Err.Number
@@ -1250,19 +1250,19 @@ SuiteFail:
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                             FORM SERVICE HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub TST_DP_FormBridge_AssertLabelActions()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       ASSERT THE LABEL ACTION CONTRACT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Tests the registry of click handlers and label actions in M_DP_FormBridge
 '
@@ -1295,13 +1295,13 @@ Private Sub TST_DP_FormBridge_AssertLabelActions()
 '   tools/check_source.py keeps the registry equal to the router's Case labels;
 '   these cases test the index and normalization rules it cannot read
 '
-' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLICK HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept the form's click router, trimmed and in any case
         TST_DP_AssertTrue "Label contract accepts the click router", _
             M_FormBridge_IsKnownClickHandler("UF_PickerPanel_HandleAction")
@@ -1313,9 +1313,9 @@ Private Sub TST_DP_FormBridge_AssertLabelActions()
         TST_DP_AssertFalse "Label contract rejects a blank handler", _
             M_FormBridge_IsKnownClickHandler(vbNullString)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DIRECT ACTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept direct actions, trimmed and in any case
         TST_DP_AssertTrue "Label contract accepts PREV_MONTH", _
             M_FormBridge_IsKnownLabelAction("PREV_MONTH")
@@ -1329,9 +1329,9 @@ Private Sub TST_DP_FormBridge_AssertLabelActions()
         TST_DP_AssertFalse "Label contract rejects a blank action", _
             M_FormBridge_IsKnownLabelAction(vbNullString)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INDEXED ACTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept day-cell actions inside the grid and reject the ones outside it
         TST_DP_AssertTrue "Label contract accepts the first day cell", _
             M_FormBridge_IsKnownLabelAction("DAY_PICKED_1")
@@ -1361,9 +1361,9 @@ End Sub
 Private Sub TST_DP_FormBridge_AssertLabelHookBindings()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        ASSERT THE LABEL HOOK BINDINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Tests that cDatePickerLabelHook binds known click, hover and drag uses and
 '   rejects unknown click handlers and actions at initialization
@@ -1402,13 +1402,13 @@ Private Sub TST_DP_FormBridge_AssertLabelHookBindings()
 '   No case clicks, hovers or drags the label: binding never calls the owner
 '   form, so no action, write-back or drag runs during these cases
 '
-' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestUI.TST_DP_FormBridge_AssertLabelHookBindings"
     Const TEST_LABEL_NAME   As String = "Lbl_TestHookBinding"
     Const ERR_BAD_HANDLER   As Long = 517               'Matches cDatePickerLabelHook
@@ -1420,15 +1420,15 @@ Private Sub TST_DP_FormBridge_AssertLabelHookBindings()
     Dim ErrorNumber         As Long                     'Captured error number
     Dim ErrorDescription    As String                   'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD THE FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start from no loaded picker form
         TST_DP_UnloadAllPickerFormsForTest
     'Load the form hidden; its initialization binds every production label hook
@@ -1438,9 +1438,9 @@ Private Sub TST_DP_FormBridge_AssertLabelHookBindings()
     'Add one hidden label to bind in the cases below
         Set TestLabel = UF_DatePicker.Controls.Add("Forms.Label.1", TEST_LABEL_NAME, False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' KNOWN BINDINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Bind a known click action with the default click router
         BindError = TST_DP_LabelHookBindError(TestLabel, "PREV_MONTH", "HEADER", _
             "UF_PickerPanel_HandleAction", False, BindDescription)
@@ -1458,9 +1458,9 @@ Private Sub TST_DP_FormBridge_AssertLabelHookBindings()
             "UF_NotAHandler", False, BindDescription)
         TST_DP_AssertEqualsLong "Label hook keeps a blank action valid", 0, BindError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNKNOWN BINDINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject an unknown click handler and name the binding
         BindError = TST_DP_LabelHookBindError(TestLabel, "PREV_MONTH", "HEADER", _
             "UF_NotAHandler", False, BindDescription)
@@ -1485,9 +1485,9 @@ Private Sub TST_DP_FormBridge_AssertLabelHookBindings()
         TST_DP_AssertEqualsLong "Label hook rejects a day cell outside the grid", _
             vbObjectError + ERR_BAD_ACTION, BindError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the test label
         Set TestLabel = Nothing
     'Unload every picker form instance
@@ -1495,9 +1495,9 @@ Private Sub TST_DP_FormBridge_AssertLabelHookBindings()
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1525,9 +1525,9 @@ Private Function TST_DP_LabelHookBindError( _
     ByVal DragEnabled As Boolean, _
     ByRef ErrorDescription As String) As Long
 '
-'------------------------------------------------------------------------------
-'                 BIND A TEST LABEL HOOK AND RETURN ITS ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                  BIND A TEST LABEL HOOK AND RETURN ITS ERROR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Initializes a new cDatePickerLabelHook on the loaded UF_DatePicker and
 '   returns the error number the binding raised
@@ -1572,18 +1572,18 @@ Private Function TST_DP_LabelHookBindError( _
 '   The hook is released before the function returns, so no case leaves a live
 '   event subscription on the test label
 '
-' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim LabelHook       As cDatePickerLabelHook     'Hook under test
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BIND THE HOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Create a fresh hook for this case
         Set LabelHook = New cDatePickerLabelHook
     'Initialize it and capture an expected binding error
@@ -1595,9 +1595,9 @@ Private Function TST_DP_LabelHookBindError( _
         Err.Clear
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the hook
         Set LabelHook = Nothing
 
@@ -1612,9 +1612,9 @@ Private Sub TST_DP_AssertFormKey( _
     ByVal ExpectedCommand As DP_FormKeyCommand, _
     ByVal ExpectedAmount As Long)
 '
-'------------------------------------------------------------------------------
-'                          ASSERT A FORM KEY COMMAND
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           ASSERT A FORM KEY COMMAND
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves one key press and asserts its command and amount
 '
@@ -1650,28 +1650,28 @@ Private Sub TST_DP_AssertFormKey( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim Amount              As Long                 'Amount the key resolves to
     Dim Command             As DP_FormKeyCommand    'Command the key resolves to
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start from a stale amount the resolver must overwrite
         Amount = 99
     'Resolve the key press
         Command = M_FormKeys_Resolve( _
             KeyCode, Shift, SettingsPanelVisible, PickerPanelVisible, Amount)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assert the command and the amount
         TST_DP_AssertEqualsLong TestName, ExpectedCommand, Command
         TST_DP_AssertEqualsLong TestName & " (amount)", ExpectedAmount, Amount
@@ -1681,9 +1681,9 @@ End Sub
 Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
 
 '
-'------------------------------------------------------------------------------
-'                      READ THE SETTINGS THE PANEL SHOWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       READ THE SETTINGS THE PANEL SHOWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current settings state as the values the panel saves
 '
@@ -1708,18 +1708,18 @@ Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim Values              As DP_SettingsPanelValues   'Values read from the state
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Copy every setting the panel shows
         Values.FirstDayOfWeek = gDP_FirstDayOfWeek
         Values.UseLocalNames = gDP_UseLocalNames
@@ -1732,9 +1732,9 @@ Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
         Values.ShowGridIcon = gDP_ShowGridIcon
         Values.UseWinAPI = gDP_UseWinAPI
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the values
         TST_DP_SettingsPanelCurrentValues = Values
 
@@ -1744,9 +1744,9 @@ Private Function TST_DP_SettingsPanelValuesEqual( _
     ByRef Actual As DP_SettingsPanelValues, _
     ByRef Expected As DP_SettingsPanelValues) As Boolean
 '
-'------------------------------------------------------------------------------
-'                        COMPARE SETTINGS-PANEL VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         COMPARE SETTINGS-PANEL VALUES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when two sets of panel values match in every field
 '
@@ -1775,13 +1775,13 @@ Private Function TST_DP_SettingsPanelValuesEqual( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return whether every field matches
         TST_DP_SettingsPanelValuesEqual = _
             Actual.FirstDayOfWeek = Expected.FirstDayOfWeek And _
@@ -1800,9 +1800,9 @@ End Function
 Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanelChanges) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       DETECT ANY SETTINGS-PANEL CHANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a save reported at least one changed setting
 '
@@ -1829,13 +1829,13 @@ Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanel
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return whether any flag is set
         TST_DP_SettingsPanelAnyChange = _
             Changes.FirstDayOfWeek Or _
@@ -1855,9 +1855,9 @@ End Function
 Private Function TST_DP_SettingsPanelCommitError(ByRef Values As DP_SettingsPanelValues) As Long
 
 '
-'------------------------------------------------------------------------------
-'               RUN A SETTINGS-PANEL SAVE AND CAPTURE ITS ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                RUN A SETTINGS-PANEL SAVE AND CAPTURE ITS ERROR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Commits panel values and returns the error the save raised, or 0
 '
@@ -1883,40 +1883,40 @@ Private Function TST_DP_SettingsPanelCommitError(ByRef Values As DP_SettingsPane
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME           As String = "M_cDP_TestUI.TST_DP_SettingsPanelCommitError"    'Current procedure name
 
     Dim Changes             As DP_SettingsPanelChanges  'Change report of a completed save
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture any error the save raises
         On Error GoTo SaveFailed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE SAVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Commit the values
         Changes = M_SettingsPanel_Commit(Values)
     'Report a save that completed
         TST_DP_SettingsPanelCommitError = 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SaveFailed:
     'Report the error the save raised
         TST_DP_SettingsPanelCommitError = Err.Number
@@ -1925,19 +1925,19 @@ SaveFailed:
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                            EXPECTED-ERROR HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub TST_DP_ExpectError_SelectDateZero()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     EXPECT ERROR: SELECT DATE ZERO VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asserts that M_Picker_SelectDate raises for a zero date. A missing error is
 '   recorded as a failure
@@ -1965,32 +1965,32 @@ Private Sub TST_DP_ExpectError_SelectDateZero()
 ' NOTES
 '   Called by TST_DP_RunSuite_SelectDate
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the expected error to its handler
         On Error GoTo ExpectedError
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INVOKE EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Call M_Picker_SelectDate with a zero date to trigger the expected error
         M_Picker_SelectDate 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD MISSING ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a failure when no error was raised
         TST_DP_RecordFail "Zero date raises in M_Picker_SelectDate", "No error was raised"
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXPECTED ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExpectedError:
     'Record the expected error as a pass
         TST_DP_RecordPass "Zero date raises in M_Picker_SelectDate", Err.Description

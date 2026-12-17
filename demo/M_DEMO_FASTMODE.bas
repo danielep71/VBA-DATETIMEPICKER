@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DEMO_FASTMODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Fast-mode transaction around a demo build: captures and switches off
 '   screen updating, events, alerts and automatic calculation, then
@@ -52,11 +52,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC TYPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Type tDEMOFastModeState
         ScreenUpdating  As Boolean       'Saved Application.ScreenUpdating
         EnableEvents    As Boolean       'Saved Application.EnableEvents
@@ -77,27 +77,27 @@ Option Private Module
         RollbackFailureDetail As String  'First rollback failure that Begin observed
     End Type
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Two slots, because one transaction can need two failures: an entry that
     'fails and a rollback step that then also fails. A single slot is consumed by
     'the entry fault and the rollback never sees one
     Private mDEMO_FastModeFaultStep(0 To 1)   As String   'Fast-mode boundaries armed to fail
     Private mDEMO_FastModeFaultNumber(0 To 1) As Long     'Error numbers those boundaries report
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              APPLICATION STATE
+'                               APPLICATION STATE
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 Public Sub DEMO_FastMode_Begin( _
     ByRef StateOut As tDEMOFastModeState)
 '
-'------------------------------------------------------------------------------
-'                               BEGIN FAST MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                BEGIN FAST MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Captures the current Excel Application state and switches Excel into a
 '   reduced-noise fast mode suitable for sheet-building operations.
@@ -142,21 +142,21 @@ Public Sub DEMO_FastMode_Begin( _
 '   The re-entry guard is record-local. A module-level lock would let a run that
 '   was abandoned before End leave the builder permanently unusable
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_FASTMODE.DEMO_FastMode_Begin"
 
     Dim SavedErrNumber      As Long     'Original failure number
     Dim SavedErrDescription As String   'Original failure description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFUSE RE-ENTRY ON AN ACTIVE RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A second Begin into a record that is still active would capture the values
     'fast mode itself applied and store them as the caller's originals, so End
     'would restore the wrong state. The guard is record-local on purpose: an
@@ -166,9 +166,9 @@ Public Sub DEMO_FastMode_Begin( _
                 "Fast mode is already active for this state record"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET THE RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a reused record carry applied flags or failures from last time
         StateOut.Captured = False
         StateOut.ScreenUpdatingApplied = False
@@ -180,9 +180,9 @@ Public Sub DEMO_FastMode_Begin( _
         StateOut.RollbackFailureCount = 0
         StateOut.RollbackFailureDetail = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Any failure from here on must undo whatever was already applied
         On Error GoTo BeginFailed
     'Capture every value before the first mutation. Capturing and applying one
@@ -199,9 +199,9 @@ Public Sub DEMO_FastMode_Begin( _
     'the failure reaches the caller without any rollback being needed
         StateOut.Captured = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY FAST MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Each property records that it was applied, so rollback and restoration touch
     'only what this call actually changed
         DEMO_FastMode_RaiseIfFault "Begin.ScreenUpdating"
@@ -220,22 +220,22 @@ Public Sub DEMO_FastMode_Begin( _
         Application.Calculation = xlCalculationManual
         StateOut.CalculationApplied = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM THE RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Only a fully applied fast mode is active, so a caller that never reaches End
     'after a failed Begin has nothing left to restore
         StateOut.Active = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the failure handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 BeginFailed:
     'Capture the original failure before any rollback can replace it
         SavedErrNumber = Err.Number
@@ -264,9 +264,9 @@ End Sub
 Public Sub DEMO_FastMode_End( _
     ByRef StateIn As tDEMOFastModeState)
 '
-'------------------------------------------------------------------------------
-'                                END FAST MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 END FAST MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores a previously saved Excel Application state.
 '
@@ -302,13 +302,13 @@ Public Sub DEMO_FastMode_End( _
 '   caller can report an incomplete restoration instead of assuming the
 '   Application was returned to its captured state
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT ON AN INERT RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A record that never captured anything has nothing to restore. This makes End
     'safe to call after a failed Begin, and safe to call twice
         If Not StateIn.Captured Then
@@ -316,9 +316,9 @@ Public Sub DEMO_FastMode_End( _
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE SAVED STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Every restoration is attempted independently. One that fails must not
     'prevent the others, because a half-restored Application is worse than a
     'single property left wrong
@@ -327,9 +327,9 @@ Public Sub DEMO_FastMode_End( _
         DEMO_FastMode_RestoreDisplayAlerts StateIn
         DEMO_FastMode_RestoreCalculation StateIn
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE THE RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The record no longer owns any Application state. The failure count and its
     'detail survive so the caller can report an incomplete restoration
         StateIn.Active = False
@@ -347,9 +347,9 @@ Private Sub DEMO_FastMode_RecordRestoreFailure( _
     ByVal ErrorNumber As Long, _
     ByVal ErrorDescription As String)
 '
-'------------------------------------------------------------------------------
-'                         RECORD A FAILED RESTORATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RECORD A FAILED RESTORATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts a restoration End could not complete and keeps the first detail
 '
@@ -384,9 +384,9 @@ Private Sub DEMO_FastMode_RecordRestoreFailure( _
 '   Only the first detail is kept. The count carries the rest, and the earliest
 '   failure is the one that explains the others
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Count every restoration that did not complete
         StateIn.RestoreFailureCount = StateIn.RestoreFailureCount + 1
@@ -401,9 +401,9 @@ End Sub
 Private Sub DEMO_FastMode_RestoreScreenUpdating(ByRef StateIn As tDEMOFastModeState)
 
 '
-'------------------------------------------------------------------------------
-'                           RESTORE SCREEN UPDATING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RESTORE SCREEN UPDATING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.ScreenUpdating when fast mode changed it
 '
@@ -432,9 +432,9 @@ Private Sub DEMO_FastMode_RestoreScreenUpdating(ByRef StateIn As tDEMOFastModeSt
 '   A property fast mode never applied is left alone. Restoring it would write a
 '   captured value over a change the caller made deliberately
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Skip a property this record never changed
         If Not StateIn.ScreenUpdatingApplied Then Exit Sub
@@ -456,9 +456,9 @@ End Sub
 Private Sub DEMO_FastMode_RestoreEnableEvents(ByRef StateIn As tDEMOFastModeState)
 
 '
-'------------------------------------------------------------------------------
-'                            RESTORE ENABLE EVENTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             RESTORE ENABLE EVENTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.EnableEvents when fast mode changed it
 '
@@ -487,9 +487,9 @@ Private Sub DEMO_FastMode_RestoreEnableEvents(ByRef StateIn As tDEMOFastModeStat
 '   a caller left with events off sees no error, only a workbook that has
 '   silently stopped reacting
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Skip a property this record never changed
         If Not StateIn.EnableEventsApplied Then Exit Sub
@@ -511,9 +511,9 @@ End Sub
 Private Sub DEMO_FastMode_RestoreDisplayAlerts(ByRef StateIn As tDEMOFastModeState)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            RESTORE DISPLAY ALERTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.DisplayAlerts when fast mode changed it
 '
@@ -541,9 +541,9 @@ Private Sub DEMO_FastMode_RestoreDisplayAlerts(ByRef StateIn As tDEMOFastModeSta
 '   A caller left with alerts suppressed loses every confirmation prompt,
 '   including the one that guards a worksheet deletion
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Skip a property this record never changed
         If Not StateIn.DisplayAlertsApplied Then Exit Sub
@@ -565,9 +565,9 @@ End Sub
 Private Sub DEMO_FastMode_RestoreCalculation(ByRef StateIn As tDEMOFastModeState)
 
 '
-'------------------------------------------------------------------------------
-'                             RESTORE CALCULATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RESTORE CALCULATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Application.Calculation when fast mode changed it
 '
@@ -596,9 +596,9 @@ Private Sub DEMO_FastMode_RestoreCalculation(ByRef StateIn As tDEMOFastModeState
 '   and the other three properties should already be back to the caller's values
 '   when that happens
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Skip a property this record never changed
         If Not StateIn.CalculationApplied Then Exit Sub
@@ -620,9 +620,9 @@ End Sub
 Private Sub DEMO_FastMode_RaiseIfFault(ByVal StepName As String)
 
 '
-'------------------------------------------------------------------------------
-'                      RAISE AN INJECTED FAST-MODE FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RAISE AN INJECTED FAST-MODE FAULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Raises an armed fault for one fast-mode boundary and consumes it
 '
@@ -659,22 +659,22 @@ Private Sub DEMO_FastMode_RaiseIfFault(ByVal StepName As String)
 '   The comparison is binary, so a step name differing only in case does not
 '   match
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_FASTMODE.DEMO_FastMode_RaiseIfFault"
 
     Dim FaultNumber As Long     'Armed number being consumed
     Dim SlotIndex   As Long     'Slot being examined
     Dim MatchedSlot As Long     'Slot holding this boundary, or -1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONSUME AND RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the slot armed for this boundary, if any
         MatchedSlot = -1
         For SlotIndex = LBound(mDEMO_FastModeFaultStep) To UBound(mDEMO_FastModeFaultStep)
@@ -702,9 +702,9 @@ Public Sub DEMO_FastMode_Test_ArmFault( _
     ByVal StepName As String, _
     ByVal ErrorNumber As Long)
 '
-'------------------------------------------------------------------------------
-'                            ARM A FAST-MODE FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ARM A FAST-MODE FAULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Arms a one-shot fault for one fast-mode boundary
 '
@@ -743,20 +743,20 @@ Public Sub DEMO_FastMode_Test_ArmFault( _
 '   infrastructure, not supported API; src/public-surface.json covers only the
 '   production modules
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_FASTMODE.DEMO_FastMode_Test_ArmFault"
 
     Dim SlotIndex As Long   'Slot being filled
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM THE BOUNDARY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'An empty name disarms every slot
         If VBA.LenB(StepName) = 0 Then
             For SlotIndex = LBound(mDEMO_FastModeFaultStep) To UBound(mDEMO_FastModeFaultStep)
@@ -787,9 +787,9 @@ Private Sub DEMO_FastMode_RecordRollbackFailure( _
     ByVal ErrorNumber As Long, _
     ByVal ErrorDescription As String)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           RECORD A FAILED ROLLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts a rollback a failed entry could not complete and keeps the first detail
 '
@@ -826,9 +826,9 @@ Private Sub DEMO_FastMode_RecordRollbackFailure( _
 '   says entry could not undo itself, the other says exit could not put the
 '   caller's state back
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Count every rollback that did not complete
         StateIn.RollbackFailureCount = StateIn.RollbackFailureCount + 1
@@ -843,9 +843,9 @@ End Sub
 Private Sub DEMO_FastMode_RollbackScreenUpdating(ByRef StateIn As tDEMOFastModeState)
 
 '
-'------------------------------------------------------------------------------
-'                          ROLL BACK SCREEN UPDATING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           ROLL BACK SCREEN UPDATING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Undoes this entry's ScreenUpdating change after a failed Begin
 '
@@ -875,9 +875,9 @@ Private Sub DEMO_FastMode_RollbackScreenUpdating(ByRef StateIn As tDEMOFastModeS
 ' NOTES
 '   A property this entry never applied is left alone
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Skip a property this entry never changed
         If Not StateIn.ScreenUpdatingApplied Then Exit Sub
@@ -899,9 +899,9 @@ End Sub
 Private Sub DEMO_FastMode_RollbackEnableEvents(ByRef StateIn As tDEMOFastModeState)
 
 '
-'------------------------------------------------------------------------------
-'                           ROLL BACK ENABLE EVENTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            ROLL BACK ENABLE EVENTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Undoes this entry's EnableEvents change after a failed Begin
 '
@@ -931,9 +931,9 @@ Private Sub DEMO_FastMode_RollbackEnableEvents(ByRef StateIn As tDEMOFastModeSta
 '   This is the property whose loss is least visible: a caller left with events
 '   off sees no error, only a workbook that has stopped reacting
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Skip a property this entry never changed
         If Not StateIn.EnableEventsApplied Then Exit Sub
@@ -955,9 +955,9 @@ End Sub
 Private Sub DEMO_FastMode_RollbackDisplayAlerts(ByRef StateIn As tDEMOFastModeState)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           ROLL BACK DISPLAY ALERTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Undoes this entry's DisplayAlerts change after a failed Begin
 '
@@ -987,9 +987,9 @@ Private Sub DEMO_FastMode_RollbackDisplayAlerts(ByRef StateIn As tDEMOFastModeSt
 '   A caller left with alerts suppressed loses every confirmation prompt,
 '   including the one that guards a worksheet deletion
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Skip a property this entry never changed
         If Not StateIn.DisplayAlertsApplied Then Exit Sub
@@ -1011,9 +1011,9 @@ End Sub
 Private Sub DEMO_FastMode_RollbackCalculation(ByRef StateIn As tDEMOFastModeState)
 
 '
-'------------------------------------------------------------------------------
-'                            ROLL BACK CALCULATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ROLL BACK CALCULATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Undoes this entry's Calculation change after a failed Begin
 '
@@ -1044,9 +1044,9 @@ Private Sub DEMO_FastMode_RollbackCalculation(ByRef StateIn As tDEMOFastModeStat
 '   Setting it can trigger a recalculation, and doing that while the other three
 '   are still at fast-mode values is the least disruptive point
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
     'Skip a property this entry never changed
         If Not StateIn.CalculationApplied Then Exit Sub
@@ -1072,9 +1072,9 @@ Public Function DEMO_FastMode_ResolveFailure( _
     ByRef ResolvedNumber As Long, _
     ByRef ResolvedDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                   RESOLVE THE FAST-MODE OPERATION OUTCOME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    RESOLVE THE FAST-MODE OPERATION OUTCOME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether an operation that used fast mode must report failure, and
 '   with which error
@@ -1129,20 +1129,20 @@ Public Function DEMO_FastMode_ResolveFailure( _
 '   Rollback failures accompany a primary Begin failure by construction, so they
 '   normally appear in the appended branch rather than alone
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DEMO_FASTMODE.DEMO_FastMode_ResolveFailure"
 
     Dim CleanupEvidence As String   'Secondary rollback and restoration detail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE CLEANUP EVIDENCE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assume nothing needs reporting
         ResolvedNumber = 0
         ResolvedDescription = VBA.vbNullString
@@ -1162,9 +1162,9 @@ Public Function DEMO_FastMode_ResolveFailure( _
                 State.RestoreFailureDetail
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A PRIMARY FAILURE IS REPORTED UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The number and the cause survive. Cleanup evidence is appended, never
     'substituted
         If PrimaryNumber <> 0 Then
@@ -1177,9 +1177,9 @@ Public Function DEMO_FastMode_ResolveFailure( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A CLEAN BUILD WITH UNRESTORED STATE IS STILL A FAILURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Excel left in fast mode is not a successful operation, however good the
     'sheet looks
         If VBA.LenB(CleanupEvidence) > 0 Then

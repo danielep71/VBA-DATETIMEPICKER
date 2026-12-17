@@ -290,9 +290,9 @@ another component genuinely needs them, and never classify a `*_Test_*` seam as
 anything but `internal`.
 
 A procedure named in the documentation carries `docs_contract` in the
-manifest: the UPDATED date of the code its claims were last checked against
+manifest: the Updated date of the code its claims were last checked against
 (for a facade wrapper, the later of the wrapper's and its `_Impl`'s). A change
-that moves UPDATED makes `tools/check_public_surface.py` list every Markdown
+that moves Updated makes `tools/check_public_surface.py` list every Markdown
 line naming the procedure; re-read those claims, correct them, and set
 `docs_contract` to the new date in the same pull request. `CHANGELOG.md` is
 history and is not checked.

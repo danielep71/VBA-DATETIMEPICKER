@@ -41,16 +41,16 @@ case-insensitively, as VBA resolves them; an all-lower-case token such as
 around a name (``*Name*``, ``**Name**``, ``_Name_``) is not part of it.
 
 Behavioural claims (#15, criterion 9): a manifest procedure named in that
-Markdown carries ``docs_contract``, the ``UPDATED`` date of the contract its
+Markdown carries ``docs_contract``, the ``Updated`` date of the contract its
 claims were last checked against. The contract date is the procedure's own
-``UPDATED`` date; for a facade wrapper it is the later of the wrapper's and its
-``_Impl`` procedure's. When the code changes, ``UPDATED`` moves (the stale-date
+``Updated`` date; for a facade wrapper it is the later of the wrapper's and its
+``_Impl`` procedure's. When the code changes, ``Updated`` moves (the stale-date
 check of ``check_vba_jumps`` enforces it in pull requests) and this gate fails
 with every line naming the procedure, until someone re-reads those claims and
 sets ``docs_contract`` to the new date. An entry that no Markdown names must not
 carry the field. The association is by name only: a claim that does not name
 the procedure, a name given as a ``Name*`` prefix, and a change in a helper the
-procedure calls are not seen. A procedure with no ``UPDATED`` date is left to
+procedure calls are not seen. A procedure with no ``Updated`` date is left to
 the banner check.
 
 Facade rules (#55):
@@ -397,7 +397,7 @@ def document_symbol_findings(docs: dict[str, str], names: set[str]) -> list[str]
 
 
 def contract_dates(production: dict[str, str]) -> dict[str, str]:
-    """The latest ``UPDATED`` date of each procedure in the production standard modules, by folded name."""
+    """The latest ``Updated`` date of each procedure in the production standard modules, by folded name."""
     dates: dict[str, str] = {}
     for path, text in production.items():
         if not path.endswith(".bas"):
@@ -447,7 +447,7 @@ def claim_findings(entries: list[Any], docs: dict[str, str], dates: dict[str, st
             continue
         where = "; ".join(f"{path}:{','.join(map(str, lines))}" for path, lines in sorted(named.items()))
         state = f"docs_contract is {pinned}" if pinned is not None else "docs_contract is missing"
-        findings.append(f"{label}: {state} but the contract is dated {contract} ({source} UPDATED); "
+        findings.append(f"{label}: {state} but the contract is dated {contract} ({source} Updated); "
                         f"check the claims at {where}, then set docs_contract to {contract}")
     return findings
 

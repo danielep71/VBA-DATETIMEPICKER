@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_DatePolicy
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether a calendar date can be selected and whether the
 '   optional holiday callback classifies it as a holiday
@@ -44,15 +44,15 @@ Option Private Module
 '
 ' UPDATED
 '   2026-11-21
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                 DATE POLICY
+'                                  DATE POLICY
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_DatePolicy_CanSelectDate( _
@@ -60,9 +60,9 @@ Public Function M_DatePolicy_CanSelectDate( _
     ByVal DisplayYear As Long, _
     ByVal DisplayMonth As Long) As Boolean
 '
-'------------------------------------------------------------------------------
-'                               CAN SELECT DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                CAN SELECT DATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a candidate calendar date can be selected in the DatePicker
 '
@@ -115,28 +115,28 @@ Public Function M_DatePolicy_CanSelectDate( _
 '   CandidateDate is normalized with DateValue so date-time values are evaluated
 '   by their date component only
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim CandidateDateOnly       As Date             'Candidate date without time
     Dim CandidateYear           As Long             'Candidate date year
     Dim CandidateMonth          As Long             'Candidate date month
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default result
         M_DatePolicy_CanSelectDate = False
     'Enable fail-closed error handling
         On Error GoTo SafeExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE DISPLAY PERIOD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject invalid display years
         If DisplayYear < DP_MIN_YEAR Or DisplayYear > DP_MAX_YEAR Then
             Exit Function
@@ -144,9 +144,9 @@ Public Function M_DatePolicy_CanSelectDate( _
     'Reject invalid display months
         If DisplayMonth < 1 Or DisplayMonth > 12 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE CANDIDATE DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the candidate date to its date-only component
         CandidateDateOnly = VBA.DateValue(CandidateDate)
     'Resolve the candidate year once
@@ -154,39 +154,39 @@ Public Function M_DatePolicy_CanSelectDate( _
     'Resolve the candidate month once
         CandidateMonth = VBA.Month(CandidateDateOnly)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE CANDIDATE DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject candidate dates outside the supported DatePicker year range
         If CandidateYear < DP_MIN_YEAR Or CandidateYear > DP_MAX_YEAR Then
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY OUTSIDE-MONTH POLICY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Allow valid candidate dates when outside-month selection is enabled
         If gDP_AllowOutsideMonthSelection Then
             M_DatePolicy_CanSelectDate = True
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY DISPLAYED-MONTH POLICY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Allow only dates belonging to the displayed month and year
         M_DatePolicy_CanSelectDate = _
             (CandidateYear = DisplayYear And CandidateMonth = DisplayMonth)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after policy evaluation
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SafeExit:
     'Return safe default on unexpected policy errors
         M_DatePolicy_CanSelectDate = False
@@ -196,9 +196,9 @@ End Function
 Public Function M_HolidayPolicy_IsHolidayDate(ByVal CandidateDate As Date) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                               IS HOLIDAY DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                IS HOLIDAY DATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a candidate date is classified as a holiday by the optional
 '   DatePicker holiday callback
@@ -243,59 +243,59 @@ Public Function M_HolidayPolicy_IsHolidayDate(ByVal CandidateDate As Date) As Bo
 '   Non-Boolean callback results are ignored deliberately to keep the callback
 '   contract strict and predictable
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim CallbackName            As String           'Configured holiday callback name
     Dim CandidateDateOnly       As Date             'Candidate date without time
     Dim CandidateYear           As Long             'Candidate date year
     Dim CallbackResult          As Variant          'Callback return value
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default result
         M_HolidayPolicy_IsHolidayDate = False
     'Enable fail-open error handling
         On Error GoTo SafeExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CALLBACK NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the configured callback name
         CallbackName = VBA.Trim$(gDP_HolidayCallbackName)
     'Exit when no callback is configured
         If VBA.Len(CallbackName) = 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE CANDIDATE DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the candidate date to its date-only component
         CandidateDateOnly = VBA.DateValue(CandidateDate)
     'Resolve the candidate year once
         CandidateYear = VBA.Year(CandidateDateOnly)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE CANDIDATE DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject dates before the supported DatePicker year range
         If CandidateYear < DP_MIN_YEAR Then Exit Function
     'Reject dates after the supported DatePicker year range
         If CandidateYear > DP_MAX_YEAR Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN HOLIDAY CALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the configured holiday callback with the normalized candidate date
         CallbackResult = Application.Run(CallbackName, CandidateDateOnly)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INTERPRET CALLBACK RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore Excel error callback results
         If VBA.IsError(CallbackResult) Then Exit Function
     'Ignore Null callback results
@@ -305,15 +305,15 @@ Public Function M_HolidayPolicy_IsHolidayDate(ByVal CandidateDate As Date) As Bo
             M_HolidayPolicy_IsHolidayDate = VBA.CBool(CallbackResult)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after holiday-policy evaluation
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SafeExit:
     'Suppress callback or policy failures
         On Error Resume Next

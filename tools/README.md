@@ -125,14 +125,14 @@ member list differs between variants records each list under
   (`*Name*`, `**Name**`, `_Name_`) is not part of a name.
 - a manifest procedure named in that Markdown has no `docs_contract`, or its
   `docs_contract` is not the date of its current contract (#15, criterion 9).
-  The contract date is the procedure's UPDATED date; for a facade wrapper, the
+  The contract date is the procedure's Updated date; for a facade wrapper, the
   later of the wrapper's and its `_Impl` procedure's (with `#If` variants, the
   latest). The finding lists every line naming the procedure: re-read those
   claims against the code, fix them, then set `docs_contract` to the date.
   `docs_contract` on a procedure no Markdown names, or on a declaration that
   is not a procedure, also fails. The association is by name: a claim that
   does not name the procedure, a `Name*` prefix and a change inside a helper
-  the procedure calls are not seen; a procedure with no UPDATED date is left
+  the procedure calls are not seen; a procedure with no Updated date is left
   to `check_vba_jumps`.
 
 Changing a supported entry in the manifest is the explicit compatibility
@@ -930,15 +930,18 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
   the `Attribute` and `Option` lines (`MODULE:` for standard modules, forms and
   document modules, `CLASS:` for class modules, naming the `VB_Name`), and the
   header after each procedure signature (lone apostrophe, banner, centered
-  UPPERCASE title, banner). Both need the nine fields from PURPOSE to UPDATED in
-  order, each non-empty and indented three spaces, with one valid `YYYY-MM-DD`
-  date under UPDATED; a component may add fields between NOTES and UPDATED.
-  Every banner line must be 79 columns. A signature split by `#If VBA7` is
+  UPPERCASE title, banner). Both need the fields from PURPOSE to NOTES in
+  order, each non-empty and indented three spaces. A component header then
+  ends with UPDATED and one valid `YYYY-MM-DD` date, and may add fields between
+  NOTES and UPDATED. A procedure header ends instead with a lone apostrophe
+  line, `' Author: <name>` and `' Updated: YYYY-MM-DD` (one valid date), right
+  before its closing banner; the former UPDATED field fails there (#305).
+  Every banner line must be 80 columns. A signature split by `#If VBA7` is
   checked once, at the header after its active alternative.
   With `--base` (`tools/check.py` passes the pull request's base revision in
-  CI), it also reports a stale UPDATED date (#15): a procedure whose code
-  changed since the merge base must carry a later UPDATED date than it had
-  there. Code is compared without comments, blank lines, indentation, line
+  CI), it also reports a stale Updated date (#15): a procedure whose code
+  changed since the merge base must carry a later Updated date than it had
+  there; a base from before #305 is read from its UPDATED field. Code is compared without comments, blank lines, indentation, line
   continuations or identifier case, and with the house-style reformat undone
   (renamed locals declared with `Dim`, `Static` or `Const` in the procedure, so a
   `ReDim` of a module-level array keeps its name; `VBA.` qualifiers, `$` string functions, a named `Next`

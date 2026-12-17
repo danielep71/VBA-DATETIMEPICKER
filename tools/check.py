@@ -27,7 +27,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--output-dir", type=Path, default=Path("test-results"))
     parser.add_argument("--ci", action="store_true", help="Check committed whitespace, not local edits")
-    parser.add_argument("--base", help="PR base revision for committed whitespace and stale UPDATED dates")
+    parser.add_argument("--base", help="PR base revision for committed whitespace and stale Updated dates")
     args = parser.parse_args()
     root = args.root.resolve()
     output = args.output_dir.resolve()

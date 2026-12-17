@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_cDP_TestIntegrations
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the grid-icon, workbook-switch, context-menu, Ribbon and
 '   callback-resolution regression suites
@@ -51,28 +51,28 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-08
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const TST_DP_STALE_SHEET_NAME   As String = "TST_DP_STALE"    'Temporary sheet used to strand a grid icon
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                             INTEGRATIONS SUITES
+'                              INTEGRATIONS SUITES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub TST_DP_RunSuite_GridIcon()
 
 '
-'------------------------------------------------------------------------------
-'                               GRID ICON SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                GRID ICON SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates in-grid DatePicker icon creation, movement, removal, purge and
 '   shape ownership
@@ -107,13 +107,13 @@ Public Sub TST_DP_RunSuite_GridIcon()
 '   This suite temporarily enables gDP_ShowGridIcon directly to avoid
 '   triggering the settings setter side effects during the test
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_GridIcon"   'Current procedure name
 
     Dim IconPath            As String           'Embedded icon file path
@@ -136,9 +136,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
     Dim SavedErrDescription As String   'Captured original error description
     Dim SavedErrSource      As String   'Captured original error source
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "GridIcon"
     'Enable suite-level error handling
@@ -150,9 +150,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
     'Purge any stale grid icons before the suite
         M_GridIcon_PurgeAll
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EMBEDDED ICON FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the embedded icon file path
         IconPath = M_GridIcon_EnsureEmbeddedIconFile()
     'Assert the embedded icon path is not blank
@@ -162,9 +162,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
         TST_DP_AssertTrue "Embedded grid icon file exists", _
             VBA.LenB(VBA.Dir$(IconPath, vbNormal)) > 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore ScreenUpdating so M_GridIcon_Create captures True as PreviousScreenUpdating
     'and restores it on exit, allowing the drawing layer to settle
         Excel.Application.ScreenUpdating = True
@@ -192,9 +192,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
             ShapeTopBefore = gDP_GridIconShape.Top
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MOVE ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Move the grid icon beside a different target cell
         M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("F8")
     'Allow the drawing layer to process the move
@@ -218,18 +218,18 @@ Public Sub TST_DP_RunSuite_GridIcon()
     'Restore ScreenUpdating to suppress it for the remaining cleanup steps
         Excel.Application.ScreenUpdating = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove the active grid icon
         M_GridIcon_Remove
     'Assert the grid icon no longer exists on the scratch sheet
         TST_DP_AssertFalse "Grid icon is removed from the scratch sheet", _
             TST_DP_ShapeExists(gTST_DP_ScratchSheet, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURGE ALL ICONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Create the icon again for the purge test
         M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
     'Purge all named grid icons from the host workbook
@@ -239,9 +239,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
             0, _
             TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DISABLED FEATURE BEHAVIOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disable the grid icon feature directly
         gDP_ShowGridIcon = False
     'Attempt to show the icon while the feature is disabled
@@ -250,9 +250,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
         TST_DP_AssertFalse "Grid icon is not shown when the feature is disabled", _
             TST_DP_ShapeExists(gTST_DP_ScratchSheet, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STALE TRACKED REFERENCE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The tracked reference outlives the shape it points to whenever the shape is
     'destroyed without going through a routine that maintains it. Deleting the
     'worksheet holding the icon is the simplest way to produce that state
@@ -305,9 +305,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
         TST_DP_AssertTrue "Purge clears the tracked reference", _
             gDP_GridIconShape Is Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN SHAPE SURVIVES THE CREATE PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Before #53 a shape merely sharing the DP_GridIcon name was adopted by the
     'show path: moved, resized, rebound to DP_Click and re-marked with DatePicker
     'alternative text, which manufactured the ownership evidence a later purge
@@ -351,9 +351,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
         TST_DP_AssertEqualsString "PreCreateHidden leaves the foreign alternative text", _
             ForeignAltBefore, ForeignShape.AlternativeText
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN SHAPE SURVIVES THE DELETE PATHS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Removal and purge both deleted by name alone. Neither may touch a shape
     'whose ownership is not proven
         M_GridIcon_Remove
@@ -366,9 +366,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
         TST_DP_AssertEqualsString "Foreign shape survives purge unmutated", _
             ForeignAltBefore, ForeignShape.AlternativeText
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MALFORMED MARKERS FAIL CLOSED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A bare prefix must not confer ownership, and an unknown schema must not be
     'interpreted as v1. Both cases stay foreign
         ForeignShape.AlternativeText = "DatePicker Grid Entry Point | dp-owner-v1="
@@ -382,9 +382,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
         TST_DP_AssertEqualsLong "An unknown marker schema fails closed", _
             1, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MARKED SHAPES ARE RECLAIMABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A valid v1 marker carrying another provider's token is reclaimable under the
     'exclusive-provider model, which is what allows a crashed provider's icon to
     'be cleaned up. #14 narrows this to token equality
@@ -405,9 +405,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
             0, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
         Set ForeignShape = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STALE PENDING SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'M_GridIcon_Create clears a stale DP_GridIcon_Pending shape left by an
     'interrupted run. That shape is retrieved from Excel rather than created by
     'the current transaction, so the internal name selects it but never proves it
@@ -445,9 +445,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
                 gTST_DP_HostWorkbook, DP_GRID_ICON_NAME & "_Pending")
         M_GridIcon_PurgeAll
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CROSS-WORKBOOK PURGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'PurgeAll walks every open workbook and deleted by name there too, so an
     'unrelated shape in an unrelated workbook was destroyed silently. This is the
     'case the issue was filed for
@@ -474,9 +474,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
         TST_DP_AssertEqualsString "Second-workbook shape keeps its alternative text", _
             ForeignAltBefore, ForeignShape.AlternativeText
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETION UNAVAILABLE ON A PROTECTED SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ownership can be proven and deletion can still be impossible. Purge must
     'leave the shape in place and must not raise into its caller. Reporting that
     'outcome as a structured cleanup result belongs to #50, not here
@@ -514,9 +514,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
             0, TST_DP_CountNamedShapes(ProbeWorkbook, DP_GRID_ICON_NAME)
         Set ForeignShape = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE THE SECOND WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the shape reference before the workbook that owns it
         Set ForeignShape = Nothing
         Set ProbeSheet = Nothing
@@ -527,15 +527,15 @@ Public Sub TST_DP_RunSuite_GridIcon()
         TST_DP_AssertTrue "The ownership probe workbook is closed", _
             Not TST_DP_WorkbookIsOpen(ProbeWorkbookName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Capture the original error before any cleanup runs
     '
@@ -571,9 +571,9 @@ End Sub
 Private Sub TST_DP_CloseProbeWorkbook(ByRef ProbeWorkbook As Excel.Workbook)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           CLOSE THE PROBE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Closes the second workbook used by the ownership cases without saving
 '
@@ -603,13 +603,13 @@ Private Sub TST_DP_CloseProbeWorkbook(ByRef ProbeWorkbook As Excel.Workbook)
 '   The workbook is held by object reference rather than by name, so a workbook
 '   the run did not create can never be closed by this routine
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE THE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let cleanup raise into a caller
         On Error Resume Next
     'Exit when nothing is held
@@ -629,9 +629,9 @@ End Sub
 Private Function TST_DP_WorkbookIsOpen(ByVal WorkbookName As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               WORKBOOK IS OPEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a workbook with the given name is still open
 '
@@ -659,18 +659,18 @@ Private Function TST_DP_WorkbookIsOpen(ByVal WorkbookName As String) As Boolean
 ' NOTES
 '   Names are compared case-insensitively, as Excel treats them
 '
-' UPDATED
-'   2026-08-27
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim CurWorkbook     As Excel.Workbook   'Workbook being scanned
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SCAN THE OPEN WORKBOOKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let the scan raise into a caller
         On Error Resume Next
     'Assume the workbook is closed
@@ -685,9 +685,9 @@ Private Function TST_DP_WorkbookIsOpen(ByVal WorkbookName As String) As Boolean
             End If
         Next CurWorkbook
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Release the local reference
         Set CurWorkbook = Nothing
@@ -700,9 +700,9 @@ Private Function TST_DP_AddStaleSheetForTest( _
     ByVal HostWorkbook As Excel.Workbook, _
     ByVal DesiredName As String) As Excel.Worksheet
 '
-'------------------------------------------------------------------------------
-'        ADD THE STALE-REFERENCE WORKSHEET, TOLERATING THE ADD ANOMALY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'         ADD THE STALE-REFERENCE WORKSHEET, TOLERATING THE ADD ANOMALY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds and names the worksheet used by the GridIcon stale-reference cases,
 '   tolerating the Worksheets.Add anomaly
@@ -753,13 +753,13 @@ Private Function TST_DP_AddStaleSheetForTest( _
 '   TST_DP_PrepareScratchSheet applies the same partial-success rule to the
 '   scratch worksheet
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestIntegrations.TST_DP_AddStaleSheetForTest"    'Current procedure name
 
     Dim WorksheetsBefore    As Collection       'Identity snapshot taken before the Add
@@ -769,9 +769,9 @@ Private Function TST_DP_AddStaleSheetForTest( _
     Dim AddErrNumber        As Long             'Error the Add reported, if any
     Dim AddErrDescription   As String           'Description the Add reported
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SNAPSHOT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Identity, not names: a rename would make a pre-existing sheet look new
         Set WorksheetsBefore = New Collection
         For Each WS In HostWorkbook.Worksheets
@@ -779,9 +779,9 @@ Private Function TST_DP_AddStaleSheetForTest( _
         Next WS
         Set WS = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Anchor on Sheets so a trailing chart sheet is handled
         On Error Resume Next
         Set CreatedSheet = HostWorkbook.Worksheets.Add( _
@@ -791,9 +791,9 @@ Private Function TST_DP_AddStaleSheetForTest( _
         Err.Clear
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADOPT A PARTIAL COMMIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The Add reported a failure. Adopt its worksheet only when exactly one
     'appeared, which is the signature of the documented anomaly
         If CreatedSheet Is Nothing Then
@@ -812,23 +812,23 @@ Private Function TST_DP_AddStaleSheetForTest( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLISH BEFORE RENAMING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Hand the reference back before the rename, so a caller whose rename fails can
     'still delete this worksheet by identity rather than by a name it never got
         Set TST_DP_AddStaleSheetForTest = CreatedSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove any previous sheet holding the name before claiming it
         TST_DP_DeleteWorksheetIfExists HostWorkbook, DesiredName
         CreatedSheet.Name = DesiredName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release local references
         Set CreatedSheet = Nothing
         Set NewWorksheets = Nothing
@@ -839,9 +839,9 @@ End Function
 Private Sub TST_DP_DeleteWorksheetByReference( _
     ByRef Candidate As Excel.Worksheet)
 '
-'------------------------------------------------------------------------------
-'                    DELETE A WORKSHEET BY IDENTITY (TEST)
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     DELETE A WORKSHEET BY IDENTITY (TEST)
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes a worksheet through the reference held for it, which is the only way
 '   to remove one whose rename never completed. A name-based delete cannot see a
@@ -875,13 +875,13 @@ Private Sub TST_DP_DeleteWorksheetByReference( _
 '   Does not touch DisplayAlerts: the run has already disabled alerts, and the
 '   callers rely on that to delete without a prompt
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let cleanup raise
         On Error Resume Next
     'Only touch a reference that still points at a live worksheet
@@ -898,9 +898,9 @@ End Sub
 Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
 
 '
-'------------------------------------------------------------------------------
-'                         WORKBOOK SWITCH PURGE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          WORKBOOK SWITCH PURGE SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves that leaving a workbook purges the owned grid icons of that workbook
 '   only, and that the all-workbook purge still removes both icon names
@@ -957,13 +957,13 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
 '   the ownership rule accepts. The pending suffix is private to M_DP_GridIcon,
 '   so the suite spells it out
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_WorkbookSwitchPurge"    'Current procedure name
 
     Const OWNED_MARKER As String = _
@@ -981,9 +981,9 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
     Dim ForeignAltBefore    As String               'Foreign alternative text before the purge
     Dim WasShowGridIcon     As Boolean              'Grid-icon setting on entry
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "WorkbookSwitchPurge"
     'Enable suite-level error handling
@@ -1003,9 +1003,9 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
     'Enable the grid icon feature for this suite
         gDP_ShowGridIcon = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPEN THE PROBE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the workbook the suite will leave, with two worksheets
         Set ProbeWorkbook = Excel.Application.Workbooks.Add
         ProbeWorkbookName = ProbeWorkbook.Name
@@ -1014,9 +1014,9 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
     'Return to the host workbook before any shape is added
         TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DEACTIVATION PURGES ONLY THE WORKBOOK BEING LEFT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add two owned canonical icons on one sheet, as a single pass must catch both
         TST_DP_AddNamedShapeForTest ProbeSheet, DP_GRID_ICON_NAME, OWNED_MARKER
         TST_DP_AddNamedShapeForTest ProbeSheet, DP_GRID_ICON_NAME, OWNED_MARKER
@@ -1054,9 +1054,9 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
         TST_DP_AssertEqualsLong "Deactivation leaves the other workbook's owned icon", _
             1, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DEACTIVATION RELEASES THE TRACKED ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove the untracked host icon so the tracked icon is created fresh
         HostOwnedShape.Delete
         Set HostOwnedShape = Nothing
@@ -1077,9 +1077,9 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
         TST_DP_AssertEqualsLong "Deactivation deletes the tracked icon in another workbook", _
             0, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DEACTIVATION WITHOUT A WORKBOOK PURGES EVERY WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add owned icons under both names to both workbooks
         TST_DP_AddNamedShapeForTest gTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OWNED_MARKER
         TST_DP_AddNamedShapeForTest gTST_DP_ScratchSheet, PendingName, OWNED_MARKER
@@ -1099,9 +1099,9 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
         TST_DP_AssertEqualsLong "No-workbook deactivation keeps only the foreign pending shape", _
             1, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURGE ALL STILL DELETES BOTH NAMES IN EVERY WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add owned icons under both names to both workbooks
         TST_DP_AddNamedShapeForTest gTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OWNED_MARKER
         TST_DP_AddNamedShapeForTest gTST_DP_ScratchSheet, PendingName, OWNED_MARKER
@@ -1121,9 +1121,9 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
         TST_DP_AssertEqualsLong "PurgeAll keeps only the foreign pending shape", _
             1, TST_DP_CountNamedShapes(ProbeWorkbook, PendingName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE THE PROBE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the shape and sheet references before the workbook that owns them
         Set ForeignShape = Nothing
         Set ForeignPendingShape = Nothing
@@ -1134,9 +1134,9 @@ Public Sub TST_DP_RunSuite_WorkbookSwitchPurge()
         TST_DP_AssertTrue "The workbook-switch probe workbook is closed", _
             Not TST_DP_WorkbookIsOpen(ProbeWorkbookName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Close the probe workbook, purge the host and restore the setting
         On Error Resume Next
@@ -1155,9 +1155,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "WorkbookSwitchPurge suite failed", _
@@ -1171,9 +1171,9 @@ End Sub
 Public Sub TST_DP_RunSuite_ContextMenuCoverage()
 
 '
-'------------------------------------------------------------------------------
-'                         CONTEXT MENU COVERAGE SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          CONTEXT MENU COVERAGE SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates that the right-click entry is registered on, and removed from,
 '   every Excel command bar that carries a supported name
@@ -1212,13 +1212,13 @@ Public Sub TST_DP_RunSuite_ContextMenuCoverage()
 '   "Cell" bar still passes, and a host with three fails only if one of them is
 '   missed
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_ContextMenuCoverage"    'Current procedure name
 
     Const MENU_TAG          As String = "VBA_DATETIMEPICKER"    'Legacy context-menu tag
@@ -1232,9 +1232,9 @@ Public Sub TST_DP_RunSuite_ContextMenuCoverage()
     Dim CleanAfterRemove    As Long         'Bars carrying no entry after removal
     Dim CaptionMatches      As Long         'Bars whose entry shows the canonical caption
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "ContextMenuCoverage"
     'Enable suite-level error handling
@@ -1242,9 +1242,9 @@ Public Sub TST_DP_RunSuite_ContextMenuCoverage()
     'Capture the setting so the suite leaves it as it found it
         SavedShowRightClick = M_Settings_GetShowRightClick()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REGISTER, THEN REGISTER AGAIN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable the right-click entry and register it
         M_Settings_SetShowRightClick True
         M_ContextMenu_Update
@@ -1273,9 +1273,9 @@ Public Sub TST_DP_RunSuite_ContextMenuCoverage()
             End If
         Next Bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove the entries and count bars left clean
         M_ContextMenu_Remove
         For Each Bar In Excel.Application.CommandBars
@@ -1287,9 +1287,9 @@ Public Sub TST_DP_RunSuite_ContextMenuCoverage()
         Next Bar
         Set Bar = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The host exposes at least one cell context menu to register on
         TST_DP_AssertTrue "At least one Cell command bar exists", _
             (CellBarCount >= 1)
@@ -1306,9 +1306,9 @@ Public Sub TST_DP_RunSuite_ContextMenuCoverage()
         TST_DP_AssertEqualsLong "Removal leaves no entry on any bar", _
             TargetBarCount, CleanAfterRemove
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Restore the setting and the registration it implies
         On Error Resume Next
@@ -1320,9 +1320,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "ContextMenuCoverage suite failed", _
@@ -1336,9 +1336,9 @@ End Sub
 Public Sub TST_DP_RunSuite_ContextMenuResync()
 
 '
-'------------------------------------------------------------------------------
-'                          CONTEXT MENU RESYNC SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           CONTEXT MENU RESYNC SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates M_ContextMenu_EnsureForRightClick, which restores a missing
 '   right-click entry before Excel shows a cell context menu (#113)
@@ -1391,13 +1391,13 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '
 '   The lease is left owned by this project on exit, as RuntimeAdmission does
 '
-' UPDATED
-'   2026-10-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_ContextMenuResync"  'Current procedure name
 
     Const MENU_TAG          As String = "VBA_DATETIMEPICKER"    'Legacy context-menu tag
@@ -1408,9 +1408,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
     Dim RestoredOnce        As Long         'Bars with exactly one entry after the re-ensure
     Dim RestoredAgain       As Long         'Bars with exactly one entry after a second re-ensure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "ContextMenuResync"
     'Enable suite-level error handling
@@ -1424,9 +1424,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
         TST_DP_AssertTrue "Resync setup acquires a free lease", _
             M_Lease_TryAcquire()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OWNER: A LOST ENTRY IS RESTORED ONCE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable and register the entry, then remove it as an external reset would
         M_Settings_SetShowRightClick True
         M_ContextMenu_Update
@@ -1460,9 +1460,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
         TST_DP_AssertEqualsLong "Repeated re-ensure adds no duplicate", _
             TargetBarCount, RestoredAgain
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OWNER: A DISABLED ENTRY IS NOT RE-ADDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Disabling the setting removes the entry; the re-ensure must respect that
         M_Settings_SetShowRightClick False
         M_ContextMenu_Update
@@ -1472,9 +1472,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
         TST_DP_AssertFalse "Re-ensure leaves the disabled setting unchanged", _
             M_Settings_GetShowRightClick()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OWNER: A VANISHED LEASE IS RECLAIMED, THEN THE ENTRY RESTORED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable the setting, then lose both the entry and the lease bar, keeping the
     'token, as observed after Excel startup
         M_Settings_SetShowRightClick True
@@ -1489,9 +1489,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
         TST_DP_AssertEqualsLong "Vanished lease: one entry restored per supported bar", _
             TargetBarCount, TST_DP_ContextMenuControlCount()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOREIGN LEASE: THE SHARED MENUS ARE NOT TOUCHED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the entry and give up ownership; the lease stays held
         M_ContextMenu_Remove
         M_Lease_Test_ClearOwnerToken
@@ -1504,9 +1504,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
         TST_DP_AssertFalse "Re-ensure does not take a foreign lease", _
             M_Lease_IsOwner()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NO TOKEN, NO LEASE: NOTHING IS CLAIMED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A copy that never held the lease must not claim a free one from this path
         TST_DP_ForceClearLeaseForTest
         M_ContextMenu_EnsureForRightClick
@@ -1515,9 +1515,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
         TST_DP_AssertEqualsLong "Re-ensure without a token adds no entry", _
             0, TST_DP_ContextMenuControlCount()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Own the runtime again, then restore the setting and its registration
         On Error Resume Next
@@ -1532,9 +1532,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "ContextMenuResync suite failed", _
@@ -1548,9 +1548,9 @@ End Sub
 Public Sub TST_DP_RunSuite_RibbonDemo()
 
 '
-'------------------------------------------------------------------------------
-'                              RIBBON DEMO SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               RIBBON DEMO SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the decision the Ribbon demo command makes about showing or hiding
 '   the demo sheet
@@ -1607,13 +1607,13 @@ Public Sub TST_DP_RunSuite_RibbonDemo()
 '   M_DEMO_TEST.bas under #35: only a project that imports that module is
 '   known to hold the demo
 '
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-07
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_RibbonDemo" 'Current procedure name
 
     Dim FreshBuild      As Boolean          'Action resolved for a sheet that did not exist
@@ -1626,26 +1626,26 @@ Public Sub TST_DP_RunSuite_RibbonDemo()
     Dim ErrDescription  As String           'Message of that error
     Dim WorkbookCount   As Long             'Open workbooks before a rejected check
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "RibbonDemo"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE THE THREE REACHABLE STATES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture all three decisions before asserting any of them, so the suite reads
     'as the contract rather than as three unrelated calls
         FreshBuild = M_DemoSheet_ResolveShowOnToggle(False, False)
         ExistingVisible = M_DemoSheet_ResolveShowOnToggle(True, True)
         ExistingHidden = M_DemoSheet_ResolveShowOnToggle(True, False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE TOGGLE CONTRACT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A sheet this command just built must be shown. This is the defect: the old
     'callback hid it instead
         TST_DP_AssertTrue "A freshly built demo sheet is shown, not hidden", _
@@ -1657,9 +1657,9 @@ Public Sub TST_DP_RunSuite_RibbonDemo()
         TST_DP_AssertTrue "A hidden demo sheet is shown by the next click", _
             ExistingHidden
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE CREATED HOST WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remember the active workbook so the suite can return to it
         Set CallerBook = Excel.Application.ActiveWorkbook
     'Create the workbook an add-in would build the demo into (#248)
@@ -1677,9 +1677,9 @@ Public Sub TST_DP_RunSuite_RibbonDemo()
         If Not CallerBook Is Nothing Then CallerBook.Activate
         Set CallerBook = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASSERT THE DEMO PACKAGE CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A probe that cannot be run reads as a missing demo package (#86)
         WorkbookCount = Excel.Application.Workbooks.Count
         On Error Resume Next
@@ -1706,15 +1706,15 @@ Public Sub TST_DP_RunSuite_RibbonDemo()
         TST_DP_AssertEqualsLong "A probe answering False reads as a missing demo package", _
             vbObjectError + 541, ErrNumber
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the suite-level failure and clear the error
         TST_DP_RecordFail "RibbonDemo suite failed", _
@@ -1734,9 +1734,9 @@ End Sub
 Public Sub TST_DP_RunSuite_RibbonReset()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              RIBBON RESET SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the decisions the Ribbon Reset command makes: whether to start or
 '   repair, and whether the operation it ran may be reported as a success
@@ -1776,21 +1776,21 @@ Public Sub TST_DP_RunSuite_RibbonReset()
 '   calls, so the suite cannot keep passing after the callback stops agreeing
 '   with them. Verifying the rendered messages belongs to manual validation
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_RibbonReset"    'Current procedure name
 
     Dim OwnerToken          As String       'Lease token planted as the foreign owner
     Dim EventsBefore        As Boolean      'Excel event state before the suite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "RibbonReset"
     'Record the event state: DP_RepairRuntime deliberately leaves events on
@@ -1798,9 +1798,9 @@ Public Sub TST_DP_RunSuite_RibbonReset()
     'Silence the modal so a refused repair stays drivable
         M_Lease_Test_SilenceRefusalReport True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' START OR REPAIR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Only a free lease that this project does not own is started
         TST_DP_AssertTrue "Reset starts when no provider holds the lease", _
             M_Ribbon_ResetShouldStart(False, True)
@@ -1811,9 +1811,9 @@ Public Sub TST_DP_RunSuite_RibbonReset()
         TST_DP_AssertFalse "Reset repairs in the owned-and-free edge state", _
             M_Ribbon_ResetShouldStart(True, True)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SUCCESS IS READ FROM THE RECORD, NOT INFERRED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
         TST_DP_AssertTrue "A recorded successful repair is a success", _
             M_Ribbon_LifecycleSucceeded("DP_RepairRuntime", "DP_RepairRuntime", True)
         TST_DP_AssertFalse "A recorded unsuccessful repair is not a success", _
@@ -1823,9 +1823,9 @@ Public Sub TST_DP_RunSuite_RibbonReset()
         TST_DP_AssertTrue "A recorded successful start is a success", _
             M_Ribbon_LifecycleSucceeded("DP_Start", "DP_Start", True)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A REFUSED REPAIR IS NOT A SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Plant a foreign lease: the state in which repair refuses without raising
         TST_DP_ForceClearLeaseForTest
         TST_DP_AssertTrue "Refusal setup acquires a free lease", _
@@ -1842,9 +1842,9 @@ Public Sub TST_DP_RunSuite_RibbonReset()
         TST_DP_AssertEqualsString "A refused repair leaves the owner's lease", _
             OwnerToken, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A COMPLETED REPAIR IS A SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reclaim the lease, then repair as the owner
         TST_DP_ForceClearLeaseForTest
         TST_DP_AssertTrue "Completed-repair setup acquires a free lease", _
@@ -1854,9 +1854,9 @@ Public Sub TST_DP_RunSuite_RibbonReset()
             M_Ribbon_LifecycleSucceeded("DP_RepairRuntime", _
                 M_Lifecycle_Test_LastOperation(), M_Lifecycle_Test_LastSucceeded())
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Restore reporting so a genuine conflict is never hidden from the operator
         M_Lease_Test_SilenceRefusalReport False
@@ -1870,9 +1870,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "RibbonReset suite failed", _
@@ -1886,9 +1886,9 @@ End Sub
 Public Sub TST_DP_RunSuite_CallbackResolution()
 
 '
-'------------------------------------------------------------------------------
-'                          CALLBACK RESOLUTION SUITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           CALLBACK RESOLUTION SUITE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves Excel resolves every callback name registered with it to the
 '   M_DatePicker facade, and that each facade wrapper reaches its
@@ -1950,13 +1950,13 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
 '   refused write reports through a modal message box, as DP_Today and DP_Now
 '   do, which an unattended run cannot dismiss; those paths are checked by hand
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_CallbackResolution" 'Current procedure name
 
     Const DEMO_SHEET_NAME   As String = "DATE PICKER DEMO"  'Matches M_DP_Core
@@ -1999,9 +1999,9 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
     Dim HadSelectedBefore   As Boolean          'Picker selected-date availability on entry
     Dim InsertTouched       As Boolean          'True once an Insert write has run
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the current suite name
         gTST_DP_CurrentSuite = "CallbackResolution"
     'Enable suite-level error handling
@@ -2013,9 +2013,9 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
     'Record the runtime manager so the suite can leave the run as it found it
         ManagerBefore = Not (gDP_Manager Is Nothing)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PLANT A FOREIGN LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Take the lease, then drop the local token: exactly what a second copy sees
         TST_DP_ForceClearLeaseForTest
         Set gDP_Manager = Nothing
@@ -2025,9 +2025,9 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
         TST_DP_AssertFalse "Callback setup leaves this project without the lease", _
             M_Lease_IsOwner()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENTRY CALLBACKS REACH THE ADMISSION BOUNDARY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The grid icon, the right-click entry, the keyboard shortcut and the Ribbon
     'button each reach Excel by one of these names
         CallbackNames = VBA.Array("DP_Click", "DP_OpenForActiveCell", "Ribbon_ShowPicker")
@@ -2045,9 +2045,9 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
                 Not (gDP_Manager Is Nothing)
         Next CallbackIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RIBBON RESET REACHES THE REPAIR PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Under a foreign lease Reset repairs rather than starts, and the repair refuses
         M_Lifecycle_Test_Reset True
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
@@ -2061,16 +2061,16 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
         TST_DP_AssertEqualsString "Ribbon_Reset leaves the owner's lease", _
             OwnerToken, TST_DP_ReadLeaseOwnerForTest()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECLAIM THE LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The remaining callbacks do not depend on the lease
         TST_DP_ForceClearLeaseForTest
         TST_DP_AssertTrue "Callback setup reclaims the lease", M_Lease_TryAcquire()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RIBBON INSERT TODAY AND INSERT NOW WRITE WHAT THEIR MACROS WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record the picker selected date, which a successful write replaces
         SelectedBefore = gDP_SelectedDate
         HadSelectedBefore = gDP_HasSelectedDate
@@ -2122,9 +2122,9 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
         TST_DP_AssertEqualsString "Ribbon_Today writes today's serial date into a General cell", _
             VBA.CStr(VBA.CDbl(VBA.Date)), VBA.CStr(RibbonCells.Cells(1).Value2)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TIMER TICK DRAINS AN OUTSTANDING REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave a registration outstanding behind a stopped timer, as a failed
     'cancellation does
         M_Timer_Stop
@@ -2157,9 +2157,9 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
         TST_DP_CancelRegistrationForTest ArmedEarliest, ArmedProcedure
         TimerArmed = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE THE WORKBOOK RIBBON_DEMO WOULD USE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Embedded: the host workbook. Add-in: the first open workbook that already
     'holds the demo sheet, as DP_DemoSheet_ResolveHostWorkbook decides
         If Not ThisWorkbook.IsAddin Then
@@ -2185,9 +2185,9 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RIBBON DEMO TOGGLES AND RESTORES AN EXISTING SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record why the callback could not be exercised without lasting effects
         If DemoSheet Is Nothing Or Not OtherVisible Then
             TST_DP_RecordInfo gTST_DP_CurrentSuite, _
@@ -2212,9 +2212,9 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
         TST_DP_AssertTrue "A second Ribbon_Demo toggles the demo sheet back", _
             ((DemoSheet.Visible = xlSheetVisible) = (VisibilityBefore = xlSheetVisible))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteExit:
     'Never let restoration raise back into the suite handler
         On Error Resume Next
@@ -2259,9 +2259,9 @@ SuiteExit:
     'Exit after the suite completes
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 SuiteFail:
     'Record the failure and clear the error
         TST_DP_RecordFail "CallbackResolution suite failed", _
@@ -2276,9 +2276,9 @@ Private Function TST_DP_RunCallbackForTest( _
     ByVal ProcedureName As String, _
     ByVal PassRibbonControl As Boolean) As String
 '
-'------------------------------------------------------------------------------
-'                      RUN A CALLBACK THE WAY EXCEL DOES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RUN A CALLBACK THE WAY EXCEL DOES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs one facade callback through Excel.Application.Run with the
 '   workbook-qualified name production registers
@@ -2313,26 +2313,26 @@ Private Function TST_DP_RunCallbackForTest( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestIntegrations.TST_DP_RunCallbackForTest"  'Current procedure name
 
     Dim QualifiedName       As String       'Workbook-qualified callback name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE NAME EXCEL RECEIVES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Quote the workbook name exactly as production does
         QualifiedName = "'" & VBA.Replace(ThisWorkbook.Name, "'", "''") & "'!" & ProcedureName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE CALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture a resolution or runtime failure instead of raising it
         On Error Resume Next
         Err.Clear
@@ -2357,9 +2357,9 @@ Private Function TST_DP_InsertValuesMatch( _
     ByVal RibbonValue As Variant, _
     ByVal MacroValue As Variant) As Boolean
 '
-'------------------------------------------------------------------------------
-'                             INSERT VALUES MATCH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              INSERT VALUES MATCH
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether two cell values written by Insert Today / Insert Now and by
 '   the macro they mirror are the same write
@@ -2394,28 +2394,28 @@ Private Function TST_DP_InsertValuesMatch( _
 '   One minute is far more than two consecutive writes take and far less than
 '   any date difference the write-back could introduce
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestIntegrations.TST_DP_InsertValuesMatch"   'Current procedure name
 
     Const TOLERANCE     As Double = 1# / 1440#  'One minute as a serial date
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE TYPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the safe default result
         TST_DP_InsertValuesMatch = False
     'Values of different types are different writes
         If VBA.VarType(RibbonValue) <> VBA.VarType(MacroValue) Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare by value type
         Select Case VBA.VarType(MacroValue)
             Case vbDouble

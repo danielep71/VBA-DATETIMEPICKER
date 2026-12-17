@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_DateGrid
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Computes the calendar-grid values the DatePicker form renders: which
 '   months can be displayed, the first date of the 6 x 7 grid, the visual
@@ -52,18 +52,18 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-05
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_GRID_FIRST_RENDERABLE_YEAR    As Long = 100            'January of this year has no complete grid
     Private Const DP_GRID_LAST_RENDERABLE_YEAR     As Long = 9999           'December of this year has no complete grid
     Private Const DP_GRID_MONTHS_PER_YEAR          As Long = 12             'Months in a year
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC TYPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Type DP_DayCellState
         IsOutsideMonth                             As Boolean               'Cell date is not in the displayed month
         IsToday                                    As Boolean               'Cell date is today
@@ -74,20 +74,20 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                DISPLAY MONTH
+'                                 DISPLAY MONTH
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_DateGrid_ValidateDisplayMonth( _
     ByVal DisplayYear As Long, _
     ByVal DisplayMonth As Long)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            VALIDATE DISPLAY MONTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Raises when the calendar grid cannot display the given month
 '
@@ -125,18 +125,18 @@ Public Sub M_DateGrid_ValidateDisplayMonth( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_DateGrid.M_DateGrid_ValidateDisplayMonth"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE YEAR AND MONTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a year outside the supported range
         If DisplayYear < DP_MIN_YEAR Or DisplayYear > DP_MAX_YEAR Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
@@ -149,9 +149,9 @@ Public Sub M_DateGrid_ValidateDisplayMonth( _
                 "Display month must be between 1 and 12"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE GRID EDGES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject the first month, whose leading cells precede the earliest VBA date
         If DisplayYear = DP_GRID_FIRST_RENDERABLE_YEAR And DisplayMonth = 1 Then
             Err.Raise vbObjectError + 515, PROC_NAME, _
@@ -173,9 +173,9 @@ Public Sub M_DateGrid_ShiftDisplayMonth( _
     ByRef DisplayMonth As Long, _
     ByVal MonthOffset As Long)
 '
-'------------------------------------------------------------------------------
-'                             SHIFT DISPLAY MONTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              SHIFT DISPLAY MONTH
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Moves a displayed month forward or backward by a number of months
 '
@@ -212,43 +212,43 @@ Public Sub M_DateGrid_ShiftDisplayMonth( _
 '   Integer arithmetic keeps a target before year 100 a validation error;
 '   DateSerial would read such a year as a two-digit year
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_DateGrid.M_DateGrid_ShiftDisplayMonth"
 
     Dim MonthIndex          As Long             'Months since year 0 of the target month
     Dim NewYear             As Long             'Target year
     Dim NewMonth            As Long             'Target month
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE CURRENT MONTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a current month the grid cannot display
         M_DateGrid_ValidateDisplayMonth DisplayYear, DisplayMonth
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TARGET MONTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count months from year 0 so the offset can cross year boundaries
         MonthIndex = (DisplayYear * DP_GRID_MONTHS_PER_YEAR) + (DisplayMonth - 1) + MonthOffset
     'Split the month count back into a year and a month
         NewYear = MonthIndex \ DP_GRID_MONTHS_PER_YEAR
         NewMonth = (MonthIndex Mod DP_GRID_MONTHS_PER_YEAR) + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE TARGET MONTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a target month the grid cannot display
         M_DateGrid_ValidateDisplayMonth NewYear, NewMonth
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the target month
         DisplayYear = NewYear
         DisplayMonth = NewMonth
@@ -256,11 +256,11 @@ Public Sub M_DateGrid_ShiftDisplayMonth( _
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                  GRID CELLS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_DateGrid_GetFirstVisibleDate( _
@@ -268,9 +268,9 @@ Public Function M_DateGrid_GetFirstVisibleDate( _
     ByVal DisplayMonth As Long, _
     ByVal FirstDayOfWeek As Long) As Date
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            GET FIRST VISIBLE DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the date shown in the first cell of the calendar grid
 '
@@ -306,21 +306,21 @@ Public Function M_DateGrid_GetFirstVisibleDate( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_DateGrid.M_DateGrid_GetFirstVisibleDate"
 
     Dim StartOfMonth        As Date             'First day of the displayed month
     Dim StartOfMonthDay     As Long             'Week position of that day, 1 to 7
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a month the grid cannot display
         M_DateGrid_ValidateDisplayMonth DisplayYear, DisplayMonth
     'Reject a first day other than Sunday or Monday
@@ -329,9 +329,9 @@ Public Function M_DateGrid_GetFirstVisibleDate( _
                 "FirstDayOfWeek must be vbSunday or vbMonday"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the first day of the displayed month
         StartOfMonth = VBA.DateSerial(DisplayYear, DisplayMonth, 1)
     'Resolve its position in a week that starts on FirstDayOfWeek
@@ -348,9 +348,9 @@ Public Function M_DateGrid_ResolveHighlightedDate( _
     ByVal SelectedDate As Date, _
     ByRef HighlightedDate As Date) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           RESOLVE HIGHLIGHTED DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Picks the date the grid shows as selected
 '
@@ -391,13 +391,13 @@ Public Function M_DateGrid_ResolveHighlightedDate( _
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prefer the keyboard date
         If HasKeyboardDate Then
             HighlightedDate = VBA.DateSerial( _
@@ -420,9 +420,9 @@ Public Function M_DateGrid_GetDayCellState( _
     ByVal HasHighlightedDate As Boolean, _
     ByVal HighlightedDate As Date) As DP_DayCellState
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              GET DAY CELL STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Classifies one day cell for rendering and hover
 '
@@ -467,21 +467,21 @@ Public Function M_DateGrid_GetDayCellState( _
 '   IsWeekend is set whether or not weekends are highlighted; the caller
 '   applies the setting
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_DateGrid.M_DateGrid_GetDayCellState"
 
     Dim State               As DP_DayCellState  'Result being built
     Dim WeekdaySunBasis     As Long             'Weekday with Sunday as 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLASSIFY CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Mark a cell outside the displayed month
         State.IsOutsideMonth = _
             (VBA.Year(CellDate) <> DisplayYear Or VBA.Month(CellDate) <> DisplayMonth)
@@ -495,9 +495,9 @@ Public Function M_DateGrid_GetDayCellState( _
         WeekdaySunBasis = VBA.Weekday(CellDate, vbSunday)
         State.IsWeekend = (WeekdaySunBasis = vbSaturday Or WeekdaySunBasis = vbSunday)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the classification
         M_DateGrid_GetDayCellState = State
 

@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_SettingsApply
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported setting setters: validate, store, persist, then
 '   apply each change to the loaded form and the Excel integrations
@@ -56,23 +56,23 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                               SETTING SETTERS
+'                                SETTING SETTERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_Settings_SetFirstDayOfWeek_Impl(ByVal FirstDayOfWeek As Long)
 
 '
-'------------------------------------------------------------------------------
-'                            SET FIRST DAY OF WEEK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             SET FIRST DAY OF WEEK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetFirstDayOfWeek
 '
@@ -103,13 +103,13 @@ Public Sub M_Settings_SetFirstDayOfWeek_Impl(ByVal FirstDayOfWeek As Long)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_Settings_SetFirstDayOfWeek"
 
     Dim OldFirstDay            As Long                  'Previous first-day setting
@@ -119,72 +119,72 @@ Public Sub M_Settings_SetFirstDayOfWeek_Impl(ByVal FirstDayOfWeek As Long)
     Dim ErrorNumber            As Long                  'Captured error number
     Dim ErrorDescription       As String                'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject unsupported first-day settings
         If Not M_Settings_IsValidFirstDayOfWeek(FirstDayOfWeek) Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
                 "FirstDayOfWeek must be vbSunday or vbMonday"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the current first-day setting
         OldFirstDay = gDP_FirstDayOfWeek
     'Resolve whether the requested setting is different
         SettingChanged = (FirstDayOfWeek <> OldFirstDay)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no setting change is required
         If Not SettingChanged Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested first-day setting
         M_Settings_StoreFirstDayOfWeek FirstDayOfWeek
     'Mark the in-memory setting as mutated
         SettingMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Persist the updated settings
         M_Settings_Save
     'Mark the setting as persisted
         SettingPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFRESH FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Refresh settings-dependent captions if the form is loaded
         M_FormBridge_RefreshSettings
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -205,9 +205,9 @@ End Sub
 Public Sub M_Settings_SetFirstDayOfWeekText_Impl(ByVal FirstDayOfWeekText As String)
 
 '
-'------------------------------------------------------------------------------
-'                       SET FIRST DAY OF WEEK FROM TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        SET FIRST DAY OF WEEK FROM TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetFirstDayOfWeekText
 '
@@ -235,27 +235,27 @@ Public Sub M_Settings_SetFirstDayOfWeekText_Impl(ByVal FirstDayOfWeekText As Str
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_SetFirstDayOfWeekText"
 
     Dim EffectiveText       As String           'Normalized input text
     Dim ParsedValue         As Long             'Parsed first-day value
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the supplied first-day text
         EffectiveText = Trim$(FirstDayOfWeekText)
     'Reject blank first-day text
@@ -264,30 +264,30 @@ Public Sub M_Settings_SetFirstDayOfWeekText_Impl(ByVal FirstDayOfWeekText As Str
                 "FirstDayOfWeekText cannot be blank"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PARSE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Parse the supplied first-day text
         If Not M_Settings_TryParseFirstDayOfWeek(EffectiveText, ParsedValue) Then
             Err.Raise vbObjectError + 514, PROC_NAME, _
                 "FirstDayOfWeekText must resolve to vbSunday or vbMonday"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAVE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Save the parsed first-day setting through the canonical setter
         M_Settings_SetFirstDayOfWeek_Impl ParsedValue
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -298,9 +298,9 @@ End Sub
 Public Sub M_Settings_SetUseLocalNames_Impl(ByVal UseLocalDayNames As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                             SET USE LOCAL NAMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              SET USE LOCAL NAMES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetUseLocalNames
 '
@@ -330,13 +330,13 @@ Public Sub M_Settings_SetUseLocalNames_Impl(ByVal UseLocalDayNames As Boolean)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_SetUseLocalNames"
 
     Dim OldUseLocalNames    As Boolean          'Previous local-name setting
@@ -345,61 +345,61 @@ Public Sub M_Settings_SetUseLocalNames_Impl(ByVal UseLocalDayNames As Boolean)
     Dim ErrorNumber         As Long             'Captured error number
     Dim ErrorDescription    As String           'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the requested setting is already active
         If gDP_UseLocalNames = UseLocalDayNames Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the current local-name setting for rollback
         OldUseLocalNames = gDP_UseLocalNames
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested local-name setting
         M_Settings_StoreUseLocalNames UseLocalDayNames
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Persist the updated settings
         M_Settings_Save
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFRESH FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Refresh settings-dependent captions if the form is loaded
         M_FormBridge_RefreshSettings
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -420,9 +420,9 @@ End Sub
 Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcut As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         SET ENABLE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetEnableKeyboardShortcut
 '
@@ -455,13 +455,13 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Settings_SetEnableKeyboardShortcut"
 
     Dim OldEnableKeyboard       As Boolean      'Previous keyboard shortcut setting
@@ -474,25 +474,25 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
     Dim ErrorDescription        As String       'Captured error description
     Dim HandlerStep             As String       'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture current setting"
     'Capture the current keyboard shortcut setting
@@ -500,33 +500,33 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
     'Initialize the resolved keyboard shortcut setting from the requested value
         NewEnableKeyboard = EnableKeyboardShortcut
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROTECT MANUAL ACCESS PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Deliberately empty. An earlier design forced the keyboard shortcut back on
     'when right-click and the grid icon were both disabled. Zero built-in entry
     'paths is a valid configuration, so the resolved value above is carried
     'forward unchanged. Do not reintroduce a fallback here: see #42
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CHANGE FLAG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve change flag"
     'Resolve whether the final keyboard shortcut setting changed
         SettingsChanged = (NewEnableKeyboard <> OldEnableKeyboard)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE PROVIDER OWNERSHIP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve provider ownership"
     'Only the copy that owns the provider lease may touch Application.OnKey (#194)
         OwnsRuntime = M_Lease_IsOwner()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE ONLY WHEN SETTING IS UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Synchronize Application.OnKey and exit when no persisted setting changed
         If Not SettingsChanged Then
             'Leave the shared binding to the owning copy and report why
@@ -543,9 +543,9 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Update in-memory setting"
     'Store the resolved keyboard shortcut setting
@@ -553,9 +553,9 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Persist setting"
     'Persist the updated settings
@@ -563,9 +563,9 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DEFER TO THE OWNING COPY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave the shared binding to the owning copy and report why. The saved value
     'is applied by that copy, at the latest when DP_Start reads it
         If Not OwnsRuntime Then
@@ -574,23 +574,23 @@ Public Sub M_Settings_SetEnableKeyboardShortcut_Impl(ByVal EnableKeyboardShortcu
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Synchronize keyboard shortcut"
     'Synchronize keyboard shortcut integration with the saved setting
         M_KeyboardShortcut_Update
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -615,9 +615,9 @@ End Sub
 Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                SET USE WINAPI
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetUseWinAPI
 '
@@ -648,13 +648,13 @@ Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Settings_SetUseWinAPI"
 
     Dim OldUseWinAPI            As Boolean      'Previous WinAPI setting
@@ -667,41 +667,41 @@ Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
     Dim ErrorDescription        As String       'Captured error description
     Dim HandlerStep             As String       'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE PLATFORM CAPABILITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve platform capability"
     'Resolve whether WinAPI helpers can be used on the current platform
         PlatformCanUseWinAPI = M_Platform_CanUseWinAPI
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture current setting"
     'Capture the current WinAPI setting
         OldUseWinAPI = gDP_UseWinAPI
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE REQUESTED SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Normalize requested setting"
     'Initialize the resolved WinAPI setting from the requested value
@@ -709,9 +709,9 @@ Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
     'Force WinAPI off when the current platform does not support it
         If Not PlatformCanUseWinAPI Then NewUseWinAPI = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve change flag"
     'Resolve whether the final WinAPI setting changed
@@ -719,9 +719,9 @@ Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
     'Exit when no setting change is required
         If Not SettingsChanged Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Update in-memory setting"
     'Store the resolved WinAPI setting
@@ -729,9 +729,9 @@ Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Persist setting"
     'Persist the updated settings
@@ -739,15 +739,15 @@ Public Sub M_Settings_SetUseWinAPI_Impl(ByVal UseWinAPI As Boolean)
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -772,9 +772,9 @@ End Sub
 Public Sub M_Settings_SetAllowOutsideMonthSelection_Impl(ByVal AllowOutsideMonthSelection As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                      SET ALLOW OUTSIDE MONTH SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       SET ALLOW OUTSIDE MONTH SELECTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetAllowOutsideMonthSelection
 '
@@ -804,13 +804,13 @@ Public Sub M_Settings_SetAllowOutsideMonthSelection_Impl(ByVal AllowOutsideMonth
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_SetAllowOutsideMonthSelection"
 
     Dim OldAllowOutside     As Boolean      'Previous outside-month setting
@@ -819,61 +819,61 @@ Public Sub M_Settings_SetAllowOutsideMonthSelection_Impl(ByVal AllowOutsideMonth
     Dim ErrorNumber         As Long         'Captured error number
     Dim ErrorDescription    As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the requested setting is already active
         If gDP_AllowOutsideMonthSelection = AllowOutsideMonthSelection Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the current outside-month setting for rollback
         OldAllowOutside = gDP_AllowOutsideMonthSelection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested outside-month setting
         M_Settings_StoreAllowOutsideMonthSelection AllowOutsideMonthSelection
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Persist the updated settings
         M_Settings_Save
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFRESH FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Refresh settings-dependent captions if the form is loaded
         M_FormBridge_RefreshSettings
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -894,9 +894,9 @@ End Sub
 Public Sub M_Settings_SetHighlightWeekends_Impl(ByVal HighlightWeekends As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            SET HIGHLIGHT WEEKENDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetHighlightWeekends
 '
@@ -927,13 +927,13 @@ Public Sub M_Settings_SetHighlightWeekends_Impl(ByVal HighlightWeekends As Boole
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_SetHighlightWeekends" 'Current procedure name
 
     Dim OldHighlight        As Boolean      'Previous weekend-highlight setting
@@ -942,61 +942,61 @@ Public Sub M_Settings_SetHighlightWeekends_Impl(ByVal HighlightWeekends As Boole
     Dim ErrorNumber         As Long         'Captured error number
     Dim ErrorDescription    As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the requested setting is already active
         If gDP_HighlightWeekends = HighlightWeekends Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the current weekend-highlight setting for rollback
         OldHighlight = gDP_HighlightWeekends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested weekend-highlight setting
         M_Settings_StoreHighlightWeekends HighlightWeekends
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Persist the updated settings
         M_Settings_Save
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE LOADED FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delegate loaded-form synchronization to the form bridge
         M_FormBridge_RefreshSettings
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1017,9 +1017,9 @@ End Sub
 Public Sub M_Settings_SetCloseAfterSelection_Impl(ByVal CloseAfterSelection As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                          SET CLOSE AFTER SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           SET CLOSE AFTER SELECTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetCloseAfterSelection
 '
@@ -1048,13 +1048,13 @@ Public Sub M_Settings_SetCloseAfterSelection_Impl(ByVal CloseAfterSelection As B
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_SetCloseAfterSelection"
 
     Dim OldCloseAfter       As Boolean      'Previous close-after-selection setting
@@ -1063,55 +1063,55 @@ Public Sub M_Settings_SetCloseAfterSelection_Impl(ByVal CloseAfterSelection As B
     Dim ErrorNumber         As Long         'Captured error number
     Dim ErrorDescription    As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the requested setting is already active
         If gDP_CloseAfterSelection = CloseAfterSelection Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the current setting for rollback
         OldCloseAfter = gDP_CloseAfterSelection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested close-after-selection setting
         M_Settings_StoreCloseAfterSelection CloseAfterSelection
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Persist the updated settings
         M_Settings_Save
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1132,9 +1132,9 @@ End Sub
 Public Sub M_Settings_SetClockMode_Impl(ByVal ClockMode As DP_ClockMode)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                SET CLOCK MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetClockMode
 '
@@ -1165,13 +1165,13 @@ Public Sub M_Settings_SetClockMode_Impl(ByVal ClockMode As DP_ClockMode)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_SetClockMode"
 
     Dim OldClockMode        As DP_ClockMode     'Previous clock-mode setting
@@ -1181,17 +1181,17 @@ Public Sub M_Settings_SetClockMode_Impl(ByVal ClockMode As DP_ClockMode)
     Dim ErrorDescription    As String           'Captured error description
     Dim HandlerStep         As String           'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate clock mode"
 
@@ -1200,36 +1200,36 @@ Public Sub M_Settings_SetClockMode_Impl(ByVal ClockMode As DP_ClockMode)
             Err.Raise vbObjectError + 513, PROC_NAME, "ClockMode is unsupported"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
 
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF SETTING IS UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Synchronize the timer and exit when the requested clock mode is already active
         If gDP_ClockMode = ClockMode Then
             M_Timer_ApplyClockMode
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture current setting"
 
     'Capture the current clock mode for rollback
         OldClockMode = gDP_ClockMode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Update in-memory setting"
 
@@ -1238,9 +1238,9 @@ Public Sub M_Settings_SetClockMode_Impl(ByVal ClockMode As DP_ClockMode)
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Persist setting"
 
@@ -1249,24 +1249,24 @@ Public Sub M_Settings_SetClockMode_Impl(ByVal ClockMode As DP_ClockMode)
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY TIMER SIDE EFFECT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Apply clock mode"
 
     'Start or stop the live-clock timer according to the active mode
         M_Timer_ApplyClockMode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1288,9 +1288,9 @@ End Sub
 Public Sub M_Settings_SetSizeMode_Impl(ByVal SizeMode As DP_SizeMode)
 
 '
-'------------------------------------------------------------------------------
-'                                SET SIZE MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 SET SIZE MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetSizeMode
 '
@@ -1322,13 +1322,13 @@ Public Sub M_Settings_SetSizeMode_Impl(ByVal SizeMode As DP_SizeMode)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_SetSizeMode"
 
     Dim OldSizeMode         As DP_SizeMode      'Previous size-mode setting
@@ -1338,17 +1338,17 @@ Public Sub M_Settings_SetSizeMode_Impl(ByVal SizeMode As DP_SizeMode)
     Dim ErrorDescription    As String           'Captured error description
     Dim HandlerStep         As String           'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate size mode"
     'Reject unsupported size modes
@@ -1356,31 +1356,31 @@ Public Sub M_Settings_SetSizeMode_Impl(ByVal SizeMode As DP_SizeMode)
             Err.Raise vbObjectError + 513, PROC_NAME, "SizeMode is unsupported"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF SETTING IS UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the requested size mode is already active
         If gDP_SizeMode = SizeMode Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture current setting"
     'Capture the current size mode for rollback
         OldSizeMode = gDP_SizeMode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Update in-memory setting"
     'Store the requested size mode
@@ -1388,9 +1388,9 @@ Public Sub M_Settings_SetSizeMode_Impl(ByVal SizeMode As DP_SizeMode)
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Persist setting"
     'Persist the updated settings
@@ -1398,23 +1398,23 @@ Public Sub M_Settings_SetSizeMode_Impl(ByVal SizeMode As DP_SizeMode)
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE LOADED FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Synchronize loaded DatePicker form"
     'Delegate loaded-form synchronization to the form bridge
         M_FormBridge_RefreshSettings
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1436,9 +1436,9 @@ End Sub
 Public Sub M_Settings_SetHolidayCallback_Impl(ByVal HolidayCallbackName As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             SET HOLIDAY CALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetHolidayCallback
 '
@@ -1468,13 +1468,13 @@ Public Sub M_Settings_SetHolidayCallback_Impl(ByVal HolidayCallbackName As Strin
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Settings_SetHolidayCallback"
 
     Dim NewCallbackName         As String       'Normalized requested callback name
@@ -1485,51 +1485,51 @@ Public Sub M_Settings_SetHolidayCallback_Impl(ByVal HolidayCallbackName As Strin
     Dim ErrorDescription        As String       'Captured error description
     Dim HandlerStep             As String       'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Normalize callback name"
 
     'Normalize the supplied callback name
         NewCallbackName = VBA.Trim$(HolidayCallbackName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
 
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF SETTING IS UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the requested callback name is already active
         If VBA.StrComp(gDP_HolidayCallbackName, NewCallbackName, vbBinaryCompare) = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture current setting"
 
     'Capture the current callback name for rollback
         OldCallbackName = gDP_HolidayCallbackName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Update in-memory setting"
 
@@ -1538,9 +1538,9 @@ Public Sub M_Settings_SetHolidayCallback_Impl(ByVal HolidayCallbackName As Strin
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Persist setting"
 
@@ -1549,24 +1549,24 @@ Public Sub M_Settings_SetHolidayCallback_Impl(ByVal HolidayCallbackName As Strin
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFRESH LOADED FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Refresh loaded DatePicker form"
 
     'Refresh settings-dependent DatePicker state when the form is loaded
         M_FormBridge_RefreshSettings
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1591,9 +1591,9 @@ End Sub
 Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             SET SHOW RIGHT-CLICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetShowRightClick
 '
@@ -1627,13 +1627,13 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Settings_SetShowRightClick"
 
     Dim OldShowRightClick       As Boolean      'Previous right-click menu setting
@@ -1650,27 +1650,27 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
     Dim ErrorDescription        As String       'Captured error description
     Dim HandlerStep             As String       'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
 
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture current settings"
 
@@ -1681,17 +1681,17 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
     'Initialize the resolved keyboard shortcut setting
         NewEnableKeyboard = gDP_EnableKeyboardShortcut
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROTECT MANUAL ACCESS PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Deliberately empty. An earlier design forced the keyboard shortcut back on
     'when right-click and the grid icon were both disabled. Zero built-in entry
     'paths is a valid configuration, so the resolved value above is carried
     'forward unchanged. Do not reintroduce a fallback here: see #42
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CHANGE FLAGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve change flags"
 
@@ -1700,18 +1700,18 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
     'Resolve whether the keyboard shortcut setting changed
         KeyboardChanged = (NewEnableKeyboard <> OldEnableKeyboard)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE PROVIDER OWNERSHIP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve provider ownership"
 
     'Only the copy that owns the provider lease may touch the shared menus (#194)
         OwnsRuntime = M_Lease_IsOwner()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE ONLY WHEN SETTINGS ARE UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Synchronize the right-click menu and exit when no persisted setting changed
         If Not RightClickChanged Then
             If Not KeyboardChanged Then
@@ -1730,9 +1730,9 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Update in-memory settings"
 
@@ -1743,9 +1743,9 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Persist settings"
 
@@ -1754,9 +1754,9 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DEFER TO THE OWNING COPY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave the shared menus and binding to the owning copy and report why. The
     'saved value is applied by that copy, at the latest when DP_Start reads it
         If Not OwnsRuntime Then
@@ -1765,18 +1765,18 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE RIGHT-CLICK MENU
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Synchronize right-click menu"
 
     'Synchronize right-click menus with the saved setting
         M_ContextMenu_Update
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Synchronize keyboard shortcut"
 
@@ -1785,15 +1785,15 @@ Public Sub M_Settings_SetShowRightClick_Impl(ByVal ShowRightClick As Boolean)
             M_KeyboardShortcut_Update
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1820,9 +1820,9 @@ End Sub
 Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              SET SHOW GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetShowGridIcon
 '
@@ -1856,13 +1856,13 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Settings_SetShowGridIcon"
 
     Dim OldShowGridIcon         As Boolean      'Previous in-grid icon setting
@@ -1879,27 +1879,27 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
     Dim ErrorDescription        As String       'Captured error description
     Dim HandlerStep             As String       'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
 
     'Ensure existing settings are loaded before changing one value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE CURRENT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture current settings"
 
@@ -1910,17 +1910,17 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
     'Initialize the resolved keyboard shortcut setting
         NewEnableKeyboard = gDP_EnableKeyboardShortcut
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROTECT MANUAL ACCESS PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Deliberately empty. An earlier design forced the keyboard shortcut back on
     'when right-click and the grid icon were both disabled. Zero built-in entry
     'paths is a valid configuration, so the resolved value above is carried
     'forward unchanged. Do not reintroduce a fallback here: see #42
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CHANGE FLAGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve change flags"
 
@@ -1929,18 +1929,18 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
     'Resolve whether the keyboard shortcut setting changed
         KeyboardChanged = (NewEnableKeyboard <> OldEnableKeyboard)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE PROVIDER OWNERSHIP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve provider ownership"
 
     'Only the copy that owns the provider lease may touch the grid icons (#194)
         OwnsRuntime = M_Lease_IsOwner()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN UP ONLY WHEN SETTINGS ARE UNCHANGED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove stale grid icon and exit when no persisted setting changed
         If Not GridIconChanged Then
             If Not KeyboardChanged Then
@@ -1957,9 +1957,9 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UPDATE IN-MEMORY SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Update in-memory settings"
 
@@ -1970,9 +1970,9 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
     'Mark settings as mutated
         SettingsMutated = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PERSIST SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Persist settings"
     'Persist the updated settings
@@ -1980,9 +1980,9 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
     'Mark settings as persisted
         SettingsPersisted = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DEFER TO THE OWNING COPY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave the grid icons and binding to the owning copy and report why. The
     'saved value is applied by that copy, at the latest when DP_Start reads it
         If Not OwnsRuntime Then
@@ -1991,31 +1991,31 @@ Public Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Synchronize keyboard shortcut"
     'Synchronize keyboard shortcut integration only when the fallback changed
         If KeyboardChanged Then M_KeyboardShortcut_Update
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE STALE GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Remove stale grid icon"
     'Remove any stale in-grid icon when the feature is disabled
         If Not gDP_ShowGridIcon Then M_GridIcon_Remove
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -2040,19 +2040,19 @@ ErrorHandler:
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                            COMPATIBILITY WRAPPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_Settings_UseLocalNames_Impl(ByVal UseLocalDayNames As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           SETTINGS USE LOCAL NAMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_UseLocalNames
 '
@@ -2079,13 +2079,13 @@ Public Sub M_Settings_UseLocalNames_Impl(ByVal UseLocalDayNames As Boolean)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE SETTING UPDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delegate to the preferred setting routine
         M_Settings_SetUseLocalNames_Impl UseLocalDayNames
 

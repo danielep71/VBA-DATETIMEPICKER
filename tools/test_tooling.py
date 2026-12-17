@@ -840,7 +840,7 @@ class DemoBoundaryTests(unittest.TestCase):
 
 
 class StaleDateTests(unittest.TestCase):
-    """A procedure whose code changed must carry a later UPDATED date (#15)."""
+    """A procedure whose code changed must carry a later Updated date (#15, #305)."""
 
     def test_fixtures(self) -> None:
         for name, (expected, phrase, before, after) in jumps.stale_fixtures().items():
