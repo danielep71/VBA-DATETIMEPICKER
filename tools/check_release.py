@@ -10,7 +10,8 @@ From v1.3.0 a release also needs its release-manifest.json (#16): the SHA-256
 of every build and test input at the candidate commit, of the Ribbon parts
 inside both packages, and of every published file, release-evidence.json
 included. The validator recomputes the whole manifest and refuses any
-difference.
+difference, and requires each package's build stamp (tools/stamp_package.py)
+to name the release commit and version.
 """
 from __future__ import annotations
 
@@ -24,7 +25,9 @@ from pathlib import Path
 from typing import Any, cast
 
 from _gatelib import git_bytes, git_text, write_json
+from build_ribbon_package import PackageError
 from sanitize_package import SanitizeError, check_package
+from stamp_package import COMMIT, VERSION, read_stamp
 
 MANUAL = ("provider-ownership", "clock-lifecycle", "grid-ownership",
           "application-state", "packaged-entry-paths", "ribbon-image-provenance")
@@ -191,7 +194,20 @@ def validate_manifest(root: Path, record: dict[str, Any], assets_dir: Path, mani
     require(manifest.get("assets") == expected["assets"],
             f"Manifest assets differ from the evidence, the PDF or the {EVIDENCE} bytes")
     require(manifest == expected, "The manifest has fields that differ from the recomputed manifest")
-    check_ribbon_parts(expected["inputs"], assets_dir, [asset["filename"] for asset in record["assets"]])
+    filenames = [asset["filename"] for asset in record["assets"]]
+    check_ribbon_parts(expected["inputs"], assets_dir, filenames)
+    check_stamps(assets_dir, filenames, record["candidate_sha"], record["version"])
+
+
+def check_stamps(assets_dir: Path, filenames: list[str], sha: str, version: str) -> None:
+    """Each package's build stamp names the release commit and version (#16)."""
+    for filename in filenames:
+        try:
+            found = read_stamp(assets_dir / filename)
+        except PackageError as error:
+            raise ValueError(f"{filename}: build stamp: {error}") from error
+        require(found[COMMIT] == sha and found[VERSION] == version,
+                f"{filename}: stamped {found[COMMIT][:12]} {found[VERSION]}, not {sha[:12]} {version}")
 
 
 def validate(root: Path, record: dict[str, Any], assets_dir: Path, static: dict[str, Any],

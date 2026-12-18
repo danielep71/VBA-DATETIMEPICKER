@@ -428,7 +428,13 @@ For each artifact:
    Run `python tools/sanitize_package.py <package> --in-place` on each package
    before it is reopened, tested and hashed. `tools/Build-Addin.cmd` does it for
    the add-in, and `check_release.py` refuses a package that still carries any
-   of it.
+   of it. Then stamp each package with its build
+   ([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)):
+   `python tools/stamp_package.py --package <package> --commit <full-sha> --version <x.y.z>`
+   adds the commit, version and UTC build time as custom document properties.
+   The build tools do it after the metadata removal; from v1.3.0
+   `check_release.py` refuses a package whose stamp does not name the release
+   commit and version.
 9. Reopen the packaged artifact and verify the shipped Ribbon itself: expected
    group/controls are present, all intended custom images render, and each
    enabled Ribbon action dispatches correctly. `tools/Build-Addin.cmd` and
@@ -628,7 +634,10 @@ An input's bytes are those of a fresh checkout of the candidate: line endings
 as its `.gitattributes` sets them (CRLF for VBA source, Windows scripts and the
 Ribbon XML). That is what the builds read, and what a clone at the tag gives a
 user on any platform. The validator also opens both packages and requires
-their `customUI/` parts to be exactly the `package-part` inputs.
+their `customUI/` parts to be exactly the `package-part` inputs, and their
+build stamp (`docProps/custom.xml`, written by `tools/stamp_package.py`) to
+name `candidate_sha` and `version`. The stamp is diagnostic: it lets anyone
+holding a file see which build it came from, but only the hashes bind bytes.
 
 Each `assets` entry has `role` (`addin`, `demo`, `user-manual`, `evidence`),
 `filename`, `size` and `sha256`. The manifest's own SHA-256 is in the
