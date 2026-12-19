@@ -16,6 +16,7 @@ DEMO = ROOT / "demo" / "M_DP_DEMO.bas"
 RUNTIME = ROOT / "src" / "modules" / "M_DP_Core.bas"
 SHARED = ROOT / "src" / "modules" / "M_DP_Shared.bas"
 FACADE = ROOT / "src" / "modules" / "M_DatePicker.bas"
+WORKBOOK_MODULE = ROOT / "src" / "addin" / "ThisWorkbook.cls"
 LAUNCHER = ROOT / "tools" / "Build-Demo.cmd"
 LAUNCHERS = (LAUNCHER, ROOT / "tools" / "Build-Addin.cmd")
 
@@ -50,7 +51,8 @@ class DemoBuildTests(unittest.TestCase):
         self.content = self.code[start:self.code.index("    $workbook.SaveAs(", start)]
 
     def test_entry_point_exists_and_never_raises(self) -> None:
-        self.assertIn('$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption)', self.content)
+        self.assertIn('$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption, $version, $sha)',
+                      self.content)
         body = vba_procedure(self.demo, "Public Function DP_Demo_PrepareReleaseWorkbook(")
         self.assertIn("On Error GoTo Failed", body)
         self.assertIn('DP_Demo_PrepareReleaseWorkbook = "OK"', body)
@@ -70,6 +72,38 @@ class DemoBuildTests(unittest.TestCase):
         self.assertIn("$sheets[1].name -eq $demoSheetName -and $sheets[1].visible -eq $xlSheetVeryHidden", self.content)
         start = vba_procedure(self.demo, "Public Sub DP_Demo_CreateStartSheet(")
         self.assertIn("WS.Move Before:=Wb.Worksheets(1)", start)
+
+    def test_release_cover_carries_build_identity_and_notice(self) -> None:
+        # #312: the release build passes the version and commit, and only the
+        # release workbook gets the macro notice.
+        body = vba_procedure(self.demo, "Public Function DP_Demo_PrepareReleaseWorkbook(")
+        self.assertIn("DP_Demo_CreateStartSheet Wb, BuildCaption, Version, SourceCommit, True", body)
+        start = vba_procedure(self.demo, "Public Sub DP_Demo_CreateStartSheet(")
+        self.assertIn("Optional ByVal IsReleaseWorkbook As Boolean = False)", start)
+        self.assertIn("DP_Demo_WriteCoverNotice WS, IsReleaseWorkbook", start)
+
+    def test_notice_name_agrees(self) -> None:
+        # The demo module names the notice cell; M_DP_Core finds it by that name.
+        self.assertEqual(vba_constant(self.demo, "START_NOTICE_NAME"),
+                         vba_constant(self.runtime, "DP_DEMO_MACRO_NOTICE_NAME"))
+
+    def test_notice_is_hidden_at_open_and_shown_in_saved_files(self) -> None:
+        workbook = WORKBOOK_MODULE.read_text(encoding="ascii").replace("\r\n", "\n")
+        for header, visible in (("Private Sub Workbook_Open()", "False"),
+                                ("Private Sub Workbook_BeforeSave(", "True"),
+                                ("Private Sub Workbook_AfterSave(", "False")):
+            with self.subTest(handler=header):
+                self.assertIn(f"M_DemoSheet_SetMacroNotice ThisWorkbook, {visible}", vba_procedure(workbook, header))
+        notice = vba_procedure(self.runtime, "Public Sub M_DemoSheet_SetMacroNotice(")
+        saved = notice.index("WasSaved = HostBook.Saved")
+        self.assertLess(saved, notice.index("NoticeCell.EntireRow.Hidden = Not IsVisible"))
+        self.assertLess(notice.index("NoticeCell.EntireRow.Hidden = Not IsVisible"),
+                        notice.index("HostBook.Saved = WasSaved"))
+
+    def test_ribbon_demo_workbook_gets_the_cover(self) -> None:
+        ensure = vba_procedure(self.demo, "Public Function DP_Demo_EnsureDemoSheet(")
+        self.assertIn("If ThisWorkbook.IsAddin Then", ensure)
+        self.assertIn("DP_Demo_CreateStartSheet Wb\n", ensure)
 
     def test_only_empty_default_sheets_are_removed(self) -> None:
         self.assertIn("[int]$excel.WorksheetFunction.CountA($sheet.Cells) -ne 0 -or [int]$sheet.Shapes.Count -ne 0",

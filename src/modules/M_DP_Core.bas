@@ -32,6 +32,8 @@ Option Private Module
 '       Ribbon_Reset_Impl and Ribbon_Demo_Impl, with their decision and
 '       reporting helpers
 '     - the demo-sheet host resolution and hiding
+'     - the macro notice of the Start sheet, shown in saved files and hidden
+'       while macros run (#312)
 '     - the by-name dispatch to the demo package (#86)
 '
 ' ERROR POLICY
@@ -66,7 +68,7 @@ Option Private Module
 '   cannot also hold their constants without a dependency cycle (#24)
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-19
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -76,6 +78,7 @@ Option Private Module
     Private Const DP_DEMO_START_SHEET_NAME         As String = "Start"                   'First sheet of a workbook created for the demo
     Private Const DP_DEMO_PROBE_MACRO              As String = "DP_Demo_IsInstalled"     'Demo macro that answers True when the demo is installed (#86)
     Private Const DP_DEMO_ENSURE_MACRO             As String = "DP_Demo_EnsureDemoSheet" 'Demo macro that returns or builds the demo sheet (#86)
+    Private Const DP_DEMO_MACRO_NOTICE_NAME        As String = "StartMacroNotice"        'Worksheet-level name of the Start sheet's macro notice (#312)
 
 
 '
@@ -924,6 +927,120 @@ CleanExit:
     'Clear any suppressed lifecycle error
         Err.Clear
 
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
+
+Public Sub M_DemoSheet_SetMacroNotice( _
+    ByVal HostBook As Excel.Workbook, _
+    ByVal IsVisible As Boolean)
+'
+'-------------------------------------------------------------------------------
+'                         SHOW OR HIDE THE MACRO NOTICE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Shows or hides the macro notice row of the Start sheet of HostBook, without
+'   changing whether HostBook counts as saved
+'
+' WHY THIS EXISTS
+'   The Start sheet of the release demo workbook carries a notice that macros
+'   are disabled (#312). The notice must be visible in the saved file, where a
+'   reader without macros sees it, and hidden while macros run. Hiding a row
+'   marks the workbook as changed, which would make Excel prompt to save a
+'   workbook that was only opened
+'
+' INPUTS
+'   HostBook
+'     Workbook whose Start sheet holds the notice
+'
+'   IsVisible
+'     True to show the notice row, False to hide it
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing for Nothing, an add-in, a workbook without a Start sheet, a
+'   Start sheet without the notice name, or a row already in the requested
+'   state. Otherwise records HostBook.Saved, shows or hides the row and
+'   restores HostBook.Saved
+'
+' ERROR POLICY
+'   Best-effort. Suppresses every error, because workbook open and save must
+'   not be interrupted by the notice
+'
+' DEPENDENCIES
+'   DP_DEMO_START_SHEET_NAME
+'   DP_DEMO_MACRO_NOTICE_NAME
+'
+' NOTES
+'   Workbook_Open hides the notice; Workbook_BeforeSave shows it and
+'   Workbook_AfterSave hides it again, so every saved file shows it
+'
+'   The notice name is a worksheet-level name that demo/M_DP_DEMO.bas defines
+'   when it builds the release Start sheet. The two modules share its text, as
+'   they share the sheet names
+'
+'   Saved is restored to its own earlier value, not forced to True: a workbook
+'   with unsaved changes still prompts on close
+'
+'   Public only so the workbook module and the regression harness can call it;
+'   Option Private Module keeps it inside the project
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Core.M_DemoSheet_SetMacroNotice"
+
+    Dim StartSheet      As Excel.Worksheet      'Start sheet of HostBook
+    Dim NoticeCell      As Excel.Range          'Cell the notice name refers to
+    Dim WasSaved        As Boolean              'HostBook.Saved before the change
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Suppress errors: open and save must not be interrupted by the notice
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' RESOLVE NOTICE
+'-------------------------------------------------------------------------------
+    'Exit for a missing workbook or an add-in, which shows no worksheet
+        If HostBook Is Nothing Then GoTo CleanExit
+        If HostBook.IsAddin Then GoTo CleanExit
+    'Resolve the Start sheet
+        Set StartSheet = HostBook.Worksheets(DP_DEMO_START_SHEET_NAME)
+        If StartSheet Is Nothing Then GoTo CleanExit
+    'Resolve the notice cell through its worksheet-level name
+        Set NoticeCell = StartSheet.Range(DP_DEMO_MACRO_NOTICE_NAME)
+        If NoticeCell Is Nothing Then GoTo CleanExit
+    'Exit when the row is already in the requested state
+        If NoticeCell.EntireRow.Hidden <> IsVisible Then GoTo CleanExit
+
+'-------------------------------------------------------------------------------
+' CHANGE ROW
+'-------------------------------------------------------------------------------
+    'Remember whether the workbook counted as saved
+        WasSaved = HostBook.Saved
+    'Show or hide the notice row
+        NoticeCell.EntireRow.Hidden = Not IsVisible
+    'Restore the saved state that the change cleared
+        HostBook.Saved = WasSaved
+
+'-------------------------------------------------------------------------------
+' CLEAN EXIT
+'-------------------------------------------------------------------------------
+CleanExit:
+    'Release object references
+        Set NoticeCell = Nothing
+        Set StartSheet = Nothing
+    'Clear any suppressed error
+        Err.Clear
     'Restore normal error handling
         On Error GoTo 0
 

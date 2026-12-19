@@ -732,7 +732,7 @@ try {
         $summary.demo_content.caption = $caption
         $workbook.Activate()
         $qualified = "'" + ([string]$workbook.Name).Replace("'", "''") + "'!"
-        $result = [string]$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption)
+        $result = [string]$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption, $version, $sha)
         $summary.demo_content.result = $result
         Write-Session "DP_Demo_PrepareReleaseWorkbook: $result"
         if ($result -ne "OK") {

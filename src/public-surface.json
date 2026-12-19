@@ -3897,6 +3897,19 @@
       "signatures": [
         "Sub DP_DemoSheet_HideVeryHidden()"
       ]
+    },
+    {
+      "name": "M_DemoSheet_SetMacroNotice",
+      "module": "M_DP_Core",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "demo"
+      ],
+      "signatures": [
+        "Sub M_DemoSheet_SetMacroNotice(ByVal HostBook As Excel.Workbook, ByVal IsVisible As Boolean)"
+      ]
     }
   ]
 }

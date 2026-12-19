@@ -366,9 +366,11 @@ The demo source can build the worksheet through:
 DP_Demo_CreateDemoSheet
 ```
 
-The released demo workbook opens on a **Start** sheet. Its demo sheet is
-hidden until you choose **Home → Date / Time Picker → Demo** (the drop-down
-part of **Show Picker**).
+The released demo workbook opens on a **Start** sheet: a cover with the
+version and source commit of the build, links to the project, its Releases page
+and the user manual, and, when macros are disabled, a line saying that the
+picker needs them. Its demo sheet is hidden until you choose
+**Home → Date / Time Picker → Demo** (the drop-down part of **Show Picker**).
 
 ## Option 3 — install the `.xlam`
 
@@ -386,9 +388,10 @@ published there.
 Use this when you want the DatePicker available across workbooks and your Excel policy allows add-in installation.
 
 With the add-in, **Demo** builds the demo sheet in a new workbook unless an open
-workbook already holds it. That workbook starts with a **Start** sheet that says
-what it is; clicking **Demo** again hides the demo sheet and shows **Start**. You
-can close the workbook without saving it ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
+workbook already holds it. That workbook starts with a **Start** sheet, the same
+cover with the add-in's version, that says what it is; clicking **Demo** again
+hides the demo sheet and shows **Start**. You can close the workbook without
+saving it ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
 
 > [!CAUTION]
 > Do not mix a `v1.2.0` provider with a pre-`v1.2.0` provider and assume the new
