@@ -106,7 +106,9 @@ Use only the categories needed by a release.
   a mosaic of cell fills generated from a fixed seed. An amber line says that
   macros are disabled: it is shown in the saved file and hidden when macros
   run, without marking the workbook as changed. A workbook created by the
-  add-in's **Demo** command gets the same cover without that line.
+  add-in's **Demo** command gets the same cover without that line. When
+  macros run, the cover is zoomed to fill the window, between 50 and 200
+  percent; without macros it opens at 115 percent.
 - The menu under the Ribbon **Show Picker** button has **Insert Today** and
   **Insert Now** above **Reset** and **Demo**, separated from them
   ([#256](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/256)). They

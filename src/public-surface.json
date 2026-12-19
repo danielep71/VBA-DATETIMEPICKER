@@ -3910,6 +3910,19 @@
       "signatures": [
         "Sub M_DemoSheet_SetMacroNotice(ByVal HostBook As Excel.Workbook, ByVal IsVisible As Boolean)"
       ]
+    },
+    {
+      "name": "M_DemoSheet_FitStartSheet",
+      "module": "M_DP_Core",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "demo"
+      ],
+      "signatures": [
+        "Sub M_DemoSheet_FitStartSheet(ByVal HostBook As Excel.Workbook)"
+      ]
     }
   ]
 }

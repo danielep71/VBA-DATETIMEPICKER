@@ -1112,6 +1112,9 @@ Private Sub DEMO_TST_Case_StartCover()
 '   - Adds a scratch workbook and builds the release cover into it with a fixed
 '     version, commit and caption; checks the label, the build block, the
 '     caption, the links, the hidden rows, the mosaic and the notice
+'   - Checks the cover area name and the saved zoom, fits the zoom through
+'     M_DemoSheet_FitStartSheet and checks the zoom range, the saved state, the
+'     selection and the active sheet
 '   - Hides and shows the notice through M_DemoSheet_SetMacroNotice and checks
 '     that the saved state does not change
 '   - Rebuilds the cover without arguments, as the Demo command does; checks
@@ -1127,6 +1130,7 @@ Private Sub DEMO_TST_Case_StartCover()
 ' DEPENDENCIES
 '   DP_Demo_CreateStartSheet of M_DP_DEMO
 '   M_DemoSheet_SetMacroNotice of M_DP_Core
+'   M_DemoSheet_FitStartSheet of M_DP_Core
 '   DEMO_TST_AssertCoverMosaic
 '   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
 '   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_TestSupport
@@ -1135,6 +1139,10 @@ Private Sub DEMO_TST_Case_StartCover()
 '   The case runs inside the DemoBuilder suite, so the suite count does not
 '   change. The add-in path of DP_Demo_EnsureDemoSheet, which calls the same
 '   builder, needs an add-in and is checked when the add-in is built
+'
+'   The fitted zoom depends on the window, so only its range is checked. When
+'   Excel cannot zoom the window, the fit keeps the saved zoom, which is in
+'   that range too
 '
 ' Author: Daniele Penza
 ' Updated: 2026-12-19
@@ -1147,10 +1155,13 @@ Private Sub DEMO_TST_Case_StartCover()
     Const FULL_COMMIT       As String = "0123456789abcdef0123456789abcdef01234567"  'Commit passed to the release cover
     Const NOTICE_NAME       As String = "StartMacroNotice"                          'Notice name of M_DP_DEMO and M_DP_Core
     Const STAMP_VERSION     As String = "DateTimePicker.Version"                    'Build stamp property of the version
+    Const AREA_NAME         As String = "StartCoverArea"                            'Cover area name of M_DP_DEMO and M_DP_Core
 
     Dim CallerBook          As Excel.Workbook       'Workbook active before the case
     Dim CoverBook           As Excel.Workbook       'Scratch workbook the case builds into
     Dim Cover               As Excel.Worksheet      'Start sheet under test
+    Dim OtherSheet          As Excel.Worksheet      'Sheet active while the zoom is fitted
+    Dim FittedZoom          As Long                 'Zoom after the fit
     Dim SheetCount          As Long                 'Worksheets after the first build
     Dim NameIndex           As Long                 'Sheet-name loop index
     Dim NameText            As String               'Sheet name being checked
@@ -1194,6 +1205,30 @@ Private Sub DEMO_TST_Case_StartCover()
         TST_DP_AssertTrue "The rows below the cover are hidden", Cover.Rows(27).Hidden
     'The mosaic is the fixed pattern
         DEMO_TST_AssertCoverMosaic Cover, "release cover"
+
+'-------------------------------------------------------------------------------
+' THE COVER FITS THE WINDOW
+'-------------------------------------------------------------------------------
+    'The cover area is named and the file keeps the zoom used without macros
+        TST_DP_AssertEqualsString "The cover area name refers to A1:AO26", _
+            "$A$1:$AO$26", Cover.Range(AREA_NAME).Address
+        TST_DP_AssertEqualsLong "The cover is saved at 115 percent", _
+            115, VBA.CLng(CoverBook.Windows(1).Zoom)
+    'Fitting the zoom keeps the saved state and leaves A1 selected
+        CoverBook.Saved = True
+        M_DemoSheet_FitStartSheet CoverBook
+        FittedZoom = VBA.CLng(CoverBook.Windows(1).Zoom)
+        TST_DP_AssertTrue "The fitted zoom is between 50 and 200 percent", _
+            FittedZoom >= 50 And FittedZoom <= 200
+        TST_DP_AssertTrue "Fitting the zoom keeps the workbook saved", CoverBook.Saved
+        TST_DP_AssertEqualsString "Fitting the zoom leaves A1 selected", _
+            "$A$1", CoverBook.Windows(1).ActiveCell.Address
+    'Fitting from another sheet returns to that sheet
+        Set OtherSheet = CoverBook.Worksheets.Add(After:=Cover)
+        OtherSheet.Activate
+        M_DemoSheet_FitStartSheet CoverBook
+        TST_DP_AssertEqualsString "Fitting the zoom keeps the active sheet", _
+            OtherSheet.Name, CoverBook.ActiveSheet.Name
 
 '-------------------------------------------------------------------------------
 ' THE MACRO NOTICE KEEPS THE SAVED STATE
@@ -1264,6 +1299,7 @@ CaseExit:
         On Error Resume Next
         If Not CoverBook Is Nothing Then CoverBook.Close SaveChanges:=False
         If Not CallerBook Is Nothing Then CallerBook.Activate
+        Set OtherSheet = Nothing
         Set Cover = Nothing
         Set CoverBook = Nothing
         Set CallerBook = Nothing

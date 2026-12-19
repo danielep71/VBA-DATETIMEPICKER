@@ -39,7 +39,8 @@ Option Explicit
 '   The Start sheet is a cover (#312): version label, title, build block,
 '   links, lines on how to start, a macro notice in the release workbook, and a
 '   mosaic of cell fills generated from a fixed seed. The add-in's Demo command
-'   gets the same cover, without the notice, in the workbook it creates
+'   gets the same cover, without the notice, in the workbook it creates. The
+'   cover is zoomed to fill the window when macros run
 '
 ' ERROR POLICY
 '   The builders raise a descriptive runtime error to the caller.
@@ -118,6 +119,7 @@ Option Explicit
     Private Const START_RELEASES_URL            As String = START_PROJECT_URL & "/releases"                         'Releases page
     Private Const START_MANUAL_URL              As String = START_PROJECT_URL & "/blob/main/docs/USER_MANUAL.md"    'User manual
     Private Const START_NOTICE_NAME             As String = "StartMacroNotice"                                      'Name of the notice cell; shared with M_DP_Core
+    Private Const START_COVER_AREA_NAME         As String = "StartCoverArea"                                        'Name of the cover area; shared with M_DP_Core
     Private Const START_DEVELOPMENT_BUILD       As String = "Development build"                                     'Shown when no build identity is known
     Private Const START_STAMP_VERSION           As String = "DateTimePicker.Version"                                'Build stamp property: version (#16)
     Private Const START_STAMP_COMMIT            As String = "DateTimePicker.SourceCommit"                           'Build stamp property: source commit (#16)
@@ -131,6 +133,7 @@ Option Explicit
     Private Const COVER_BAND_HEIGHT             As Double = 6                   'Height of the two top bands
     Private Const COVER_LAST_ROW                As Long = 26                    'Last row of the cover
     Private Const COVER_PRINT_AREA              As String = "$A$1:$AO$26"       'Cover and its margins
+    Private Const COVER_ZOOM_PERCENT            As Long = 115                   'Zoom saved in the file, used without macros
     Private Const COVER_NOTICE_RANGE            As String = "C4:AN4"            'Macro notice row
     Private Const COVER_TITLE_RANGE             As String = "C7:V8"             'Title, merged
 
@@ -443,7 +446,8 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '
 '   When this code runs in the add-in and has just built the demo sheet, the
 '   workbook is the one the Ribbon Demo command created. Its first sheet, Start,
-'   is then rebuilt as the cover, without the macro notice (#312)
+'   is then rebuilt as the cover, without the macro notice, and zoomed to fill
+'   the window (#312)
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error when no workbook is available or the sheet
@@ -454,6 +458,7 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '   DP_Demo_TryGetDemoSheet
 '   DP_Demo_CreateDemoSheet
 '   DP_Demo_CreateStartSheet
+'   M_DemoSheet_FitStartSheet of M_DP_Core
 '
 ' NOTES
 '   An existing sheet is never rebuilt. A user who has entered values into the
@@ -511,10 +516,12 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '-------------------------------------------------------------------------------
 ' TURN THE ADD-IN START SHEET INTO THE COVER
 '-------------------------------------------------------------------------------
-    'In the add-in, rebuild the Start sheet of the workbook Demo created
+    'In the add-in, rebuild the Start sheet of the workbook Demo created, then
+    'zoom the cover so it fills that workbook's window
         If ThisWorkbook.IsAddin Then
             If VBA.StrComp(Wb.Worksheets(1).Name, START_SHEET_NAME, vbTextCompare) = 0 Then
                 DP_Demo_CreateStartSheet Wb
+                M_DemoSheet_FitStartSheet Wb
             End If
         End If
 
@@ -643,7 +650,8 @@ Public Sub DP_Demo_CreateStartSheet( _
 '     block, three links, three lines on how to start and the build caption
 '   - In the release workbook, writes the macro notice and names its cell
 '     StartMacroNotice; otherwise removes that name
-'   - Paints the mosaic and sets the print layout
+'   - Paints the mosaic, names the cover area StartCoverArea and sets the
+'     print layout
 '   - Moves the sheet before every other worksheet
 '   An existing Start sheet is rebuilt in place rather than duplicated
 '
@@ -661,6 +669,10 @@ Public Sub DP_Demo_CreateStartSheet( _
 '   DP_Demo_SetCoverPrintLayout
 '
 ' NOTES
+'   The sheet is saved at COVER_ZOOM_PERCENT, which applies when macros are
+'   disabled. With macros, M_DemoSheet_FitStartSheet of M_DP_Core zooms the
+'   cover area to the window
+'
 '   Workbook_Open hides the notice row through M_DemoSheet_SetMacroNotice of
 '   M_DP_Core, which shares the StartMacroNotice name with this module, so the
 '   notice is seen only when macros do not run
@@ -681,6 +693,7 @@ Public Sub DP_Demo_CreateStartSheet( _
     Dim WS                  As Worksheet    'Start worksheet
     Dim ShownVersion        As String       'Version written on the cover
     Dim ShownCommit         As String       'Source commit written on the cover
+    Dim QuotedSheet         As String       'Sheet name quoted for a reference
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -712,7 +725,7 @@ Public Sub DP_Demo_CreateStartSheet( _
             TitleRowHeight:=COVER_BAND_HEIGHT, SubTitleRowHeight:=COVER_BAND_HEIGHT, _
             BodyRowTo:=COVER_LAST_ROW, BodyRowHeight:=COVER_ROW_HEIGHT, _
             HideRowsFrom:=COVER_LAST_ROW + 1, ShowHeadings:=False, _
-            ZoomPercent:=DEMO_ZOOM_PERCENT
+            ZoomPercent:=COVER_ZOOM_PERCENT
     'Resolve the Start sheet after template preparation
         Set WS = Wb.Worksheets(START_SHEET_NAME)
     'Remove the links of a previous build before writing new ones
@@ -728,6 +741,10 @@ Public Sub DP_Demo_CreateStartSheet( _
         DP_Demo_WriteCoverNotice WS, IsReleaseWorkbook
     'Paint the mosaic beside the text block
         DP_Demo_PaintCoverMosaic WS
+    'Name the cover area at sheet level, so the zoom can be fitted to it
+        QuotedSheet = "'" & VBA.Replace(WS.Name, "'", "''") & "'"
+        Wb.Names.Add Name:=QuotedSheet & "!" & START_COVER_AREA_NAME, _
+            RefersTo:="=" & QuotedSheet & "!" & COVER_PRINT_AREA
     'Print the cover on one landscape page
         DP_Demo_SetCoverPrintLayout WS
 

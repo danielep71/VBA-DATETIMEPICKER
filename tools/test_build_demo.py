@@ -86,6 +86,9 @@ class DemoBuildTests(unittest.TestCase):
         # The demo module names the notice cell; M_DP_Core finds it by that name.
         self.assertEqual(vba_constant(self.demo, "START_NOTICE_NAME"),
                          vba_constant(self.runtime, "DP_DEMO_MACRO_NOTICE_NAME"))
+        # The demo module names the cover area; M_DP_Core fits the zoom to it.
+        self.assertEqual(vba_constant(self.demo, "START_COVER_AREA_NAME"),
+                         vba_constant(self.runtime, "DP_DEMO_COVER_AREA_NAME"))
 
     def test_notice_is_hidden_at_open_and_shown_in_saved_files(self) -> None:
         workbook = WORKBOOK_MODULE.read_text(encoding="ascii").replace("\r\n", "\n")
@@ -100,10 +103,19 @@ class DemoBuildTests(unittest.TestCase):
         self.assertLess(notice.index("NoticeCell.EntireRow.Hidden = Not IsVisible"),
                         notice.index("HostBook.Saved = WasSaved"))
 
+    def test_cover_is_fitted_to_the_window_after_the_notice_is_hidden(self) -> None:
+        workbook = WORKBOOK_MODULE.read_text(encoding="ascii").replace("\r\n", "\n")
+        opening = vba_procedure(workbook, "Private Sub Workbook_Open()")
+        self.assertLess(opening.index("M_DemoSheet_SetMacroNotice ThisWorkbook, False"),
+                        opening.index("M_DemoSheet_FitStartSheet ThisWorkbook"))
+        fit = vba_procedure(self.runtime, "Public Sub M_DemoSheet_FitStartSheet(")
+        self.assertLess(fit.index("WasSaved = HostBook.Saved"), fit.index("FitWindow.Zoom = True"))
+        self.assertLess(fit.index("FitWindow.Zoom = True"), fit.index("HostBook.Saved = WasSaved"))
+
     def test_ribbon_demo_workbook_gets_the_cover(self) -> None:
         ensure = vba_procedure(self.demo, "Public Function DP_Demo_EnsureDemoSheet(")
         self.assertIn("If ThisWorkbook.IsAddin Then", ensure)
-        self.assertIn("DP_Demo_CreateStartSheet Wb\n", ensure)
+        self.assertIn("DP_Demo_CreateStartSheet Wb\n                M_DemoSheet_FitStartSheet Wb\n", ensure)
 
     def test_only_empty_default_sheets_are_removed(self) -> None:
         self.assertIn("[int]$excel.WorksheetFunction.CountA($sheet.Cells) -ne 0 -or [int]$sheet.Shapes.Count -ne 0",

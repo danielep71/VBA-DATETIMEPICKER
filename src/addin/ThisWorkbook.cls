@@ -16,8 +16,8 @@ Option Explicit
 ' PURPOSE
 '   Workbook lifecycle code of the DATETIMEPICKER add-in package: starts the
 '   runtime on open, stops it before close, clears transient UI before
-'   printing, and keeps the demo workbook's macro notice visible only in saved
-'   files.
+'   printing, keeps the demo workbook's macro notice visible only in saved
+'   files, and fits the demo workbook's cover to the window on open.
 '
 ' WHY THIS EXISTS
 '   A workbook's document module lives inside the Office package and cannot be
@@ -31,8 +31,8 @@ Option Explicit
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Workbook_Open hides the demo sheet and the macro notice, starts the runtime
-'   and preloads the picker form. Workbook_BeforeClose hides the demo sheet and
+'   Workbook_Open hides the demo sheet and the macro notice, fits the cover to
+'   the window, starts the runtime and preloads the picker form. Workbook_BeforeClose hides the demo sheet and
 '   stops the runtime. Workbook_BeforePrint closes the picker and removes the
 '   grid icons. Workbook_BeforeSave shows the macro notice and
 '   Workbook_AfterSave hides it again, so saved files show it (#312)
@@ -44,6 +44,7 @@ Option Explicit
 ' DEPENDENCIES
 '   DP_DemoSheet_HideVeryHidden
 '   M_DemoSheet_SetMacroNotice
+'   M_DemoSheet_FitStartSheet
 '   DP_Start
 '   DP_Preload
 '   DP_Stop
@@ -51,9 +52,9 @@ Option Explicit
 '   M_GridIcon_PurgeAll
 '
 ' NOTES
-'   The macro notice exists only on the Start sheet of the release demo
-'   workbook. In the add-in, and in any other workbook, the notice handlers do
-'   nothing
+'   The macro notice and the cover exist only on the Start sheet of the
+'   release demo workbook. In the add-in, and in any other workbook, the notice
+'   handlers and the fit do nothing
 '
 ' HOW IT IS USED
 '   tools/Build-Addin.ps1 writes everything after the Attribute lines into the
@@ -64,7 +65,8 @@ Option Explicit
 '   The procedures are those of the published DATETIMEPICKER.v1.2.2.xlam
 '   ThisWorkbook module, read with tools/inspect_vba_package.py; only trailing
 '   whitespace changed. #312 added the macro notice to Workbook_Open and added
-'   Workbook_BeforeSave and Workbook_AfterSave.
+'   Workbook_BeforeSave and Workbook_AfterSave, and the fit of the cover to the
+'   window to Workbook_Open.
 '
 ' UPDATED
 '   2026-12-19
@@ -94,8 +96,9 @@ Private Sub Workbook_Open()
 '
 ' BEHAVIOR
 '   Hides the demo sheet on a best-effort basis, hides the Start sheet's macro
-'   notice without marking the workbook as changed, starts DatePicker runtime
-'   integrations through DP_Start, and preloads the DatePicker form hidden
+'   notice without marking the workbook as changed, zooms the Start sheet so
+'   its cover fills the window, starts DatePicker runtime integrations through
+'   DP_Start, and preloads the DatePicker form hidden
 '
 ' ERROR POLICY
 '   Logs startup failures to the Immediate Window and does not block workbook
@@ -104,6 +107,7 @@ Private Sub Workbook_Open()
 ' DEPENDENCIES
 '   DP_DemoSheet_HideVeryHidden
 '   M_DemoSheet_SetMacroNotice
+'   M_DemoSheet_FitStartSheet
 '   DP_Start
 '   DP_Preload
 '
@@ -114,6 +118,9 @@ Private Sub Workbook_Open()
 '
 '   The macro notice says that macros are disabled. This handler runs only
 '   when they are enabled, so it hides the notice (#312)
+'
+'   The fit runs after the notice is hidden, so the zoom is computed for the
+'   rows the reader sees
 '
 ' Author: Daniele Penza
 ' Updated: 2026-12-19
@@ -136,6 +143,12 @@ Private Sub Workbook_Open()
 '-------------------------------------------------------------------------------
     'Hide the Start sheet's macro notice, since macros are running
         M_DemoSheet_SetMacroNotice ThisWorkbook, False
+
+'-------------------------------------------------------------------------------
+' FIT COVER TO WINDOW
+'-------------------------------------------------------------------------------
+    'Zoom the Start sheet so its cover fills this window
+        M_DemoSheet_FitStartSheet ThisWorkbook
 
 '-------------------------------------------------------------------------------
 ' START DATEPICKER
