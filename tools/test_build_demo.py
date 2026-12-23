@@ -17,6 +17,7 @@ RUNTIME = ROOT / "src" / "modules" / "M_DP_Core.bas"
 SHARED = ROOT / "src" / "modules" / "M_DP_Shared.bas"
 FACADE = ROOT / "src" / "modules" / "M_DatePicker.bas"
 WORKBOOK_MODULE = ROOT / "src" / "addin" / "ThisWorkbook.cls"
+DEMO_TESTS = ROOT / "demo" / "test" / "M_DEMO_TEST.bas"
 LAUNCHER = ROOT / "tools" / "Build-Demo.cmd"
 LAUNCHERS = (LAUNCHER, ROOT / "tools" / "Build-Addin.cmd")
 
@@ -111,6 +112,19 @@ class DemoBuildTests(unittest.TestCase):
         fit = vba_procedure(self.runtime, "Public Sub M_DemoSheet_FitStartSheet(")
         self.assertLess(fit.index("WasSaved = HostBook.Saved"), fit.index("FitWindow.Zoom = True"))
         self.assertLess(fit.index("FitWindow.Zoom = True"), fit.index("HostBook.Saved = WasSaved"))
+
+    def test_every_private_demo_test_procedure_is_called(self) -> None:
+        # A private case that no suite calls never runs, and the run still passes (#312).
+        text = DEMO_TESTS.read_text(encoding="ascii").replace("\r\n", "\n")
+        code = [re.sub(r'"[^"]*"', '""', line) for line in text.splitlines()
+                if not line.lstrip().startswith("'")]
+        for name in re.findall(r"^Private (?:Sub|Function) (\w+)\(", text, flags=re.M):
+            with self.subTest(procedure=name):
+                calls = [line for line in code
+                         if re.search(rf"\b{name}\b", line)
+                         and not re.match(rf"\s*Private (?:Sub|Function) {name}\(", line)
+                         and not re.match(rf"\s*{name} = ", line)]
+                self.assertTrue(calls, f"{name} is never called")
 
     def test_ribbon_demo_workbook_gets_the_cover(self) -> None:
         ensure = vba_procedure(self.demo, "Public Function DP_Demo_EnsureDemoSheet(")

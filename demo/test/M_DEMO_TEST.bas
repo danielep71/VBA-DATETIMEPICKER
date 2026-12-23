@@ -54,7 +54,7 @@ Option Explicit
 '   argument or return a value
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -806,6 +806,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   Builds one template sheet, TST_DP_TEMPLATE, in the workbook that holds the
 '   scratch sheet, asserts its bands and hidden columns, and deletes it
 '
+'   Ends with DEMO_TST_Case_StartCover, which checks the Start sheet cover in a
+'   scratch workbook of its own (#312)
+'
 ' ERROR POLICY
 '   Records suite-level failures and continues. Ends fast mode, deletes the
 '   table, the button and the template sheet, and clears the scratch area on
@@ -823,6 +826,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   DEMO_COLOR_INPUT_FILL
 '   DEMO_COLOR_BUTTON_SECONDARY_FILL
 '   M_DemoSheet_RequireDemoPackage
+'   DEMO_TST_Case_StartCover
 '   TST_DP_GetScratchSheet
 '   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
 '   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_TestSupport
@@ -840,7 +844,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   name, when this module is imported
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-12
+' Updated: 2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1049,6 +1053,12 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
         TST_DP_AssertEqualsLong "A button with IsPrimary False is secondary", _
             DEMO_COLOR_BUTTON_SECONDARY_FILL, _
             Scratch.Shapes(BUTTON_NAME).Fill.ForeColor.RGB
+
+'-------------------------------------------------------------------------------
+' THE START SHEET COVER
+'-------------------------------------------------------------------------------
+    'Check the cover in its own scratch workbook; the case records its own failures
+        DEMO_TST_Case_StartCover
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
