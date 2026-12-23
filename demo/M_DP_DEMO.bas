@@ -36,6 +36,12 @@ Option Explicit
 '   from the demo builder primitives into the target workbook. An existing
 '   sheet is rebuilt in place rather than duplicated
 '
+'   The Start sheet is a cover (#312): version label, title, build block,
+'   links, lines on how to start, a macro notice in the release workbook, and a
+'   mosaic of cell fills generated from a fixed seed. The add-in's Demo command
+'   gets the same cover, without the notice, in the workbook it creates. The
+'   cover is zoomed to fill the window when macros run
+'
 ' ERROR POLICY
 '   The builders raise a descriptive runtime error to the caller.
 '   DP_Demo_PrepareReleaseWorkbook returns errors as text instead, and
@@ -79,7 +85,8 @@ Option Explicit
 '
 ' EXPECTED DEMO SHEET
 '   - Worksheet name: DATE PICKER DEMO
-'   - Release demo workbook only: a visible Start sheet before it
+'   - Release demo workbook, and a workbook created by the add-in's Demo
+'     command: a visible Start sheet, the cover, before it
 '
 ' DEMO SEMANTICS
 '   Green input cells are the surfaces the DatePicker is meant to write into.
@@ -92,7 +99,7 @@ Option Explicit
 '   add-in, which cannot hold a demo sheet
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-19
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -105,6 +112,48 @@ Option Explicit
     Private Const START_SHEET_NAME              As String = "Start"                                             'Release demo start worksheet name
     Private Const START_SUBTITLE                As String = "Start here"                                        'Start sheet subtitle band caption
     Private Const START_PROJECT_URL             As String = "https://github.com/danielep71/VBA-DATETIMEPICKER"  'Project home
+
+    '-------------------------------COVER--------------------------------------
+    'Start sheet cover (#312). The mosaic constants fix its pattern: change one
+    'and the expected fills of the DemoBuilder suite change with it
+    Private Const START_RELEASES_URL            As String = START_PROJECT_URL & "/releases"                         'Releases page
+    Private Const START_MANUAL_URL              As String = START_PROJECT_URL & "/blob/main/docs/USER_MANUAL.md"    'User manual
+    Private Const START_NOTICE_NAME             As String = "StartMacroNotice"                                      'Name of the notice cell; shared with M_DP_Core
+    Private Const START_COVER_AREA_NAME         As String = "StartCoverArea"                                        'Name of the cover area; shared with M_DP_Core
+    Private Const START_DEVELOPMENT_BUILD       As String = "Development build"                                     'Shown when no build identity is known
+    Private Const START_STAMP_VERSION           As String = "DateTimePicker.Version"                                'Build stamp property: version (#16)
+    Private Const START_STAMP_COMMIT            As String = "DateTimePicker.SourceCommit"                           'Build stamp property: source commit (#16)
+    Private Const START_COMMIT_LENGTH           As Long = 12                                                        'Characters of the commit shown
+    Private Const START_NOTICE_TEXT             As String = _
+        "Macros are disabled: this sheet and its links work, but the picker, its Ribbon group and the demo need macros."   'Macro notice
+
+    Private Const COVER_CONTENT_COLUMNS         As String = "C:AN"              'Cover content columns
+    Private Const COVER_CELL_WIDTH              As Double = 2.71                'Column width giving square cells
+    Private Const COVER_ROW_HEIGHT              As Double = 18                  'Body row height
+    Private Const COVER_BAND_HEIGHT             As Double = 6                   'Height of the two top bands
+    Private Const COVER_LAST_ROW                As Long = 26                    'Last row of the cover
+    Private Const COVER_PRINT_AREA              As String = "$A$1:$AO$26"       'Cover and its margins
+    Private Const COVER_ZOOM_PERCENT            As Long = 115                   'Zoom saved in the file, used without macros
+    Private Const COVER_NOTICE_RANGE            As String = "C4:AN4"            'Macro notice row
+    Private Const COVER_TITLE_RANGE             As String = "C7:V8"             'Title, merged
+
+    Private Const COVER_MOSAIC_FIRST_ROW        As Long = 5                     'Mosaic top row
+    Private Const COVER_MOSAIC_LAST_ROW         As Long = 25                    'Mosaic bottom row
+    Private Const COVER_MOSAIC_FIRST_COLUMN     As Long = 23                    'Mosaic left column (W)
+    Private Const COVER_MOSAIC_LAST_COLUMN      As Long = 40                    'Mosaic right column (AN)
+    Private Const COVER_MOSAIC_SEED             As Double = 312                 'Fixed seed of the pattern
+    Private Const COVER_HASH_MODULUS            As Double = 2147483647#         'Prime modulus, 2^31 - 1
+
+    Private Const COVER_COLOR_TEXT              As Long = 3415564               'Navy, RGB(12, 30, 52) - text
+    Private Const COVER_COLOR_ACCENT            As Long = 6568980               'Dark blue, RGB(20, 60, 100) - label
+    Private Const COVER_COLOR_MUTED             As Long = 5921370               'Grey, RGB(90, 90, 90) - headings and notes
+    Private Const COVER_COLOR_NOTICE            As Long = 49407                 'Amber, RGB(255, 192, 0) - macro notice
+    Private Const COVER_COLOR_TONE_0            As Long = 16116190              'RGB(222, 233, 245) - lightest tile
+    Private Const COVER_COLOR_TONE_1            As Long = 14993066              'RGB(170, 198, 228)
+    Private Const COVER_COLOR_TONE_2            As Long = 13079142              'RGB(102, 146, 199)
+    Private Const COVER_COLOR_TONE_3            As Long = 9855028               'RGB(52, 96, 150)
+    Private Const COVER_COLOR_TONE_4            As Long = 6568980               'RGB(20, 60, 100), the demo accent
+    Private Const COVER_COLOR_TONE_5            As Long = 3415564               'RGB(12, 30, 52) - darkest tile
 
     '-------------------------------LAYOUT-------------------------------------
     Private Const DEMO_CONTENT_COLUMNS          As String = "C:K"               'Content columns
@@ -395,6 +444,11 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '   Returns an existing demo sheet unchanged. Builds one when it is missing, then
 '   returns it
 '
+'   When this code runs in the add-in and has just built the demo sheet, the
+'   workbook is the one the Ribbon Demo command created. Its first sheet, Start,
+'   is then rebuilt as the cover, without the macro notice, and zoomed to fill
+'   the window (#312)
+'
 ' ERROR POLICY
 '   Raises a descriptive runtime error when no workbook is available or the sheet
 '   cannot be built
@@ -403,6 +457,8 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '   DP_Demo_ResolveTargetWorkbook
 '   DP_Demo_TryGetDemoSheet
 '   DP_Demo_CreateDemoSheet
+'   DP_Demo_CreateStartSheet
+'   M_DemoSheet_FitStartSheet of M_DP_Core
 '
 ' NOTES
 '   An existing sheet is never rebuilt. A user who has entered values into the
@@ -411,8 +467,11 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '
 '   Call DP_Demo_CreateDemoSheet directly to force a rebuild
 '
+'   M_DP_Core creates that workbook with a plain Start sheet, because production
+'   code must compile without the demo package (#86). The cover comes from here
+'
 ' Author: Daniele Penza
-' Updated: 2026-08-22
+' Updated: 2026-12-19
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -426,8 +485,8 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '-------------------------------------------------------------------------------
 ' INITIALIZE
 '-------------------------------------------------------------------------------
+    'Route failures to the error handler
         On Error GoTo ErrorHandler
-
     'Resolve the workbook that should hold the demo sheet
         Set Wb = DP_Demo_ResolveTargetWorkbook(TargetWorkbook)
 
@@ -446,13 +505,24 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '-------------------------------------------------------------------------------
     'Build the demo sheet into the resolved workbook
         DP_Demo_CreateDemoSheet Wb
-
     'Resolve the newly built demo sheet
         Set WS = DP_Demo_TryGetDemoSheet(Wb)
     'Reject a build that did not produce the expected sheet
         If WS Is Nothing Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
                 "Demo sheet '" & DEMO_SHEET_NAME & "' was not created"
+        End If
+
+'-------------------------------------------------------------------------------
+' TURN THE ADD-IN START SHEET INTO THE COVER
+'-------------------------------------------------------------------------------
+    'In the add-in, rebuild the Start sheet of the workbook Demo created, then
+    'zoom the cover so it fills that workbook's window
+        If ThisWorkbook.IsAddin Then
+            If VBA.StrComp(Wb.Worksheets(1).Name, START_SHEET_NAME, vbTextCompare) = 0 Then
+                DP_Demo_CreateStartSheet Wb
+                M_DemoSheet_FitStartSheet Wb
+            End If
         End If
 
 '-------------------------------------------------------------------------------
@@ -464,6 +534,9 @@ Public Function DP_Demo_EnsureDemoSheet( _
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release object references
+        Set WS = Nothing
+        Set Wb = Nothing
         Exit Function
 
 '-------------------------------------------------------------------------------
@@ -526,129 +599,154 @@ End Function
 
 Public Sub DP_Demo_CreateStartSheet( _
     Optional ByVal TargetWorkbook As Workbook = Nothing, _
-    Optional ByVal BuildCaption As String = vbNullString)
+    Optional ByVal BuildCaption As String = vbNullString, _
+    Optional ByVal Version As String = vbNullString, _
+    Optional ByVal SourceCommit As String = vbNullString, _
+    Optional ByVal IsReleaseWorkbook As Boolean = False)
 '
 '-------------------------------------------------------------------------------
 '                              CREATE START SHEET
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Builds or rebuilds the Start worksheet of the release demo workbook and
-'   moves it to the first position
+'   Builds or rebuilds the Start worksheet as a cover and moves it to the first
+'   position
 '
 ' WHY THIS EXISTS
 '   Workbook_Open hides the demo sheet, and Excel requires at least one visible
 '   worksheet. The published demo workbook therefore needs a visible sheet of
-'   its own, and that sheet should tell a new user how to open the demo rather
-'   than show an empty grid (#222)
+'   its own (#222). Until #312 that sheet was a grey panel of instructions, and
+'   a first-time reader could not tell at a glance which version the file is,
+'   where to check it, or that nothing responds with macros disabled
 '
 ' INPUTS
 '   TargetWorkbook
 '     Workbook to build into. Defaults to ActiveWorkbook when omitted
 '
 '   BuildCaption
-'     Optional line identifying the build, for example the release and the
-'     commit it was built from. Omitted when empty
+'     Optional line identifying the build, written at the foot of the cover.
+'     Omitted when empty
+'
+'   Version
+'     Version shown on the cover. When empty, the DateTimePicker.Version custom
+'     property of the workbook that holds this code, else "Development build"
+'
+'   SourceCommit
+'     Source commit shown on the cover, cut to 12 characters. When empty, the
+'     DateTimePicker.SourceCommit custom property of the workbook that holds
+'     this code, else "Development build"
+'
+'   IsReleaseWorkbook
+'     True for the release demo workbook: adds the macro notice and the lines
+'     on how to open the demo. False for a workbook that the add-in's Demo
+'     command created: no notice, and lines about that workbook instead
 '
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Builds the Start sheet on the standard demo template, writes the welcome
-'   panel, and moves the sheet before every other worksheet. An existing Start
-'   sheet is rebuilt in place rather than duplicated
+'   - Builds the Start sheet on the demo template with two thin bands, square
+'     cells, no gridlines and no headings, and hides the rows below the cover
+'   - Writes the text block: version label, title, subtitle, scope line, build
+'     block, three links, three lines on how to start and the build caption
+'   - In the release workbook, writes the macro notice and names its cell
+'     StartMacroNotice; otherwise removes that name
+'   - Paints the mosaic, names the cover area StartCoverArea and sets the
+'     print layout
+'   - Moves the sheet before every other worksheet
+'   An existing Start sheet is rebuilt in place rather than duplicated
 '
 ' ERROR POLICY
-'   Raises a descriptive runtime error to the caller
+'   Raises a descriptive runtime error to the caller. The print layout is
+'   best-effort, because page setup needs a printer driver
 '
 ' DEPENDENCIES
 '   DP_Demo_ResolveTargetWorkbook
+'   DP_Demo_ResolveBuildValue
 '   DEMO_Sheet_BuildTemplate
-'   DEMO_SetRangeBorder
+'   DP_Demo_WriteCoverText
+'   DP_Demo_WriteCoverNotice
+'   DP_Demo_PaintCoverMosaic
+'   DP_Demo_SetCoverPrintLayout
 '
 ' NOTES
-'   None
+'   The sheet is saved at COVER_ZOOM_PERCENT, which applies when macros are
+'   disabled. With macros, M_DemoSheet_FitStartSheet of M_DP_Core zooms the
+'   cover area to the window
+'
+'   Workbook_Open hides the notice row through M_DemoSheet_SetMacroNotice of
+'   M_DP_Core, which shares the StartMacroNotice name with this module, so the
+'   notice is seen only when macros do not run
+'
+'   #312 only added optional parameters, so a call with a workbook and a
+'   caption still works
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-15
+' Updated: 2026-12-19
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_DEMO.DP_Demo_CreateStartSheet"
-    Dim Wb                  As Workbook                 'Resolved target workbook
-    Dim WS                  As Worksheet                'Start worksheet
-    Dim Panel               As Range                    'Welcome panel range
-    Dim LastRow             As Long                     'Last row of the welcome panel
+
+    Dim Wb                  As Workbook     'Resolved target workbook
+    Dim WS                  As Worksheet    'Start worksheet
+    Dim ShownVersion        As String       'Version written on the cover
+    Dim ShownCommit         As String       'Source commit written on the cover
+    Dim QuotedSheet         As String       'Sheet name quoted for a reference
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
 '-------------------------------------------------------------------------------
+    'Route failures to the error handler
         On Error GoTo ErrorHandler
     'Resolve the workbook that will receive the Start sheet
         Set Wb = DP_Demo_ResolveTargetWorkbook(TargetWorkbook)
 
 '-------------------------------------------------------------------------------
-' BUILD TEMPLATE
+' RESOLVE BUILD IDENTITY
 '-------------------------------------------------------------------------------
-    'Build or rebuild the Start sheet on the same template as the demo sheet
-        DEMO_Sheet_BuildTemplate _
-            WS_Name:=START_SHEET_NAME, Title:=DEMO_TITLE, SubTitle:=START_SUBTITLE, _
-            TargetWorkbook:=Wb, _
-            ContentColumns:=DEMO_CONTENT_COLUMNS, ContentColumnWidth:=DEMO_CONTENT_WIDTH, _
-            SeparatorColumns:=DEMO_SEPARATOR_COLUMNS, _
-            BodyRowHeight:=DEMO_BODY_ROW_HEIGHT, ZoomPercent:=DEMO_ZOOM_PERCENT
-    'Resolve the Start sheet after template preparation
-        Set WS = Wb.Worksheets(START_SHEET_NAME)
-
-'-------------------------------------------------------------------------------
-' WRITE WELCOME PANEL
-'-------------------------------------------------------------------------------
-    'Write the opening line
-        WS.Range("C4").Value = _
-            "This workbook contains the Date / Time Picker and a demo sheet that shows it at work."
-    'Write how to open the demo sheet
-        WS.Range("C5").Value = "Open the demo sheet:"
-        WS.Range("C6").Value = "1) On the Home tab, find the Date / Time Picker group."
-        WS.Range("C7").Value = _
-            "2) Click the arrow under Show Picker, then Demo. Click Demo again to hide the sheet."
-    'Write how to open the picker
-        WS.Range("C8").Value = _
-            "Open the picker on any date cell with the in-grid icon, the right-click entry, " & _
-            "Ctrl + Shift + D or Show Picker."
-    'Write the recovery and safety notes
-        WS.Range("C9").Value = _
-            "Reset, in the same menu, restarts the Date / Time Picker if it stops responding."
-        WS.Range("C10").Value = _
-            "Macros must be enabled. Download this workbook only from the project's GitHub " & _
-            "Releases page and compare its SHA-256 there."
-        WS.Range("C11").Value = "Source, documentation and user manual: " & START_PROJECT_URL
-    'Write the build line when one was supplied
-        LastRow = 11
-        If VBA.LenB(BuildCaption) > 0 Then
-            LastRow = 12
-            WS.Range("C12").Value = BuildCaption
+    'Resolve the version from the argument, the build stamp or the fallback
+        ShownVersion = DP_Demo_ResolveBuildValue(Version, START_STAMP_VERSION)
+    'Resolve the source commit the same way and keep its short form
+        ShownCommit = DP_Demo_ResolveBuildValue(SourceCommit, START_STAMP_COMMIT)
+        If ShownCommit <> START_DEVELOPMENT_BUILD Then
+            ShownCommit = VBA.Left$(ShownCommit, START_COMMIT_LENGTH)
         End If
 
 '-------------------------------------------------------------------------------
-' FORMAT WELCOME PANEL
+' BUILD TEMPLATE
 '-------------------------------------------------------------------------------
-    'Resolve the panel from the rows actually written
-        Set Panel = WS.Range("C4:K" & VBA.CStr(LastRow))
-    'Emphasise the opening line
-        With WS.Range("C4").Font
-            .Bold = True
-            .Italic = True
-        End With
-    'Keep the panel text left-aligned and unwrapped, on the instruction colour
-        With Panel
-            .HorizontalAlignment = xlLeft
-            .VerticalAlignment = xlCenter
-            .WrapText = False
-            .Interior.Color = DEMO_COLOR_NOTES
-        End With
-    'Draw the panel outline without inner gridlines
-        DEMO_SetRangeBorder Panel, 0, xlThin, False
+    'Build or rebuild the Start sheet: thin bands, square cells, one screen
+        DEMO_Sheet_BuildTemplate _
+            WS_Name:=START_SHEET_NAME, Title:=vbNullString, SubTitle:=vbNullString, _
+            IsFrozenPane:=False, TargetWorkbook:=Wb, _
+            ContentColumns:=COVER_CONTENT_COLUMNS, ContentColumnWidth:=COVER_CELL_WIDTH, _
+            TitleRowHeight:=COVER_BAND_HEIGHT, SubTitleRowHeight:=COVER_BAND_HEIGHT, _
+            BodyRowTo:=COVER_LAST_ROW, BodyRowHeight:=COVER_ROW_HEIGHT, _
+            HideRowsFrom:=COVER_LAST_ROW + 1, ShowHeadings:=False, _
+            ZoomPercent:=COVER_ZOOM_PERCENT
+    'Resolve the Start sheet after template preparation
+        Set WS = Wb.Worksheets(START_SHEET_NAME)
+    'Remove the links of a previous build before writing new ones
+        WS.Hyperlinks.Delete
+
+'-------------------------------------------------------------------------------
+' WRITE COVER
+'-------------------------------------------------------------------------------
+    'Write the text block, the build block, the links and the start lines
+        DP_Demo_WriteCoverText WS, ShownVersion, ShownCommit, BuildCaption, _
+            IsReleaseWorkbook
+    'Write the macro notice in the release workbook, or remove its name
+        DP_Demo_WriteCoverNotice WS, IsReleaseWorkbook
+    'Paint the mosaic beside the text block
+        DP_Demo_PaintCoverMosaic WS
+    'Name the cover area at sheet level, so the zoom can be fitted to it
+        QuotedSheet = "'" & VBA.Replace(WS.Name, "'", "''") & "'"
+        Wb.Names.Add Name:=QuotedSheet & "!" & START_COVER_AREA_NAME, _
+            RefersTo:="=" & QuotedSheet & "!" & COVER_PRINT_AREA
+    'Print the cover on one landscape page
+        DP_Demo_SetCoverPrintLayout WS
 
 '-------------------------------------------------------------------------------
 ' POSITION SHEET
@@ -661,6 +759,9 @@ Public Sub DP_Demo_CreateStartSheet( _
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release object references
+        Set WS = Nothing
+        Set Wb = Nothing
         Exit Sub
 
 '-------------------------------------------------------------------------------
@@ -674,7 +775,10 @@ ErrorHandler:
 End Sub
 
 Public Function DP_Demo_PrepareReleaseWorkbook( _
-    Optional ByVal BuildCaption As String = vbNullString) As String
+    Optional ByVal BuildCaption As String = vbNullString, _
+    Optional ByVal Version As String = vbNullString, _
+    Optional ByVal SourceCommit As String = vbNullString) _
+    As String
 '
 '-------------------------------------------------------------------------------
 '                           PREPARE RELEASE WORKBOOK
@@ -693,6 +797,12 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
 '   BuildCaption
 '     Line identifying the build, written on the Start sheet. Optional
 '
+'   Version
+'     Version shown in the cover's build block. Optional (#312)
+'
+'   SourceCommit
+'     Source commit shown in the cover's build block. Optional (#312)
+'
 ' RETURNS
 '   "OK" when both sheets were built, the demo sheet is very hidden and the
 '   Start sheet is active
@@ -700,9 +810,10 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
 '   "ERROR <number>: <description>" otherwise
 '
 ' BEHAVIOR
-'   Builds the demo sheet, builds the Start sheet, activates the Start sheet and
-'   sets the demo sheet to xlSheetVeryHidden, as Workbook_Open leaves it. Other
-'   worksheets are not touched
+'   Builds the demo sheet, builds the Start sheet as the release cover with its
+'   macro notice visible, activates the Start sheet and sets the demo sheet to
+'   xlSheetVeryHidden, as Workbook_Open leaves it. Other worksheets are not
+'   touched
 '
 ' ERROR POLICY
 '   Never raises. Every error is returned as text
@@ -715,12 +826,14 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-15
+' Updated: 2026-12-19
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_DEMO.DP_Demo_PrepareReleaseWorkbook"
+
     Dim Wb                  As Workbook                 'Workbook being prepared
     Dim StartSheet          As Worksheet                'Start worksheet
 
@@ -737,8 +850,8 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
 '-------------------------------------------------------------------------------
     'Build the demo sheet
         DP_Demo_CreateDemoSheet Wb
-    'Build the Start sheet in the first position
-        DP_Demo_CreateStartSheet Wb, BuildCaption
+    'Build the Start sheet in the first position, as the release cover
+        DP_Demo_CreateStartSheet Wb, BuildCaption, Version, SourceCommit, True
 
 '-------------------------------------------------------------------------------
 ' LEAVE THE OPENING STATE
@@ -758,7 +871,9 @@ Public Function DP_Demo_PrepareReleaseWorkbook( _
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
-    'Exit before the error handler
+    'Release object references and exit before the error handler
+        Set StartSheet = Nothing
+        Set Wb = Nothing
         Exit Function
 
 '-------------------------------------------------------------------------------
@@ -771,6 +886,919 @@ Failed:
         Err.Clear
 
 End Function
+
+'
+'-------------------------------------------------------------------------------
+'
+'                               START SHEET COVER
+'
+'-------------------------------------------------------------------------------
+'
+
+Private Sub DP_Demo_WriteCoverText( _
+    ByVal WS As Worksheet, _
+    ByVal ShownVersion As String, _
+    ByVal ShownCommit As String, _
+    ByVal BuildCaption As String, _
+    ByVal IsReleaseWorkbook As Boolean)
+'
+'-------------------------------------------------------------------------------
+'                            WRITE COVER TEXT BLOCK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the left-hand text block of the Start sheet cover
+'
+' WHY THIS EXISTS
+'   The cover tells a first-time reader what the file is, which build it is and
+'   where to go next (#312). Keeping the text in one routine keeps the layout
+'   of rows 6 to 26 in one place
+'
+' INPUTS
+'   WS
+'     Start worksheet, freshly built on the cover template
+'
+'   ShownVersion
+'     Version to show, or "Development build"
+'
+'   ShownCommit
+'     Short source commit to show, or "Development build"
+'
+'   BuildCaption
+'     Line identifying the build, written in row 26. Omitted when empty
+'
+'   IsReleaseWorkbook
+'     True for the lines on how to open the demo; False for the lines about a
+'     workbook the add-in's Demo command created
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes, from row 6 down: the version label, the title merged over C7:V8,
+'   the subtitle, the scope line, the build block (version and commit as text),
+'   three links, three lines on how to start and the build caption
+'
+' ERROR POLICY
+'   Raises errors to the caller
+'
+' DEPENDENCIES
+'   DP_Demo_WriteCoverHeading
+'   DP_Demo_WriteCoverLink
+'
+' NOTES
+'   Version and commit cells are formatted as text first, so that a commit made
+'   of digits and one "e", such as 1234e56, is not read as a number
+'
+'   Text in column C overflows into the empty cells to its right. The lines are
+'   short enough to end before the mosaic in column W
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_DEMO.DP_Demo_WriteCoverText"
+
+    Dim LabelText       As String       'Text of the version label
+    Dim StartLines      As Variant      'Three lines on how to start
+    Dim LineIndex       As Long         'Start line loop index
+
+'-------------------------------------------------------------------------------
+' WRITE HEADLINE
+'-------------------------------------------------------------------------------
+    'Compose the small label above the title
+        If ShownVersion = START_DEVELOPMENT_BUILD Then
+            LabelText = "DEVELOPMENT BUILD"
+        Else
+            LabelText = "VERSION " & ShownVersion
+        End If
+    'Write the label in the accent colour
+        With WS.Range("C6")
+            .Value = "DATE / TIME PICKER  " & VBA.ChrW$(183) & "  " & LabelText
+            .Font.Bold = True
+            .Font.Color = COVER_COLOR_ACCENT
+        End With
+    'Write the title across two rows
+        With WS.Range(COVER_TITLE_RANGE)
+            .Merge
+            .Cells(1, 1).Value = DEMO_TITLE
+            .Font.Size = 24
+            .Font.Bold = True
+            .Font.Color = COVER_COLOR_TEXT
+            .VerticalAlignment = xlCenter
+        End With
+    'Write the subtitle
+        With WS.Range("C9")
+            .Value = "A modern, source-first date and time picker for Excel VBA"
+            .Font.Size = 12
+            .Font.Color = COVER_COLOR_TEXT
+        End With
+    'Write the scope line
+        With WS.Range("C10")
+            .Value = "Excel for Windows desktop, 32- and 64-bit  " & VBA.ChrW$(183) & _
+                "  open source under the Apache License 2.0"
+            .Font.Color = COVER_COLOR_MUTED
+        End With
+
+'-------------------------------------------------------------------------------
+' WRITE BUILD BLOCK
+'-------------------------------------------------------------------------------
+    'Head the build block
+        DP_Demo_WriteCoverHeading WS.Range("C12"), "BUILD"
+    'Write the labels
+        WS.Range("C13").Value = "Version"
+        WS.Range("C14").Value = "Source commit"
+    'Write the values as text, so no version or commit is read as a number
+        With WS.Range("H13:H14")
+            .NumberFormat = "@"
+            .Font.Bold = True
+        End With
+        WS.Range("H13").Value = ShownVersion
+        WS.Range("H14").Value = ShownCommit
+    'Colour the block as body text
+        WS.Range("C13:H14").Font.Color = COVER_COLOR_TEXT
+
+'-------------------------------------------------------------------------------
+' WRITE LINKS
+'-------------------------------------------------------------------------------
+    'Head the links
+        DP_Demo_WriteCoverHeading WS.Range("C16"), "LINKS"
+    'Write the three links, which work with macros disabled
+        DP_Demo_WriteCoverLink WS.Range("C17"), START_PROJECT_URL, "Project page"
+        DP_Demo_WriteCoverLink WS.Range("C18"), START_RELEASES_URL, _
+            "Releases: download, and check the SHA-256 there"
+        DP_Demo_WriteCoverLink WS.Range("C19"), START_MANUAL_URL, "User manual"
+
+'-------------------------------------------------------------------------------
+' WRITE START LINES
+'-------------------------------------------------------------------------------
+    'Choose the lines for the release workbook or for a Demo workbook
+        If IsReleaseWorkbook Then
+            StartLines = VBA.Array( _
+                "Open the demo: Home tab, Date / Time Picker group, Show Picker arrow, Demo.", _
+                "Open the picker: in-grid icon, right-click entry, Ctrl + Shift + D or Show Picker.", _
+                "Reset, in the same menu, restarts the picker if it stops responding.")
+        Else
+            StartLines = VBA.Array( _
+                "Demo on the Date / Time Picker menu created this workbook for the demo sheet.", _
+                "Click Demo again to hide the demo sheet, and once more to show it.", _
+                "You can close this workbook without saving it.")
+        End If
+    'Head the lines and write them
+        DP_Demo_WriteCoverHeading WS.Range("C21"), "GET STARTED"
+        For LineIndex = 0 To 2
+            WS.Cells(22 + LineIndex, 3).Value = StartLines(LineIndex)
+        Next LineIndex
+        WS.Range("C22:C24").Font.Color = COVER_COLOR_TEXT
+
+'-------------------------------------------------------------------------------
+' WRITE BUILD CAPTION
+'-------------------------------------------------------------------------------
+    'Write the build caption when one was supplied
+        If VBA.LenB(BuildCaption) > 0 Then
+            With WS.Range("C26")
+                .Value = BuildCaption
+                .Font.Size = 8
+                .Font.Color = COVER_COLOR_MUTED
+            End With
+        End If
+
+End Sub
+
+Private Sub DP_Demo_WriteCoverHeading( _
+    ByVal Target As Range, _
+    ByVal HeadingText As String)
+'
+'-------------------------------------------------------------------------------
+'                              WRITE COVER HEADING
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Writes a small uppercase heading of the cover text block
+'
+' WHY THIS EXISTS
+'   The build block, the links and the start lines share one heading format
+'
+' INPUTS
+'   Target
+'     Cell that receives the heading
+'
+'   HeadingText
+'     Heading to write
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes the text in bold, 8 points, in the muted colour
+'
+' ERROR POLICY
+'   Raises errors to the caller
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' WRITE HEADING
+'-------------------------------------------------------------------------------
+    'Write the heading in bold, small and muted
+        With Target
+            .Value = HeadingText
+            .Font.Bold = True
+            .Font.Size = 8
+            .Font.Color = COVER_COLOR_MUTED
+        End With
+
+End Sub
+
+Private Sub DP_Demo_WriteCoverLink( _
+    ByVal Anchor As Range, _
+    ByVal Address As String, _
+    ByVal Caption As String)
+'
+'-------------------------------------------------------------------------------
+'                               WRITE COVER LINK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Writes one web link of the cover
+'
+' WHY THIS EXISTS
+'   The links must work with macros disabled, so they are worksheet hyperlinks
+'   rather than buttons or macros (#312)
+'
+' INPUTS
+'   Anchor
+'     Cell that receives the link
+'
+'   Address
+'     Web address the link opens
+'
+'   Caption
+'     Text shown in the cell
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Adds the hyperlink, then sets the cover font, because adding a hyperlink
+'   applies Excel's Hyperlink style with its own font
+'
+' ERROR POLICY
+'   Raises errors to the caller
+'
+' DEPENDENCIES
+'   Excel.Hyperlinks
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' WRITE LINK
+'-------------------------------------------------------------------------------
+    'Add the hyperlink with its caption
+        Anchor.Worksheet.Hyperlinks.Add Anchor:=Anchor, Address:=Address, _
+            TextToDisplay:=Caption
+    'Restore the cover font that the Hyperlink style replaced
+        With Anchor.Font
+            .Name = "Aptos"
+            .Size = 9
+        End With
+
+End Sub
+
+Private Sub DP_Demo_WriteCoverNotice( _
+    ByVal WS As Worksheet, _
+    ByVal IsReleaseWorkbook As Boolean)
+'
+'-------------------------------------------------------------------------------
+'                              WRITE MACRO NOTICE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the amber macro notice of the release cover and names its cell, or
+'   removes that name from a cover without a notice
+'
+' WHY THIS EXISTS
+'   With macros disabled nothing on the Ribbon or in the grid responds, and the
+'   old Start panel said so in one line among eight (#312). The notice row is
+'   shown in the saved file and hidden by Workbook_Open, so only a reader
+'   without macros sees it
+'
+' INPUTS
+'   WS
+'     Start worksheet
+'
+'   IsReleaseWorkbook
+'     True to write the notice; False to leave row 4 empty
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Deletes every worksheet-level StartMacroNotice name of WS. For the release
+'   workbook, fills C4:AN4 in amber, writes the notice in C4 and defines
+'   StartMacroNotice as a worksheet-level name for C4
+'
+' ERROR POLICY
+'   Raises errors to the caller
+'
+' DEPENDENCIES
+'   START_NOTICE_NAME
+'   M_DemoSheet_SetMacroNotice of M_DP_Core reads the name
+'
+' NOTES
+'   The name is defined through the workbook as 'Start'!StartMacroNotice, which
+'   makes it local to the sheet, so another workbook name cannot collide
+'
+'   A worksheet-level name is listed with its sheet, as Start!StartMacroNotice,
+'   so names are matched on the part after the "!"
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_DEMO.DP_Demo_WriteCoverNotice"
+
+    Dim NameIndex       As Long         'Reverse loop index over the sheet names
+    Dim NameText        As String       'Name being checked
+    Dim QuotedSheet     As String       'Sheet name quoted for a reference
+
+'-------------------------------------------------------------------------------
+' REMOVE EARLIER NAME
+'-------------------------------------------------------------------------------
+    'Delete a notice name that a previous build left on the sheet
+        For NameIndex = WS.Names.Count To 1 Step -1
+            NameText = WS.Names(NameIndex).Name
+            If VBA.StrComp(VBA.Mid$(NameText, VBA.InStrRev(NameText, "!") + 1), _
+                START_NOTICE_NAME, vbTextCompare) = 0 Then
+                WS.Names(NameIndex).Delete
+            End If
+        Next NameIndex
+
+'-------------------------------------------------------------------------------
+' WRITE NOTICE
+'-------------------------------------------------------------------------------
+    'Leave row 4 empty when the workbook needs no notice
+        If Not IsReleaseWorkbook Then Exit Sub
+    'Fill the notice row in amber
+        WS.Range(COVER_NOTICE_RANGE).Interior.Color = COVER_COLOR_NOTICE
+    'Write the notice
+        With WS.Range(COVER_NOTICE_RANGE).Cells(1, 1)
+            .Value = START_NOTICE_TEXT
+            .Font.Bold = True
+            .Font.Color = COVER_COLOR_TEXT
+        End With
+
+'-------------------------------------------------------------------------------
+' NAME NOTICE CELL
+'-------------------------------------------------------------------------------
+    'Name the notice cell at sheet level, so Workbook_Open can find its row
+        QuotedSheet = "'" & VBA.Replace(WS.Name, "'", "''") & "'"
+        WS.Parent.Names.Add Name:=QuotedSheet & "!" & START_NOTICE_NAME, _
+            RefersTo:="=" & QuotedSheet & "!" & _
+            WS.Range(COVER_NOTICE_RANGE).Cells(1, 1).Address
+
+End Sub
+
+Private Sub DP_Demo_PaintCoverMosaic(ByVal WS As Worksheet)
+
+'
+'-------------------------------------------------------------------------------
+'                              PAINT COVER MOSAIC
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Paints the decorative mosaic on the right of the cover
+'
+' WHY THIS EXISTS
+'   The cover pairs its text block with a mosaic in the demo palette (#312). It
+'   is made of cell fills only, so the workbook carries no picture, shape or
+'   external asset
+'
+' INPUTS
+'   WS
+'     Start worksheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   For every cell of rows 5 to 25 and columns W to AN, asks
+'   DP_Demo_CoverTone for a tone and fills the cell with that tone's colour.
+'   A cell without a tone keeps no fill
+'
+' ERROR POLICY
+'   Raises errors to the caller
+'
+' DEPENDENCIES
+'   DP_Demo_CoverTone
+'   DP_Demo_CoverColor
+'
+' NOTES
+'   About 170 of the 378 cells are filled. The pattern depends only on the
+'   mosaic constants, so every build paints the same cells
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim RowIndex        As Long         'Mosaic row
+    Dim ColumnIndex     As Long         'Mosaic column
+    Dim ToneIndex       As Long         'Tone of the cell, -1 for none
+
+'-------------------------------------------------------------------------------
+' PAINT CELLS
+'-------------------------------------------------------------------------------
+    'Fill each cell that has a tone
+        For RowIndex = COVER_MOSAIC_FIRST_ROW To COVER_MOSAIC_LAST_ROW
+            For ColumnIndex = COVER_MOSAIC_FIRST_COLUMN To COVER_MOSAIC_LAST_COLUMN
+                ToneIndex = DP_Demo_CoverTone(RowIndex, ColumnIndex)
+                If ToneIndex >= 0 Then
+                    WS.Cells(RowIndex, ColumnIndex).Interior.Color = _
+                        DP_Demo_CoverColor(ToneIndex)
+                End If
+            Next ColumnIndex
+        Next RowIndex
+
+End Sub
+
+Private Function DP_Demo_CoverTone( _
+    ByVal RowIndex As Long, _
+    ByVal ColumnIndex As Long) _
+    As Long
+'
+'-------------------------------------------------------------------------------
+'                             RESOLVE A MOSAIC TONE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the tone of one mosaic cell, or -1 when the cell stays empty
+'
+' WHY THIS EXISTS
+'   The mosaic darkens from left to right and fades out at its edges, so that
+'   it opens behind the text block. This routine is the whole rule
+'
+' INPUTS
+'   RowIndex
+'     Worksheet row, from COVER_MOSAIC_FIRST_ROW to COVER_MOSAIC_LAST_ROW
+'
+'   ColumnIndex
+'     Worksheet column, from COVER_MOSAIC_FIRST_COLUMN to
+'     COVER_MOSAIC_LAST_COLUMN
+'
+' RETURNS
+'   -1 for an empty cell, otherwise a tone from 0 (lightest) to 5 (darkest)
+'
+' BEHAVIOR
+'   - X runs from 0 at the left column to 1 at the right column, Y from 0 at
+'     the top row to 1 at the bottom row
+'   - The fill density is the product of three ramps: rising over the left
+'     55% of the width, falling over the right 6%, and rising over 30% from
+'     the top and from the bottom
+'   - The cell is empty when its first hash is at or above the density
+'   - Otherwise the tone is X plus a jitter of up to a quarter, in six steps
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   DP_Demo_CoverHash
+'   DP_Demo_CoverRamp
+'
+' NOTES
+'   Pure arithmetic on Doubles, with every operation exact or rounded the same
+'   way on every Excel version, so the pattern cannot drift between builds
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_DEMO.DP_Demo_CoverTone"
+
+    Dim PositionX       As Double       'Horizontal position, 0 to 1
+    Dim PositionY       As Double       'Vertical position, 0 to 1
+    Dim EdgeDistance    As Double       'Distance to the nearer of top and bottom
+    Dim Density         As Double       'Probability that the cell is filled
+    Dim Level           As Double       'Darkness before it is cut into steps
+    Dim ToneIndex       As Long         'Tone step
+
+'-------------------------------------------------------------------------------
+' LOCATE CELL
+'-------------------------------------------------------------------------------
+    'Place the cell in the mosaic, from 0 to 1 on each axis
+        PositionX = (ColumnIndex - COVER_MOSAIC_FIRST_COLUMN) / _
+            (COVER_MOSAIC_LAST_COLUMN - COVER_MOSAIC_FIRST_COLUMN)
+        PositionY = (RowIndex - COVER_MOSAIC_FIRST_ROW) / _
+            (COVER_MOSAIC_LAST_ROW - COVER_MOSAIC_FIRST_ROW)
+    'Measure the distance to the nearer horizontal edge
+        If PositionY < 1# - PositionY Then
+            EdgeDistance = PositionY
+        Else
+            EdgeDistance = 1# - PositionY
+        End If
+
+'-------------------------------------------------------------------------------
+' DECIDE FILL
+'-------------------------------------------------------------------------------
+    'Fade in from the left, out at the right, and in from the top and bottom
+        Density = DP_Demo_CoverRamp(PositionX, 0.55) * _
+            DP_Demo_CoverRamp(1# - PositionX, 0.06) * _
+            DP_Demo_CoverRamp(EdgeDistance, 0.3)
+    'Leave the cell empty when its first hash is not below the density
+        If DP_Demo_CoverHash(RowIndex, ColumnIndex, 1) >= Density Then
+            DP_Demo_CoverTone = -1
+            Exit Function
+        End If
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Darken from left to right with a jitter from the second hash
+        Level = PositionX + (DP_Demo_CoverHash(RowIndex, ColumnIndex, 2) - 0.5) * 0.5
+    'Cut the darkness into six tones
+        ToneIndex = VBA.Int(Level * 6#)
+        If ToneIndex < 0 Then ToneIndex = 0
+        If ToneIndex > 5 Then ToneIndex = 5
+    'Return the tone
+        DP_Demo_CoverTone = ToneIndex
+
+End Function
+
+Private Function DP_Demo_CoverHash( _
+    ByVal RowIndex As Long, _
+    ByVal ColumnIndex As Long, _
+    ByVal Salt As Long) _
+    As Double
+'
+'-------------------------------------------------------------------------------
+'                              HASH A MOSAIC CELL
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns a fixed pseudo-random number in [0, 1) for one cell and salt
+'
+' WHY THIS EXISTS
+'   VBA's Rnd sequence is not specified across versions and depends on call
+'   order. The mosaic must be identical in every build, so it uses its own
+'   integer hash
+'
+' INPUTS
+'   RowIndex
+'     Worksheet row
+'
+'   ColumnIndex
+'     Worksheet column
+'
+'   Salt
+'     1 for the fill decision, 2 for the tone jitter
+'
+' RETURNS
+'   A Double from 0 up to, but not including, 1
+'
+' BEHAVIOR
+'   Combines row, column, COVER_MOSAIC_SEED and salt into one integer modulo
+'   2^31 - 1, then runs four rounds of a multiplication by 48271 modulo 2^31 - 1
+'   followed by an exclusive or with the value shifted right by 13 bits
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Every intermediate value is an integer below 2^53, so Double arithmetic is
+'   exact. Before each exclusive or the value is below 2^31 - 1 and fits a Long
+'
+'   The exclusive or breaks the linear pattern a plain multiplication leaves:
+'   without it, the mosaic showed diagonal stripes
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim HashValue       As Double       'Running hash, an integer
+    Dim RoundIndex      As Long         'Mixing round
+    Dim HashBits        As Long         'Hash as a Long for the exclusive or
+
+'-------------------------------------------------------------------------------
+' COMBINE INPUTS
+'-------------------------------------------------------------------------------
+    'Combine row, column, seed and salt, then reduce modulo 2^31 - 1
+        HashValue = RowIndex * 7919# + ColumnIndex * 104729# + _
+            COVER_MOSAIC_SEED * 15485863# + Salt * 49979687#
+        HashValue = HashValue - VBA.Int(HashValue / COVER_HASH_MODULUS) * COVER_HASH_MODULUS
+
+'-------------------------------------------------------------------------------
+' MIX
+'-------------------------------------------------------------------------------
+    'Multiply modulo 2^31 - 1, then fold the high bits into the low bits
+        For RoundIndex = 1 To 4
+            HashValue = HashValue * 48271#
+            HashValue = HashValue - VBA.Int(HashValue / COVER_HASH_MODULUS) * COVER_HASH_MODULUS
+            HashBits = VBA.CLng(HashValue)
+            HashValue = VBA.CDbl(HashBits Xor (HashBits \ 8192))
+        Next RoundIndex
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Scale the hash to [0, 1)
+        DP_Demo_CoverHash = HashValue / COVER_HASH_MODULUS
+
+End Function
+
+Private Function DP_Demo_CoverRamp( _
+    ByVal Distance As Double, _
+    ByVal RampWidth As Double) _
+    As Double
+'
+'-------------------------------------------------------------------------------
+'                                 SMOOTH A FADE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns 0 at a mosaic edge, rising smoothly to 1 at RampWidth from it
+'
+' WHY THIS EXISTS
+'   A linear fade leaves a visible line where it ends; the smooth step does not
+'
+' INPUTS
+'   Distance
+'     Distance from the edge, as a fraction of the mosaic
+'
+'   RampWidth
+'     Distance at which the fade is complete
+'
+' RETURNS
+'   0 at or before the edge, 1 at or beyond RampWidth, and
+'   t * t * (3 - 2 * t) in between, where t = Distance / RampWidth
+'
+' BEHAVIOR
+'   Scales Distance by RampWidth, clamps below 0 and above 1, and smooths the
+'   values in between
+'
+' ERROR POLICY
+'   None. RampWidth is a positive constant of the caller
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim Ratio           As Double       'Distance as a fraction of the ramp
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Scale the distance to the ramp
+        Ratio = Distance / RampWidth
+    'Clamp outside the ramp and smooth inside it
+        If Ratio <= 0# Then
+            DP_Demo_CoverRamp = 0#
+        ElseIf Ratio >= 1# Then
+            DP_Demo_CoverRamp = 1#
+        Else
+            DP_Demo_CoverRamp = Ratio * Ratio * (3# - 2# * Ratio)
+        End If
+
+End Function
+
+Private Function DP_Demo_CoverColor(ByVal ToneIndex As Long) As Long
+
+'
+'-------------------------------------------------------------------------------
+'                             RESOLVE A TONE COLOUR
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the fill colour of a mosaic tone
+'
+' WHY THIS EXISTS
+'   The mosaic runs from a pale blue through the demo accent to near black
+'
+' INPUTS
+'   ToneIndex
+'     Tone from 0 (lightest) to 5 (darkest)
+'
+' RETURNS
+'   The colour as an Excel colour value. A tone outside 0 to 5 returns the
+'   darkest colour
+'
+' BEHAVIOR
+'   Looks the tone up in the six palette constants
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   COVER_COLOR_TONE_0 to COVER_COLOR_TONE_5
+'
+' NOTES
+'   DP_Demo_CoverTone never returns a tone outside 0 to 5
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Map the tone to its colour
+        Select Case ToneIndex
+            Case 0
+                DP_Demo_CoverColor = COVER_COLOR_TONE_0
+            Case 1
+                DP_Demo_CoverColor = COVER_COLOR_TONE_1
+            Case 2
+                DP_Demo_CoverColor = COVER_COLOR_TONE_2
+            Case 3
+                DP_Demo_CoverColor = COVER_COLOR_TONE_3
+            Case 4
+                DP_Demo_CoverColor = COVER_COLOR_TONE_4
+            Case Else
+                DP_Demo_CoverColor = COVER_COLOR_TONE_5
+        End Select
+
+End Function
+
+Private Function DP_Demo_ResolveBuildValue( _
+    ByVal ExplicitValue As String, _
+    ByVal PropertyName As String) _
+    As String
+'
+'-------------------------------------------------------------------------------
+'                             RESOLVE A BUILD VALUE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the version or source commit to show on the cover
+'
+' WHY THIS EXISTS
+'   The release build passes both values. A workbook made by the add-in's Demo
+'   command has no caller that knows them, but the add-in itself carries the
+'   build stamp of #16. A development workbook has neither
+'
+' INPUTS
+'   ExplicitValue
+'     Value passed by the caller, or empty
+'
+'   PropertyName
+'     Custom document property of the build stamp to read when ExplicitValue
+'     is empty
+'
+' RETURNS
+'   ExplicitValue when it is not blank, else the property of the workbook that
+'   holds this code, else "Development build"
+'
+' BEHAVIOR
+'   Trims the value it returns
+'
+' ERROR POLICY
+'   Never raises. A missing property reads as empty
+'
+' DEPENDENCIES
+'   ThisWorkbook.CustomDocumentProperties
+'
+' NOTES
+'   ThisWorkbook is the add-in when the demo is built from the Ribbon, and the
+'   demo workbook itself when the code is embedded there
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim Resolved        As String       'Value found so far
+
+'-------------------------------------------------------------------------------
+' USE EXPLICIT VALUE
+'-------------------------------------------------------------------------------
+    'Return the caller's value when there is one
+        Resolved = VBA.Trim$(ExplicitValue)
+        If VBA.LenB(Resolved) > 0 Then
+            DP_Demo_ResolveBuildValue = Resolved
+            Exit Function
+        End If
+
+'-------------------------------------------------------------------------------
+' READ BUILD STAMP
+'-------------------------------------------------------------------------------
+    'Read the stamp property; a workbook without it leaves the value empty
+        On Error Resume Next
+        Resolved = VBA.Trim$(VBA.CStr(ThisWorkbook.CustomDocumentProperties(PropertyName).Value))
+        Err.Clear
+        On Error GoTo 0
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Fall back when no build identity is known
+        If VBA.LenB(Resolved) = 0 Then Resolved = START_DEVELOPMENT_BUILD
+    'Return the value
+        DP_Demo_ResolveBuildValue = Resolved
+
+End Function
+
+Private Sub DP_Demo_SetCoverPrintLayout(ByVal WS As Worksheet)
+
+'
+'-------------------------------------------------------------------------------
+'                            SET COVER PRINT LAYOUT
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Prints the cover on one landscape page, centred
+'
+' WHY THIS EXISTS
+'   A reviewer may print the cover as the first page of the file (#312)
+'
+' INPUTS
+'   WS
+'     Start worksheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Sets the print area to the cover and its margins, landscape orientation,
+'   fit to one page wide and one tall, centred both ways. Page settings are
+'   sent to the printer driver once, at the end
+'
+' ERROR POLICY
+'   Best-effort. Suppresses every error, because page setup fails on a machine
+'   without a printer driver and the cover is complete without it
+'
+' DEPENDENCIES
+'   Excel.PageSetup
+'
+' NOTES
+'   #205 keeps the demo build free of page breaks for the same reason. Print
+'   communication is restored on every path
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Suppress page-setup errors; the layout is optional
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' SET PAGE
+'-------------------------------------------------------------------------------
+    'Batch the page settings
+        Application.PrintCommunication = False
+    'Print the cover on one landscape page, centred
+        With WS.PageSetup
+            .PrintArea = COVER_PRINT_AREA
+            .Orientation = xlLandscape
+            .Zoom = False
+            .FitToPagesWide = 1
+            .FitToPagesTall = 1
+            .CenterHorizontally = True
+            .CenterVertically = True
+        End With
+    'Send the settings to the printer driver
+        Application.PrintCommunication = True
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Clear any suppressed page-setup error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
 
 '
 '-------------------------------------------------------------------------------

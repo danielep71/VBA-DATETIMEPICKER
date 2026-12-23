@@ -99,6 +99,16 @@ Use only the categories needed by a release.
 
 ### Added
 
+- The demo workbook opens on a cover instead of a panel of instructions
+  ([#312](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/312)). The
+  **Start** sheet shows the version and source commit of the build, links to
+  the project, its Releases page and the user manual, and how to start, beside
+  a mosaic of cell fills generated from a fixed seed. An amber line says that
+  macros are disabled: it is shown in the saved file and hidden when macros
+  run, without marking the workbook as changed. A workbook created by the
+  add-in's **Demo** command gets the same cover without that line. When
+  macros run, the cover is zoomed to fill the window, between 50 and 200
+  percent; without macros it opens at 115 percent.
 - The menu under the Ribbon **Show Picker** button has **Insert Today** and
   **Insert Now** above **Reset** and **Demo**, separated from them
   ([#256](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/256)). They

@@ -39,6 +39,7 @@ Option Explicit
 '   M_cDP_TestSupport
 '   M_DEMO_BUILDER, M_DEMO_FASTMODE, M_DEMO_FORMAT, M_DEMO_TABLE,
 '   M_DEMO_BUTTONS
+'   M_DP_DEMO (DP_Demo_CreateStartSheet)
 '   M_DP_Core
 '   Excel object model
 '
@@ -53,7 +54,7 @@ Option Explicit
 '   argument or return a value
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -805,6 +806,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   Builds one template sheet, TST_DP_TEMPLATE, in the workbook that holds the
 '   scratch sheet, asserts its bands and hidden columns, and deletes it
 '
+'   Ends with DEMO_TST_Case_StartCover, which checks the Start sheet cover in a
+'   scratch workbook of its own (#312)
+'
 ' ERROR POLICY
 '   Records suite-level failures and continues. Ends fast mode, deletes the
 '   table, the button and the template sheet, and clears the scratch area on
@@ -822,6 +826,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   DEMO_COLOR_INPUT_FILL
 '   DEMO_COLOR_BUTTON_SECONDARY_FILL
 '   M_DemoSheet_RequireDemoPackage
+'   DEMO_TST_Case_StartCover
 '   TST_DP_GetScratchSheet
 '   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
 '   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_TestSupport
@@ -839,7 +844,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   name, when this module is imported
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-12
+' Updated: 2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1050,6 +1055,12 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
             Scratch.Shapes(BUTTON_NAME).Fill.ForeColor.RGB
 
 '-------------------------------------------------------------------------------
+' THE START SHEET COVER
+'-------------------------------------------------------------------------------
+    'Check the cover in its own scratch workbook; the case records its own failures
+        DEMO_TST_Case_StartCover
+
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
 SuiteExit:
@@ -1081,5 +1092,366 @@ SuiteFail:
         Err.Clear
     'Clean up regardless
         Resume SuiteExit
+
+End Sub
+
+Private Sub DEMO_TST_Case_StartCover()
+
+'
+'-------------------------------------------------------------------------------
+'                            START SHEET COVER CASE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the Start sheet cover in both of its forms: the release cover with
+'   its macro notice, and the cover of a workbook made by the add-in's Demo
+'   command, rebuilt in place over the first one
+'
+' WHY THIS EXISTS
+'   #312 turned the Start sheet into a cover whose build block, links, notice
+'   and mosaic are produced by code. The notice must keep a workbook that was
+'   only opened counted as saved, and the mosaic must be the same in every
+'   build
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Adds a scratch workbook and builds the release cover into it with a fixed
+'     version, commit and caption; checks the label, the build block, the
+'     caption, the links, the hidden rows, the mosaic and the notice
+'   - Checks the cover area name and the saved zoom, fits the zoom through
+'     M_DemoSheet_FitStartSheet and checks the zoom range, the saved state, the
+'     selection and the active sheet
+'   - Hides and shows the notice through M_DemoSheet_SetMacroNotice and checks
+'     that the saved state does not change
+'   - Rebuilds the cover without arguments, as the Demo command does; checks
+'     that nothing is duplicated, that the notice and its name are gone, that
+'     the version comes from the build stamp or reads "Development build", and
+'     that the mosaic is unchanged
+'   - Closes the scratch workbook without saving
+'
+' ERROR POLICY
+'   Records a case-level failure and continues. Closes the scratch workbook and
+'   reactivates the caller's workbook on every path
+'
+' DEPENDENCIES
+'   DP_Demo_CreateStartSheet of M_DP_DEMO
+'   M_DemoSheet_SetMacroNotice of M_DP_Core
+'   M_DemoSheet_FitStartSheet of M_DP_Core
+'   DEMO_TST_AssertCoverMosaic
+'   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
+'   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_TestSupport
+'
+' NOTES
+'   The case runs inside the DemoBuilder suite, so the suite count does not
+'   change. The add-in path of DP_Demo_EnsureDemoSheet, which calls the same
+'   builder, needs an add-in and is checked when the add-in is built
+'
+'   The fitted zoom depends on the window, so only its range is checked. When
+'   Excel cannot zoom the window, the fit keeps the saved zoom, which is in
+'   that range too
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DEMO_TEST.DEMO_TST_Case_StartCover"
+    Const FULL_COMMIT       As String = "0123456789abcdef0123456789abcdef01234567"  'Commit passed to the release cover
+    Const NOTICE_NAME       As String = "StartMacroNotice"                          'Notice name of M_DP_DEMO and M_DP_Core
+    Const STAMP_VERSION     As String = "DateTimePicker.Version"                    'Build stamp property of the version
+    Const AREA_NAME         As String = "StartCoverArea"                            'Cover area name of M_DP_DEMO and M_DP_Core
+
+    Dim CallerBook          As Excel.Workbook       'Workbook active before the case
+    Dim CoverBook           As Excel.Workbook       'Scratch workbook the case builds into
+    Dim Cover               As Excel.Worksheet      'Start sheet under test
+    Dim OtherSheet          As Excel.Worksheet      'Sheet active while the zoom is fitted
+    Dim FittedZoom          As Long                 'Zoom after the fit
+    Dim SheetCount          As Long                 'Worksheets after the first build
+    Dim NameIndex           As Long                 'Sheet-name loop index
+    Dim NameText            As String               'Sheet name being checked
+    Dim NameCount           As Long                 'Notice names found on the sheet
+    Dim ExpectedVersion     As String               'Version a cover without arguments shows
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Route failures to the case handler
+        On Error GoTo CaseFail
+    'Remember the active workbook and add a scratch workbook
+        Set CallerBook = Excel.Application.ActiveWorkbook
+        Set CoverBook = Excel.Application.Workbooks.Add(xlWBATWorksheet)
+
+'-------------------------------------------------------------------------------
+' THE RELEASE COVER
+'-------------------------------------------------------------------------------
+    'Build the release cover with a fixed build identity
+        DP_Demo_CreateStartSheet CoverBook, "Caption line", "9.8.7", FULL_COMMIT, True
+        Set Cover = CoverBook.Worksheets(1)
+    'The cover is the first sheet
+        TST_DP_AssertEqualsString "The cover is the first sheet", "Start", Cover.Name
+    'The label, the build block and the caption carry the build identity
+        TST_DP_AssertTrue "The cover label names the version", _
+            VBA.InStr(1, VBA.CStr(Cover.Range("C6").Value), "VERSION 9.8.7", vbBinaryCompare) > 0
+        TST_DP_AssertEqualsString "The build block shows the version", _
+            "9.8.7", VBA.CStr(Cover.Range("H13").Value)
+        TST_DP_AssertEqualsString "The build block shows the commit cut to 12 characters", _
+            "0123456789ab", VBA.CStr(Cover.Range("H14").Value)
+        TST_DP_AssertEqualsString "The caption is written at the foot of the cover", _
+            "Caption line", VBA.CStr(Cover.Range("C26").Value)
+    'The three links open the project, its Releases page and the user manual
+        TST_DP_AssertEqualsLong "The cover has three links", 3, Cover.Hyperlinks.Count
+        TST_DP_AssertTrue "The second link opens the Releases page", _
+            VBA.InStr(1, Cover.Range("C18").Hyperlinks(1).Address, "/releases", vbTextCompare) > 0
+        TST_DP_AssertTrue "The third link opens the user manual", _
+            VBA.InStr(1, Cover.Range("C19").Hyperlinks(1).Address, "USER_MANUAL.md", vbTextCompare) > 0
+    'The cover ends at row 26
+        TST_DP_AssertFalse "Row 26 of the cover is visible", Cover.Rows(26).Hidden
+        TST_DP_AssertTrue "The rows below the cover are hidden", Cover.Rows(27).Hidden
+    'The mosaic is the fixed pattern
+        DEMO_TST_AssertCoverMosaic Cover, "release cover"
+
+'-------------------------------------------------------------------------------
+' THE COVER FITS THE WINDOW
+'-------------------------------------------------------------------------------
+    'The cover area is named and the file keeps the zoom used without macros
+        TST_DP_AssertEqualsString "The cover area name refers to A1:AO26", _
+            "$A$1:$AO$26", Cover.Range(AREA_NAME).Address
+        TST_DP_AssertEqualsLong "The cover is saved at 115 percent", _
+            115, VBA.CLng(CoverBook.Windows(1).Zoom)
+    'Fitting the zoom keeps the saved state and leaves A1 selected
+        CoverBook.Saved = True
+        M_DemoSheet_FitStartSheet CoverBook
+        FittedZoom = VBA.CLng(CoverBook.Windows(1).Zoom)
+        TST_DP_AssertTrue "The fitted zoom is between 50 and 200 percent", _
+            FittedZoom >= 50 And FittedZoom <= 200
+        TST_DP_AssertTrue "Fitting the zoom keeps the workbook saved", CoverBook.Saved
+        TST_DP_AssertEqualsString "Fitting the zoom leaves A1 selected", _
+            "$A$1", CoverBook.Windows(1).ActiveCell.Address
+    'Fitting from another sheet returns to that sheet
+        Set OtherSheet = CoverBook.Worksheets.Add(After:=Cover)
+        OtherSheet.Activate
+        M_DemoSheet_FitStartSheet CoverBook
+        TST_DP_AssertEqualsString "Fitting the zoom keeps the active sheet", _
+            OtherSheet.Name, CoverBook.ActiveSheet.Name
+
+'-------------------------------------------------------------------------------
+' THE MACRO NOTICE KEEPS THE SAVED STATE
+'-------------------------------------------------------------------------------
+    'The notice is written, named and visible in a new cover
+        TST_DP_AssertEqualsString "The notice name refers to C4", _
+            "$C$4", Cover.Range(NOTICE_NAME).Address
+        TST_DP_AssertTrue "The notice is written in C4", _
+            VBA.LenB(VBA.CStr(Cover.Range("C4").Value)) > 0
+        TST_DP_AssertFalse "A new cover shows the notice", Cover.Rows(4).Hidden
+    'Hiding and showing the notice keeps a saved workbook saved
+        CoverBook.Saved = True
+        M_DemoSheet_SetMacroNotice CoverBook, False
+        TST_DP_AssertTrue "Hiding the notice hides row 4", Cover.Rows(4).Hidden
+        TST_DP_AssertTrue "Hiding the notice keeps the workbook saved", CoverBook.Saved
+        M_DemoSheet_SetMacroNotice CoverBook, True
+        TST_DP_AssertFalse "Showing the notice shows row 4", Cover.Rows(4).Hidden
+        TST_DP_AssertTrue "Showing the notice keeps the workbook saved", CoverBook.Saved
+    'A workbook with unsaved changes keeps them
+        CoverBook.Saved = False
+        M_DemoSheet_SetMacroNotice CoverBook, False
+        TST_DP_AssertFalse "Hiding the notice keeps unsaved changes unsaved", CoverBook.Saved
+
+'-------------------------------------------------------------------------------
+' THE DEMO WORKBOOK COVER, REBUILT IN PLACE
+'-------------------------------------------------------------------------------
+    'Rebuild without arguments, as the add-in's Demo command does
+        SheetCount = CoverBook.Worksheets.Count
+        DP_Demo_CreateStartSheet CoverBook
+    'Nothing is duplicated
+        TST_DP_AssertEqualsLong "Rebuilding the cover adds no sheet", _
+            SheetCount, CoverBook.Worksheets.Count
+        TST_DP_AssertEqualsLong "A rebuilt cover has three links, not six", _
+            3, Cover.Hyperlinks.Count
+    'The notice, its fill and its name are gone
+        NameCount = 0
+        For NameIndex = 1 To Cover.Names.Count
+            NameText = Cover.Names(NameIndex).Name
+            If VBA.StrComp(VBA.Mid$(NameText, VBA.InStrRev(NameText, "!") + 1), _
+                NOTICE_NAME, vbTextCompare) = 0 Then NameCount = NameCount + 1
+        Next NameIndex
+        TST_DP_AssertEqualsLong "A cover without a notice has no notice name", 0, NameCount
+        TST_DP_AssertTrue "A cover without a notice leaves C4 empty", _
+            VBA.IsEmpty(Cover.Range("C4").Value)
+        TST_DP_AssertEqualsLong "A cover without a notice leaves row 4 unfilled", _
+            xlNone, Cover.Range("C4").Interior.Pattern
+    'Without a notice name, the notice routine changes nothing
+        M_DemoSheet_SetMacroNotice CoverBook, False
+        TST_DP_AssertFalse "Without a notice name, row 4 stays visible", Cover.Rows(4).Hidden
+    'The version comes from the build stamp of this project, else the fallback
+        On Error Resume Next
+        ExpectedVersion = VBA.Trim$(VBA.CStr(ThisWorkbook.CustomDocumentProperties(STAMP_VERSION).Value))
+        Err.Clear
+        On Error GoTo CaseFail
+        If VBA.LenB(ExpectedVersion) = 0 Then ExpectedVersion = "Development build"
+        TST_DP_AssertEqualsString "Without arguments the cover shows the stamped or development version", _
+            ExpectedVersion, VBA.CStr(Cover.Range("H13").Value)
+        TST_DP_AssertTrue "A cover without a caption leaves C26 empty", _
+            VBA.IsEmpty(Cover.Range("C26").Value)
+    'The mosaic is unchanged
+        DEMO_TST_AssertCoverMosaic Cover, "rebuilt cover"
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+CaseExit:
+    'Close the scratch workbook without saving and return to the caller's
+        On Error Resume Next
+        If Not CoverBook Is Nothing Then CoverBook.Close SaveChanges:=False
+        If Not CallerBook Is Nothing Then CallerBook.Activate
+        Set OtherSheet = Nothing
+        Set Cover = Nothing
+        Set CoverBook = Nothing
+        Set CallerBook = Nothing
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the case completes
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+CaseFail:
+    'Record the case-level failure and clear the error
+        TST_DP_RecordFail "Start sheet cover case failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
+        Resume CaseExit
+
+End Sub
+
+Private Sub DEMO_TST_AssertCoverMosaic( _
+    ByVal Cover As Excel.Worksheet, _
+    ByVal Label As String)
+'
+'-------------------------------------------------------------------------------
+'                            ASSERT THE COVER MOSAIC
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that the cover mosaic is the fixed pattern
+'
+' WHY THIS EXISTS
+'   The mosaic is generated from a fixed seed (#312). Any change to the hash,
+'   the fades, the palette or the area shows up here as a changed count, sum
+'   or sample cell
+'
+' INPUTS
+'   Cover
+'     Start sheet that holds the mosaic
+'
+'   Label
+'     Words naming the cover in the assertion names
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Reads every cell of rows 5 to 25 and columns W to AN. Checks the number of
+'   filled cells, the sum of Row * 64 + Column over them, the number of cells
+'   of each of the six colours, no other colour, and nine sample cells
+'
+' ERROR POLICY
+'   Raises errors to the calling case, which records them
+'
+' DEPENDENCIES
+'   TST_DP_AssertEqualsLong of M_cDP_TestSupport
+'
+' NOTES
+'   The expected values were computed by an independent reimplementation of
+'   the rule in DP_Demo_CoverTone. A deliberate change to the pattern changes
+'   them; update them from a build whose cover has been looked at
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DEMO_TEST.DEMO_TST_AssertCoverMosaic"
+
+    Dim RowIndex                As Long     'Mosaic row
+    Dim ColumnIndex             As Long     'Mosaic column
+    Dim FilledCount             As Long     'Filled cells
+    Dim PositionSum             As Long     'Sum of Row * 64 + Column over filled cells
+    Dim ToneCounts(0 To 6)      As Long     'Cells per palette colour; 6 counts other colours
+    Dim ToneIndex               As Long     'Palette index of a cell colour
+
+'-------------------------------------------------------------------------------
+' READ MOSAIC
+'-------------------------------------------------------------------------------
+    'Count the filled cells, their positions and their colours
+        For RowIndex = 5 To 25
+            For ColumnIndex = 23 To 40
+                With Cover.Cells(RowIndex, ColumnIndex).Interior
+                    If .Pattern <> xlNone Then
+                        FilledCount = FilledCount + 1
+                        PositionSum = PositionSum + RowIndex * 64 + ColumnIndex
+                        Select Case VBA.CLng(.Color)
+                            Case 16116190
+                                ToneIndex = 0
+                            Case 14993066
+                                ToneIndex = 1
+                            Case 13079142
+                                ToneIndex = 2
+                            Case 9855028
+                                ToneIndex = 3
+                            Case 6568980
+                                ToneIndex = 4
+                            Case 3415564
+                                ToneIndex = 5
+                            Case Else
+                                ToneIndex = 6
+                        End Select
+                        ToneCounts(ToneIndex) = ToneCounts(ToneIndex) + 1
+                    End If
+                End With
+            Next ColumnIndex
+        Next RowIndex
+
+'-------------------------------------------------------------------------------
+' ASSERT PATTERN
+'-------------------------------------------------------------------------------
+    'The filled cells and their positions
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic fills 169 cells", 169, FilledCount
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic fills the fixed positions", 166007, PositionSum
+    'The cells of each colour, from lightest to darkest, and no other colour
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 11 cells of tone 0", 11, ToneCounts(0)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 13 cells of tone 1", 13, ToneCounts(1)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 33 cells of tone 2", 33, ToneCounts(2)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 39 cells of tone 3", 39, ToneCounts(3)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 37 cells of tone 4", 37, ToneCounts(4)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 36 cells of tone 5", 36, ToneCounts(5)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic uses only the palette", 0, ToneCounts(6)
+    'Sample cells of each tone, and empty cells at the edges
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints Z7 in tone 0", _
+            16116190, VBA.CLng(Cover.Range("Z7").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AA7 in tone 1", _
+            14993066, VBA.CLng(Cover.Range("AA7").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AB8 in tone 2", _
+            13079142, VBA.CLng(Cover.Range("AB8").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AE6 in tone 3", _
+            9855028, VBA.CLng(Cover.Range("AE6").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AH8 in tone 4", _
+            6568980, VBA.CLng(Cover.Range("AH8").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AJ8 in tone 5", _
+            3415564, VBA.CLng(Cover.Range("AJ8").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic leaves Z25 empty", _
+            xlNone, Cover.Range("Z25").Interior.Pattern
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic leaves W18 empty", _
+            xlNone, Cover.Range("W18").Interior.Pattern
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic leaves AN5 empty", _
+            xlNone, Cover.Range("AN5").Interior.Pattern
 
 End Sub
