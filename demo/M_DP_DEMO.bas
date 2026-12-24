@@ -89,9 +89,18 @@ Option Explicit
 '     command: a visible Start sheet, the cover, before it
 '
 ' DEMO SEMANTICS
-'   Green input cells are the surfaces the DatePicker is meant to write into.
-'   Each section states what the picker should do when one of its cells is
-'   selected, so the sheet doubles as a manual acceptance checklist
+'   Green cells qualify for the in-grid icon and yellow cells do not; a legend
+'   at the top of the sheet says so. Each section states what the picker
+'   should do when one of its cells is selected, so the sheet doubles as a
+'   manual acceptance checklist
+'
+' DEMO SHEET LAYOUT
+'   Top to bottom, since #92:
+'   - Row 4: a one-line introduction
+'   - C5:F9: the try-it-first steps; H5:K9: the colour legend
+'   - Rows 11 to 30: the four scenario sections, the Fill Table Column button
+'     and its caption
+'   - C32:K34: the technical notes, including the protected-sheet caveat
 '
 ' TARGET WORKBOOK
 '   Every routine takes an optional target workbook and defaults to
@@ -99,7 +108,7 @@ Option Explicit
 '   add-in, which cannot hold a demo sheet
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -163,7 +172,15 @@ Option Explicit
     Private Const DEMO_ZOOM_PERCENT             As Long = 100                   'Demo sheet zoom
 
     '------------------------------SECTIONS------------------------------------
-    Private Const DEMO_NOTES_RANGE              As String = "C4:K9"             'Instruction block
+    Private Const DEMO_INTRO_CELL               As String = "C4"                'One-line introduction
+    Private Const DEMO_START_HEADER             As String = "C5:F5"             'Try-it-first heading
+    Private Const DEMO_START_BODY               As String = "C6:F9"             'Try-it-first steps
+    Private Const DEMO_LEGEND_HEADER            As String = "H5:K5"             'Colour legend heading
+    Private Const DEMO_LEGEND_BODY              As String = "H6:K9"             'Colour legend rows
+    Private Const DEMO_TOP_ROWS                 As String = "4:9"               'Rows of the top block
+    Private Const DEMO_TOP_TALL_ROWS            As String = "6:7"               'Top rows holding two lines
+    Private Const DEMO_TOP_ROW_HEIGHT           As Double = 18                  'Height of a one-line top row
+    Private Const DEMO_TALL_ROW_HEIGHT          As Double = 30                  'Height of a two-line row
     Private Const DEMO_SINGLE_HEADER            As String = "C11:F11"           'Single-cell section band
     Private Const DEMO_SINGLE_COLUMNS           As String = "C12:F12"           'Single-cell column headers
     Private Const DEMO_SINGLE_BODY              As String = "C13:F19"           'Single-cell body
@@ -184,13 +201,25 @@ Option Explicit
     Private Const DEMO_TABLE_NAME               As String = "tblDatePickerDemo" 'ListObject name
     Private Const DEMO_TABLE_STYLE              As String = "TableStyleMedium2" 'ListObject style
     Private Const DEMO_TABLE_ROWS               As Long = 5                     'Sample rows appended
+    Private Const DEMO_TABLE_CAPTION            As String = "I29:K30"           'Write-scope caption beside the button
+    Private Const DEMO_TABLE_CAPTION_ROWS       As String = "29:30"             'Rows of the button and its caption
+    Private Const DEMO_TABLE_CAPTION_HEIGHT     As Double = 24                  'Height of each caption row
+
+    Private Const DEMO_NOTES_HEADER             As String = "C32:K32"           'Technical notes band
+    Private Const DEMO_NOTES_PROTECTION         As String = "C33:K33"           'Protected-sheet caveat
+    Private Const DEMO_NOTES_ACCEPTANCE         As String = "C34:K34"           'Acceptance-use note
+    Private Const DEMO_NOTES_BODY_ROWS          As String = "33:34"             'Rows of the two notes
 
     '-------------------------------COLOURS------------------------------------
     'The builder has no green. DEMO_COLOR_INPUT_FILL is pale yellow and is kept
     'for cells that must NOT qualify, so the two states are distinguishable at
     'a glance
     Private Const DEMO_COLOR_QUALIFY            As Long = 14806246              'Pale green - cell should qualify
-    Private Const DEMO_COLOR_NOTES              As Long = 15921906              'Light grey - instruction block
+    Private Const DEMO_COLOR_NOTES              As Long = 15921906              'Light grey - legend and notes
+    Private Const DEMO_COLOR_INFO               As Long = 16777215              'White - information cell
+    Private Const DEMO_COLOR_SECONDARY_BAND     As Long = 5921370               'Grey, RGB(90, 90, 90) - secondary band
+    Private Const DEMO_COLOR_INTRO_TEXT         As Long = 6568980               'Dark blue, RGB(20, 60, 100) - intro
+    Private Const DEMO_COLOR_HINT_TEXT          As Long = 5921370               'Grey, RGB(90, 90, 90) - pointer line
 
     '------------------------------COLUMN WIDTHS-------------------------------
     Private Const DEMO_WIDTH_SCENARIO           As Double = 26                  'Scenario caption columns
@@ -234,8 +263,9 @@ Public Sub DP_Demo_CreateDemoSheet( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Enters a fast-mode scope, rebuilds the demo template, writes the instruction
-'   block and the four demo sections, activates the sheet, and restores
+'   Enters a fast-mode scope, rebuilds the demo template, writes the top block
+'   (introduction, try-it-first steps and colour legend), the four demo sections
+'   and the technical notes below them, activates the sheet, and restores
 '   Application state through a single cleanup path
 '
 '   An existing demo sheet is rebuilt in place rather than duplicated
@@ -253,18 +283,23 @@ Public Sub DP_Demo_CreateDemoSheet( _
 '   DEMO_FastMode_Begin / DEMO_FastMode_End
 '   DEMO_Sheet_BuildTemplate
 '   DP_Demo_WriteInstructions
+'   DP_Demo_WriteLegend
 '   DP_Demo_BuildSingleCellSection
 '   DP_Demo_BuildFormatShowcaseSection
 '   DP_Demo_BuildMultiCellSection
 '   DP_Demo_BuildTableSection
+'   DP_Demo_WriteTechnicalNotes
 '
 ' NOTES
 '   The target workbook is resolved from ActiveWorkbook, never ThisWorkbook, so
 '   the routine behaves identically whether the code is embedded or loaded as an
 '   add-in
 '
+'   The sheet reads top to bottom as what this is, how to try it, what the
+'   colours mean, the scenarios, then the technical notes (#92)
+'
 ' Author: Daniele Penza
-' Updated: 2026-08-22
+' Updated: 2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -333,9 +368,13 @@ Public Sub DP_Demo_CreateDemoSheet( _
 '-------------------------------------------------------------------------------
 ' BUILD SECTIONS
 '-------------------------------------------------------------------------------
-    'Write the instruction block
+    'Write the introduction and the try-it-first steps
         HandlerStep = "Write instructions"
         DP_Demo_WriteInstructions WS
+
+    'Write the colour legend beside the steps
+        HandlerStep = "Write legend"
+        DP_Demo_WriteLegend WS
 
     'Build the basic single-cell scenario section
         HandlerStep = "Build single-cell section"
@@ -352,6 +391,10 @@ Public Sub DP_Demo_CreateDemoSheet( _
     'Build the Excel Table section
         HandlerStep = "Build table section"
         DP_Demo_BuildTableSection WS
+
+    'Write the technical notes below the sections
+        HandlerStep = "Write technical notes"
+        DP_Demo_WriteTechnicalNotes WS
 
 '-------------------------------------------------------------------------------
 ' FINALIZE
@@ -1887,13 +1930,14 @@ Private Sub DP_Demo_WriteInstructions(ByVal WS As Worksheet)
 '                              WRITE INSTRUCTIONS
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the instruction block displayed above the demo sections
+'   Writes the one-line introduction and the try-it-first steps at the top of
+'   the demo sheet
 '
 ' WHY THIS EXISTS
-'   The demo is used both as a showcase and as a manual acceptance checklist. It
-'   needs to state what the reader is expected to do and to record the one
-'   behaviour that surprises people, which is the in-grid icon on a protected
-'   sheet
+'   A first-time reader needs to know at a glance what the sheet is and how to
+'   try the picker. The steps are kept apart from the technical notes, which
+'   are written at the bottom of the sheet, so the caveats do not dominate the
+'   first look (#92)
 '
 ' INPUTS
 '   WS
@@ -1903,25 +1947,27 @@ Private Sub DP_Demo_WriteInstructions(ByVal WS As Worksheet)
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes the instruction lines, applies a bordered block, and italicises the
-'   opening line
+'   - Writes the introduction in row 4
+'   - Writes the try-it-first heading as a band in C5:F5
+'   - Writes three numbered steps and a pointer to the technical notes in
+'     C6:F9, one merged, wrapped row each
+'   - Sets the row heights of the top block and outlines the steps panel
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error to the caller
 '
 ' DEPENDENCIES
+'   DEMO_Write_BandHeader
 '   DEMO_SetRangeBorder
 '
 ' NOTES
-'   The protected-sheet note is not incidental. The in-grid icon is a worksheet
-'   Shape, so sheet protection can suppress it even when the target cell is
-'   unlocked, and the workaround is not obvious
+'   The steps name all four ways to open the picker (#213) and use the product
+'   name, Date / Time Picker, as every other caption does
 '
-'   The instructions use the product name, Date / Time Picker, as every other
-'   caption does (#213)
+'   Step 1 names D13, the cell the builder selects when it finishes
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-15
+' Updated: 2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1929,60 +1975,75 @@ Private Sub DP_Demo_WriteInstructions(ByVal WS As Worksheet)
 '-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_DEMO.DP_Demo_WriteInstructions"
 
-    Dim NotesBlock      As Range        'Instruction block range
+    Dim StepsBlock      As Range        'Try-it-first steps
+    Dim StepRow         As Range        'One row of the steps
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
 '-------------------------------------------------------------------------------
         On Error GoTo ErrorHandler
-        Set NotesBlock = WS.Range(DEMO_NOTES_RANGE)
+        Set StepsBlock = WS.Range(DEMO_START_BODY)
 
 '-------------------------------------------------------------------------------
-' WRITE INSTRUCTION LINES
+' WRITE INTRODUCTION
 '-------------------------------------------------------------------------------
-    'Write the block heading
-        WS.Range("C4").Value = _
-            "Use this sheet to validate date, datetime, multi-cell, and table scenarios."
-    'Write the instruction steps
-        WS.Range("C5").Value = "Instructions:"
-        WS.Range("C6").Value = "1) Select a demo input cell."
-        WS.Range("C7").Value = "2) Open the Date / Time Picker with the in-grid icon, the " & _
-            "right-click entry, Ctrl + Shift + D or the Ribbon's Show Picker button."
-        WS.Range("C8").Value = _
-            "3) Table write scope: picking a date in one Expiry Date cell writes " & _
-            "that cell only. To fill the whole column, click Fill Table Column " & _
-            "and confirm the reported scope."
-    'Record the protected-sheet behaviour
-        WS.Range("C9").Value = _
-            "Protected-sheet note: the in-grid Date / Time Picker icon is a worksheet Shape, " & _
-            "so on a protected sheet it may not appear even when the target cell is " & _
-            "unlocked. For the icon to remain available under protection, the sheet " & _
-            "must allow drawing objects (for example DrawingObjects:=False, " & _
-            "optionally UserInterfaceOnly:=True for VBA operations)."
-
-'-------------------------------------------------------------------------------
-' FORMAT BLOCK
-'-------------------------------------------------------------------------------
-    'Emphasise the opening line
-        With WS.Range("C4").Font
-            .Bold = True
-            .Italic = True
-        End With
-    'Keep the instruction text left-aligned and unwrapped
-        With NotesBlock
+    'Say what the sheet is, in one line
+        With WS.Range(DEMO_INTRO_CELL)
+            .Value = "Try the Date / Time Picker on prepared cells. Each section " & _
+                "says what should happen, so the sheet also works as a checklist."
+            .Font.Italic = True
+            .Font.Color = DEMO_COLOR_INTRO_TEXT
             .HorizontalAlignment = xlLeft
             .VerticalAlignment = xlCenter
-            .WrapText = False
-            .Interior.Color = DEMO_COLOR_NOTES
         End With
-    'Compact the instruction rows so the block reads as one panel
-        WS.Rows("4:9").RowHeight = 15
-    'Draw the block outline without inner gridlines
-        DEMO_SetRangeBorder NotesBlock, 0, xlThin, False
+
+'-------------------------------------------------------------------------------
+' WRITE STEPS
+'-------------------------------------------------------------------------------
+    'Write the heading as a left-aligned band, larger than the section bands
+        DEMO_Write_BandHeader WS.Range(DEMO_START_HEADER), "Try it first", _
+            FontSize:=12, IsCentered:=False
+    'Write the three steps
+        WS.Range("C6").Value = _
+            "1.  Select a green cell, for example D13. The calendar icon appears beside it."
+        WS.Range("C7").Value = _
+            "2.  Open the picker: click the icon, right-click and choose Date / Time " & _
+            "Picker, press Ctrl + Shift + D, or click Show Picker on the Ribbon."
+        WS.Range("C8").Value = _
+            "3.  Click a day. The date goes into the selected cell, or into every selected cell."
+    'Point to the technical notes without repeating them
+        With WS.Range("C9")
+            .Value = "Technical notes, including protected sheets, are at the bottom of the sheet."
+            .Font.Italic = True
+            .Font.Color = DEMO_COLOR_HINT_TEXT
+        End With
+
+'-------------------------------------------------------------------------------
+' FORMAT STEPS
+'-------------------------------------------------------------------------------
+    'Merge each step across the panel so a long step wraps instead of being cut
+        For Each StepRow In StepsBlock.Rows
+            StepRow.Merge
+        Next StepRow
+    'Keep the steps left-aligned and wrapped on a white panel
+        With StepsBlock
+            .HorizontalAlignment = xlLeft
+            .VerticalAlignment = xlCenter
+            .WrapText = True
+            .Interior.Color = DEMO_COLOR_INFO
+        End With
+    'Give one line to most rows and two to the rows that need them
+        WS.Rows(DEMO_TOP_ROWS).RowHeight = DEMO_TOP_ROW_HEIGHT
+        WS.Rows(DEMO_TOP_TALL_ROWS).RowHeight = DEMO_TALL_ROW_HEIGHT
+    'Outline the steps panel with a medium line, so it stands out from the legend
+        DEMO_SetRangeBorder StepsBlock, DEMO_COLOR_INTRO_TEXT, xlMedium, False
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release object references
+        Set StepRow = Nothing
+        Set StepsBlock = Nothing
         Exit Sub
 
 '-------------------------------------------------------------------------------
@@ -1992,6 +2053,132 @@ ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
             "Instruction block creation failed: " & Err.Description
+
+End Sub
+
+Private Sub DP_Demo_WriteLegend(ByVal WS As Worksheet)
+
+'
+'-------------------------------------------------------------------------------
+'                              WRITE COLOUR LEGEND
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the legend that explains the cell colours and the Expected verdicts
+'
+' WHY THIS EXISTS
+'   The sections mark qualifying cells in green and non-qualifying ones in
+'   yellow. Without a legend the reader has to infer this from the rows (#92)
+'
+' INPUTS
+'   WS
+'     Demo worksheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Writes the legend heading as a grey band in H5:K5
+'   - Writes four rows in H6:K9: a key cell in column H, styled as the cells it
+'     explains, and a merged, wrapped description in I:K
+'   - Outlines the legend
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error to the caller
+'
+' DEPENDENCIES
+'   DEMO_Write_BandHeader
+'   DEMO_SetRangeBorder
+'   DEMO_COLOR_INPUT_FILL
+'
+' NOTES
+'   The key cells use the same constants as the sections, so the legend and the
+'   cell styling cannot drift apart
+'
+'   A cell that does not qualify gets no in-grid icon, yet the right-click entry
+'   and Ctrl + Shift + D still open the picker on it. The legend says so, so
+'   that "does not qualify" is not read as "cannot be used"
+'
+' Author: Daniele Penza
+' Updated: 2026-12-24
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_DEMO.DP_Demo_WriteLegend"
+
+    Dim LegendBlock     As Range        'Legend rows
+    Dim LegendRow       As Range        'One row of the legend
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+        On Error GoTo ErrorHandler
+        Set LegendBlock = WS.Range(DEMO_LEGEND_BODY)
+
+'-------------------------------------------------------------------------------
+' WRITE LEGEND
+'-------------------------------------------------------------------------------
+    'Write the heading as a left-aligned grey band, secondary to the steps
+        DEMO_Write_BandHeader WS.Range(DEMO_LEGEND_HEADER), "What the colours mean", _
+            FillColor:=DEMO_COLOR_SECONDARY_BAND, IsCentered:=False
+    'Explain the green cells
+        WS.Range("H6").Value = "Green"
+        WS.Range("I6").Value = "Qualifies: select it and the calendar icon appears. " & _
+            "The date cells of the Excel Table qualify too."
+    'Explain the yellow cells
+        WS.Range("H7").Value = "Yellow"
+        WS.Range("I7").Value = "Does not qualify: no icon. The right-click entry " & _
+            "and Ctrl + Shift + D still open the picker."
+    'Explain the information cells
+        WS.Range("H8").Value = "Expected, Notes"
+        WS.Range("I8").Value = "What should happen; compare it with what you see."
+    'Explain the verdicts of the Expected column
+        WS.Range("H9").Value = "Positive / Negative"
+        WS.Range("I9").Value = "Positive: the cell qualifies. Negative: it does not."
+
+'-------------------------------------------------------------------------------
+' FORMAT LEGEND
+'-------------------------------------------------------------------------------
+    'Merge each description so it wraps inside the legend
+        For Each LegendRow In LegendBlock.Rows
+            LegendRow.Offset(0, 1).Resize(1, LegendBlock.Columns.Count - 1).Merge
+        Next LegendRow
+    'Lay the legend out on the light grey panel
+        With LegendBlock
+            .HorizontalAlignment = xlLeft
+            .VerticalAlignment = xlCenter
+            .WrapText = True
+            .Interior.Color = DEMO_COLOR_NOTES
+        End With
+    'Style each key cell as the cells it explains
+        WS.Range("H6").Interior.Color = DEMO_COLOR_QUALIFY
+        WS.Range("H7").Interior.Color = DEMO_COLOR_INPUT_FILL
+        WS.Range("H8").Interior.Color = DEMO_COLOR_INFO
+    'Centre the key captions and set them in bold
+        With LegendBlock.Columns(1)
+            .HorizontalAlignment = xlCenter
+            .Font.Bold = True
+        End With
+    'Outline the legend and give each key cell its own border
+        DEMO_SetRangeBorder LegendBlock, 0, xlThin, False
+        DEMO_SetRangeBorder WS.Range("H6:H8"), 0, xlThin, True, 0
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Release object references
+        Set LegendRow = Nothing
+        Set LegendBlock = Nothing
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Raise a descriptive error to the caller
+        Err.Raise Err.Number, PROC_NAME, _
+            "Legend creation failed: " & Err.Description
 
 End Sub
 
@@ -2034,8 +2221,11 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 '   The formula row uses a live formula rather than a literal so that the
 '   date-like detection path is exercised against a formula result
 '
+'   The notes say "Icon appears" or "No icon", the observable result of the
+'   Positive and Negative verdicts, in the words of the legend (#92)
+'
 ' Author: Daniele Penza
-' Updated: 2026-08-22
+' Updated: 2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2069,35 +2259,35 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
     'Empty date-formatted cell
         WS.Range("C13").Value = "Empty date-formatted cell"
         WS.Range("E13").Value = "Positive"
-        WS.Range("F13").Value = "Icon should appear."
+        WS.Range("F13").Value = "Icon appears; the cell takes the picked date."
     'Pre-filled date
         WS.Range("C14").Value = "Pre-filled date"
         WS.Range("D14").Value = VBA.DateSerial(2026, 4, 5)
         WS.Range("E14").Value = "Positive"
-        WS.Range("F14").Value = "Uses explicit date value."
+        WS.Range("F14").Value = "Icon appears; the cell holds a date value."
     'Pre-filled datetime
         WS.Range("C15").Value = "Pre-filled datetime"
         WS.Range("D15").Value = VBA.DateSerial(2026, 4, 6) + VBA.TimeSerial(20, 21, 13)
         WS.Range("E15").Value = "Positive"
-        WS.Range("F15").Value = "Tests datetime handling."
+        WS.Range("F15").Value = "Icon appears; the cell holds a date and time."
     'Empty general-format cell
         WS.Range("C16").Value = "Empty general-format cell"
         WS.Range("E16").Value = "Usually negative"
-        WS.Range("F16").Value = "General format should not qualify."
+        WS.Range("F16").Value = "No icon while it is empty and General."
     'Text cell
         WS.Range("C17").Value = "Text cell"
         WS.Range("D17").Value = "ABC123"
         WS.Range("E17").Value = "Negative"
-        WS.Range("F17").Value = "Text should not qualify."
+        WS.Range("F17").Value = "No icon; plain text does not qualify."
     'Formula returning a date
         WS.Range("C18").Value = "Formula returning date"
         WS.Range("D18").Formula = "=TODAY()"
         WS.Range("E18").Value = "Positive"
-        WS.Range("F18").Value = "Date-like result; formula preserved on write."
+        WS.Range("F18").Value = "Icon appears; the formula is never overwritten."
     'Empty datetime-formatted cell
         WS.Range("C19").Value = "Empty datetime-formatted cell"
         WS.Range("E19").Value = "Positive"
-        WS.Range("F19").Value = "Formatted for date+time entry."
+        WS.Range("F19").Value = "Icon appears; formatted for a date and time."
 
 '-------------------------------------------------------------------------------
 ' APPLY NUMBER FORMATS
@@ -2300,8 +2490,11 @@ Private Sub DP_Demo_BuildMultiCellSection(ByVal WS As Worksheet)
 '   Three rows are left empty deliberately. A tester needs spare adjacent cells
 '   to build a multi-cell selection with
 '
+'   The scenario captions name the cells to select and the notes name the
+'   right-click entry, because the in-grid icon is for single cells (#92)
+'
 ' Author: Daniele Penza
-' Updated: 2026-11-14
+' Updated: 2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2332,15 +2525,16 @@ Private Sub DP_Demo_BuildMultiCellSection(ByVal WS As Worksheet)
 '-------------------------------------------------------------------------------
 ' WRITE SCENARIO ROWS
 '-------------------------------------------------------------------------------
-    'Contiguous multi-cell write-back
-        WS.Range("C23").Value = "Multi-cell write-back"
+    'Contiguous multi-cell write-back. The in-grid icon is for single cells, so
+    'the note names the right-click entry
+        WS.Range("C23").Value = "Contiguous: D23:D24"
         WS.Range("E23").Value = "Positive"
-        WS.Range("F23").Value = "All selected cells should receive the picked date."
+        WS.Range("F23").Value = "Select both, right-click: both get the date."
     'Discontiguous multi-area write-back. D26 between the two areas must stay
     'untouched (#182)
-        WS.Range("C24").Value = "Select D25 and D27 (Ctrl+click)"
+        WS.Range("C24").Value = "Discontiguous: D25, D27"
         WS.Range("E24").Value = "Positive"
-        WS.Range("F24").Value = "Each area receives the date; D26 is unchanged."
+        WS.Range("F24").Value = "Ctrl+click to select both; D26 does not change."
 
 '-------------------------------------------------------------------------------
 ' APPLY NUMBER FORMATS
@@ -2396,8 +2590,9 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '   Nothing
 '
 ' BEHAVIOR
-'   Creates the section band and ListObject, appends sample rows, and applies
-'   date and datetime formats to the table columns
+'   Creates the section band and ListObject, appends sample rows, applies date
+'   and datetime formats to the table columns, adds the Fill Table Column
+'   button and writes the caption beside it that states the two write scopes
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error to the caller
@@ -2405,6 +2600,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 ' DEPENDENCIES
 '   DEMO_Create_TableSection
 '   DEMO_Table_AppendRow
+'   DEMO_Btn_Add
 '
 ' NOTES
 '   The Expiry Date column is left empty on purpose. It is the shortest route to
@@ -2412,8 +2608,11 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '   that cell only, while the Fill Table Column button fills the column after
 '   reporting how many cells it would affect
 '
+'   The caption beside the button keeps the two write scopes side by side; it
+'   replaces the third instruction line the sheet had before #92
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2460,11 +2659,7 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
     'Append the sample rows, leaving the expiry column empty
         For RowIndex = 1 To DEMO_TABLE_ROWS
             DEMO_Table_AppendRow DemoTable, _
-                Array( _
-                    TradeDate, _
-                    SettlementDate, _
-                    VBA.vbNullString, _
-                    VBA.DateSerial(2026, 5, 13) + VBA.TimeSerial(0, 0, 0))
+                Array(TradeDate, SettlementDate, VBA.vbNullString, VBA.DateSerial(2026, 5, 13))
         Next RowIndex
 
 '-------------------------------------------------------------------------------
@@ -2486,6 +2681,17 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
         DEMO_Btn_Add WS, "Btn_FillTableColumn", "Fill Table Column", _
             WS.Range("H29").Left, WS.Range("H29").Top + 8, 110, 24, _
             "DP_Demo_FillTableColumn"
+    'State the two write scopes beside the button that performs the bulk one
+        With WS.Range(DEMO_TABLE_CAPTION)
+            .Merge
+            .Value = "Pick a date in one Expiry Date cell: only that cell changes. " & _
+                "Fill Table Column fills the whole column after you confirm."
+            .HorizontalAlignment = xlLeft
+            .VerticalAlignment = xlCenter
+            .WrapText = True
+        End With
+    'Give the button and its caption room for three lines of text
+        WS.Rows(DEMO_TABLE_CAPTION_ROWS).RowHeight = DEMO_TABLE_CAPTION_HEIGHT
 
 '-------------------------------------------------------------------------------
 ' TIDY TABLE
@@ -2517,6 +2723,121 @@ ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
             "Table section creation failed: " & Err.Description
+
+End Sub
+
+Private Sub DP_Demo_WriteTechnicalNotes(ByVal WS As Worksheet)
+
+'
+'-------------------------------------------------------------------------------
+'                             WRITE TECHNICAL NOTES
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the technical notes below the demo sections
+'
+' WHY THIS EXISTS
+'   The protected-sheet behaviour of the in-grid icon surprises people and must
+'   stay documented, but it is not what a first-time reader needs. Before #92
+'   it filled the last line of the instruction block at the top of the sheet;
+'   it now sits at the bottom, with the note on using the sheet as a checklist
+'
+' INPUTS
+'   WS
+'     Demo worksheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Writes a grey band in C32:K32
+'   - Writes the protected-sheet caveat in C33:K33 and the acceptance note in
+'     C34:K34, each merged, wrapped and two lines high
+'   - Fills and outlines the two notes
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error to the caller
+'
+' DEPENDENCIES
+'   DEMO_Write_BandHeader
+'   DEMO_SetRangeBorder
+'
+' NOTES
+'   The in-grid icon is a worksheet Shape, so sheet protection can suppress it
+'   even when the target cell is unlocked, and the workaround is not obvious
+'
+'   The band starts below the Fill Table Column button and its caption, which
+'   end in row 30
+'
+' Author: Daniele Penza
+' Updated: 2026-12-24
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_DEMO.DP_Demo_WriteTechnicalNotes"
+
+    Dim NotesBlock      As Range        'The two note rows
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+        On Error GoTo ErrorHandler
+        Set NotesBlock = WS.Range(DEMO_NOTES_PROTECTION & "," & DEMO_NOTES_ACCEPTANCE)
+
+'-------------------------------------------------------------------------------
+' WRITE NOTES
+'-------------------------------------------------------------------------------
+    'Write the band, grey so it reads as secondary to the four sections
+        DEMO_Write_BandHeader WS.Range(DEMO_NOTES_HEADER), "Technical Notes", _
+            FillColor:=DEMO_COLOR_SECONDARY_BAND
+    'Record the protected-sheet behaviour
+        With WS.Range(DEMO_NOTES_PROTECTION)
+            .Merge
+            .Value = "Protected sheets: the in-grid Date / Time Picker icon is a " & _
+                "worksheet Shape, so on a protected sheet it may not appear even when " & _
+                "the cell is unlocked. To keep it, the sheet must allow drawing objects " & _
+                "(for example DrawingObjects:=False, optionally UserInterfaceOnly:=True " & _
+                "for VBA operations)."
+        End With
+    'Explain the acceptance use of the sheet
+        With WS.Range(DEMO_NOTES_ACCEPTANCE)
+            .Merge
+            .Value = "Checklist use: the Expected column of each section is the result " & _
+                "to confirm. In the Excel Table, picking a date never fills the whole " & _
+                "column on its own; only Fill Table Column does, after asking."
+        End With
+
+'-------------------------------------------------------------------------------
+' FORMAT NOTES
+'-------------------------------------------------------------------------------
+    'Lay the notes out as wrapped text on the light grey panel
+        With NotesBlock
+            .HorizontalAlignment = xlLeft
+            .VerticalAlignment = xlCenter
+            .WrapText = True
+            .Interior.Color = DEMO_COLOR_NOTES
+        End With
+    'Give each note two lines
+        WS.Rows(DEMO_NOTES_BODY_ROWS).RowHeight = DEMO_TALL_ROW_HEIGHT
+    'Outline each note without inner gridlines
+        DEMO_SetRangeBorder WS.Range(DEMO_NOTES_PROTECTION), 0, xlThin, False
+        DEMO_SetRangeBorder WS.Range(DEMO_NOTES_ACCEPTANCE), 0, xlThin, False
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Release object references
+        Set NotesBlock = Nothing
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Raise a descriptive error to the caller
+        Err.Raise Err.Number, PROC_NAME, _
+            "Technical notes creation failed: " & Err.Description
 
 End Sub
 

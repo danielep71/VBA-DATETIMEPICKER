@@ -153,6 +153,20 @@ Use only the categories needed by a release.
 
 ### Changed
 
+- The demo sheet reads as a first-run showcase
+  ([#92](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/92)). Under
+  the title band, a one-line introduction, a **Try it first** panel with three
+  steps that name all four ways to open the picker, and a **What the colours
+  mean** legend replace the grey instruction block. Green cells qualify for
+  the in-grid icon; yellow cells do not, and the legend says the right-click
+  entry and `Ctrl + Shift + D` still work on them. The protected-sheet note
+  moves to **Technical Notes** at the bottom of the sheet, with a note on using
+  the sheet as a checklist. A caption beside **Fill Table Column** states the
+  two Table write scopes. The notes column uses "Icon appears" and "No icon"
+  throughout, and the multi-cell rows name the cells to select. The four
+  sections, their cells, verdicts, Table and button are unchanged, and so are
+  the API, callbacks and settings. The `DemoBuilder` suite builds the real
+  demo sheet in a scratch workbook and checks its layout.
 - `tools/Build-Addin.cmd` and `tools/Build-Demo.cmd` run unattended
   ([#257](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/257)). They
   no longer ask the Ribbon questions or wait for a key. The reopened package is

@@ -1,0 +1,10 @@
+{
+  "counts": {
+    "callback": 8,
+    "internal": 246,
+    "supported": 46
+  },
+  "findings": [],
+  "schema_version": 1,
+  "status": "pass"
+}

@@ -1,0 +1,11 @@
+{
+  "base": "f1f1ec8619ed764977c88dffb068f68250708788",
+  "basis": "working-tree",
+  "findings": [],
+  "head": null,
+  "mode": "working-tree",
+  "range": "working-tree",
+  "schema_version": 1,
+  "status": "pass",
+  "tool": "Committed whitespace"
+}

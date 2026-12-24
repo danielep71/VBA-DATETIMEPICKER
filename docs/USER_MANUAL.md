@@ -388,11 +388,13 @@ The demo sheet lets you try the picker on prepared cells. Open it with
 | You use the add-in | The open workbook that already has the demo sheet, or a new workbook |
 
 The sheet is named `DATE PICKER DEMO`. Its title band reads
-**Date / Time Picker** / **Demo**. It has four sections:
+**Date / Time Picker** / **Demo**. Below it, **Try it first** gives three
+steps to open the picker, and **What the colours mean** explains the cells.
+Then come four sections:
 
 <p align="center">
   <img width="100%"
-       alt="The DATE PICKER DEMO sheet: title band, instructions, Basic Single-Cell Scenarios, Format Showcase, Multi-Cell Selection and the Excel Table Demo with its Fill Table Column button"
+       alt="The DATE PICKER DEMO sheet: title band, Try it first steps and colour legend, Basic Single-Cell Scenarios, Format Showcase, Multi-Cell Selection and the Excel Table Demo with its Fill Table Column button"
        src="../assets/datepicker-demosheet.png">
 </p>
 
@@ -400,12 +402,14 @@ The sheet is named `DATE PICKER DEMO`. Its title band reads
 |---|---|
 | **Basic Single-Cell Scenarios** | Cells that should and should not get the icon: an empty date cell, a date, a date and time, a General cell, a text cell, a formula `=TODAY()`, an empty date-and-time cell. The **Expected** column says what should happen. |
 | **Format Showcase** | Sample cells in seven number formats, from `dd/mm/yyyy` to `yyyy-mm-dd`, including a date-and-time and a time-only format. |
-| **Multi-Cell Selection** | Select a range and pick once; or select D25 and D27 with `Ctrl` + click and check that D26 does not change. |
+| **Multi-Cell Selection** | Select D23:D24 and right-click to pick once for both; or select D25 and D27 with `Ctrl` + click and check that D26 does not change. |
 | **Excel Table Demo** | A Table with **Trade Date**, **Settlement Date**, **Expiry Date** and **Timestamp** columns, and a **Fill Table Column** button. |
 
-Green input cells are the ones that should open the picker. **Fill Table
-Column** fills the Table column of the selected cell with **today's** date,
-after asking you.
+Green cells should get the in-grid icon; yellow cells should not, although
+the right-click entry and `Ctrl + Shift + D` still open the picker on them.
+**Fill Table Column** fills the Table column of the selected cell with
+**today's** date, after asking you. **Technical Notes**, at the bottom of the
+sheet, explain why the icon can be missing on a protected sheet.
 
 **To hide the demo sheet**, click **Demo** again. Click it once more to show it.
 The hidden sheet does not appear in Excel's **Unhide** list; use **Demo** to

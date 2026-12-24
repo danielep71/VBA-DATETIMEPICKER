@@ -1,0 +1,109 @@
+{
+  "dependencies": {
+    "M_DP_Captions": [],
+    "M_DP_ContextMenu": [
+      "M_DP_Lease",
+      "M_DP_MacroNames",
+      "M_DP_Settings"
+    ],
+    "M_DP_Core": [
+      "M_DP_Captions",
+      "M_DP_Lease",
+      "M_DP_MacroNames",
+      "M_DP_Picker",
+      "M_DP_Runtime"
+    ],
+    "M_DP_DateGrid": [
+      "M_DP_DatePolicy",
+      "M_DP_Settings",
+      "M_DP_Shared"
+    ],
+    "M_DP_DatePolicy": [
+      "M_DP_Settings",
+      "M_DP_Shared"
+    ],
+    "M_DP_FormBridge": [
+      "M_DP_FormLayout",
+      "M_DP_Shared",
+      "M_DP_Timer",
+      "M_DP_Window"
+    ],
+    "M_DP_FormKeys": [],
+    "M_DP_FormLayout": [],
+    "M_DP_GridIcon": [
+      "M_DP_GridIconAsset",
+      "M_DP_Lease",
+      "M_DP_MacroNames",
+      "M_DP_Settings",
+      "M_DP_Shared"
+    ],
+    "M_DP_GridIconAsset": [],
+    "M_DP_Keyboard": [
+      "M_DP_MacroNames",
+      "M_DP_Settings"
+    ],
+    "M_DP_Lease": [
+      "M_DP_Captions"
+    ],
+    "M_DP_MacroNames": [],
+    "M_DP_Picker": [
+      "M_DP_FormBridge",
+      "M_DP_Lease",
+      "M_DP_Runtime",
+      "M_DP_Settings",
+      "M_DP_Shared",
+      "M_DP_Timer",
+      "M_DP_Window",
+      "M_DP_WriteBack"
+    ],
+    "M_DP_Runtime": [
+      "M_DP_ContextMenu",
+      "M_DP_FormBridge",
+      "M_DP_GridIcon",
+      "M_DP_Keyboard",
+      "M_DP_Lease",
+      "M_DP_MacroNames",
+      "M_DP_Settings",
+      "M_DP_Shared",
+      "M_DP_Timer"
+    ],
+    "M_DP_Settings": [
+      "M_DP_Shared"
+    ],
+    "M_DP_SettingsApply": [
+      "M_DP_ContextMenu",
+      "M_DP_FormBridge",
+      "M_DP_GridIcon",
+      "M_DP_Keyboard",
+      "M_DP_Lease",
+      "M_DP_Settings",
+      "M_DP_Shared",
+      "M_DP_Timer"
+    ],
+    "M_DP_SettingsPanel": [
+      "M_DP_ContextMenu",
+      "M_DP_GridIcon",
+      "M_DP_Keyboard",
+      "M_DP_Settings",
+      "M_DP_Timer"
+    ],
+    "M_DP_Shared": [],
+    "M_DP_Timer": [
+      "M_DP_MacroNames",
+      "M_DP_Settings",
+      "M_DP_Shared"
+    ],
+    "M_DP_Window": [
+      "M_DP_Settings",
+      "M_DP_Shared"
+    ],
+    "M_DP_WriteBack": [
+      "M_DP_Captions",
+      "M_DP_Shared"
+    ]
+  },
+  "findings": [],
+  "modules": 23,
+  "schema_version": 1,
+  "status": "pass"
+}
