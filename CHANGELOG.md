@@ -97,6 +97,19 @@ Use only the categories needed by a release.
 
 ## [Unreleased]
 
+No changes yet.
+
+---
+
+<a id="v1.3.0"></a>
+
+## [1.3.0] - 2026-12-28
+
+> 🧱 **Minor** · modular architecture release · no supported API break
+
+Release certification of the tagged commit and both packaged hosts is recorded
+in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
+
 ### Added
 
 - The demo workbook opens on a cover instead of a panel of instructions
@@ -2380,7 +2393,8 @@ Backfilled from the repository history.
 
 ---
 
-[Unreleased]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.0...v1.2.1
