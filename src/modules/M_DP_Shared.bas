@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Shared
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the constants and the dependency-free services that several
 '   DatePicker modules share
@@ -47,20 +47,20 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Const DP_MIN_YEAR                       As Long = 100                         'Minimum supported DatePicker year
     Public Const DP_MAX_YEAR                       As Long = 9999                        'Maximum supported DatePicker year
 
     Public Const DP_KEYBOARD_SHORTCUT_TEXT         As String = "Ctrl + Shift + D"        'Displayed keyboard shortcut
     Public Const DP_FORM_NAME                      As String = "UF_DatePicker"           'DatePicker UserForm name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC THEME CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Const DP_THEME_COLOR_HEADER             As Long = 9985057                     'Header background
     Public Const DP_THEME_COLOR_HEADER_FORE        As Long = vbWhite                     'Header foreground
     Public Const DP_THEME_COLOR_FORM_BACK          As Long = vbWhite                     'Form background
@@ -76,19 +76,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                               SHARED SERVICES
+'                                SHARED SERVICES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_Platform_CanUseWinAPI() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                           PLATFORM CAN USE WINAPI
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            PLATFORM CAN USE WINAPI
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the current platform can use Windows API calls
 '
@@ -123,9 +123,9 @@ Public Function M_Platform_CanUseWinAPI() As Boolean
 '   It lives in M_DP_Shared so the settings and the window services can both
 '   use it without depending on each other (#24)
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
 #If Mac Then
     'Return False when running on Mac
@@ -140,9 +140,9 @@ End Function
 Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Object
 
 '
-'------------------------------------------------------------------------------
-'                         FORM BRIDGE GET LOADED FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          FORM BRIDGE GET LOADED FORM
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns an already-loaded UserForm instance by class name or runtime name
 '
@@ -192,13 +192,13 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
 '   depending on the form bridge, which drives the timer. The name keeps its
 '   historical M_FormBridge_ prefix so no caller changes (#24)
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_DP_Shared.M_FormBridge_GetLoadedForm"
 
     Dim LoadedForm             As Object       'Loaded UserForm instance
@@ -207,9 +207,9 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
     Dim FormTypeName           As String       'Loaded form class name
     Dim FormRuntimeName        As String       'Loaded form runtime name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the safe default
         Set M_FormBridge_GetLoadedForm = Nothing
     'Enable safe-default lookup handling
@@ -217,15 +217,15 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
     'Normalize the requested form name
         NormalizedFormName = VBA.Trim$(UserFormName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no form name was supplied
         If VBA.Len(NormalizedFormName) = 0 Then GoTo ExitProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SCAN LOADED FORMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Loop through loaded UserForms without instantiating default instances
         For Each LoadedForm In VBA.UserForms
             'Reset current metadata
@@ -257,26 +257,26 @@ Public Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Obje
             End If
         Next LoadedForm
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN HIDDEN FALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the first hidden match when no visible match was found
         If Not HiddenMatch Is Nothing Then
             Set M_FormBridge_GetLoadedForm = HiddenMatch
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Restore normal error handling
         On Error GoTo 0
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Return the safe default
         Set M_FormBridge_GetLoadedForm = Nothing

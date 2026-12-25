@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Lease
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Owns the single-provider runtime lease: the application-wide marker bar,
 '   this project's owner token, entry-point admission and refusal reports
@@ -51,37 +51,37 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-04
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_LEASE_BAR_NAME     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Application-wide provider lease
     Private Const DP_LEASE_MARKER_TAG   As String = "VBA_DATETIMEPICKER_RUNTIME_LEASE_OWNER"        'Identifies the lease marker control
     Private Const DP_LEASE_AMBIGUOUS    As String = "?"                                             'Sentinel for a lease that cannot be read
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mDP_RuntimeOwnerId          As String               'Ephemeral lease token, non-empty only while this project owns the lease
     Private mDP_LeaseRefusalSilenced    As Boolean              'Test-only: suppress the modal refusal report so entry paths stay drivable
     Private mDP_LeaseRefusalCount       As Long                 'Test-only: refusal reports raised while silenced
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                PROVIDER LEASE
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub DP_ForceReleaseProviderLease_Impl()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         FORCE RELEASE PROVIDER LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.DP_ForceReleaseProviderLease
 '
@@ -108,20 +108,20 @@ Public Sub DP_ForceReleaseProviderLease_Impl()
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "DP_ForceReleaseProviderLease"
 
     Dim LeaseBar        As Object       'Lease command bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORCE RELEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a recovery action raise
         On Error Resume Next
     'Delete the lease whoever owns it
@@ -144,9 +144,9 @@ End Sub
 Public Sub M_Lease_Test_ClearOwnerToken()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        CLEAR LOCAL OWNER TOKEN (TEST)
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Drops this project's lease token without touching the lease itself
 '
@@ -178,13 +178,13 @@ Public Sub M_Lease_Test_ClearOwnerToken()
 '   ever make this project less privileged, so a stray call cannot seize
 '   ownership or destroy another provider's registrations
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Drop this project's claim, leaving the lease untouched
         mDP_RuntimeOwnerId = VBA.vbNullString
 
@@ -193,9 +193,9 @@ End Sub
 Public Sub M_Lease_Test_SilenceRefusalReport(ByVal Silence As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                      SILENCE THE REFUSAL REPORT (TEST)
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       SILENCE THE REFUSAL REPORT (TEST)
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Suppresses the operator-facing refusal message box and counts refusals
 '   instead
@@ -234,13 +234,13 @@ Public Sub M_Lease_Test_SilenceRefusalReport(ByVal Silence As Boolean)
 '   A run that leaves this True would hide genuine conflicts from the operator,
 '   so the suite restores it in its exit path
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply the requested reporting mode
         mDP_LeaseRefusalSilenced = Silence
     'Reset the counter so each measurement window starts at zero
@@ -251,9 +251,9 @@ End Sub
 Public Function M_Lease_Test_RefusalReportCount() As Long
 
 '
-'------------------------------------------------------------------------------
-'                        READ THE REFUSAL COUNT (TEST)
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         READ THE REFUSAL COUNT (TEST)
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports how many refusals were raised since reporting was silenced
 '
@@ -281,13 +281,13 @@ Public Function M_Lease_Test_RefusalReportCount() As Long
 '   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API
 '   and is classified internal in src/public-surface.json
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report refusals observed while silenced
         M_Lease_Test_RefusalReportCount = mDP_LeaseRefusalCount
 
@@ -296,9 +296,9 @@ End Function
 Public Sub M_Lease_ReportRefusal(ByVal EntryPoint As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             REPORT LEASE REFUSAL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Tells the operator why a DatePicker entry point declined to act
 '
@@ -331,13 +331,13 @@ Public Sub M_Lease_ReportRefusal(ByVal EntryPoint As String)
 '   box would block the run waiting for a human; see
 '   M_Lease_Test_SilenceRefusalReport
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let reporting raise into a refusal
         On Error Resume Next
     'Record the refusal for diagnostics
@@ -372,9 +372,9 @@ End Sub
 Public Sub M_Lease_ReportSettingNotApplied(ByVal EntryPoint As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          REPORT SETTING NOT APPLIED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Explains why a settings setter saved its value but left the shared Excel
 '   registration it controls untouched
@@ -420,28 +420,28 @@ Public Sub M_Lease_ReportSettingNotApplied(ByVal EntryPoint As String)
 '   lease here. The setter does not reclaim it; the right-click re-ensure and
 '   DP_Stop do
 '
-' UPDATED
-'   2026-11-14
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-14
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Lease.M_Lease_ReportSettingNotApplied"
 
     Dim LeaseOwner      As String       'Lease owner as read now
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLASSIFY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let reporting raise into a setter that has already saved its value
         On Error Resume Next
     'Read the lease. No bar is the only free answer; an unreadable lease is held
         LeaseOwner = M_Lease_ReadOwner()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Another copy holds the lease, or ownership cannot be verified: refuse
     'visibly, through the same report the entry points use
         If VBA.LenB(LeaseOwner) > 0 Then
@@ -461,9 +461,9 @@ Public Function M_Lease_EnsureAdmitted( _
     ByVal EntryPoint As String, _
     Optional ByVal ReportToUser As Boolean = True) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           ENSURE RUNTIME ADMISSION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Single admission gate for every runtime entry path. Proves this project owns
 '   the provider lease before any manager creation, form load or application-wide
@@ -510,27 +510,27 @@ Public Function M_Lease_EnsureAdmitted( _
 '   Ribbon_ShowPicker reach DP_Show, which is the shared boundary, so a single
 '   refusal produces a single report
 '
-' UPDATED
-'   2026-08-25
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-25
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Lease_EnsureAdmitted"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADMIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Acquire the lease, or confirm this project already holds it
         If M_Lease_TryAcquire() Then
             M_Lease_EnsureAdmitted = True
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFUSE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Refusal is fail-closed and leaves no shared state changed
         M_Lease_EnsureAdmitted = False
     'Tell the operator unless this is a silent background path
@@ -549,9 +549,9 @@ End Function
 Public Function M_Lease_NewOwnerId() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             NEW RUNTIME OWNER ID
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Generates the ephemeral token that identifies this provider while it holds
 '   the runtime lease
@@ -590,13 +590,13 @@ Public Function M_Lease_NewOwnerId() As String
 '   Public only so M_DP_GridIcon can mint its icon owner token from the same
 '   generator; Option Private Module keeps it inside the project (#57)
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GENERATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let token generation raise
         On Error Resume Next
     'Seed from the system timer so two projects do not share a sequence
@@ -613,9 +613,9 @@ End Function
 Public Function M_Lease_LocalOwnerId() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              GET LOCAL OWNER ID
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the lease token this project holds, or an empty string
 '
@@ -643,13 +643,13 @@ Public Function M_Lease_LocalOwnerId() As String
 '   A non-empty token is the local record only; M_Lease_IsOwner is what proves
 '   ownership against the lease marker
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the local owner token
         M_Lease_LocalOwnerId = mDP_RuntimeOwnerId
 
@@ -658,9 +658,9 @@ End Function
 Private Function M_Lease_GetBar() As Object
 
 '
-'------------------------------------------------------------------------------
-'                                GET LEASE BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 GET LEASE BAR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the lease command bar, or Nothing when no bar of that name exists
 '
@@ -689,13 +689,13 @@ Private Function M_Lease_GetBar() As Object
 ' NOTES
 '   Resolving by name never creates anything: absence is an ordinary answer
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress the error raised when the bar does not exist
         On Error Resume Next
     'Set safe default result
@@ -710,9 +710,9 @@ End Function
 Public Function M_Lease_ReadOwner() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               READ LEASE OWNER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports which provider currently holds the runtime lease
 '
@@ -750,13 +750,13 @@ Public Function M_Lease_ReadOwner() As String
 '
 '   Two markers mean two writers, which is unverifiable rather than resolvable
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Lease.M_Lease_ReadOwner"
 
     Dim LeaseBar        As Object       'Resolved lease command bar
@@ -764,9 +764,9 @@ Public Function M_Lease_ReadOwner() As String
     Dim FoundToken      As String       'Token read from the marker
     Dim FoundCount      As Long         'Markers found
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a lease read raise into a caller
         On Error Resume Next
     'Set safe default result
@@ -807,9 +807,9 @@ End Function
 Public Function M_Lease_TryReclaimVanished(ByVal EntryPoint As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                      RECLAIM A VANISHED PROVIDER LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RECLAIM A VANISHED PROVIDER LEASE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores ownership for a project whose lease bar disappeared while it still
 '   held its owner token
@@ -849,13 +849,13 @@ Public Function M_Lease_TryReclaimVanished(ByVal EntryPoint As String) As Boolea
 '   Public only so M_DP_ContextMenu can reclaim at right-click; Option
 '   Private Module keeps it inside the project (#57)
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECIDE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a reclaim raise into a caller
         On Error Resume Next
     'Set safe default result
@@ -868,9 +868,9 @@ Public Function M_Lease_TryReclaimVanished(ByVal EntryPoint As String) As Boolea
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECLAIM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Acquire the free lease without any user-facing report
         If M_Lease_EnsureAdmitted(EntryPoint, False) Then
             M_Lease_TryReclaimVanished = True
@@ -884,9 +884,9 @@ End Function
 Public Function M_Lease_IsOwner() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                IS LEASE OWNER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether this VBA project currently holds the runtime lease
 '
@@ -917,13 +917,13 @@ Public Function M_Lease_IsOwner() As Boolean
 '   Both halves must agree: this project must hold a token, and the lease must
 '   still carry that same token
 '
-' UPDATED
-'   2026-09-18
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-18
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let an ownership check raise into a caller
         On Error Resume Next
     'Set safe default result
@@ -944,9 +944,9 @@ End Function
 Public Function M_Lease_TryAcquire() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            ACQUIRE PROVIDER LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Claims the one-provider runtime lease, or reports that another provider holds
 '   it
@@ -1001,13 +1001,13 @@ Public Function M_Lease_TryAcquire() As Boolean
 '   ones. That is external tampering. What this component guarantees is that it
 '   never deletes a lease it cannot prove it owns
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Lease_TryAcquire"
 
     Dim CurrentOwner    As String       'Owner token currently on the lease
@@ -1016,17 +1016,17 @@ Public Function M_Lease_TryAcquire() As Boolean
     Dim Marker          As Object       'Marker control
     Dim CreatedBar      As Boolean      'True when this attempt created the bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let acquisition raise into startup
         On Error Resume Next
     'Set safe default result
         M_Lease_TryAcquire = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLASSIFY THE EXISTING LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read what currently holds the lease
         CurrentOwner = M_Lease_ReadOwner()
     'An existing lease carrying this project's token is an idempotent success
@@ -1047,9 +1047,9 @@ Public Function M_Lease_TryAcquire() As Boolean
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE THE LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Generate the token this attempt will claim
         Candidate = M_Lease_NewOwnerId()
     'Create a temporary, hidden, application-wide bar
@@ -1068,9 +1068,9 @@ Public Function M_Lease_TryAcquire() As Boolean
     'explicit so a later change cannot surface it
         LeaseBar.Visible = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE MARKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add one hidden temporary control to carry ownership
         Set Marker = LeaseBar.Controls.Add(Temporary:=True)
         If Not Marker Is Nothing Then
@@ -1080,9 +1080,9 @@ Public Function M_Lease_TryAcquire() As Boolean
         End If
         Set Marker = Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY BEFORE CLAIMING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Re-read rather than trusting the writes above
         Err.Clear
         If VBA.StrComp(M_Lease_ReadOwner(), Candidate, vbBinaryCompare) = 0 Then
@@ -1100,9 +1100,9 @@ Public Function M_Lease_TryAcquire() As Boolean
             Debug.Print PROC_NAME & " | Refused | Lease could not be verified after creation"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set LeaseBar = Nothing
     'Clear any suppressed acquisition error
@@ -1114,9 +1114,9 @@ Public Function M_Lease_TryRelease( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     RELEASE THE PROVIDER LEASE, VERIFIED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Releases the provider lease only when its deletion can be verified, and
 '   retains the local ownership token whenever it cannot
@@ -1161,30 +1161,30 @@ Public Function M_Lease_TryRelease( _
 '   written only here (#59). The lifecycle keeps its Lease.Delete fault seam
 '   in front of this call
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Lease.M_Lease_TryRelease"
 
     Dim CurrentOwner    As String       'Owner token the lease carries now
     Dim LeaseBar        As Object       'Lease command bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the Failed handler
         On Error GoTo Failed
     'Set safe default outputs
         ErrorNumber = 0
         ErrorDescription = VBA.vbNullString
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLASSIFY THE LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Nothing to release when this project holds no token
         If VBA.LenB(mDP_RuntimeOwnerId) = 0 Then
             M_Lease_TryRelease = True
@@ -1204,9 +1204,9 @@ Public Function M_Lease_TryRelease( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE THE LEASE BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A bar that cannot be resolved is released only when the lease reads as free
         Set LeaseBar = M_Lease_GetBar()
         If LeaseBar Is Nothing Then
@@ -1221,9 +1221,9 @@ Public Function M_Lease_TryRelease( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE AND VERIFY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete the bar
         LeaseBar.Delete
         Set LeaseBar = Nothing
@@ -1237,15 +1237,15 @@ Public Function M_Lease_TryRelease( _
             ErrorDescription = "Provider lease deletion did not produce a verified free lease"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1261,9 +1261,9 @@ End Function
 Public Sub M_Lease_Release()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          RELEASE THE PROVIDER LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts the verified release of the provider lease and logs a retained
 '   lease
@@ -1300,21 +1300,21 @@ Public Sub M_Lease_Release()
 '   It calls M_Lease_TryRelease directly, so the lifecycle Lease.Delete fault
 '   seam does not apply here; only the shutdown transaction consults it (#59)
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_Lease.M_Lease_Release"
 
     Dim ErrorNumber         As Long             'Release error number
     Dim ErrorDescription    As String           'Release error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Attempt the verified release and log a retained lease
         If Not M_Lease_TryRelease(ErrorNumber, ErrorDescription) Then
             Debug.Print "M_Lease_Release | Retained | Error=" & _

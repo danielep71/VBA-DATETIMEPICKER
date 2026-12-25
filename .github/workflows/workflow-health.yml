@@ -1,0 +1,71 @@
+name: Scheduled workflow health
+
+# Reports scheduled workflows that failed or stopped running (#15).
+#
+#   A workflow cannot notice that it never ran, so this check is independent
+#   of the workflows it follows. It runs on its own schedule and again each
+#   time a monitored workflow completes on main, so a stalled schedule here is
+#   still seen as long as any monitored workflow keeps running.
+#   tools/check_source.py keeps the workflow_run list below equal to the
+#   other scheduled workflows.
+#
+#   tools/workflow_health.py derives each workflow's cadence from its cron,
+#   reads its state and scheduled runs from the Actions API, and keeps one
+#   open alert issue while anything is unhealthy: opened on the first problem,
+#   updated when the problems change, closed on recovery.
+#
+#   Scope: it checks out main and runs only that tool. It never checks out,
+#   downloads or runs anything from the run that triggered it, and it uses no
+#   secret other than the job's GITHUB_TOKEN.
+
+on:
+  schedule:
+    - cron: "41 7 * * *"
+  workflow_run:
+    workflows:
+      - CodeQL security analysis
+      - Daily traffic export
+      - Detect issue-label drift
+      - External Markdown links
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflow-health-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Check scheduled workflow health
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout main branch
+        # v7.0.1 - pinned to a full commit SHA so a moved tag cannot change what runs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Check scheduled workflows and update the alert issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 tools/workflow_health.py --repo "$GH_REPO"

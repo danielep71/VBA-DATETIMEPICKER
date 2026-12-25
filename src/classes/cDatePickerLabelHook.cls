@@ -10,9 +10,9 @@ Attribute VB_Exposed = False
 Option Explicit
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLASS: cDatePickerLabelHook
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   cDatePickerLabelHook provides the lightweight WithEvents routing layer used
 '   by the DatePicker UserForm to handle Click and MouseMove events for
@@ -41,12 +41,14 @@ Option Explicit
 '     - labels with no hover behavior
 '
 '   Initialize validates references, normalizes action / handler / hover names,
-'   validates supported hover modes, stores the target label and owner form, and
-'   marks the hook as initialized only after all required setup succeeds.
+'   validates supported hover modes, checks a click binding against the label
+'   action contract of M_DP_FormBridge, stores the target label and owner form,
+'   and marks the hook as initialized only after all required setup succeeds.
 '
-'   Initialize deliberately does not probe owner-form methods with CallByName.
-'   Click and hover methods are resolved only when the corresponding event is
-'   actually routed.
+'   Initialize deliberately does not probe owner-form methods with CallByName:
+'   VBA cannot test for a method without calling it. A click handler and its
+'   action are checked against the registry instead (#28); the methods are
+'   called only when the corresponding event is actually routed.
 '
 ' ERROR POLICY
 '   Initialization raises descriptive runtime errors if:
@@ -55,19 +57,25 @@ Option Explicit
 '     - TargetLabel is Nothing
 '     - HoverMode is unsupported
 '     - ActionName is supplied but ClickHandlerName is blank
+'     - ActionName is supplied with a click handler or an action the label
+'       action contract does not register
 '
 '   Click routing exits when no action is assigned. Otherwise it raises
 '   diagnostic runtime errors if the hook is not initialized, if required
 '   references are missing, or if the configured owner-form click handler fails.
-'   The raised diagnostic preserves the inner error source and description.
+'   The raised diagnostic keeps the inner error number and names the event,
+'   label, member, action, inner source and inner description.
 '
-'   Hover routing is best-effort and suppresses errors so MouseMove cannot
-'   interrupt UserForm interaction.
+'   Hover and drag routing are best-effort and suppress errors so MouseMove and
+'   MouseDown cannot interrupt UserForm interaction; a suppressed failure is
+'   written to the Immediate window with the event, label and member.
 '
 '   Termination suppresses cleanup errors.
 '
 ' DEPENDENCIES
 '   MSForms.Label
+'   M_DP_FormBridge (M_FormBridge_IsKnownClickHandler,
+'   M_FormBridge_IsKnownLabelAction)
 '
 '   Expected public hover members on OwnerForm, resolved at hover-routing time:
 '     - UF_DayCell_HoverApply
@@ -84,8 +92,9 @@ Option Explicit
 '   Instances of this class must be stored in a module-level Collection in the
 '   UserForm. Otherwise they are destroyed and events stop firing.
 '
-'   The owner form is stored as Object to keep this class generic and reusable
-'   across UserForms that expose the expected public routing methods.
+'   The owner form is stored as Object, so the click handler and the hover and
+'   drag members are reached late-bound. tools/check_source.py checks that
+'   UF_DatePicker declares each of them as a public method.
 '
 '   The optional HoverMode default is the literal string "NONE" rather than the
 '   private class constant DP_HOVER_NONE because VBA can be fragile with
@@ -100,12 +109,12 @@ Option Explicit
 '   The owning UserForm should release the hook collection during termination.
 '
 ' UPDATED
-'   2026-05-10
-'------------------------------------------------------------------------------
+'   2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_HOVER_NONE         As String = "NONE"      'No hover behavior
     Private Const DP_HOVER_DAY          As String = "DAY"       'Day-label hover behavior
     Private Const DP_HOVER_HEADER       As String = "HEADER"    'Header-label hover behavior
@@ -119,12 +128,14 @@ Option Explicit
     Private Const DP_ERR_NO_LABEL       As Long = 514           'TargetLabel is Nothing
     Private Const DP_ERR_BAD_HOVER      As Long = 515           'Unsupported hover mode
     Private Const DP_ERR_BAD_METHOD     As Long = 516           'Blank ClickHandlerName
+    Private Const DP_ERR_BAD_HANDLER    As Long = 517           'Click handler not in the registry
+    Private Const DP_ERR_BAD_ACTION     As Long = 518           'Click action not in the registry
     Private Const DP_ERR_CLICK_UNINIT   As Long = 520           'Click fired before initialization
     Private Const DP_ERR_CLICK_NO_OWNER As Long = 521           'OwnerForm lost during click
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE VARIABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private WithEvents mLabel           As MSForms.Label        'Hooked runtime label
 Attribute mLabel.VB_VarHelpID = -1
 
@@ -138,19 +149,19 @@ Attribute mLabel.VB_VarHelpID = -1
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                           PUBLIC PROPERTIES
+'                               PUBLIC PROPERTIES
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Property Get IsInitialized() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                           IS INITIALIZED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                IS INITIALIZED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the hook has been successfully initialized and is ready
 '   to route events
@@ -179,9 +190,9 @@ Public Property Get IsInitialized() As Boolean
 '   mIsInitialized is set to True only at the final step of Initialize, after
 '   all validation and reference storage has succeeded
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
     IsInitialized = mIsInitialized
 
@@ -190,9 +201,9 @@ End Property
 Public Property Get HoverMode() As String
 
 '
-'------------------------------------------------------------------------------
-'                           HOVER MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  HOVER MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the normalized hover mode assigned to this hook
 '
@@ -219,9 +230,9 @@ Public Property Get HoverMode() As String
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
     HoverMode = mHoverMode
 
@@ -230,9 +241,9 @@ End Property
 Public Property Get ActionName() As String
 
 '
-'------------------------------------------------------------------------------
-'                           ACTION NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  ACTION NAME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the normalized click action name assigned to this hook
 '
@@ -258,9 +269,9 @@ Public Property Get ActionName() As String
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
     ActionName = mActionName
 
@@ -269,9 +280,9 @@ End Property
 Public Property Get LabelName() As String
 
 '
-'------------------------------------------------------------------------------
-'                           LABEL NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  LABEL NAME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the Name of the hooked MSForms.Label
 '
@@ -298,9 +309,9 @@ Public Property Get LabelName() As String
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
     If Not mLabel Is Nothing Then LabelName = mLabel.Name
 
@@ -310,9 +321,9 @@ End Property
 
 
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC METHODS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 Public Sub Initialize( _
     ByVal OwnerForm As Object, _
@@ -322,9 +333,9 @@ Public Sub Initialize( _
     Optional ByVal ClickHandlerName As String = "UF_PickerPanel_HandleAction", _
     Optional ByVal DragEnabled As Boolean = False)
 '
-'------------------------------------------------------------------------------
-'                           INITIALIZE LABEL HOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             INITIALIZE LABEL HOOK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Connects one runtime-created MSForms.Label to this generic DatePicker event
 '   hook
@@ -366,8 +377,12 @@ Public Sub Initialize( _
 ' BEHAVIOR
 '   Rejects re-initialization of an already-live hook, clears state, validates
 '   supplied references and supported hover modes, normalizes all routing names,
-'   and stores the owner form, target label, action, hover, click-handler, and
-'   drag-enabled state
+'   checks a non-blank click action and its handler against the label action
+'   contract, and stores the owner form, target label, action, hover,
+'   click-handler, and drag-enabled state
+'
+'   A blank ActionName is valid: it marks a hover-only or drag-only label, and
+'   the click binding is then not checked
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if:
@@ -376,12 +391,17 @@ Public Sub Initialize( _
 '     - TargetLabel is Nothing
 '     - HoverMode is unsupported
 '     - ActionName is supplied but ClickHandlerName is blank
+'     - ActionName is supplied but ClickHandlerName is not a registered click
+'       handler (DP_ERR_BAD_HANDLER)
+'     - ActionName is supplied but is not an action the click handler routes
+'       (DP_ERR_BAD_ACTION)
 '
-'   The blank-handler case is the only use of DP_ERR_BAD_METHOD. Whether
-'   OwnerForm actually exposes the named method is not checked here (see NOTES)
+'   The binding messages name the event, owner type, label, member and action
 '
 ' DEPENDENCIES
 '   MSForms.Label
+'   M_DP_FormBridge.M_FormBridge_IsKnownClickHandler
+'   M_DP_FormBridge.M_FormBridge_IsKnownLabelAction
 '
 ' NOTES
 '   This routine preserves the DatePicker call pattern used throughout
@@ -397,42 +417,45 @@ Public Sub Initialize( _
 '   blank action or label names. Probing therefore caused DP_Show to fail during
 '   UserForm_Initialize even when the methods existed
 '
-'   Click and hover routing failures remain diagnosable at the point of actual
-'   event routing
+'   The click binding is checked against the M_DP_FormBridge registry instead,
+'   which calls nothing on OwnerForm (#28). tools/check_source.py keeps the
+'   registry equal to the router of UF_DatePicker, and checks that the form
+'   declares the hover and drag members this class calls
 '
-' UPDATED
-'   2026-11-09
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "cDatePickerLabelHook.Initialize"
 
     Dim NormalizedActionName    As String       'Normalized click action name
     Dim NormalizedHoverMode     As String       'Normalized hover mode
     Dim NormalizedHandlerName   As String       'Normalized click handler method name
+    Dim BindingContext          As String       'Click binding diagnostic context
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GUARD AGAINST RE-INITIALIZATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a second Initialize call on an already-live hook
         If mIsInitialized Then
             Err.Raise vbObjectError + DP_ERR_ALREADY_INIT, PROC_NAME, _
                 "Hook is already initialized. Release the existing hook before re-using it."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any previous target label reference
         Set mLabel = Nothing
     'Clear any previous owner form reference
@@ -448,9 +471,9 @@ Public Sub Initialize( _
     'Clear drag behavior flag
         mDragEnabled = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE REFERENCES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a missing owner form
         If OwnerForm Is Nothing Then
             Err.Raise vbObjectError + DP_ERR_NO_OWNER, PROC_NAME, _
@@ -462,9 +485,9 @@ Public Sub Initialize( _
                 "TargetLabel cannot be Nothing"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the click action name
         NormalizedActionName = VBA.Trim$(ActionName)
     'Normalize the requested hover mode
@@ -476,9 +499,9 @@ Public Sub Initialize( _
     'Normalize the click handler method name
         NormalizedHandlerName = VBA.Trim$(ClickHandlerName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE HOVER MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Validate the normalized hover mode against the supported set
         Select Case NormalizedHoverMode
             Case DP_HOVER_NONE, DP_HOVER_DAY, DP_HOVER_HEADER, DP_HOVER_PICKER, _
@@ -489,9 +512,9 @@ Public Sub Initialize( _
                     "'. Supported values are NONE, DAY, HEADER, PICKER, FOOTER, or SETTINGS"
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE CLICK HANDLER NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require a click handler name only when a click action is assigned
         If VBA.Len(NormalizedActionName) > 0 Then
             If VBA.Len(NormalizedHandlerName) = 0 Then
@@ -500,9 +523,30 @@ Public Sub Initialize( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' VALIDATE CLICK BINDING
+'-------------------------------------------------------------------------------
+    'Check a click binding only when a click action is assigned
+        If VBA.Len(NormalizedActionName) > 0 Then
+        'Describe the binding for the diagnostic messages
+            BindingContext = " | Event=Click | Owner=" & VBA.TypeName(OwnerForm) & _
+                " | Label=" & TargetLabel.Name & " | Member=" & NormalizedHandlerName & _
+                " | Action=" & NormalizedActionName
+        'Reject a click handler the label action contract does not register
+            If Not M_FormBridge_IsKnownClickHandler(NormalizedHandlerName) Then
+                Err.Raise vbObjectError + DP_ERR_BAD_HANDLER, PROC_NAME, _
+                    "Unknown click handler" & BindingContext
+            End If
+        'Reject an action the registered click handler does not route
+            If Not M_FormBridge_IsKnownLabelAction(NormalizedActionName) Then
+                Err.Raise vbObjectError + DP_ERR_BAD_ACTION, PROC_NAME, _
+                    "Unknown click action" & BindingContext
+            End If
+        End If
+
+'-------------------------------------------------------------------------------
 ' STORE REFERENCES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the owner form reference
         Set mOwnerForm = OwnerForm
     'Store the normalized click action name
@@ -519,15 +563,15 @@ Public Sub Initialize( _
     'Mark the hook as successfully initialized
         mIsInitialized = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -560,9 +604,9 @@ End Sub
 Private Sub mLabel_Click()
 
 '
-'------------------------------------------------------------------------------
-'                           LABEL CLICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  LABEL CLICK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Routes the label click event to the owner form
 '
@@ -589,24 +633,27 @@ Private Sub mLabel_Click()
 '
 '   Error numbers in this procedure use the DP_ERR_CLICK_* block to allow
 '   diagnostic log filtering without colliding with Initialize error numbers.
+'   A routing failure keeps the inner error number; its source names the
+'   event, label, member and action, and its description keeps the inner
+'   source and description.
 '
 ' DEPENDENCIES
 '   OwnerForm.[mClickHandlerName]
 '
 ' NOTES
 '   This routine is only the event router. The click handler method name is
-'   supplied by the caller during Initialize rather than being hardcoded here,
-'   so labels outside the picker panel can route through different handlers.
+'   supplied by the caller during Initialize rather than being hardcoded here;
+'   Initialize has already checked it against the label action contract.
 '
 '   Errors raised here normally originate inside the owner form action handler.
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "cDatePickerLabelHook.mLabel_Click"
 
     Dim RoutedActionName        As String       'Action name snapshot
@@ -618,29 +665,29 @@ Private Sub mLabel_Click()
     Dim InnerErrSource          As String       'Inner error source
     Dim InnerErrDescription     As String       'Inner error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SNAPSHOT ACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the stored action name before routing (already normalized)
         RoutedActionName = mActionName
     'Capture the stored click handler method name before routing
         RoutedHandlerName = mClickHandlerName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF NO ACTION IS ASSIGNED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit if this label has no click action
         If VBA.Len(RoutedActionName) = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE HOOK STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a click that fires before initialization
         If Not mIsInitialized Then
             Err.Raise vbObjectError + DP_ERR_CLICK_UNINIT, PROC_NAME, _
@@ -659,28 +706,30 @@ Private Sub mLabel_Click()
                 "OwnerForm reference is missing | Label=" & RoutedLabelName
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SNAPSHOT REFERENCES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the owner form reference before routing
         Set RoutedOwnerForm = mOwnerForm
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ROUTE CLICK ACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route the click action to the owner form via the configured handler method
         CallByName RoutedOwnerForm, RoutedHandlerName, VbMethod, _
             RoutedActionName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    'Release the owner form snapshot
+        Set RoutedOwnerForm = Nothing
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the inner error number
         InnerErrNumber = Err.Number
@@ -688,9 +737,13 @@ ErrorHandler:
         InnerErrSource = Err.Source
     'Capture the inner error description
         InnerErrDescription = Err.Description
-    'Raise a diagnostic error that preserves label, action, and inner source
-        Err.Raise InnerErrNumber, PROC_NAME & " | Label=" & RoutedLabelName & _
-            " | Action=" & RoutedActionName, "InnerSource=[" & InnerErrSource & _
+    'Release the owner form snapshot
+        Set RoutedOwnerForm = Nothing
+    'Raise a diagnostic error that names the event, label, member and action;
+    'the composite source is deliberate and keeps the inner error number
+        Err.Raise InnerErrNumber, PROC_NAME & " | Event=Click | Label=" & _
+            RoutedLabelName & " | Member=" & RoutedHandlerName & " | Action=" & _
+            RoutedActionName, "InnerSource=[" & InnerErrSource & _
             "] | InnerDescription=[" & InnerErrDescription & "]"
 
 End Sub
@@ -700,11 +753,10 @@ Private Sub mLabel_MouseDown( _
     ByVal Shift As Integer, _
     ByVal X As Single, _
     ByVal Y As Single)
-
 '
-'------------------------------------------------------------------------------
-'                           LABEL MOUSE DOWN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               LABEL MOUSE DOWN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts optional UserForm drag behavior from a runtime-created label
 '
@@ -736,7 +788,8 @@ Private Sub mLabel_MouseDown( _
 '
 ' ERROR POLICY
 '   Best-effort drag routing. Suppresses errors so MouseDown cannot interrupt
-'   normal UserForm interaction
+'   normal UserForm interaction; a suppressed failure is written to the
+'   Immediate window with the event, label and member
 '
 ' DEPENDENCIES
 '   OwnerForm.UF_Form_BeginDrag
@@ -747,19 +800,29 @@ Private Sub mLabel_MouseDown( _
 '
 '   Only labels initialized with DragEnabled = True will trigger form movement
 '
-' UPDATED
-'   2026-05-15
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "cDatePickerLabelHook.mLabel_MouseDown"
+    Const DRAG_MEMBER           As String = "UF_Form_BeginDrag"
+
+    Dim RoutedLabelName         As String       'Label name snapshot
+    Dim ErrorNumber             As Long         'Captured error number
+    Dim ErrorDescription        As String       'Captured error description
+
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress drag-routing failures
         On Error GoTo SafeExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF DRAG IS NOT AVAILABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the hook is not initialized
         If Not mIsInitialized Then Exit Sub
     'Exit when this label is not a drag surface
@@ -768,29 +831,46 @@ Private Sub mLabel_MouseDown( _
         If Button <> 1 Then Exit Sub
     'Exit when the owner form reference is unavailable
         If mOwnerForm Is Nothing Then Exit Sub
+    'Exit when the target label is unavailable
+        If mLabel Is Nothing Then Exit Sub
+    'Capture the label name before routing so the diagnostic has context
+        RoutedLabelName = mLabel.Name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ROUTE DRAG REQUEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ask the owner form to start native movement
-        CallByName mOwnerForm, "UF_Form_BeginDrag", VbMethod
+        CallByName mOwnerForm, DRAG_MEMBER, VbMethod
 
-'------------------------------------------------------------------------------
-' SAFE EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 SafeExit:
-    'Clear any suppressed drag-routing error
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Write drag diagnostics without interrupting the UserForm
+        Debug.Print PROC_NAME & " | Event=MouseDown | Label=" & RoutedLabelName & _
+            " | Member=" & DRAG_MEMBER & " | Error=" & VBA.CStr(ErrorNumber) & _
+            " | " & ErrorDescription
+    'Clear the suppressed drag-routing error
         Err.Clear
 
 End Sub
 
 Private Sub mLabel_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, _
     ByVal X As Single, ByVal Y As Single)
-
 '
-'------------------------------------------------------------------------------
-'                           LABEL MOUSE MOVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               LABEL MOUSE MOVE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Routes label hover behavior to the owner form
 '
@@ -827,7 +907,8 @@ Private Sub mLabel_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, _
 '
 ' ERROR POLICY
 '   Best-effort hover routing. Suppresses hover errors so MouseMove cannot
-'   interrupt UserForm interaction.
+'   interrupt UserForm interaction. A suppressed failure is written to the
+'   Immediate window with the event, label, hover mode and member.
 '
 ' DEPENDENCIES
 '   OwnerForm.UF_DayCell_HoverApply
@@ -845,97 +926,112 @@ Private Sub mLabel_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, _
 '   Hover errors are intentionally suppressed because MouseMove fires at high
 '   frequency and should never interrupt normal UserForm interaction.
 '
-' UPDATED
-'   2026-05-10
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-13
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = _
         "cDatePickerLabelHook.mLabel_MouseMove"
 
     Dim RoutedLabelName         As String       'Label name snapshot
     Dim RoutedHoverMode         As String       'Hover mode snapshot
+    Dim RoutedMember            As String       'Hover member name snapshot
     Dim RoutedOwnerForm         As Object       'Owner form snapshot
+    Dim ErrorNumber             As Long         'Captured error number
+    Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress hover-routing failures
         On Error GoTo FailSafe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF NOT INITIALIZED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the hook has not been successfully initialized
         If Not mIsInitialized Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SNAPSHOT HOVER MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture the hover mode before routing
         RoutedHoverMode = mHoverMode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF NO HOVER IS ASSIGNED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when this label has no hover behavior
         If RoutedHoverMode = DP_HOVER_NONE Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE LABEL STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit safely when the target label is unavailable
         If mLabel Is Nothing Then Exit Sub
     'Capture the label name before routing so the FailSafe always has context
         RoutedLabelName = mLabel.Name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE OWNER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit safely when the owner form is unavailable
         If mOwnerForm Is Nothing Then Exit Sub
     'Capture the owner form reference before routing
         Set RoutedOwnerForm = mOwnerForm
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ROUTE HOVER ACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route hover behavior according to the configured hover mode
         Select Case RoutedHoverMode
             Case DP_HOVER_DAY
+                RoutedMember = "UF_DayCell_HoverApply"
                 RoutedOwnerForm.UF_DayCell_HoverApply RoutedLabelName
             Case DP_HOVER_HEADER
+                RoutedMember = "UF_Header_HoverApply"
                 RoutedOwnerForm.UF_Header_HoverApply RoutedLabelName
             Case DP_HOVER_PICKER
+                RoutedMember = "UF_PickerPanel_HoverApply"
                 RoutedOwnerForm.UF_PickerPanel_HoverApply RoutedLabelName
             Case DP_HOVER_FOOTER
+                RoutedMember = "UF_Footer_HoverApply"
                 RoutedOwnerForm.UF_Footer_HoverApply RoutedLabelName
             Case DP_HOVER_SETTINGS
+                RoutedMember = "UF_SettingsPanel_HoverApply"
                 RoutedOwnerForm.UF_SettingsPanel_HoverApply RoutedLabelName
             Case Else
-                Debug.Print PROC_NAME & " | Unsupported hover mode=" & _
+                Debug.Print PROC_NAME & " | Event=MouseMove | Unsupported hover mode=" & _
                     RoutedHoverMode & " | Label=" & RoutedLabelName
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    'Release the owner form snapshot
+        Set RoutedOwnerForm = Nothing
     'Exit after successful hover routing
         Exit Sub
 
-'------------------------------------------------------------------------------
-' FAIL-SAFE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 FailSafe:
-    'Write hover diagnostics without interrupting the UserForm.
-    'RoutedLabelName is captured before any routing call so this print always
-    'includes a non-empty label identity even when routing failed early.
-        Debug.Print PROC_NAME & " | Label=" & RoutedLabelName & " | HoverMode=" _
-            & RoutedHoverMode & " | Error=" & VBA.CStr(Err.Number) & " | " & _
-            Err.Description
-
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Release the owner form snapshot
+        Set RoutedOwnerForm = Nothing
+    'Write hover diagnostics without interrupting the UserForm; the label name
+    'and the member are captured before the routing call, so the print names
+    'them even when routing failed on the first call into the owner form
+        Debug.Print PROC_NAME & " | Event=MouseMove | Label=" & RoutedLabelName & _
+            " | HoverMode=" & RoutedHoverMode & " | Member=" & RoutedMember & _
+            " | Error=" & VBA.CStr(ErrorNumber) & " | " & ErrorDescription
     'Clear the suppressed error
         Err.Clear
 
@@ -944,9 +1040,9 @@ End Sub
 Private Sub Class_Terminate()
 
 '
-'------------------------------------------------------------------------------
-'                           TERMINATE CLASS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                TERMINATE CLASS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Releases references held by the label hook
 '
@@ -978,13 +1074,13 @@ Private Sub Class_Terminate()
 '   This routine is a final cleanup guard, not the primary lifecycle-management
 '   mechanism.
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN UP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress cleanup errors
         On Error Resume Next
     'Release the target label reference

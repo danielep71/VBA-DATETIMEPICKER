@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Captions
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the month, date and weekday captions the picker displays,
 '   including the fixed-English names used when local names are off, and
@@ -48,30 +48,29 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-05
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Const DP_MSGBOX_TITLE                   As String = "Date / Time Picker"      'Message-box title
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                   CAPTIONS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_Caption_GetMonth( _
     ByVal MonthNumber As Long, _
     ByVal UseLocalNames As Boolean) As String
-
 '
-'------------------------------------------------------------------------------
-'                           GET MONTH CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               GET MONTH CAPTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the display caption for a month number
 '
@@ -114,28 +113,28 @@ Public Function M_Caption_GetMonth( _
 '   Local-name mode uses VBA.MonthName and is therefore driven by the host
 '   Office / Windows locale
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Caption_GetMonth"
 
     Dim MonthCaption        As String       'Resolved month caption
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject month numbers outside the supported calendar range
         If MonthNumber < 1 Or MonthNumber > 12 Then
             Err.Raise vbObjectError + 513, PROC_NAME, "MonthNumber must be between 1 and 12."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE MONTH CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the month caption using local host names when requested
         If UseLocalNames Then
             MonthCaption = VBA.MonthName(MonthNumber, False)
@@ -144,9 +143,9 @@ Public Function M_Caption_GetMonth( _
             MonthCaption = M_Caption_GetEnglishMonthFull(MonthNumber)
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the normalized display caption
         M_Caption_GetMonth = VBA.UCase$(VBA.Trim$(MonthCaption))
 
@@ -155,11 +154,10 @@ End Function
 Public Function M_Caption_GetDate( _
     ByVal DateValue As Date, _
     ByVal UseLocalNames As Boolean) As String
-
 '
-'------------------------------------------------------------------------------
-'                           GET DATE CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               GET DATE CAPTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the display caption for a DatePicker date value
 '
@@ -200,13 +198,13 @@ Public Function M_Caption_GetDate( _
 '   Fixed-English mode is delegated to M_Caption_GetEnglishMonthShort so English
 '   month naming remains controlled by the DatePicker companion-module API
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Caption_GetDate"
 
     Dim DayText                 As String        'Day component
@@ -215,21 +213,21 @@ Public Function M_Caption_GetDate( _
     Dim ErrorNumber             As Long          'Captured error number
     Dim ErrorDescription        As String        'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD DAY COMPONENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the two-digit day component
         DayText = VBA.Format$(DateValue, "dd")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD MONTH COMPONENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the local abbreviated month component when requested
         If UseLocalNames Then
             MonthText = VBA.UCase$(VBA.Format$(DateValue, "mmm"))
@@ -238,27 +236,27 @@ Public Function M_Caption_GetDate( _
             MonthText = M_Caption_GetEnglishMonthShort(VBA.Month(DateValue))
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD YEAR COMPONENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the four-digit year component
         YearText = VBA.Format$(DateValue, "yyyy")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the final date caption
         M_Caption_GetDate = DayText & "-" & MonthText & "-" & YearText
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -272,9 +270,9 @@ End Function
 Public Function M_Caption_GetEnglishMonthShort(ByVal MonthNumber As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                           GET ENGLISH MONTH SHORT CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        GET ENGLISH MONTH SHORT CAPTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the fixed-English abbreviated month caption for a month number
 '
@@ -305,26 +303,26 @@ Public Function M_Caption_GetEnglishMonthShort(ByVal MonthNumber As Long) As Str
 '   This helper deliberately does not use VBA.Format$ or VBA.MonthName because
 '   fixed-English mode must be independent from the host Office / Windows locale
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Caption_GetEnglishMonthShort"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject month numbers outside the supported calendar range
         If MonthNumber < 1 Or MonthNumber > 12 Then
             Err.Raise vbObjectError + 513, PROC_NAME, "MonthNumber must be between 1 and 12."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN FIXED-ENGLISH SHORT MONTH CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the fixed-English short caption for the requested month
         Select Case MonthNumber
             Case 1
@@ -351,6 +349,8 @@ Public Function M_Caption_GetEnglishMonthShort(ByVal MonthNumber As Long) As Str
                 M_Caption_GetEnglishMonthShort = "NOV"
             Case 12
                 M_Caption_GetEnglishMonthShort = "DEC"
+            Case Else
+    'No other value: MonthNumber is validated above
         End Select
 
 End Function
@@ -358,9 +358,9 @@ End Function
 Public Function M_Caption_GetEnglishMonthFull(ByVal MonthNumber As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                           GET ENGLISH MONTH FULL CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        GET ENGLISH MONTH FULL CAPTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the fixed-English full month caption for a month number
 '
@@ -391,40 +391,54 @@ Public Function M_Caption_GetEnglishMonthFull(ByVal MonthNumber As Long) As Stri
 '   This helper deliberately does not use VBA.Format$ or VBA.MonthName because
 '   fixed-English mode must be independent from the host Office / Windows locale
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Caption_GetEnglishMonthFull"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject month numbers outside the supported calendar range
         If MonthNumber < 1 Or MonthNumber > 12 Then
             Err.Raise vbObjectError + 513, PROC_NAME, "MonthNumber must be between 1 and 12."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN FIXED-ENGLISH FULL MONTH CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the fixed-English full caption for the requested month
         Select Case MonthNumber
-            Case 1: M_Caption_GetEnglishMonthFull = "JANUARY"
-            Case 2: M_Caption_GetEnglishMonthFull = "FEBRUARY"
-            Case 3: M_Caption_GetEnglishMonthFull = "MARCH"
-            Case 4: M_Caption_GetEnglishMonthFull = "APRIL"
-            Case 5: M_Caption_GetEnglishMonthFull = "MAY"
-            Case 6: M_Caption_GetEnglishMonthFull = "JUNE"
-            Case 7: M_Caption_GetEnglishMonthFull = "JULY"
-            Case 8: M_Caption_GetEnglishMonthFull = "AUGUST"
-            Case 9: M_Caption_GetEnglishMonthFull = "SEPTEMBER"
-            Case 10: M_Caption_GetEnglishMonthFull = "OCTOBER"
-            Case 11: M_Caption_GetEnglishMonthFull = "NOVEMBER"
-            Case 12: M_Caption_GetEnglishMonthFull = "DECEMBER"
+            Case 1
+                M_Caption_GetEnglishMonthFull = "JANUARY"
+            Case 2
+                M_Caption_GetEnglishMonthFull = "FEBRUARY"
+            Case 3
+                M_Caption_GetEnglishMonthFull = "MARCH"
+            Case 4
+                M_Caption_GetEnglishMonthFull = "APRIL"
+            Case 5
+                M_Caption_GetEnglishMonthFull = "MAY"
+            Case 6
+                M_Caption_GetEnglishMonthFull = "JUNE"
+            Case 7
+                M_Caption_GetEnglishMonthFull = "JULY"
+            Case 8
+                M_Caption_GetEnglishMonthFull = "AUGUST"
+            Case 9
+                M_Caption_GetEnglishMonthFull = "SEPTEMBER"
+            Case 10
+                M_Caption_GetEnglishMonthFull = "OCTOBER"
+            Case 11
+                M_Caption_GetEnglishMonthFull = "NOVEMBER"
+            Case 12
+                M_Caption_GetEnglishMonthFull = "DECEMBER"
+            Case Else
+    'No other value: MonthNumber is validated above
         End Select
 
 End Function
@@ -434,9 +448,9 @@ Public Function M_Caption_GetWeekday( _
     ByVal FirstDayOfWeek As Long, _
     ByVal UseLocalNames As Boolean) As String
 '
-'------------------------------------------------------------------------------
-'                             GET WEEKDAY CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              GET WEEKDAY CAPTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the caption of one column of the calendar's weekday row
 '
@@ -473,22 +487,22 @@ Public Function M_Caption_GetWeekday( _
 '   The first-day check mirrors M_Settings_IsValidFirstDayOfWeek so the
 '   module keeps no dependency on the settings module
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_Captions.M_Caption_GetWeekday"
     Const DAYS_PER_WEEK     As Long = 7
 
     Dim DayNumber           As Long             'Weekday shown in the column, vbSunday to vbSaturday
     Dim DayCaption          As String           'Caption before normalization
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a column outside the weekday row
         If Index < 1 Or Index > DAYS_PER_WEEK Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
@@ -500,9 +514,9 @@ Public Function M_Caption_GetWeekday( _
                 "FirstDayOfWeek must be vbSunday or vbMonday"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the weekday shown in the column
         DayNumber = ((FirstDayOfWeek - 1 + Index - 1) Mod DAYS_PER_WEEK) + 1
     'Use the local or the fixed-English abbreviation
@@ -519,9 +533,9 @@ End Function
 Public Function M_Caption_GetEnglishWeekdayShort(ByVal DayNumber As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                      GET ENGLISH WEEKDAY SHORT CAPTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       GET ENGLISH WEEKDAY SHORT CAPTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the fixed-English abbreviated weekday caption for a VBA weekday
 '
@@ -548,27 +562,27 @@ Public Function M_Caption_GetEnglishWeekdayShort(ByVal DayNumber As Long) As Str
 ' NOTES
 '   Deliberately avoids VBA.WeekdayName, which follows the locale
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_Captions.M_Caption_GetEnglishWeekdayShort"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a value that is not a VBA weekday
         If DayNumber < vbSunday Or DayNumber > vbSaturday Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
                 "DayNumber must be between vbSunday and vbSaturday"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the fixed-English caption for the weekday
         Select Case DayNumber
             Case vbSunday

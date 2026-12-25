@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_ContextMenu
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds and removes the Date / Time Picker entry in the worksheet
 '   right-click menus
@@ -48,11 +48,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-11-21
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_CONTEXT_MENU_TAG     As String = "VBA_DATETIMEPICKER"  'Legacy context-menu tag
     Private Const DP_CONTEXT_MENU_CAPTION As String = "Date / Time Picker"  'Context-menu caption; matches DP_MSGBOX_TITLE (#88)
     Private Const DP_CONTEXT_MENU_FACEID  As Long = 1992                    'Context-menu icon FaceId
@@ -60,19 +60,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                 CONTEXT MENU
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_ContextMenu_Update()
 
 '
-'------------------------------------------------------------------------------
-'                           RIGHT-CLICK MENU UPDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RIGHT-CLICK MENU UPDATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Synchronizes DatePicker right-click menu integration with the current setting
 '
@@ -109,33 +109,33 @@ Public Sub M_ContextMenu_Update()
 '   The detailed add / remove mechanics remain delegated to M_ContextMenu_Add
 '   and M_ContextMenu_Remove
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_ContextMenu_Update"
 
     Dim ErrorNumber             As Long          'Captured error number
     Dim ErrorDescription        As String        'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the right-click feature flag
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY CONTEXT-MENU POLICY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add right-click entries when the feature is enabled
         If gDP_ShowRightClick Then
             M_ContextMenu_Add
@@ -144,15 +144,15 @@ Public Sub M_ContextMenu_Update()
             M_ContextMenu_Remove
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -166,9 +166,9 @@ End Sub
 Public Sub M_ContextMenu_EnsureForRightClick()
 
 '
-'------------------------------------------------------------------------------
-'                           RIGHT-CLICK MENU RE-ENSURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RIGHT-CLICK MENU RE-ENSURE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores a missing DatePicker right-click entry just before Excel shows a
 '   cell context menu
@@ -218,30 +218,30 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '   acquisition any copy may make of a free lease, restricted here to the copy
 '   that last held it
 '
-' UPDATED
-'   2026-10-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_ContextMenu_EnsureForRightClick"
 
     Dim ErrorNumber             As Long          'Captured error number
     Dim ErrorDescription        As String        'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK OWNERSHIP AND SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Only the copy that owns the runtime may touch the shared right-click menus
         If Not M_Lease_IsOwner() Then
-        'Only a copy that held the lease may reclaim it, and only while it is free
+            'Only a copy that held the lease may reclaim it, and only while it is free
             If Not M_Lease_TryReclaimVanished(PROC_NAME) Then Exit Sub
         End If
     'Ensure settings are loaded before reading the right-click feature flag
@@ -249,21 +249,21 @@ Public Sub M_ContextMenu_EnsureForRightClick()
     'Leave a disabled entry alone; removal belongs to M_ContextMenu_Update
         If Not gDP_ShowRightClick Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE MISSING ENTRIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add the entry to every supported bar that lost it; existing entries stay
         M_ContextMenu_Add
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -281,9 +281,9 @@ End Sub
 Private Sub M_ContextMenu_Add()
 
 '
-'==============================================================================
-'                           ADD RIGHT-CLICK MENU
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ADD RIGHT-CLICK MENU
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds DatePicker entries to the supported Excel right-click menus
 '
@@ -330,13 +330,13 @@ Private Sub M_ContextMenu_Add()
 '   bars are best-effort: a failure there is logged rather than raised, so the
 '   extra coverage can never make a start fail that used to succeed
 '
-' UPDATED
-'   2026-10-01
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME                    As String = "M_ContextMenu_Add"  'Current procedure name
     Const CELL_COMMAND_BAR_NAME        As String = "Cell"               'Standard cell context menu
     Const LIST_RANGE_COMMAND_BAR_NAME  As String = "List Range Popup"   'Table / list range context menu
@@ -347,17 +347,17 @@ Private Sub M_ContextMenu_Add()
     Dim TargetBar                      As Variant                       'Current command bar
     Dim BarOrdinal                     As Long                          'Position of the bar among same-named bars
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD STANDARD CELL CONTEXT MENU ENTRIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Add standard cell context menu entry"
     'Add to every standard cell context menu
@@ -371,9 +371,9 @@ Private Sub M_ContextMenu_Add()
             End If
         Next TargetBar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD TABLE / LIST RANGE CONTEXT MENU ENTRIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Add table / list range context menu entry"
     'Add to every table / list range context menu
@@ -387,17 +387,17 @@ Private Sub M_ContextMenu_Add()
             End If
         Next TargetBar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the command-bar reference
         Set TargetBar = Nothing
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -415,9 +415,9 @@ End Sub
 Public Sub M_ContextMenu_Remove()
 
 '
-'------------------------------------------------------------------------------
-'                           REMOVE RIGHT-CLICK MENU
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            REMOVE RIGHT-CLICK MENU
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes DatePicker entries from the supported Excel right-click menus
 '
@@ -457,37 +457,37 @@ Public Sub M_ContextMenu_Remove()
 '   Every bar sharing a supported name is cleaned, including the Page Layout
 '   "Cell" bar, so an entry added there cannot outlive teardown (#114)
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const CELL_COMMAND_BAR_NAME         As String = "Cell"
     Const LIST_RANGE_COMMAND_BAR_NAME   As String = "List Range Popup"
 
     Dim TargetBar                       As Variant      'Current command bar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE STANDARD CELL CONTEXT MENU ENTRIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove from every standard cell context menu
         For Each TargetBar In M_ContextMenu_GetCommandBars(CELL_COMMAND_BAR_NAME)
             M_ContextMenu_RemoveFromCommandBar TargetBar
         Next TargetBar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE TABLE / LIST RANGE CONTEXT MENU ENTRIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove from every table / list range context menu
         For Each TargetBar In M_ContextMenu_GetCommandBars(LIST_RANGE_COMMAND_BAR_NAME)
             M_ContextMenu_RemoveFromCommandBar TargetBar
         Next TargetBar
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE REFERENCES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the command-bar reference
         Set TargetBar = Nothing
 
@@ -496,9 +496,9 @@ End Sub
 Private Function M_ContextMenu_GetCommandBar(ByVal CommandBarName As String) As CommandBar
 
 '
-'------------------------------------------------------------------------------
-'                           GET COMMAND BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                GET COMMAND BAR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Safely resolves an Excel command bar by name
 '
@@ -536,29 +536,29 @@ Private Function M_ContextMenu_GetCommandBar(ByVal CommandBarName As String) As 
 '
 '   Add / remove routines must tolerate a Nothing command-bar reference
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_ContextMenu_GetCommandBar"
 
     Dim LookupErrNumber         As Long          'Captured command-bar lookup error number
     Dim LookupErrDescription    As String        'Captured command-bar lookup error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default
         Set M_ContextMenu_GetCommandBar = Nothing
     'Suppress command-bar lookup errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETRIEVE COMMAND BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Retrieve the requested command bar
         Set M_ContextMenu_GetCommandBar = Application.CommandBars(CommandBarName)
     'Capture command-bar lookup error number
@@ -570,9 +570,9 @@ Private Function M_ContextMenu_GetCommandBar(ByVal CommandBarName As String) As 
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DIAGNOSTICS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write diagnostics only when command-bar lookup failed with an error
         If LookupErrNumber <> 0 Then
             Debug.Print PROC_NAME & _
@@ -586,9 +586,9 @@ End Function
 Private Function M_ContextMenu_GetCommandBars(ByVal CommandBarName As String) As Collection
 
 '
-'------------------------------------------------------------------------------
-'                         GET ALL SAME-NAMED COMMAND BARS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        GET ALL SAME-NAMED COMMAND BARS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns every Excel command bar that carries the requested name
 '
@@ -625,13 +625,13 @@ Private Function M_ContextMenu_GetCommandBars(ByVal CommandBarName As String) As
 '   Callers must tolerate an empty Collection, exactly as they tolerated a
 '   Nothing command bar before
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_ContextMenu_GetCommandBars"
 
     Dim Result                  As Collection    'Collected command bars
@@ -641,17 +641,17 @@ Private Function M_ContextMenu_GetCommandBars(ByVal CommandBarName As String) As
     Dim WalkErrNumber           As Long          'Captured enumeration error number
     Dim WalkErrDescription      As String        'Captured enumeration error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Create the result so callers never receive Nothing
         Set Result = New Collection
     'Suppress enumeration errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COLLECT MATCHING BARS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Walk every command bar and keep the ones with the requested name. The name
     'is read into a variable first: under Resume Next, a failing If condition
     'would fall into its Then branch and collect an unreadable bar
@@ -671,9 +671,9 @@ Private Function M_ContextMenu_GetCommandBars(ByVal CommandBarName As String) As
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DIAGNOSTICS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write diagnostics only when enumeration failed with an error
         If WalkErrNumber <> 0 Then
             Debug.Print PROC_NAME & _
@@ -682,18 +682,18 @@ Private Function M_ContextMenu_GetCommandBars(ByVal CommandBarName As String) As
                 " | " & WalkErrDescription
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FALL BACK TO NAME LOOKUP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Keep the previous single-bar behavior when the walk found nothing
         If Result.Count = 0 Then
             Set FallbackBar = M_ContextMenu_GetCommandBar(CommandBarName)
             If Not FallbackBar Is Nothing Then Result.Add FallbackBar
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the collected bars
         Set M_ContextMenu_GetCommandBars = Result
     'Release object references
@@ -706,9 +706,9 @@ End Function
 Private Sub M_ContextMenu_TryAddToCommandBar(ByVal TargetCommandBar As CommandBar)
 
 '
-'------------------------------------------------------------------------------
-'                      TRY TO ADD TO AN ADDITIONAL COMMAND BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    TRY TO ADD TO AN ADDITIONAL COMMAND BAR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds the DatePicker command to an additional same-named command bar without
 '   raising
@@ -740,21 +740,21 @@ Private Sub M_ContextMenu_TryAddToCommandBar(ByVal TargetCommandBar As CommandBa
 '   reads every bar back, so a control that was added here is never left behind
 '   unnoticed
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_ContextMenu_TryAddToCommandBar"
 
     Dim AddErrNumber            As Long          'Captured add error number
     Dim AddErrDescription       As String        'Captured add error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress add errors
         On Error Resume Next
     'Add the DatePicker command
@@ -768,9 +768,9 @@ Private Sub M_ContextMenu_TryAddToCommandBar(ByVal TargetCommandBar As CommandBa
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DIAGNOSTICS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write diagnostics only when the add failed
         If AddErrNumber <> 0 Then
             Debug.Print PROC_NAME & _
@@ -783,9 +783,9 @@ End Sub
 Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 
 '
-'------------------------------------------------------------------------------
-'                           ADD TO COMMAND BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              ADD TO COMMAND BAR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds the DatePicker command to one Excel command bar
 '
@@ -831,49 +831,49 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '
 '   The stable tag is the authoritative identifier used later for cleanup
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_ContextMenu_AddToCommandBar"
 
     Dim ButtonControl           As CommandBarButton     'Created command-bar button
     Dim ErrorNumber             As Long                 'Captured error number
     Dim ErrorDescription        As String               'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no command bar is supplied
         If TargetCommandBar Is Nothing Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' AVOID DUPLICATE CONTROL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the DatePicker control is already present
         If M_ContextMenu_ContainsDatePicker(TargetCommandBar) Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD BUTTON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add the DatePicker button
         Set ButtonControl = TargetCommandBar.Controls.Add( _
             Type:=msoControlButton, _
             Before:=DP_CONTEXT_MENU_BEFORE, _
             Temporary:=True)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONFIGURE BUTTON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Configure the DatePicker button
         With ButtonControl
             .OnAction = M_GetQualifiedMacroName("DP_Click")
@@ -883,17 +883,17 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
             .BeginGroup = True
         End With
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the command-bar button reference
         Set ButtonControl = Nothing
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -909,9 +909,9 @@ End Sub
 Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As CommandBar)
 
 '
-'------------------------------------------------------------------------------
-'                           REMOVE FROM COMMAND BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            REMOVE FROM COMMAND BAR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes DatePicker controls from one Excel command bar
 '
@@ -957,13 +957,13 @@ Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As Command
 '   Matching by Tag is preferred over matching by Caption because captions may
 '   change with localization or UI wording
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_ContextMenu_RemoveFromCommandBar" 'Current procedure name
 
     Dim Index                   As Long       'CommandBar control index
@@ -976,21 +976,21 @@ Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As Command
     Dim ReadErrNumber           As Long       'Captured tag-read error number
     Dim ReadErrDescription      As String     'Captured tag-read error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress cleanup errors because this is a best-effort cleanup routine
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no command bar is supplied
         If TargetCommandBar Is Nothing Then GoTo ExitProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ CONTROL COUNT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any pending error before reading the controls count
         Err.Clear
     'Read the command-bar controls count defensively
@@ -1010,65 +1010,65 @@ Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As Command
             GoTo ExitProcedure
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE DATEPICKER CONTROLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Loop backward through controls so deletion does not disturb pending indexes
         For Index = ControlCount To 1 Step -1
             'Reset the current control tag
-                ControlTag = vbNullString
+            ControlTag = vbNullString
             'Reset tag-read diagnostics
-                ReadErrNumber = 0
+            ReadErrNumber = 0
             'Reset tag-read diagnostic description
-                ReadErrDescription = vbNullString
+            ReadErrDescription = vbNullString
             'Clear any pending error before reading the tag
-                Err.Clear
+            Err.Clear
             'Read the current control tag
-                ControlTag = VBA.CStr(TargetCommandBar.Controls(Index).Tag)
+            ControlTag = VBA.CStr(TargetCommandBar.Controls(Index).Tag)
             'Capture tag-read error number
-                ReadErrNumber = Err.Number
+            ReadErrNumber = Err.Number
             'Capture tag-read error description
-                ReadErrDescription = Err.Description
+            ReadErrDescription = Err.Description
             'Clear any suppressed tag-read error
-                Err.Clear
+            Err.Clear
             'Write diagnostics only when tag read failed
-                If ReadErrNumber <> 0 Then
-                    Debug.Print PROC_NAME & _
-                        " | Step=ReadTag" & _
-                        " | Index=" & VBA.CStr(Index) & _
-                        " | Error=" & VBA.CStr(ReadErrNumber) & _
-                        " | " & ReadErrDescription
-                End If
+            If ReadErrNumber <> 0 Then
+                Debug.Print PROC_NAME & _
+                    " | Step=ReadTag" & _
+                    " | Index=" & VBA.CStr(Index) & _
+                    " | Error=" & VBA.CStr(ReadErrNumber) & _
+                    " | " & ReadErrDescription
+            End If
             'Delete DatePicker controls by stable tag
-                If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                    'Reset delete diagnostics
-                        DeleteErrNumber = 0
-                    'Reset delete diagnostic description
-                        DeleteErrDescription = vbNullString
-                    'Clear any pending error before deleting the control
-                        Err.Clear
-                    'Delete the matching DatePicker control
-                        TargetCommandBar.Controls(Index).Delete
-                    'Capture delete error number
-                        DeleteErrNumber = Err.Number
-                    'Capture delete error description
-                        DeleteErrDescription = Err.Description
-                    'Clear any suppressed delete error
-                        Err.Clear
-                    'Write diagnostics only when deletion failed
-                        If DeleteErrNumber <> 0 Then
-                            Debug.Print PROC_NAME & _
-                                " | Step=DeleteControl" & _
-                                " | Index=" & VBA.CStr(Index) & _
-                                " | Error=" & VBA.CStr(DeleteErrNumber) & _
-                                " | " & DeleteErrDescription
-                        End If
+            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
+                'Reset delete diagnostics
+                DeleteErrNumber = 0
+                'Reset delete diagnostic description
+                DeleteErrDescription = vbNullString
+                'Clear any pending error before deleting the control
+                Err.Clear
+                'Delete the matching DatePicker control
+                TargetCommandBar.Controls(Index).Delete
+                'Capture delete error number
+                DeleteErrNumber = Err.Number
+                'Capture delete error description
+                DeleteErrDescription = Err.Description
+                'Clear any suppressed delete error
+                Err.Clear
+                'Write diagnostics only when deletion failed
+                If DeleteErrNumber <> 0 Then
+                    Debug.Print PROC_NAME & _
+                        " | Step=DeleteControl" & _
+                        " | Index=" & VBA.CStr(Index) & _
+                        " | Error=" & VBA.CStr(DeleteErrNumber) & _
+                        " | " & DeleteErrDescription
                 End If
+            End If
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Clear any suppressed cleanup error
         Err.Clear
@@ -1080,9 +1080,9 @@ End Sub
 Private Function M_ContextMenu_ContainsDatePicker(ByVal TargetCommandBar As CommandBar) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                           CONTAINS DATEPICKER CONTROL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          CONTAINS DATEPICKER CONTROL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether one Excel command bar already contains a DatePicker control
 '
@@ -1121,13 +1121,13 @@ Private Function M_ContextMenu_ContainsDatePicker(ByVal TargetCommandBar As Comm
 '
 '   This function does not mutate the command bar
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_ContextMenu_ContainsDatePicker"
 
     Dim ControlItem             As CommandBarControl     'CommandBar control being inspected
@@ -1137,68 +1137,68 @@ Private Function M_ContextMenu_ContainsDatePicker(ByVal TargetCommandBar As Comm
     Dim ErrorNumber             As Long                  'Captured runtime error number
     Dim ErrorDescription        As String                'Captured runtime error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default
         M_ContextMenu_ContainsDatePicker = False
     'Enable safe-default error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no command bar is supplied
         If TargetCommandBar Is Nothing Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SCAN COMMAND-BAR CONTROLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Loop through command-bar controls
         For Each ControlItem In TargetCommandBar.Controls
             'Reset current control tag
-                ControlTag = vbNullString
+            ControlTag = vbNullString
             'Reset tag-read diagnostics
-                ReadErrNumber = 0
+            ReadErrNumber = 0
             'Reset tag-read diagnostic description
-                ReadErrDescription = vbNullString
+            ReadErrDescription = vbNullString
             'Suppress tag-read errors for unusual command-bar controls
-                On Error Resume Next
+            On Error Resume Next
             'Read the current control tag
-                ControlTag = VBA.CStr(ControlItem.Tag)
+            ControlTag = VBA.CStr(ControlItem.Tag)
             'Capture tag-read error number
-                ReadErrNumber = Err.Number
+            ReadErrNumber = Err.Number
             'Capture tag-read error description
-                ReadErrDescription = Err.Description
+            ReadErrDescription = Err.Description
             'Clear any suppressed tag-read error
-                Err.Clear
+            Err.Clear
             'Restore safe-default error handling
-                On Error GoTo ErrorHandler
+            On Error GoTo ErrorHandler
             'Write diagnostics only when tag read failed
-                If ReadErrNumber <> 0 Then
-                    Debug.Print PROC_NAME & _
-                        " | Step=ReadTag" & _
-                        " | Error=" & VBA.CStr(ReadErrNumber) & _
-                        " | " & ReadErrDescription
-                End If
+            If ReadErrNumber <> 0 Then
+                Debug.Print PROC_NAME & _
+                    " | Step=ReadTag" & _
+                    " | Error=" & VBA.CStr(ReadErrNumber) & _
+                    " | " & ReadErrDescription
+            End If
             'Return True when the DatePicker stable tag is found
-                If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                    M_ContextMenu_ContainsDatePicker = True
-                    Exit Function
-                End If
+            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
+                M_ContextMenu_ContainsDatePicker = True
+                Exit Function
+            End If
         Next ControlItem
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object reference
         Set ControlItem = Nothing
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1218,22 +1218,21 @@ ErrorHandler:
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              VERIFIED TEARDOWN
+'                               VERIFIED TEARDOWN
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function M_ContextMenu_BarIsClean( _
     ByVal CommandBarName As String, _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
-'------------------------------------------------------------------------------
-'             ARE ALL SAME-NAMED COMMAND BARS FREE OF DATEPICKER CONTROLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'          ARE ALL SAME-NAMED COMMAND BARS FREE OF DATEPICKER CONTROLS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether any command bar with the given name still carries a
 '   DatePicker control
@@ -1272,67 +1271,99 @@ Private Function M_ContextMenu_BarIsClean( _
 '   M_Lifecycle_ContextMenuBarIsClean, so the module that owns this
 '   integration's state also verifies its teardown
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-    Dim TargetBars As Collection
-    Dim TargetCommandBar As Variant
-    Dim ControlItem As CommandBarControl
-    Dim ControlTag As String
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim TargetBars          As Collection           'Command bars carrying the name
+    Dim TargetCommandBar    As Variant              'Current command bar
+    Dim ControlItem         As CommandBarControl    'Current control on the bar
+    Dim ControlTag          As String               'Tag of the current control
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Report any unexpected failure through the out parameters
+        On Error GoTo Failed
+    'Start with no reported failure
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    Set TargetBars = M_ContextMenu_GetCommandBars(CommandBarName)
-    If TargetBars.Count = 0 Then
-        ErrorNumber = vbObjectError + 2715
-        ErrorDescription = "Command bar could not be resolved: " & CommandBarName
+'-------------------------------------------------------------------------------
+' RESOLVE COMMAND BARS
+'-------------------------------------------------------------------------------
+    'Resolve every command bar carrying the name
+        Set TargetBars = M_ContextMenu_GetCommandBars(CommandBarName)
+    'Report a name that resolves to no command bar
+        If TargetBars.Count = 0 Then
+            ErrorNumber = vbObjectError + 2715
+            ErrorDescription = "Command bar could not be resolved: " & CommandBarName
+            Set TargetBars = Nothing
+            Exit Function
+        End If
+
+'-------------------------------------------------------------------------------
+' SCAN FOR DATEPICKER CONTROLS
+'-------------------------------------------------------------------------------
+    'Report the first DatePicker control left on any of the bars
+        For Each TargetCommandBar In TargetBars
+            For Each ControlItem In TargetCommandBar.Controls
+                ControlTag = VBA.CStr(ControlItem.Tag)
+                If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
+                    ErrorNumber = vbObjectError + 2716
+                    ErrorDescription = "DatePicker control remained on command bar: " & _
+                        CommandBarName & " (index " & VBA.CStr(TargetCommandBar.Index) & ")"
+                    Set ControlItem = Nothing
+                    Set TargetCommandBar = Nothing
+                    Set TargetBars = Nothing
+                    Exit Function
+                End If
+            Next ControlItem
+        Next TargetCommandBar
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Every bar is clean
+        M_ContextMenu_BarIsClean = True
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Release object references
+        Set ControlItem = Nothing
+        Set TargetCommandBar = Nothing
         Set TargetBars = Nothing
+    'Exit before the error handler
         Exit Function
-    End If
 
-    For Each TargetCommandBar In TargetBars
-        For Each ControlItem In TargetCommandBar.Controls
-            ControlTag = VBA.CStr(ControlItem.Tag)
-            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                ErrorNumber = vbObjectError + 2716
-                ErrorDescription = "DatePicker control remained on command bar: " & _
-                    CommandBarName & " (index " & VBA.CStr(TargetCommandBar.Index) & ")"
-                Set ControlItem = Nothing
-                Set TargetCommandBar = Nothing
-                Set TargetBars = Nothing
-                Exit Function
-            End If
-        Next ControlItem
-    Next TargetCommandBar
-
-    M_ContextMenu_BarIsClean = True
-    Set ControlItem = Nothing
-    Set TargetCommandBar = Nothing
-    Set TargetBars = Nothing
-    Exit Function
-
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Set ControlItem = Nothing
-    Set TargetCommandBar = Nothing
-    Set TargetBars = Nothing
-    Err.Clear
-    M_ContextMenu_BarIsClean = False
+    'Report the failure through the out parameters
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Release object references
+        Set ControlItem = Nothing
+        Set TargetCommandBar = Nothing
+        Set TargetBars = Nothing
+    'Clear the error and report the bar as not clean
+        Err.Clear
+        M_ContextMenu_BarIsClean = False
 
 End Function
 
 Public Function M_ContextMenu_TryRemove( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                REMOVE THE CONTEXT MENU, VERIFIED ON BOTH BARS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes the DatePicker context-menu entries and verifies both bars
 '
@@ -1368,44 +1399,74 @@ Public Function M_ContextMenu_TryRemove( _
 '
 '   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-    Dim LocalErrNumber As Long
-    Dim LocalErrDescription As String
-    Dim CellClean As Boolean
-    Dim ListClean As Boolean
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim LocalErrNumber      As Long         'Failure number from one bar check
+    Dim LocalErrDescription As String       'Failure description from one bar check
+    Dim CellClean           As Boolean      'True when the Cell bars are clean
+    Dim ListClean           As Boolean      'True when the List Range Popup bars are clean
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Report any unexpected failure through the out parameters
+        On Error GoTo Failed
+    'Start with no reported failure
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    M_ContextMenu_Remove
+'-------------------------------------------------------------------------------
+' REMOVE MENU ENTRIES
+'-------------------------------------------------------------------------------
+    'Remove the DatePicker entries from every context menu
+        M_ContextMenu_Remove
 
-    CellClean = M_ContextMenu_BarIsClean( _
-        "Cell", LocalErrNumber, LocalErrDescription)
-    If Not CellClean Then
-        ErrorNumber = LocalErrNumber
-        ErrorDescription = LocalErrDescription
-    End If
+'-------------------------------------------------------------------------------
+' VERIFY REMOVAL
+'-------------------------------------------------------------------------------
+    'Verify the Cell bars and keep their failure
+        CellClean = M_ContextMenu_BarIsClean( _
+            "Cell", LocalErrNumber, LocalErrDescription)
+        If Not CellClean Then
+            ErrorNumber = LocalErrNumber
+            ErrorDescription = LocalErrDescription
+        End If
+    'Verify the List Range Popup bars; keep their failure only when none is reported
+        LocalErrNumber = 0
+        LocalErrDescription = VBA.vbNullString
+        ListClean = M_ContextMenu_BarIsClean( _
+            "List Range Popup", LocalErrNumber, LocalErrDescription)
+        If Not ListClean And ErrorNumber = 0 Then
+            ErrorNumber = LocalErrNumber
+            ErrorDescription = LocalErrDescription
+        End If
 
-    LocalErrNumber = 0
-    LocalErrDescription = VBA.vbNullString
-    ListClean = M_ContextMenu_BarIsClean( _
-        "List Range Popup", LocalErrNumber, LocalErrDescription)
-    If Not ListClean And ErrorNumber = 0 Then
-        ErrorNumber = LocalErrNumber
-        ErrorDescription = LocalErrDescription
-    End If
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Report success only when both bar families are clean
+        M_ContextMenu_TryRemove = (CellClean And ListClean)
 
-    M_ContextMenu_TryRemove = (CellClean And ListClean)
-    Exit Function
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
 
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Err.Clear
-    M_ContextMenu_TryRemove = False
+    'Report the failure through the out parameters
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Clear the error and report the removal as failed
+        Err.Clear
+        M_ContextMenu_TryRemove = False
 
 End Function

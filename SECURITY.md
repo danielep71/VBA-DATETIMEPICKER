@@ -270,15 +270,50 @@ the **Daily traffic export** workflow, because the traffic API requires
 No personal access token is used. The private key is the only long-lived
 material, and it never leaves the environment secret.
 
+The `analytics` environment's own settings, as last inventoried from the
+repository settings on 2026-12-17 (#15):
+
+| Setting | Value |
+|---|---|
+| Deployment branches and tags | Selected: `main` only |
+| Required reviewers | None, so the daily scheduled run needs no approval |
+| Wait timer | None |
+| Administrators may bypass protection rules | Yes |
+| Environment secrets | `TRAFFIC_APP_PRIVATE_KEY` |
+| Environment variables | `TRAFFIC_APP_CLIENT_ID` |
+
+The branch restriction is the environment's own barrier: a workflow on any
+other branch that names `analytics` gets no secret, even before
+`tools/check_source.py` sees it. GitHub does not expose these settings to the
+static checks, so re-read them in the repository settings whenever the App,
+the secret or `daily-traffic.yml` changes, and update this table.
+
 - **Rotate the key** at least yearly, after a maintainer change, or if the
   workflow is ever modified by someone other than the maintainer: generate a
   new private key in the App settings, replace `TRAFFIC_APP_PRIVATE_KEY`, run
   the workflow manually, then delete the old key in the App settings.
 - **Revoke immediately** on suspected exposure: delete the key in the App
   settings (or suspend the installation), then rotate as above.
+- **Keep secrets out of logs:** a workflow reads a credential only from
+  `env`, never turns on shell tracing or debug logging, never prints or dumps
+  a credential, and masks any value derived from it with `::add-mask::`
+  before its first use. `tools/check_source.py` enforces these rules (#15).
+- **Diagnose a failure** from the step that failed: *Mint a short-lived
+  traffic token* means the key or client ID was rejected (wrong, rotated,
+  deleted, or the installation suspended); *Fetch GitHub traffic API data*
+  says HTTP 401 for a rejected token and HTTP 403 or 404 for a missing
+  permission or installation. Neither message contains the key or the token.
+  The **Scheduled workflow health** workflow opens an alert issue naming the
+  failed step, and opens one too if the export stops running (see
+  `tools/README.md`, "Scheduled workflow health").
 - **Never** grant the App further permissions or install it on other
   repositories, and never declare the `analytics` environment in a job that
-  builds, tests or runs pull-request code.
+  builds, tests or runs pull-request code. `tools/check_source.py` fails when
+  any job other than `traffic` in `daily-traffic.yml` names that environment,
+  names its environment in any form other than a plain `environment: <name>`
+  or a block `name: <name>` (expressions, flow mappings, anchors, aliases,
+  explicit keys, continuation lines and indented layouts all fail), or when `analytics`
+  appears anywhere else in a workflow (#15).
 
 ---
 
@@ -305,6 +340,60 @@ it was built from the stated source, or that it executed successfully in Excel.
 
 Source hashes, artifact hashes, source-to-artifact provenance, Excel execution
 evidence, and signing identity are distinct claims and must not be conflated.
+
+<a id="verify-a-download"></a>
+
+### Verify a download
+
+From v1.3.0 every release publishes `release-manifest.json`
+([format](RELEASING.md#release-manifest)). It records the commit the release
+was certified at and the SHA-256 of every published file and of every source,
+test and build-tool file at that commit. Download it into the folder that holds
+the files you downloaded, then run in Windows PowerShell:
+
+```powershell
+$manifest = Get-Content -LiteralPath .\release-manifest.json -Raw | ConvertFrom-Json
+foreach ($asset in $manifest.assets) {
+    if (Test-Path -LiteralPath $asset.filename) {
+        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $asset.filename).Hash.ToLowerInvariant()
+        "{0}  {1}" -f $(if ($hash -eq $asset.sha256) { "OK     " } else { "DIFFERS" }), $asset.filename
+    }
+}
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\release-manifest.json).Hash.ToLowerInvariant()
+```
+
+Every file you downloaded must print `OK`, and the last line must equal the
+SHA-256 of `release-manifest.json` in the release page's download table. Do
+not enable macros in a file that prints `DIFFERS`.
+
+To relate the files to the source, clone the repository with Git's default
+settings, check out the release tag, and compare each input with the same
+manifest (`$manifest` from above). The tag must point to the manifest's
+`candidate_sha`; the loop prints nothing when every file matches:
+
+```powershell
+git clone https://github.com/danielep71/VBA-DATETIMEPICKER.git
+Set-Location VBA-DATETIMEPICKER
+git checkout vX.Y.Z
+git rev-parse "vX.Y.Z^{commit}"
+foreach ($file in $manifest.inputs) {
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.path).Hash.ToLowerInvariant()
+    if ($hash -ne $file.sha256) { "DIFFERS  $($file.path)" }
+}
+```
+
+A match shows that your files are the bytes the release evidence describes and
+that the source is the certified commit. It does not show that the files are
+safe, or that the binaries were built from that source: Office builds are not
+reproducible, and the manifest, the evidence and the files are published by the
+same account. The `release-evidence.json` it names records the Excel results
+and the test environment.
+
+Each package from v1.3.0 also names its build in Excel, under **File > Info >
+Properties > Advanced Properties > Custom**: `DateTimePicker.SourceCommit`,
+`DateTimePicker.Version` and `DateTimePicker.BuildTime`. That stamp helps tell
+which build a file came from; it is not a check, because anyone can edit
+document properties. Only the SHA-256 comparison above verifies a file.
 
 ---
 

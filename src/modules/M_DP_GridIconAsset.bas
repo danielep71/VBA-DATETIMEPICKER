@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_GridIconAsset
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the embedded grid-icon image and writes it to a temporary file
 '   that Excel can load
@@ -42,29 +42,29 @@ Option Private Module
 '
 ' UPDATED
 '   2026-11-21
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_GRID_ICON_TEMP_FILE_NAME As String = "VBA_DatePicker_GridIcon_v1_64.png"   'Embedded icon temp-file name
     Private Const DP_GRID_ICON_TEMP_MIN_BYTES As Long = 500                                     'Minimum valid embedded icon size
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                             EMBEDDED ICON ASSET
+'                              EMBEDDED ICON ASSET
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_GridIcon_EnsureEmbeddedIconFile() As String
 
 '
-'------------------------------------------------------------------------------
-'                       ENSURE EMBEDDED GRID ICON FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        ENSURE EMBEDDED GRID ICON FILE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the path of the embedded DatePicker grid-icon PNG stored in the
 '   current user's temporary directory
@@ -105,13 +105,13 @@ Public Function M_GridIcon_EnsureEmbeddedIconFile() As String
 '   The routine returns an existing valid temp file without decoding the embedded
 '   payload again
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_GridIcon_EnsureEmbeddedIconFile"
 
     Dim TempFolder              As String       'Resolved temp folder
@@ -121,17 +121,17 @@ Public Function M_GridIcon_EnsureEmbeddedIconFile() As String
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TEMP PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve temp folder"
     'Resolve the user's temp folder
@@ -141,17 +141,17 @@ Public Function M_GridIcon_EnsureEmbeddedIconFile() As String
             Err.Raise vbObjectError + 513, PROC_NAME, "Temporary folder could not be resolved."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD ICON PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Build icon path"
     'Build the full icon path
         IconPath = M_GridIcon_CombinePath(TempFolder, DP_GRID_ICON_TEMP_FILE_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REUSE EXISTING FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate existing icon file"
     'Return the existing temp file when it appears usable
@@ -160,25 +160,25 @@ Public Function M_GridIcon_EnsureEmbeddedIconFile() As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECODE EMBEDDED PAYLOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Decode embedded icon payload"
     'Decode the embedded PNG payload
         IconBytes = M_GridIcon_EmbeddedIconBytes()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE TEMP FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Write embedded icon file"
     'Write the decoded bytes to the temp file
         M_GridIcon_WriteBytesToFile IconPath, IconBytes
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE WRITTEN FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate written icon file"
     'Reject the file if it still does not appear usable
@@ -186,23 +186,23 @@ Public Function M_GridIcon_EnsureEmbeddedIconFile() As String
             Err.Raise vbObjectError + 514, PROC_NAME, "Embedded icon file was written but failed validation."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the valid icon path
         M_GridIcon_EnsureEmbeddedIconFile = IconPath
 
-'------------------------------------------------------------------------------
-' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
     'Release decoded byte-array storage
         Erase IconBytes
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -220,9 +220,9 @@ End Function
 Private Function M_GridIcon_GetTempFolder() As String
 
 '
-'------------------------------------------------------------------------------
-'                           GET TEMP FOLDER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                GET TEMP FOLDER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the current user's temporary folder
 '
@@ -254,30 +254,30 @@ Private Function M_GridIcon_GetTempFolder() As String
 '   This routine only resolves the path. It does not validate write permission
 '   and does not create folders
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_GridIcon_GetTempFolder"
 
     Dim TempFolder              As String       'Resolved temporary folder path
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the safe default
         M_GridIcon_GetTempFolder = vbNullString
     'Enable safe-default error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TEMP FOLDER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read TEMP first
         TempFolder = VBA.Trim$(VBA.Environ$("TEMP"))
     'Read TMP when TEMP is unavailable
@@ -285,9 +285,9 @@ Private Function M_GridIcon_GetTempFolder() As String
             TempFolder = VBA.Trim$(VBA.Environ$("TMP"))
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove trailing path separators when present
         Do While VBA.LenB(TempFolder) > 0
             If VBA.Right$(TempFolder, 1) = "\" Or VBA.Right$(TempFolder, 1) = "/" Then
@@ -297,21 +297,21 @@ Private Function M_GridIcon_GetTempFolder() As String
             End If
         Loop
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the normalized temp folder path
         M_GridIcon_GetTempFolder = TempFolder
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -333,11 +333,10 @@ End Function
 Private Function M_GridIcon_CombinePath( _
     ByVal FolderPath As String, _
     ByVal FileName As String) As String
-
 '
-'------------------------------------------------------------------------------
-'                           COMBINE PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 COMBINE PATH
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Combines a folder path and file name using a Windows path separator
 '
@@ -371,18 +370,18 @@ Private Function M_GridIcon_CombinePath( _
 '   This helper assumes a Windows Excel environment
 '   Empty FolderPath behavior is intentionally preserved from the original code
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const C_PATH_SEPARATOR As String = "\"        'Windows path separator
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN COMBINED PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the direct concatenation when the folder already ends with a separator
         If Right$(FolderPath, Len(C_PATH_SEPARATOR)) = C_PATH_SEPARATOR Then
             M_GridIcon_CombinePath = FolderPath & FileName
@@ -395,9 +394,9 @@ End Function
 Private Function M_GridIcon_IconFileIsUsable(ByVal IconPath As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                         ICON FILE IS USABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              ICON FILE IS USABLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a candidate embedded grid-icon file appears usable
 '
@@ -442,27 +441,27 @@ Private Function M_GridIcon_IconFileIsUsable(ByVal IconPath As String) As Boolea
 '   The routine intentionally does not validate the full PNG structure
 '   The routine intentionally preserves the original path handling behavior
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim FileNumber             As Integer      'Free file number
-    Dim Signature(1 To 8)       As Byte         'PNG signature bytes
+    Dim Signature(1 To 8)      As Byte         'PNG signature bytes
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable safe-default error handling
         On Error GoTo ErrorHandler
     'Default to unusable
         M_GridIcon_IconFileIsUsable = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE PATH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the path is blank
         If LenB(Trim$(IconPath)) = 0 Then Exit Function
     'Exit when the file does not exist
@@ -470,9 +469,9 @@ Private Function M_GridIcon_IconFileIsUsable(ByVal IconPath As String) As Boolea
     'Exit when the file is implausibly small
         If FileLen(IconPath) < DP_GRID_ICON_TEMP_MIN_BYTES Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ SIGNATURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Get a free file number
         FileNumber = FreeFile
     'Open the file for binary reading
@@ -482,9 +481,9 @@ Private Function M_GridIcon_IconFileIsUsable(ByVal IconPath As String) As Boolea
     'Close the file
         Close #FileNumber
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE PNG SIGNATURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return True only when the standard PNG signature matches
         M_GridIcon_IconFileIsUsable = _
             (Signature(1) = &H89 And _
@@ -496,15 +495,15 @@ Private Function M_GridIcon_IconFileIsUsable(ByVal IconPath As String) As Boolea
              Signature(7) = &H1A And _
              Signature(8) = &HA)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Suppress cleanup errors
         On Error Resume Next
@@ -520,11 +519,10 @@ End Function
 Private Sub M_GridIcon_WriteBytesToFile( _
     ByVal IconPath As String, _
     ByRef IconBytes() As Byte)
-
 '
-'------------------------------------------------------------------------------
-'                         WRITE BYTES TO FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              WRITE BYTES TO FILE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes decoded embedded icon bytes to a binary file
 '
@@ -570,28 +568,28 @@ Private Sub M_GridIcon_WriteBytesToFile( _
 '   Parent-folder creation is intentionally not handled here
 '   The caller is responsible for passing a valid writable destination folder
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_GridIcon_WriteBytesToFile"
 
     Dim FileNumber             As Integer      'Free file number
     Dim ErrorNumber            As Long         'Captured error number
     Dim ErrorDescription       As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject an empty destination path
         If LenB(Trim$(IconPath)) = 0 Then
             Err.Raise vbObjectError + 513, PROC_NAME, "IconPath cannot be empty."
@@ -601,15 +599,15 @@ Private Sub M_GridIcon_WriteBytesToFile( _
             Err.Raise vbObjectError + 514, PROC_NAME, "IconBytes cannot be empty."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPLACE EXISTING FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete any existing file before writing
         If LenB(Dir$(IconPath, vbNormal)) <> 0 Then Kill IconPath
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Get a free file number
         FileNumber = FreeFile
     'Open the target file for binary writing
@@ -619,15 +617,15 @@ Private Sub M_GridIcon_WriteBytesToFile( _
     'Close the file
         Close #FileNumber
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error before cleanup
         ErrorNumber = Err.Number
@@ -647,9 +645,9 @@ End Sub
 Private Function M_GridIcon_ByteArrayLength(ByRef SourceBytes() As Byte) As Long
 
 '
-'------------------------------------------------------------------------------
-'                         BYTE ARRAY LENGTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               BYTE ARRAY LENGTH
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the number of bytes in a byte array
 '
@@ -686,31 +684,31 @@ Private Function M_GridIcon_ByteArrayLength(ByRef SourceBytes() As Byte) As Long
 '   This helper assumes a one-dimensional byte array
 '   The routine intentionally performs no content validation
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return zero when array bounds cannot be read
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN LENGTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the byte count from the declared array bounds
         M_GridIcon_ByteArrayLength = UBound(SourceBytes) - LBound(SourceBytes) + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Return the safe default
         M_GridIcon_ByteArrayLength = 0
@@ -720,9 +718,9 @@ End Function
 Private Function M_GridIcon_Base64LooksValid(ByVal EncodedText As String) As Boolean
 
 '
-'==============================================================================
-'                         BASE64 LOOKS VALID
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              BASE64 LOOKS VALID
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Performs lightweight validation of an embedded Base64 payload
 '
@@ -762,31 +760,31 @@ Private Function M_GridIcon_Base64LooksValid(ByVal EncodedText As String) As Boo
 '
 '   It is intentionally a fast pre-flight check before MSXML decoding
 '
-' UPDATED
-'   2026-05-08
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-05-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim CleanText       As String       'Whitespace-normalized Base64 text
     Dim TextLength      As Long         'Normalized text length
     Dim CharIndex       As Long         'Character loop index
     Dim CurrentChar     As String       'Current character being inspected
     Dim PaddingPosition As Long         'First equals padding position
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set safe default result
         M_GridIcon_Base64LooksValid = False
 
     'Enable safe-default validation
         On Error GoTo SafeExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Trim the supplied payload
         CleanText = VBA.Trim$(EncodedText)
 
@@ -802,9 +800,9 @@ Private Function M_GridIcon_Base64LooksValid(ByVal EncodedText As String) As Boo
     'Remove spaces
         CleanText = VBA.Replace(CleanText, " ", vbNullString)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE LENGTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture normalized text length
         TextLength = VBA.Len(CleanText)
 
@@ -814,31 +812,31 @@ Private Function M_GridIcon_Base64LooksValid(ByVal EncodedText As String) As Boo
     'Reject payloads whose length is not divisible by four
         If TextLength Mod 4 <> 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE CHARACTERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Loop through each Base64 character
         For CharIndex = 1 To TextLength
             'Read the current character
-                CurrentChar = VBA.Mid$(CleanText, CharIndex, 1)
+            CurrentChar = VBA.Mid$(CleanText, CharIndex, 1)
             'Validate the current character
-                Select Case CurrentChar
-                    Case "A" To "Z", "a" To "z", "0" To "9", "+", "/"
-                        'Valid non-padding Base64 character
-                    Case "="
-                        'Store the first padding position
-                            If PaddingPosition = 0 Then PaddingPosition = CharIndex
-                        'Reject padding before the final two characters
-                            If CharIndex < TextLength - 1 Then Exit Function
-                    Case Else
-                        'Reject unsupported characters
-                            Exit Function
-                End Select
+            Select Case CurrentChar
+                Case "A" To "Z", "a" To "z", "0" To "9", "+", "/"
+                'Valid non-padding Base64 character
+                Case "="
+                    'Store the first padding position
+                    If PaddingPosition = 0 Then PaddingPosition = CharIndex
+                    'Reject padding before the final two characters
+                    If CharIndex < TextLength - 1 Then Exit Function
+                Case Else
+                    'Reject unsupported characters
+                    Exit Function
+            End Select
         Next CharIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE PADDING ORDER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject non-padding characters after padding begins
         If PaddingPosition > 0 Then
             For CharIndex = PaddingPosition To TextLength
@@ -846,21 +844,21 @@ Private Function M_GridIcon_Base64LooksValid(ByVal EncodedText As String) As Boo
             Next CharIndex
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return successful validation
         M_GridIcon_Base64LooksValid = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after successful validation
         Exit Function
 
-'------------------------------------------------------------------------------
-' SAFE EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 SafeExit:
     'Return safe default on unexpected validation failure
         M_GridIcon_Base64LooksValid = False
@@ -870,9 +868,9 @@ End Function
 Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
 
 '
-'------------------------------------------------------------------------------
-'                         EMBEDDED ICON BYTES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              EMBEDDED ICON BYTES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Decodes the embedded Base64 PNG payload into a byte array
 '
@@ -912,13 +910,13 @@ Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
 '
 '   If this routine fails, M_GridIcon_Create should fall back to the glyph path
 '
-' UPDATED
-'   2026-05-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_GridIcon_EmbeddedIconBytes"
 
     Dim XmlDoc                 As Object       'MSXML document
@@ -930,17 +928,17 @@ Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
     Dim ErrorNumber            As Long         'Captured error number
     Dim ErrorDescription       As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD AND NORMALIZE PAYLOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Load embedded Base64 payload"
     'Load and normalize the embedded Base64 payload
@@ -950,18 +948,18 @@ Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
     'Capture normalized payload modulo 4
         PayloadRemainder = PayloadLength Mod 4
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE BASE64 PAYLOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject an invalid embedded payload before MSXML decoding
         If Not M_GridIcon_Base64LooksValid(EncodedText) Then
             Err.Raise vbObjectError + 514, PROC_NAME, _
                 "Embedded icon payload is not valid Base64."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE DECODER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Create MSXML decoder"
     'Create the MSXML document
@@ -969,9 +967,9 @@ Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
     'Create a temporary Base64 node
         Set XmlNode = XmlDoc.createElement("Base64Data")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECODE BASE64
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Decode Base64 payload"
     'Configure the node as Base64 binary data
@@ -981,9 +979,9 @@ Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
     'Return the decoded byte array
         M_GridIcon_EmbeddedIconBytes = XmlNode.NodeTypedValue
 
-'------------------------------------------------------------------------------
-' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
     'Release object references
         Set XmlNode = Nothing
     'Release object references
@@ -991,9 +989,9 @@ Private Function M_GridIcon_EmbeddedIconBytes() As Byte()
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1017,9 +1015,9 @@ End Function
 Private Function M_GridIcon_NormalizeBase64(ByVal EncodedText As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                         NORMALIZE BASE64 TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             NORMALIZE BASE64 TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes whitespace and common copy/paste artifacts from Base64 text
 '
@@ -1050,24 +1048,24 @@ Private Function M_GridIcon_NormalizeBase64(ByVal EncodedText As String) As Stri
 '
 '   Validation belongs in M_GridIcon_Base64LooksValid
 '
-' UPDATED
-'   2026-05-08
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim ResultText             As String       'Normalized Base64 text
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start from the supplied text
         ResultText = EncodedText
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE STANDARD WHITESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove carriage returns
         ResultText = VBA.Replace(ResultText, vbCr, vbNullString)
     'Remove line feeds
@@ -1077,9 +1075,9 @@ Private Function M_GridIcon_NormalizeBase64(ByVal EncodedText As String) As Stri
     'Remove normal spaces
         ResultText = VBA.Replace(ResultText, " ", vbNullString)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE COMMON COPY / PASTE ARTIFACTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remove non-breaking spaces
         ResultText = VBA.Replace(ResultText, VBA.ChrW$(160), vbNullString)
     'Remove zero-width spaces
@@ -1087,9 +1085,9 @@ Private Function M_GridIcon_NormalizeBase64(ByVal EncodedText As String) As Stri
     'Remove byte-order marks
         ResultText = VBA.Replace(ResultText, VBA.ChrW$(65279), vbNullString)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the normalized Base64 text
         M_GridIcon_NormalizeBase64 = ResultText
 
@@ -1098,9 +1096,9 @@ End Function
 Private Function M_GridIcon_EmbeddedIconBase64() As String
 
 '
-'------------------------------------------------------------------------------
-'                         EMBEDDED ICON BASE64
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             EMBEDDED ICON BASE64
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the embedded Base64 PNG payload used by the DatePicker grid icon
 '
@@ -1132,18 +1130,18 @@ Private Function M_GridIcon_EmbeddedIconBase64() As String
 '   Base64 length: 6228
 '   Base64 length Mod 4: 0
 '
-' UPDATED
-'   2026-11-09
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-09
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim EncodedText            As String       'Base64 payload
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD PAYLOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Append the embedded Base64 chunks
         EncodedText = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAASBklEQVR42uVbfYwd1XX/nXNn5r19u+u1jXHBBttFoSStEtSK"
         EncodedText = EncodedText & "RoikUIgUVY3U0lYmfzVRm0aVQC1/RFHbKNLalRopqhoV8gFKE0ILIek6QAOtBUEE07pQWoiBLCFAUooB8+EPvPv2fc3Mvad/"
@@ -1211,9 +1209,9 @@ Private Function M_GridIcon_EmbeddedIconBase64() As String
         EncodedText = EncodedText & "J04u/ulHfvu75R6njunf8Lmbbv+V3szMRUTYaYzEdeWmAJew4OEAeELCYfxvTLMBylw0SKu77H3F33fZMUw1ov3Ofg0GFWBn"
         EncodedText = EncodedText & "AGY2eW7+J9fZI9d+9MpDALB7aUnt8zY/9VpaWlKNPz39Kb5EhBoxb6//BTrnfQKAxO/pAAAAAElFTkSuQmCC"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN PAYLOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the Base64 payload
         M_GridIcon_EmbeddedIconBase64 = EncodedText
 

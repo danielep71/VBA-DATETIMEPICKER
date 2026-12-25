@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_GridIcon
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates, places, hides and removes the in-grid calendar icon shape
 '
@@ -55,11 +55,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-11-21
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_GRID_ICON_FONT_NAME          As String = "Segoe MDL2 Assets"           'Grid icon font name
     Private Const DP_GRID_ICON_CALENDAR_CODEPOINT As Long = &HE8BF                          'Segoe MDL2 calendar glyph
     Private Const DP_GRID_ICON_FONT_SIZE          As Single = 10                            'Grid icon font size
@@ -68,19 +68,19 @@ Option Private Module
     Private Const DP_GRID_ICON_OWNER_TAG          As String = " | dp-owner-v1="             'Versioned ownership marker schema tag
     Private Const DP_GRID_ICON_PENDING_SUFFIX     As String = "_Pending"                    'Temporary name held during icon creation
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Const DP_GRID_ICON_NAME As String = "DP_GridIcon"    'Worksheet grid icon shape name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public gDP_GridIconShape As Shape   'In-grid icon shape reference
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mDP_GridIconOwnerToken    As String 'Durable token stamped into created grid icons, never used for admission
     Private mDP_GridIconRefusalKey    As String 'Diagnostic-only key of the last sheet where a foreign icon refused creation
     Private mDP_GridIconLastAnchorKey As String 'Last grid-icon target key
@@ -89,19 +89,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                  GRID ICON
+'                                   GRID ICON
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function M_GridIcon_BuildAnchorKey(ByVal AnchorCell As Excel.Range) As String
 
 '
-'------------------------------------------------------------------------------
-'                           BUILD GRID ICON ANCHOR KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          BUILD GRID ICON ANCHOR KEY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds a stable key for the current grid-icon anchor cell
 '
@@ -130,25 +130,25 @@ Private Function M_GridIcon_BuildAnchorKey(ByVal AnchorCell As Excel.Range) As S
 '   The caller is responsible for normalizing merged cells before calling this
 '   helper
 '
-' UPDATED
-'   2026-05-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return a safe default on failure
         On Error GoTo SafeExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when no anchor cell is supplied
         If AnchorCell Is Nothing Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN ANCHOR KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return a workbook-qualified worksheet address
         M_GridIcon_BuildAnchorKey = AnchorCell.Address( _
             RowAbsolute:=False, _
@@ -156,15 +156,15 @@ Private Function M_GridIcon_BuildAnchorKey(ByVal AnchorCell As Excel.Range) As S
             ReferenceStyle:=xlA1, _
             External:=True)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after successful key creation
         Exit Function
 
-'------------------------------------------------------------------------------
-' SAFE EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 SafeExit:
     'Return safe default
         M_GridIcon_BuildAnchorKey = vbNullString
@@ -174,9 +174,9 @@ End Function
 Private Sub M_GridIcon_ClearLastTarget()
 
 '
-'------------------------------------------------------------------------------
-'                         CLEAR GRID ICON LAST TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          CLEAR GRID ICON LAST TARGET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears the cached last grid-icon target
 '
@@ -196,13 +196,21 @@ Private Sub M_GridIcon_ClearLastTarget()
 ' ERROR POLICY
 '   Does not raise errors
 '
-' UPDATED
-'   2026-05-17
-'------------------------------------------------------------------------------
+' DEPENDENCIES
+'   mDP_GridIconLastAnchorKey
+'   mDP_GridIconLastLeft
+'   mDP_GridIconLastTop
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2026-05-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR CACHE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the cached anchor key
         mDP_GridIconLastAnchorKey = vbNullString
     'Clear the cached left position
@@ -216,11 +224,10 @@ Private Sub M_GridIcon_RememberTarget( _
     ByVal AnchorKey As String, _
     ByVal IconLeft As Double, _
     ByVal IconTop As Double)
-
 '
-'------------------------------------------------------------------------------
-'                         REMEMBER GRID ICON TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           REMEMBER GRID ICON TARGET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the last successfully positioned grid-icon target
 '
@@ -247,13 +254,23 @@ Private Sub M_GridIcon_RememberTarget( _
 ' ERROR POLICY
 '   Does not raise errors
 '
-' UPDATED
-'   2026-05-17
-'------------------------------------------------------------------------------
+' DEPENDENCIES
+'   M_GridIcon_ClearLastTarget
+'   mDP_GridIconLastAnchorKey
+'   mDP_GridIconLastLeft
+'   mDP_GridIconLastTop
+'
+' NOTES
+'   A blank key clears the cache instead of storing it, so a blank key can never
+'   match a later target
+'
+' Author: Daniele Penza
+' Updated: 2026-05-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE CACHE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear cache when the supplied key is blank
         If VBA.LenB(AnchorKey) = 0 Then
             M_GridIcon_ClearLastTarget
@@ -275,11 +292,10 @@ Private Function M_GridIcon_IsSameVisibleTarget( _
     ByVal IconLeft As Double, _
     ByVal IconTop As Double, _
     ByVal IconSize As Double) As Boolean
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       GRID ICON IS SAME VISIBLE TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the tracked grid icon is already visible at the requested
 '   target
@@ -325,26 +341,26 @@ Private Function M_GridIcon_IsSameVisibleTarget( _
 ' NOTES
 '   Position comparisons use a small tolerance to avoid point-rounding noise
 '
-' UPDATED
-'   2026-05-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const POSITION_TOLERANCE    As Double = 0.05       'Point comparison tolerance
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return safe default unless all checks pass
         M_GridIcon_IsSameVisibleTarget = False
     'Enable safe-default error handling
         On Error GoTo SafeExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE CACHE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the requested key is blank
         If VBA.LenB(AnchorKey) = 0 Then Exit Function
     'Exit when the target sheet is missing
@@ -358,9 +374,9 @@ Private Function M_GridIcon_IsSameVisibleTarget( _
     'Exit when the cached top position differs
         If VBA.Abs(mDP_GridIconLastTop - IconTop) > POSITION_TOLERANCE Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE TRACKED SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the tracked icon belongs to another worksheet
         If Not (gDP_GridIconShape.Parent Is TargetSheet) Then Exit Function
     'Exit when the tracked icon is hidden
@@ -374,21 +390,21 @@ Private Function M_GridIcon_IsSameVisibleTarget( _
     'Exit when the tracked icon height differs
         If VBA.Abs(gDP_GridIconShape.Height - IconSize) > POSITION_TOLERANCE Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return True because the existing visible icon already matches the target
         M_GridIcon_IsSameVisibleTarget = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit after successful validation
         Exit Function
 
-'------------------------------------------------------------------------------
-' SAFE EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 SafeExit:
     'Suppress stale-shape cleanup errors
         On Error Resume Next
@@ -406,9 +422,9 @@ End Function
 Private Function M_GridIcon_SessionOwnerToken() As String
 
 '
-'==============================================================================
-'                        GRID ICON SESSION OWNER TOKEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         GRID ICON SESSION OWNER TOKEN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the token stamped into grid icons created by this session
 '
@@ -444,13 +460,13 @@ Private Function M_GridIcon_SessionOwnerToken() As String
 '   The lease token is read through M_Lease_LocalOwnerId, so the lease state
 '   stays owned by M_DP_Lease (#57, #59)
 '
-' UPDATED
-'   2026-11-21
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE THE SESSION TOKEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let token resolution raise into a caller
         On Error Resume Next
     'Reuse the token already minted for this session
@@ -463,7 +479,7 @@ Private Function M_GridIcon_SessionOwnerToken() As String
         If VBA.LenB(M_Lease_LocalOwnerId()) > 0 Then
             mDP_GridIconOwnerToken = M_Lease_LocalOwnerId()
         Else
-    'Mint a token through the same generator the lease uses
+            'Mint a token through the same generator the lease uses
             mDP_GridIconOwnerToken = M_Lease_NewOwnerId()
         End If
     'Return the resolved token
@@ -476,9 +492,9 @@ End Function
 Private Function M_GridIcon_BuildOwnerMarker() As String
 
 '
-'==============================================================================
-'                        GRID ICON BUILD OWNER MARKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         GRID ICON BUILD OWNER MARKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the AlternativeText value written into every DatePicker grid icon
 '
@@ -509,13 +525,13 @@ Private Function M_GridIcon_BuildOwnerMarker() As String
 '   something meaningful before the machine token. Formalizing or relocating the
 '   accessible representation belongs to #29
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE MARKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let marker construction raise into a caller
         On Error Resume Next
     'Compose the versioned marker
@@ -530,9 +546,9 @@ End Function
 Private Function M_GridIcon_IsValidOwnerToken(ByVal TokenText As String) As Boolean
 
 '
-'==============================================================================
-'                      GRID ICON IS VALID OWNER TOKEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        GRID ICON IS VALID OWNER TOKEN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a token satisfies the v1 owner-token grammar
 '
@@ -561,20 +577,20 @@ Private Function M_GridIcon_IsValidOwnerToken(ByVal TokenText As String) As Bool
 '   The grammar is bound to schema v1. A future schema adds its own validator
 '   rather than loosening this one, so shapes already marked keep their meaning
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim CharIndex       As Long         'Character position being validated
     Dim CurrentChar     As String       'Character being validated
     Dim HexPart         As String       'Trailing hexadecimal component
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE THE TOKEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let validation raise into a caller
         On Error Resume Next
     'Assume the token is invalid until every rule passes
@@ -611,9 +627,9 @@ Private Function M_GridIcon_IsValidOwnerToken(ByVal TokenText As String) As Bool
     'Report a token that satisfies every rule
         M_GridIcon_IsValidOwnerToken = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Clear any suppressed validation error
         Err.Clear
@@ -623,9 +639,9 @@ End Function
 Private Function M_GridIcon_ReadOwnerToken(ByVal TargetShape As Excel.Shape) As String
 
 '
-'==============================================================================
-'                        GRID ICON READ OWNER TOKEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          GRID ICON READ OWNER TOKEN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Extracts the owner token from a shape carrying a v1 ownership marker
 '
@@ -657,20 +673,20 @@ Private Function M_GridIcon_ReadOwnerToken(ByVal TargetShape As Excel.Shape) As 
 '   token, so this function returns an empty string for it. An empty result
 '   therefore means "no token", never "not owned"
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim MarkerText      As String       'Alternative text read from the shape
     Dim MarkerPrefix    As String       'Expected base and schema tag
     Dim TokenText       As String       'Extracted candidate token
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ THE TOKEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a marker read raise into a caller
         On Error Resume Next
     'Start with no token
@@ -694,9 +710,9 @@ Private Function M_GridIcon_ReadOwnerToken(ByVal TargetShape As Excel.Shape) As 
             M_GridIcon_ReadOwnerToken = TokenText
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Clear any suppressed read error
         Err.Clear
@@ -706,9 +722,9 @@ End Function
 Private Function M_GridIcon_IsOwnedShape(ByVal TargetShape As Excel.Shape) As Boolean
 
 '
-'==============================================================================
-'                          GRID ICON IS OWNED SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           GRID ICON IS OWNED SHAPE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   The single authority on whether a shape is a DatePicker-owned grid icon
 '
@@ -750,19 +766,19 @@ Private Function M_GridIcon_IsOwnedShape(ByVal TargetShape As Excel.Shape) As Bo
 '   stale icon left by a crashed provider to be reclaimed. #14 narrows the
 '   predicate to token equality without changing the carrier
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim ShapeName       As String       'Name read from the shape
     Dim MarkerText      As String       'Alternative text read from the shape
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY OWNERSHIP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let an ownership probe raise into a caller
         On Error Resume Next
     'Fail closed until ownership is proven
@@ -795,9 +811,9 @@ Private Function M_GridIcon_IsOwnedShape(ByVal TargetShape As Excel.Shape) As Bo
             M_GridIcon_IsOwnedShape = True
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Clear any suppressed probe error
         Err.Clear
@@ -807,11 +823,10 @@ End Function
 Private Function M_GridIcon_ResolveOwnedShape( _
     ByVal TargetSheet As Excel.Worksheet, _
     ByRef ForeignShapePresent As Boolean) As Excel.Shape
-
 '
-'==============================================================================
-'                        GRID ICON RESOLVE OWNED SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         GRID ICON RESOLVE OWNED SHAPE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the canonical grid icon on a worksheet, reporting separately when a
 '   same-named shape exists but is not owned
@@ -846,18 +861,18 @@ Private Function M_GridIcon_ResolveOwnedShape( _
 '   This routine reads only. It must never modify the shape it inspects, because
 '   the foreign case is decided by what it finds
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim CandidateShape  As Excel.Shape  'Same-named shape found on the worksheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE THE SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let resolution raise into a caller
         On Error Resume Next
     'Report no collision until one is found
@@ -880,9 +895,9 @@ Private Function M_GridIcon_ResolveOwnedShape( _
             ForeignShapePresent = True
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Release the local reference without releasing the returned shape
         Set CandidateShape = Nothing
@@ -894,11 +909,10 @@ End Function
 Private Sub M_GridIcon_ReportForeignShape( _
     ByVal TargetSheet As Excel.Worksheet, _
     ByVal EntryPoint As String)
-
 '
-'==============================================================================
-'                       GRID ICON REPORT FOREIGN SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        GRID ICON REPORT FOREIGN SHAPE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a diagnostic once per worksheet when a foreign same-named shape
 '   refuses grid-icon creation
@@ -936,18 +950,18 @@ Private Sub M_GridIcon_ReportForeignShape( _
 '   The key uses the worksheet CodeName as well as its visible name, because a
 '   visible name can be renamed and can collide across workbooks
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim RefusalKey      As String       'Workbook and worksheet identity key
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT THE REFUSAL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a diagnostic raise into a caller
         On Error Resume Next
     'Exit when no worksheet was supplied
@@ -967,9 +981,9 @@ Private Sub M_GridIcon_ReportForeignShape( _
             " exists on " & TargetSheet.Name & _
             " without DatePicker ownership; it was left untouched"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Clear any suppressed diagnostic error
         Err.Clear
@@ -979,9 +993,9 @@ End Sub
 Private Sub M_GridIcon_ClearRefusalKey()
 
 '
-'==============================================================================
-'                        GRID ICON CLEAR REFUSAL KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          GRID ICON CLEAR REFUSAL KEY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears the diagnostic refusal key so a later collision reports again
 '
@@ -1009,13 +1023,13 @@ Private Sub M_GridIcon_ClearRefusalKey()
 '   Called when an owned icon is created or adopted, and during teardown. It is
 '   never consulted for ownership
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR THE KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a diagnostic reset raise into a caller
         On Error Resume Next
     'Forget the last reported worksheet
@@ -1028,9 +1042,9 @@ End Sub
 Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 
 '
-'==============================================================================
-'                         SHOW OR MOVE GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            SHOW OR MOVE GRID ICON
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows or moves the DatePicker in-grid icon by reusing an existing worksheet
 '   shape whenever possible
@@ -1100,13 +1114,13 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 '   The icon is still brought to front on each move because other worksheet
 '   shapes may have changed z-order since the last selection event
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_GridIcon_ShowOrMove"
     Const ICON_SIZE             As Double = 24#                     'Grid icon size in points
     Const ICON_GAP              As Double = 5#                      'Gap between target cell and icon
@@ -1129,25 +1143,25 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
     Dim ErrorNumber             As Long              'Captured error number
     Dim ErrorDescription        As String            'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable fail-safe error handling
         On Error GoTo FailSafe
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
     'Load settings before reading the grid-icon feature flag
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD OWNERSHIP MARKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Build ownership marker"
     'Build the marker before any shape is inspected or normalized. Normalizing
@@ -1155,9 +1169,9 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
     'ownership evidence off an icon this component legitimately owns
         OwnerMarker = M_GridIcon_BuildOwnerMarker()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FEATURE GATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Check grid-icon feature flag"
     'Remove any stale icon and exit when the feature is disabled
@@ -1166,9 +1180,9 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE ANCHOR CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve anchor cell"
     'Use the supplied target cell when provided
@@ -1187,9 +1201,9 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE ANCHOR CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Normalize anchor cell"
     'Use the first physical cell defensively
@@ -1210,9 +1224,9 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TARGET WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve target worksheet"
     'Store the target worksheet
@@ -1223,9 +1237,9 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALCULATE ICON POSITION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Calculate icon position"
     'Position the icon to the right of the anchor cell
@@ -1233,9 +1247,9 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
     'Vertically center the icon against the anchor cell
         IconTop = AnchorCell.Top + ((AnchorCell.Height - ICON_SIZE) / 2)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SHORT-CIRCUIT SAME TARGET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Check same-target grid icon"
     'Build the stable anchor key
@@ -1250,17 +1264,17 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CALLBACK MACRO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve callback macro"
     'Build the workbook-qualified icon callback once
         CallbackMacroName = M_GetQualifiedMacroName("DP_Click")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TRACKED ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve tracked icon"
     'Suppress stale shape-reference failures
@@ -1276,37 +1290,37 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
     'Restore fail-safe error handling
         On Error GoTo FailSafe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE TRACKED ICON PARENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate tracked icon parent"
     'Validate the tracked icon parent when a candidate exists
         If Not CandidateShape Is Nothing Then
             'Suppress stale parent-reference failures
-                On Error Resume Next
+            On Error Resume Next
             'Resolve whether the tracked icon belongs to the target worksheet
-                HasReusableIcon = (CandidateShape.Parent Is TargetSheet)
+            HasReusableIcon = (CandidateShape.Parent Is TargetSheet)
             'Clear invalid tracked references when parent inspection fails
-                If Err.Number <> 0 Then
-                    Err.Clear
-                    Set CandidateShape = Nothing
-                    Set gDP_GridIconShape = Nothing
-                    HasReusableIcon = False
+            If Err.Number <> 0 Then
+                Err.Clear
+                Set CandidateShape = Nothing
+                Set gDP_GridIconShape = Nothing
+                HasReusableIcon = False
             'Delete a tracked icon from another worksheet
-                ElseIf Not HasReusableIcon Then
-                    CandidateShape.Delete
-                    Err.Clear
-                    Set CandidateShape = Nothing
-                    Set gDP_GridIconShape = Nothing
-                End If
+            ElseIf Not HasReusableIcon Then
+                CandidateShape.Delete
+                Err.Clear
+                Set CandidateShape = Nothing
+                Set gDP_GridIconShape = Nothing
+            End If
             'Restore fail-safe error handling
-                On Error GoTo FailSafe
+            On Error GoTo FailSafe
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE SAME-SHEET FALLBACK ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve same-sheet icon"
     'Try to reuse a same-named shape on the target worksheet, but only when it
@@ -1314,25 +1328,25 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
     'resized, rebound, re-marked or deleted
         If CandidateShape Is Nothing Then
             'Suppress missing-shape lookup errors
-                On Error Resume Next
+            On Error Resume Next
             'Resolve an owned same-sheet icon, reporting a foreign collision
-                Set CandidateShape = M_GridIcon_ResolveOwnedShape( _
-                    TargetSheet, ForeignIconPresent)
+            Set CandidateShape = M_GridIcon_ResolveOwnedShape( _
+                TargetSheet, ForeignIconPresent)
             'Resolve whether a reusable same-sheet icon was found
-                HasReusableIcon = Not (CandidateShape Is Nothing)
+            HasReusableIcon = Not (CandidateShape Is Nothing)
             'Clear lookup failures
-                If Err.Number <> 0 Then
-                    Err.Clear
-                    Set CandidateShape = Nothing
-                    HasReusableIcon = False
-                End If
+            If Err.Number <> 0 Then
+                Err.Clear
+                Set CandidateShape = Nothing
+                HasReusableIcon = False
+            End If
             'Restore fail-safe error handling
-                On Error GoTo FailSafe
+            On Error GoTo FailSafe
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFUSE A FOREIGN SAME-NAME COLLISION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Refuse foreign icon collision"
     'Leave a foreign same-named shape completely untouched and show no icon
@@ -1341,9 +1355,9 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MOVE EXISTING ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Move reusable icon"
     'Move and show the existing icon when it can be reused
@@ -1360,18 +1374,18 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
                 .ZOrder msoBringToFront
             End With
             'Store the reusable icon reference
-                Set gDP_GridIconShape = CandidateShape
+            Set gDP_GridIconShape = CandidateShape
             'Forget any earlier refusal now that an owned icon is in place
-                M_GridIcon_ClearRefusalKey
+            M_GridIcon_ClearRefusalKey
             'Remember the successfully positioned target
-                M_GridIcon_RememberTarget AnchorKey, IconLeft, IconTop
+            M_GridIcon_RememberTarget AnchorKey, IconLeft, IconTop
             'Exit after moving the icon
-                GoTo CleanExit
+            GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE ICON ONLY WHEN NEEDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Create icon"
     'Create the icon only when no reusable shape exists
@@ -1381,9 +1395,9 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
             M_GridIcon_RememberTarget AnchorKey, IconLeft, IconTop
         End If
 
-'------------------------------------------------------------------------------
-' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
 CleanExit:
     'Release local references
         Set CandidateShape = Nothing
@@ -1398,9 +1412,9 @@ CleanExit:
     'Exit the procedure
         Exit Sub
 
-'------------------------------------------------------------------------------
-' FAIL-SAFE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 FailSafe:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1437,9 +1451,9 @@ End Sub
 Public Sub M_GridIcon_Hide()
 
 '
-'==============================================================================
-'                           HIDE CURRENT GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            HIDE CURRENT GRID ICON
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Hides the currently tracked DatePicker in-grid icon without deleting it
 '
@@ -1479,32 +1493,32 @@ Public Sub M_GridIcon_Hide()
 '
 '   Use M_GridIcon_Remove or M_GridIcon_PurgeAll for hard cleanup boundaries
 '
-' UPDATED
-'   2026-05-06
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress high-frequency UI cleanup errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HIDE TRACKED SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Hide the tracked icon when it still exists
         If M_GridIcon_TrackedShapeIsLive() Then
             gDP_GridIconShape.Visible = msoFalse
             'Clear stale tracked references only when hiding failed
-                If Err.Number <> 0 Then
-                    Err.Clear
-                    Set gDP_GridIconShape = Nothing
-                End If
+            If Err.Number <> 0 Then
+                Err.Clear
+                Set gDP_GridIconShape = Nothing
+            End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE ERROR HANDLING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any suppressed visibility error
         Err.Clear
     'Restore normal error handling
@@ -1515,9 +1529,9 @@ End Sub
 Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
 
 '
-'==============================================================================
-'                         CREATE GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               CREATE GRID ICON
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates or recreates the in-grid DatePicker entry-point shape
 '
@@ -1587,13 +1601,13 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
 '
 '   This routine is the cold creation / recreation path
 '
-' UPDATED
-'   2026-08-30
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_GridIcon_Create"
     Const ICON_SIZE             As Double = 24#
     Const ICON_GAP              As Double = 5#
@@ -1623,25 +1637,25 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
     Dim ErrorNumber             As Long             'Captured error number
     Dim ErrorDescription        As String           'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable fail-safe error handling
         On Error GoTo FailSafe
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
     'Load settings before reading the grid-icon feature flag
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FEATURE GATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Check grid-icon feature flag"
     'Hide any reusable icon and exit when the feature is disabled
@@ -1650,9 +1664,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE ANCHOR CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve anchor cell"
     'Use the supplied target cell when provided
@@ -1671,9 +1685,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE ANCHOR CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Normalize anchor cell"
     'Use the first physical cell defensively
@@ -1694,9 +1708,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TARGET WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve target worksheet"
     'Store the target worksheet
@@ -1707,9 +1721,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALCULATE ICON POSITION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Calculate icon position"
     'Position the icon to the right of the anchor cell
@@ -1722,9 +1736,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
     'survives an interrupted create path is already recognizable to cleanup
         OwnerMarker = M_GridIcon_BuildOwnerMarker()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE EMBEDDED ICON FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve embedded icon file"
     'Start with no resolved picture icon
@@ -1744,9 +1758,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
     'Restore fail-safe error handling
         On Error GoTo FailSafe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE APPLICATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Capture Application state"
     'Capture the current ScreenUpdating state
@@ -1756,9 +1770,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
     'Suppress worksheet repaint during icon creation
         Excel.Application.ScreenUpdating = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE STALE TEMPORARY SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Remove stale temporary shape"
     'Suppress stale temporary-shape cleanup errors
@@ -1782,9 +1796,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
     'Restore fail-safe error handling
         On Error GoTo FailSafe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE TEMPORARY ICON SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Create temporary icon shape"
     'Create the new icon with a temporary name
@@ -1795,9 +1809,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
             ICON_SIZE, _
             ICON_SIZE)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY BASE SHAPE SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Apply base shape settings"
     'Apply base icon behavior and callback settings
@@ -1813,9 +1827,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
             .Visible = msoFalse
         End With
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY EMBEDDED PICTURE ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Apply embedded picture icon"
     'Start from fallback mode
@@ -1824,83 +1838,83 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
         If VBA.LenB(IconFilePath) <> 0 Then
             If VBA.LenB(VBA.Dir$(IconFilePath, vbNormal)) <> 0 Then
                 'Suppress picture-fill errors so glyph remains an emergency fallback
-                    On Error Resume Next
+                On Error Resume Next
                 'Clear any fallback text before applying the picture
-                    NewIconShape.TextFrame2.TextRange.Text = vbNullString
+                NewIconShape.TextFrame2.TextRange.Text = vbNullString
                 'Apply the embedded PNG as the icon fill
-                    NewIconShape.Fill.UserPicture IconFilePath
+                NewIconShape.Fill.UserPicture IconFilePath
                 'Store whether picture application succeeded
-                    UsedPictureIcon = (Err.Number = 0)
+                UsedPictureIcon = (Err.Number = 0)
                 'Write diagnostics when picture application failed
-                    If Err.Number <> 0 Then
-                        Debug.Print PROC_NAME & _
-                            " | Step=" & HandlerStep & _
-                            " | IconFilePath=" & IconFilePath & _
-                            " | Error=" & VBA.CStr(Err.Number) & _
-                            " | " & Err.Description
-                        Err.Clear
-                    End If
-                'Restore fail-safe error handling
-                    On Error GoTo FailSafe
-            Else
-                'Log missing materialized icon file
+                If Err.Number <> 0 Then
                     Debug.Print PROC_NAME & _
                         " | Step=" & HandlerStep & _
-                        " | Embedded icon file not found: " & IconFilePath
+                        " | IconFilePath=" & IconFilePath & _
+                        " | Error=" & VBA.CStr(Err.Number) & _
+                        " | " & Err.Description
+                    Err.Clear
+                End If
+                'Restore fail-safe error handling
+                On Error GoTo FailSafe
+            Else
+                'Log missing materialized icon file
+                Debug.Print PROC_NAME & _
+                    " | Step=" & HandlerStep & _
+                    " | Embedded icon file not found: " & IconFilePath
             End If
         Else
             'Log empty icon path so fallback is explainable
-                Debug.Print PROC_NAME & _
-                    " | Step=" & HandlerStep & _
-                    " | Embedded icon path is empty"
+            Debug.Print PROC_NAME & _
+                " | Step=" & HandlerStep & _
+                " | Embedded icon path is empty"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY FALLBACK GLYPH ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Apply fallback glyph icon"
     'Apply the built-in fallback glyph only when no picture icon was applied
         If Not UsedPictureIcon Then
             'Apply the base fallback shape appearance
-                With NewIconShape
-                    .Fill.Visible = msoTrue
-                    .Fill.ForeColor.RGB = DP_THEME_COLOR_HEADER
-                    .Line.Visible = msoFalse
-                End With
+            With NewIconShape
+                .Fill.Visible = msoTrue
+                .Fill.ForeColor.RGB = DP_THEME_COLOR_HEADER
+                .Line.Visible = msoFalse
+            End With
             'Suppress glyph-formatting errors because the shape itself remains usable
-                On Error Resume Next
+            On Error Resume Next
             'Clear existing text
-                NewIconShape.TextFrame2.TextRange.Text = vbNullString
+            NewIconShape.TextFrame2.TextRange.Text = vbNullString
             'Apply the calendar glyph
-                NewIconShape.TextFrame2.TextRange.Text = VBA.ChrW$(DP_GRID_ICON_CALENDAR_CODEPOINT)
+            NewIconShape.TextFrame2.TextRange.Text = VBA.ChrW$(DP_GRID_ICON_CALENDAR_CODEPOINT)
             'Apply the glyph font name
-                NewIconShape.TextFrame2.TextRange.Font.Name = DP_GRID_ICON_FONT_NAME
+            NewIconShape.TextFrame2.TextRange.Font.Name = DP_GRID_ICON_FONT_NAME
             'Apply the glyph font size
-                NewIconShape.TextFrame2.TextRange.Font.Size = DP_GRID_ICON_FONT_SIZE
+            NewIconShape.TextFrame2.TextRange.Font.Size = DP_GRID_ICON_FONT_SIZE
             'Apply the glyph foreground color
-                NewIconShape.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = DP_GRID_ICON_FORE_COLOR
+            NewIconShape.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = DP_GRID_ICON_FORE_COLOR
             'Remove left text margin
-                NewIconShape.TextFrame2.MarginLeft = 0
+            NewIconShape.TextFrame2.MarginLeft = 0
             'Remove right text margin
-                NewIconShape.TextFrame2.MarginRight = 0
+            NewIconShape.TextFrame2.MarginRight = 0
             'Remove top text margin
-                NewIconShape.TextFrame2.MarginTop = 0
+            NewIconShape.TextFrame2.MarginTop = 0
             'Remove bottom text margin
-                NewIconShape.TextFrame2.MarginBottom = 0
+            NewIconShape.TextFrame2.MarginBottom = 0
             'Vertically center the glyph
-                NewIconShape.TextFrame2.VerticalAnchor = msoAnchorMiddle
+            NewIconShape.TextFrame2.VerticalAnchor = msoAnchorMiddle
             'Horizontally center the glyph
-                NewIconShape.TextFrame2.TextRange.ParagraphFormat.Alignment = msoAlignCenter
+            NewIconShape.TextFrame2.TextRange.ParagraphFormat.Alignment = msoAlignCenter
             'Clear any suppressed glyph-formatting error
-                Err.Clear
+            Err.Clear
             'Restore fail-safe error handling
-                On Error GoTo FailSafe
+            On Error GoTo FailSafe
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ATOMIC REPLACE OLD ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Replace old icon"
     'Resolve whether the canonical name is already taken, and by whom, before
@@ -1951,9 +1965,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
             IconLeft, _
             IconTop
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SHOW FINAL ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Show final icon"
     'Suppress final visual-order failures because the icon has already been created
@@ -1967,9 +1981,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
     'Restore fail-safe error handling
         On Error GoTo FailSafe
 
-'------------------------------------------------------------------------------
-' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
 CleanExit:
     'Suppress state-restore failures
         On Error Resume Next
@@ -1990,9 +2004,9 @@ CleanExit:
     'Exit the procedure
         Exit Sub
 
-'------------------------------------------------------------------------------
-' FAIL-SAFE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 FailSafe:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -2034,9 +2048,9 @@ End Sub
 Public Sub M_GridIcon_PreCreateHidden(Optional ByVal TargetCell As Excel.Range)
 
 '
-'==============================================================================
-'                         PRE-CREATE HIDDEN GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          PRE-CREATE HIDDEN GRID ICON
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Pre-creates the DatePicker in-grid icon and hides it for later fast reuse
 '
@@ -2077,42 +2091,42 @@ Public Sub M_GridIcon_PreCreateHidden(Optional ByVal TargetCell As Excel.Range)
 '
 '   M_GridIcon_ShowOrMove should still keep M_GridIcon_Create as a fallback
 '
-' UPDATED
-'   2026-05-08
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-05-08
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim AnchorCell              As Excel.Range  'Initial icon anchor cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress startup optimization errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are available before reading the grid-icon feature flag
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FEATURE GATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when the grid-icon feature is disabled
         If Not gDP_ShowGridIcon Then GoTo ExitProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF ICON ALREADY EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when a tracked icon already exists
         If M_GridIcon_TrackedShapeIsLive() Then GoTo HideIcon
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE INITIAL ANCHOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Use the supplied target cell when provided
         If Not TargetCell Is Nothing Then
             Set AnchorCell = TargetCell
@@ -2123,24 +2137,24 @@ Public Sub M_GridIcon_PreCreateHidden(Optional ByVal TargetCell As Excel.Range)
     'Exit when no anchor cell is available
         If AnchorCell Is Nothing Then GoTo ExitProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Create the icon through the normal cold creation path
         M_GridIcon_Create AnchorCell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HIDE ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 HideIcon:
     'Hide the icon after creation so startup does not display it prematurely
         If M_GridIcon_TrackedShapeIsLive() Then
             gDP_GridIconShape.Visible = msoFalse
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Release local references
         Set AnchorCell = Nothing
@@ -2154,9 +2168,9 @@ End Sub
 Private Function M_GridIcon_TrackedShapeIsLive() As Boolean
 
 '
-'==============================================================================
-'                      TRACKED GRID ICON IS LIVE
-'==============================================================================
+'-------------------------------------------------------------------------------
+'                           TRACKED GRID ICON IS LIVE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether the tracked grid-icon reference still points at a shape that
 '   exists, and clears it when it does not
@@ -2203,18 +2217,18 @@ Private Function M_GridIcon_TrackedShapeIsLive() As Boolean
 '   their own call. This function only removes the stale-reference case from that
 '   signal
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim ProbeName       As String       'Probed shape name, discarded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROBE THE TRACKED SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a liveness probe raise into a caller
         On Error Resume Next
     'Set safe default result
@@ -2251,9 +2265,9 @@ End Function
 Public Sub M_GridIcon_Remove()
 
 '
-'==============================================================================
-'                         REMOVE CURRENT GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           REMOVE CURRENT GRID ICON
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes the currently tracked DatePicker in-grid icon
 '
@@ -2300,13 +2314,13 @@ Public Sub M_GridIcon_Remove()
 '   Use M_GridIcon_PurgeAll for hard cleanup boundaries such as save, close,
 '   print, teardown, or regression reset
 '
-' UPDATED
-'   2026-08-27
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-08-27
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME                 As String = "M_GridIcon_Remove" 'Current procedure name
 
     Dim ActiveSheetObject           As Object       'Current active sheet object
@@ -2314,22 +2328,22 @@ Public Sub M_GridIcon_Remove()
     Dim FallbackShape               As Shape        'Same-named active-sheet fallback shape
     Dim FallbackShapeIsForeign      As Boolean      'True when the same-named shape is not DatePicker-owned
 
-    Dim TrackedErrNumber            As Long         'Tracked-shape deletion error number
-    Dim TrackedErrDescription       As String       'Tracked-shape deletion error description
-    Dim ActiveSheetErrNumber        As Long         'ActiveSheet resolution error number
-    Dim ActiveSheetErrDescription   As String       'ActiveSheet resolution error description
-    Dim FallbackDeleteErrNumber     As Long         'Fallback-shape deletion error number
-    Dim FallbackDeleteErrDescription As String      'Fallback-shape deletion error description
+    Dim TrackedErrNumber                As Long     'Tracked-shape deletion error number
+    Dim TrackedErrDescription           As String   'Tracked-shape deletion error description
+    Dim ActiveSheetErrNumber            As Long     'ActiveSheet resolution error number
+    Dim ActiveSheetErrDescription       As String   'ActiveSheet resolution error description
+    Dim FallbackDeleteErrNumber         As Long     'Fallback-shape deletion error number
+    Dim FallbackDeleteErrDescription    As String   'Fallback-shape deletion error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress cleanup errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE TRACKED SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any pending error before deleting the tracked shape
         Err.Clear
     'Delete the tracked grid icon shape when it still exists. A stale reference is
@@ -2345,9 +2359,9 @@ Public Sub M_GridIcon_Remove()
     'Clear the cached last target
         M_GridIcon_ClearLastTarget
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE ACTIVE WORKSHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any pending error before resolving ActiveSheet
         Err.Clear
     'Capture the active sheet object safely
@@ -2365,9 +2379,9 @@ Public Sub M_GridIcon_Remove()
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE ACTIVE-SHEET FALLBACK SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve a same-named icon from the active worksheet, but only when it is
     'proven DatePicker-owned. A foreign same-named shape is left untouched
         If Not ActiveWorksheet Is Nothing Then
@@ -2376,26 +2390,26 @@ Public Sub M_GridIcon_Remove()
             Err.Clear
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE ACTIVE-SHEET FALLBACK SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete the fallback shape only when it was resolved
         If Not FallbackShape Is Nothing Then
             'Clear any pending error before deleting the fallback shape
-                Err.Clear
+            Err.Clear
             'Delete the same-named active-sheet fallback icon
-                FallbackShape.Delete
+            FallbackShape.Delete
             'Capture fallback-shape deletion failure if any
-                FallbackDeleteErrNumber = Err.Number
+            FallbackDeleteErrNumber = Err.Number
             'Capture fallback-shape deletion failure description if any
-                FallbackDeleteErrDescription = Err.Description
+            FallbackDeleteErrDescription = Err.Description
             'Clear any suppressed fallback deletion error
-                Err.Clear
+            Err.Clear
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DIAGNOSTICS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write tracked-shape diagnostics only when a tracked deletion failed
         If TrackedErrNumber <> 0 Then
             Debug.Print PROC_NAME & _
@@ -2418,9 +2432,9 @@ Public Sub M_GridIcon_Remove()
                 " | " & FallbackDeleteErrDescription
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release local object references
         Set FallbackShape = Nothing
     'Release local object references
@@ -2437,9 +2451,9 @@ End Sub
 Public Sub M_GridIcon_PurgeAll_Impl()
 
 '
-'------------------------------------------------------------------------------
-'                         PURGE ALL GRID ICONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             PURGE ALL GRID ICONS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_GridIcon_PurgeAll
 '
@@ -2451,7 +2465,7 @@ Public Sub M_GridIcon_PurgeAll_Impl()
 '   As documented on M_DatePicker.M_GridIcon_PurgeAll
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_GridIcon_PurgeAll
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_GridIcon_PurgeAll
@@ -2466,9 +2480,9 @@ Public Sub M_GridIcon_PurgeAll_Impl()
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
     Dim ErrorNumber As Long
     Dim ErrorDescription As String
@@ -2481,11 +2495,11 @@ Public Sub M_GridIcon_PurgeAll_Impl()
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              VERIFIED TEARDOWN
+'                               VERIFIED TEARDOWN
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
@@ -2493,9 +2507,9 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                   DELETE OWNED GRID ICONS IN ONE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    DELETE OWNED GRID ICONS IN ONE WORKBOOK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes every proven DatePicker-owned grid icon, canonical and pending, from
 '   every worksheet of one workbook
@@ -2546,13 +2560,13 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
 '   Replaces M_GridIcon_TryDeleteOwnedNameAcrossWorkbook, which handled one
 '   name per walk
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TryDeleteOwnedIconsInWorkbook"
 
     Dim CurWorksheet            As Excel.Worksheet  'Worksheet being walked
@@ -2563,9 +2577,9 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
     Dim DeleteErrNumber         As Long             'Failure number of one deletion
     Dim DeleteErrDescription    As String           'Failure description of one deletion
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route unexpected failures to the handler
         On Error GoTo ErrorHandler
     'Start with no failure recorded
@@ -2575,15 +2589,15 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
     'Resolve the pending name once
         PendingName = DP_GRID_ICON_NAME & DP_GRID_ICON_PENDING_SUFFIX
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE INPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Treat a missing workbook as nothing to clean
         If TargetWorkbook Is Nothing Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE OWNED ICONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Walk every worksheet once, backwards through its shapes
         For Each CurWorksheet In TargetWorkbook.Worksheets
             For ShapeIndex = CurWorksheet.Shapes.Count To 1 Step -1
@@ -2615,18 +2629,18 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
             Next ShapeIndex
         Next CurWorksheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set CurShape = Nothing
         Set CurWorksheet = Nothing
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Record the unexpected failure unless a deletion failure came first
         If M_GridIcon_TryDeleteOwnedIconsInWorkbook Then
@@ -2646,9 +2660,9 @@ Private Function M_GridIcon_TryReleaseTrackedIcon( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           RELEASE THE TRACKED ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes the tracked grid icon when it is still live and clears the tracked
 '   icon state
@@ -2686,18 +2700,18 @@ Private Function M_GridIcon_TryReleaseTrackedIcon( _
 '   The tracked icon is deleted wherever it lives, which is cheap because it is
 '   a held reference and not a scan
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TryReleaseTrackedIcon"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress deletion failures and record them instead
         On Error Resume Next
     'Start with no failure recorded
@@ -2705,9 +2719,9 @@ Private Function M_GridIcon_TryReleaseTrackedIcon( _
         ErrorDescription = VBA.vbNullString
         M_GridIcon_TryReleaseTrackedIcon = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE THE TRACKED ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete the tracked icon when it is still live
         If M_GridIcon_TrackedShapeIsLive() Then
             Err.Clear
@@ -2720,18 +2734,18 @@ Private Function M_GridIcon_TryReleaseTrackedIcon( _
             Err.Clear
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR TRACKED STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the tracked reference once the icon is gone
         If Not M_GridIcon_TrackedShapeIsLive() Then Set gDP_GridIconShape = Nothing
     'Forget the refusal and the last target
         M_GridIcon_ClearRefusalKey
         M_GridIcon_ClearLastTarget
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERIFY THE TRACKED ICON IS GONE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report a tracked icon that survived without a deletion failure
         If M_GridIcon_TryReleaseTrackedIcon Then
             If M_GridIcon_TrackedShapeIsLive() Then
@@ -2741,9 +2755,9 @@ Private Function M_GridIcon_TryReleaseTrackedIcon( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any suppressed error
         Err.Clear
     'Restore normal error handling
@@ -2756,9 +2770,9 @@ Public Function M_GridIcon_TryPurgeWorkbook( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                   PURGE OWNED GRID ICONS FROM ONE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes every owned grid icon, canonical and pending, from one workbook and
 '   releases the tracked icon
@@ -2800,29 +2814,29 @@ Public Function M_GridIcon_TryPurgeWorkbook( _
 '
 '   Public only so cDatePickerManager can call it on workbook deactivation
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TryPurgeWorkbook"
 
     Dim LocalErrNumber      As Long         'Failure number of the release step
     Dim LocalErrDescription As String       'Failure description of the release step
     Dim OverallSuccess      As Boolean      'False once any step has failed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE OWNED ICONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete the owned icons of the target workbook
         OverallSuccess = M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
             TargetWorkbook, ErrorNumber, ErrorDescription)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE THE TRACKED ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the tracked icon, keeping the first failure
         If Not M_GridIcon_TryReleaseTrackedIcon(LocalErrNumber, LocalErrDescription) Then
             If OverallSuccess Then
@@ -2832,9 +2846,9 @@ Public Function M_GridIcon_TryPurgeWorkbook( _
             OverallSuccess = False
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the overall outcome
         M_GridIcon_TryPurgeWorkbook = OverallSuccess
 
@@ -2844,9 +2858,9 @@ Public Function M_GridIcon_TryPurgeAll( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'               PURGE OWNED GRID ICONS FROM EVERY OPEN WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                PURGE OWNED GRID ICONS FROM EVERY OPEN WORKBOOK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes every owned grid icon, canonical and pending, from all open workbooks
 '
@@ -2890,13 +2904,13 @@ Public Function M_GridIcon_TryPurgeAll( _
 '
 '   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TryPurgeAll"
 
     Dim CurWorkbook         As Excel.Workbook   'Open workbook being purged
@@ -2904,9 +2918,9 @@ Public Function M_GridIcon_TryPurgeAll( _
     Dim LocalErrDescription As String           'Failure description of the current step
     Dim OverallSuccess      As Boolean          'False once any step has failed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route unexpected failures to the handler
         On Error GoTo ErrorHandler
     'Start with no failure recorded
@@ -2914,9 +2928,9 @@ Public Function M_GridIcon_TryPurgeAll( _
         ErrorDescription = VBA.vbNullString
         OverallSuccess = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURGE EVERY OPEN WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete the owned icons of each workbook in one walk, keeping the first failure
         For Each CurWorkbook In Excel.Application.Workbooks
             If Not M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
@@ -2929,9 +2943,9 @@ Public Function M_GridIcon_TryPurgeAll( _
             End If
         Next CurWorkbook
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RELEASE THE TRACKED ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the tracked icon, keeping the first failure
         If Not M_GridIcon_TryReleaseTrackedIcon(LocalErrNumber, LocalErrDescription) Then
             If OverallSuccess Then
@@ -2941,23 +2955,23 @@ Public Function M_GridIcon_TryPurgeAll( _
             OverallSuccess = False
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the overall outcome
         M_GridIcon_TryPurgeAll = OverallSuccess
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release the workbook reference
         Set CurWorkbook = Nothing
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Record the unexpected failure
         ErrorNumber = Err.Number

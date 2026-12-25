@@ -16,6 +16,8 @@ DEMO = ROOT / "demo" / "M_DP_DEMO.bas"
 RUNTIME = ROOT / "src" / "modules" / "M_DP_Core.bas"
 SHARED = ROOT / "src" / "modules" / "M_DP_Shared.bas"
 FACADE = ROOT / "src" / "modules" / "M_DatePicker.bas"
+WORKBOOK_MODULE = ROOT / "src" / "addin" / "ThisWorkbook.cls"
+DEMO_TESTS = ROOT / "demo" / "test" / "M_DEMO_TEST.bas"
 LAUNCHER = ROOT / "tools" / "Build-Demo.cmd"
 LAUNCHERS = (LAUNCHER, ROOT / "tools" / "Build-Addin.cmd")
 
@@ -50,7 +52,8 @@ class DemoBuildTests(unittest.TestCase):
         self.content = self.code[start:self.code.index("    $workbook.SaveAs(", start)]
 
     def test_entry_point_exists_and_never_raises(self) -> None:
-        self.assertIn('$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption)', self.content)
+        self.assertIn('$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption, $version, $sha)',
+                      self.content)
         body = vba_procedure(self.demo, "Public Function DP_Demo_PrepareReleaseWorkbook(")
         self.assertIn("On Error GoTo Failed", body)
         self.assertIn('DP_Demo_PrepareReleaseWorkbook = "OK"', body)
@@ -70,6 +73,63 @@ class DemoBuildTests(unittest.TestCase):
         self.assertIn("$sheets[1].name -eq $demoSheetName -and $sheets[1].visible -eq $xlSheetVeryHidden", self.content)
         start = vba_procedure(self.demo, "Public Sub DP_Demo_CreateStartSheet(")
         self.assertIn("WS.Move Before:=Wb.Worksheets(1)", start)
+
+    def test_release_cover_carries_build_identity_and_notice(self) -> None:
+        # #312: the release build passes the version and commit, and only the
+        # release workbook gets the macro notice.
+        body = vba_procedure(self.demo, "Public Function DP_Demo_PrepareReleaseWorkbook(")
+        self.assertIn("DP_Demo_CreateStartSheet Wb, BuildCaption, Version, SourceCommit, True", body)
+        start = vba_procedure(self.demo, "Public Sub DP_Demo_CreateStartSheet(")
+        self.assertIn("Optional ByVal IsReleaseWorkbook As Boolean = False)", start)
+        self.assertIn("DP_Demo_WriteCoverNotice WS, IsReleaseWorkbook", start)
+
+    def test_notice_name_agrees(self) -> None:
+        # The demo module names the notice cell; M_DP_Core finds it by that name.
+        self.assertEqual(vba_constant(self.demo, "START_NOTICE_NAME"),
+                         vba_constant(self.runtime, "DP_DEMO_MACRO_NOTICE_NAME"))
+        # The demo module names the cover area; M_DP_Core fits the zoom to it.
+        self.assertEqual(vba_constant(self.demo, "START_COVER_AREA_NAME"),
+                         vba_constant(self.runtime, "DP_DEMO_COVER_AREA_NAME"))
+
+    def test_notice_is_hidden_at_open_and_shown_in_saved_files(self) -> None:
+        workbook = WORKBOOK_MODULE.read_text(encoding="ascii").replace("\r\n", "\n")
+        for header, visible in (("Private Sub Workbook_Open()", "False"),
+                                ("Private Sub Workbook_BeforeSave(", "True"),
+                                ("Private Sub Workbook_AfterSave(", "False")):
+            with self.subTest(handler=header):
+                self.assertIn(f"M_DemoSheet_SetMacroNotice ThisWorkbook, {visible}", vba_procedure(workbook, header))
+        notice = vba_procedure(self.runtime, "Public Sub M_DemoSheet_SetMacroNotice(")
+        saved = notice.index("WasSaved = HostBook.Saved")
+        self.assertLess(saved, notice.index("NoticeCell.EntireRow.Hidden = Not IsVisible"))
+        self.assertLess(notice.index("NoticeCell.EntireRow.Hidden = Not IsVisible"),
+                        notice.index("HostBook.Saved = WasSaved"))
+
+    def test_cover_is_fitted_to_the_window_after_the_notice_is_hidden(self) -> None:
+        workbook = WORKBOOK_MODULE.read_text(encoding="ascii").replace("\r\n", "\n")
+        opening = vba_procedure(workbook, "Private Sub Workbook_Open()")
+        self.assertLess(opening.index("M_DemoSheet_SetMacroNotice ThisWorkbook, False"),
+                        opening.index("M_DemoSheet_FitStartSheet ThisWorkbook"))
+        fit = vba_procedure(self.runtime, "Public Sub M_DemoSheet_FitStartSheet(")
+        self.assertLess(fit.index("WasSaved = HostBook.Saved"), fit.index("FitWindow.Zoom = True"))
+        self.assertLess(fit.index("FitWindow.Zoom = True"), fit.index("HostBook.Saved = WasSaved"))
+
+    def test_every_private_demo_test_procedure_is_called(self) -> None:
+        # A private case that no suite calls never runs, and the run still passes (#312).
+        text = DEMO_TESTS.read_text(encoding="ascii").replace("\r\n", "\n")
+        code = [re.sub(r'"[^"]*"', '""', line) for line in text.splitlines()
+                if not line.lstrip().startswith("'")]
+        for name in re.findall(r"^Private (?:Sub|Function) (\w+)\(", text, flags=re.M):
+            with self.subTest(procedure=name):
+                calls = [line for line in code
+                         if re.search(rf"\b{name}\b", line)
+                         and not re.match(rf"\s*Private (?:Sub|Function) {name}\(", line)
+                         and not re.match(rf"\s*{name} = ", line)]
+                self.assertTrue(calls, f"{name} is never called")
+
+    def test_ribbon_demo_workbook_gets_the_cover(self) -> None:
+        ensure = vba_procedure(self.demo, "Public Function DP_Demo_EnsureDemoSheet(")
+        self.assertIn("If ThisWorkbook.IsAddin Then", ensure)
+        self.assertIn("DP_Demo_CreateStartSheet Wb\n                M_DemoSheet_FitStartSheet Wb\n", ensure)
 
     def test_only_empty_default_sheets_are_removed(self) -> None:
         self.assertIn("[int]$excel.WorksheetFunction.CountA($sheet.Cells) -ne 0 -or [int]$sheet.Shapes.Count -ne 0",
@@ -192,6 +252,17 @@ class DemoBuildTests(unittest.TestCase):
         self.assertIn(f'tool               = "{assemble_release.BUILDER}"', self.code)
         self.assertEqual(assemble_release.KINDS, {"xlam": "addin", "xlsm": "demo"})
         self.assertIn('$kind = $(if ($Demo) { "demo" } else { "addin" })', self.code)
+
+    def test_package_is_stamped_after_sanitizing_and_before_hashing(self) -> None:
+        sanitize = self.code.index('$sanitizer = Join-Path $RepoRoot "tools\\sanitize_package.py"')
+        stamp = self.code.index('$stamper = Join-Path $RepoRoot "tools\\stamp_package.py"')
+        hashed = self.code.index("$summary.package.sha256 = (Get-FileHash")
+        self.assertLess(sanitize, stamp)
+        self.assertLess(stamp, hashed)
+        self.assertIn('"--commit", $sha, "--version", $version', self.code[stamp:hashed])
+        self.assertIn('if ($stamped.Code -ne 0) {', self.code[stamp:hashed])
+        self.assertIn('if ($summary.stamp.status -ne "PASS") { $summary.reasons += "Build stamp:', self.code)
+        self.assertIn('"Build stamp:     $($summary.stamp.status) - ', self.code)
 
     def test_launcher_passes_demo(self) -> None:
         launcher = LAUNCHER.read_text(encoding="ascii")

@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_FormLayout
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Owns the geometry of the DatePicker calendar grid: the weekday row and
 '   day-cell constants, the grid's width and bottom edge, and the check that
@@ -45,11 +45,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-05
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Weekday row
     Public Const DP_DOW_LABEL_WIDTH                As Single = 30           'Weekday label width
     Public Const DP_DOW_LABEL_HEIGHT               As Single = 16           'Weekday label height
@@ -61,6 +61,9 @@ Option Private Module
     Public Const DP_DAY_GRID_ROWS                  As Long = 6              'Calendar grid rows
     Public Const DP_DAY_LABELS_PER_ROW             As Long = 7              'Calendar grid columns
     Public Const DP_DAY_LABEL_COUNT                As Long = 42             'Calendar grid cell count
+
+    'Picker panel
+    Public Const DP_PICKER_ITEM_COUNT              As Long = 12             'Month / year picker item count
 
     'Day text labels
     Public Const DP_DAY_LABEL_WIDTH                As Single = 18           'Day text label width
@@ -74,19 +77,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                CALENDAR GRID
+'                                 CALENDAR GRID
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_FormLayout_GetCalendarGridWidth() As Single
 
 '
-'------------------------------------------------------------------------------
-'                           GET CALENDAR GRID WIDTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            GET CALENDAR GRID WIDTH
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the width of the day grid, from the first label's left edge to
 '   the last label's right edge
@@ -115,13 +118,13 @@ Public Function M_FormLayout_GetCalendarGridWidth() As Single
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the label width plus the steps between the columns
         M_FormLayout_GetCalendarGridWidth = VBA.CSng( _
             DP_DAY_LABEL_WIDTH + _
@@ -132,9 +135,9 @@ End Function
 Public Function M_FormLayout_GetCalendarGridBottom() As Single
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           GET CALENDAR GRID BOTTOM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the bottom edge of the last row of day labels
 '
@@ -163,13 +166,13 @@ Public Function M_FormLayout_GetCalendarGridBottom() As Single
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the grid top plus the row steps and one label height
         M_FormLayout_GetCalendarGridBottom = VBA.CSng( _
             DP_DAY_GRID_START_TOP + _
@@ -181,9 +184,9 @@ End Function
 Public Sub M_FormLayout_ValidateCalendarGrid()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            VALIDATE CALENDAR GRID
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Raises when the grid constants cannot describe a valid calendar grid
 '
@@ -210,18 +213,18 @@ Public Sub M_FormLayout_ValidateCalendarGrid()
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_DP_FormLayout.M_FormLayout_ValidateCalendarGrid"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE DAY LABELS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require positive day-label sizes and steps
         If DP_DAY_LABEL_WIDTH <= 0 Then
             Err.Raise vbObjectError + 513, PROC_NAME, "DP_DAY_LABEL_WIDTH must be greater than zero"
@@ -238,9 +241,9 @@ Public Sub M_FormLayout_ValidateCalendarGrid()
                 "DP_DAY_LABEL_VERTICAL_STEP must be greater than zero"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE WEEKDAY LABELS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require positive weekday-label sizes and steps
         If DP_DOW_LABEL_WIDTH <= 0 Then
             Err.Raise vbObjectError + 517, PROC_NAME, "DP_DOW_LABEL_WIDTH must be greater than zero"
@@ -253,9 +256,9 @@ Public Sub M_FormLayout_ValidateCalendarGrid()
                 "DP_DOW_LABEL_HORIZONTAL_STEP must be greater than zero"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE GRID SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require positive row, column and cell counts
         If DP_DAY_GRID_ROWS <= 0 Then
             Err.Raise vbObjectError + 520, PROC_NAME, "DP_DAY_GRID_ROWS must be greater than zero"
@@ -272,9 +275,9 @@ Public Sub M_FormLayout_ValidateCalendarGrid()
                 "DP_DAY_LABEL_COUNT must equal DP_DAY_GRID_ROWS * DP_DAY_LABELS_PER_ROW"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE DAY CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require positive background-cell sizes
         If DP_DAY_CELL_WIDTH <= 0 Then
             Err.Raise vbObjectError + 524, PROC_NAME, "DP_DAY_CELL_WIDTH must be greater than zero"

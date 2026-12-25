@@ -18,6 +18,12 @@ requiring a clean tree; PR runs also supply `--base <base-sha>`.
 Both modes read tracked VBA from the working tree. Local results explicitly
 record dirty state and cannot be used as clean committed release evidence.
 
+The static workflow's last job, **Static checks complete**, waits for every
+other job of the workflow and passes only when each of them succeeded; a
+skipped, cancelled or failed job fails it. It is the status check to require
+on `main`, because GitHub reads a required check that was skipped as passing.
+`tools/test_workflow_triggers.py` keeps its `needs` list complete.
+
 The static workflow also runs checksum-pinned actionlint. CodeQL analyzes the
 Python and JavaScript tooling and the workflow files, not VBA. PR analysis is
 read-only. None of these checks compiles VBA, executes Excel or proves 32-bit
@@ -107,6 +113,27 @@ member list differs between variants records each list under
   (`src/addin/`) calls a facade wrapper instead of its `_Impl` procedure;
 - the `public-surface:supported` or `public-surface:callback` list in
   `README.md` differs from the manifest.
+- a tracked Markdown file other than `CHANGELOG.md` names a project symbol
+  (prefix `DP_`, `M_`, `TST_`, `Ribbon_`, `UF_`, `gDP_`, `mDP_`, `cDP_`, or
+  `cDatePicker`) that is not in the code of `src/`, `test/` or `demo/` (#15).
+  Comments do not count as code; string literals do. `Name*` must match at
+  least one name; a name followed by a lower-case file extension is a file
+  name and is left to the link gate. Both parts of `Module.Member` are
+  checked; URLs and Markdown link targets are skipped. Names compare
+  case-insensitively, as VBA resolves them; an all-lower-case token such as
+  `dp_show_picker` is a resource id and is skipped. Markdown emphasis
+  (`*Name*`, `**Name**`, `_Name_`) is not part of a name.
+- a manifest procedure named in that Markdown has no `docs_contract`, or its
+  `docs_contract` is not the date of its current contract (#15, criterion 9).
+  The contract date is the procedure's Updated date; for a facade wrapper, the
+  later of the wrapper's and its `_Impl` procedure's (with `#If` variants, the
+  latest). The finding lists every line naming the procedure: re-read those
+  claims against the code, fix them, then set `docs_contract` to the date.
+  `docs_contract` on a procedure no Markdown names, or on a declaration that
+  is not a procedure, also fails. The association is by name: a claim that
+  does not name the procedure, a `Name*` prefix and a change inside a helper
+  the procedure calls are not seen; a procedure with no Updated date is left
+  to `check_vba_jumps`.
 
 Changing a supported entry in the manifest is the explicit compatibility
 decision; record it in `CHANGELOG.md` in the same pull request. The gate reads
@@ -152,14 +179,17 @@ catch broken calls while the large modules are split (#24).
 
 **What is analyzed.** `tools/vba-projects.json` declares each real VBA project
 separately, never merged: `packaged-hosts` (both release packages),
-`embedded-minimum` (production source alone, the smallest compilable import in
+`core-harness` (production source and the eight `test/M_cDP_Test*.bas` modules, without `demo/`;
+`tools/Certify-Excel.cmd -Configuration core-harness` runs it to prove the #35
+boundary in Excel), `embedded-minimum` (production source alone, the smallest compilable import in
 INSTALLATION.md), `embedded-with-demo` (production and demo source, without
 the harness) and `addin-without-demo` (production source with the add-in's
 `ThisWorkbook` and Ribbon; `tools/Build-Addin.cmd -Configuration
 addin-without-demo` builds it to prove the #86 boundary in Excel). A configuration may list `optional_macro_targets`: names it lacks
 on purpose because production runs them by name and reports their absence at
 run time; only `VBA-CALL-030` is lifted for them. `embedded-minimum` lists the
-two demo macros production runs by name (#86). Every configuration is analyzed in each environment of
+two demo macros production runs by name (#86); `core-harness` adds the two
+demo test macros the harness runs by name (#35). Every configuration is analyzed in each environment of
 `check_vba_conditionals.py`, so alternative `#If` declarations are never
 combined. A finding present in only some environments is reported as
 `configuration_dependent` and never as a definite defect.
@@ -186,8 +216,9 @@ them visible inside the project), then module names. An unresolved name is a
 defect only when it matches `project_name_patterns` in the manifest, which match
 case-insensitively, as VBA names do; anything else may be VBA, Excel, Office or
 MSForms and is counted as unknown. A literal macro target qualified by a standard
-module of the project (`"M_A.Name"`, no workbook prefix) is checked whatever its
-name; workbook-qualified and computed targets stay unknown.
+module of the project (such as `"M_DP_Timer.M_Timer_Tick"`, with no workbook
+prefix) is checked whatever its name; workbook-qualified and computed targets
+stay unknown.
 
 A procedure's use of its own name is a recursive call, and its arguments are
 checked, when the procedure is a Sub, or when a Function or Property Get uses it
@@ -441,7 +472,10 @@ The run:
    - verifies the result before replacing the file;
    - refuses a package that already has a Ribbon;
 7. removes the build machine's metadata with `tools/sanitize_package.py` (see
-   [Remove build-machine metadata](#remove-build-machine-metadata-from-a-package));
+   [Remove build-machine metadata](#remove-build-machine-metadata-from-a-package)),
+   then stamps the commit, version and UTC build time with
+   `tools/stamp_package.py` (see
+   [Stamp a package with its build](#stamp-a-package-with-its-build));
 8. records the package size and SHA-256, and runs `tools/inspect_vba_package.py`
    on it. The inspection is advisory and its verdict does not decide the build;
 9. opens the package read-only in a fresh Excel instance with a blank workbook,
@@ -476,11 +510,12 @@ the checkout (or `-BundleDir`), holds:
 
 | File | Content |
 | --- | --- |
-| `build.txt` | Verdict, commit, host, package hash, each automated package check and, with `-RibbonCheck`, the Ribbon answers |
+| `build.txt` | Verdict, commit, host, build stamp, package hash, each automated package check and, with `-RibbonCheck`, the Ribbon answers |
 | `summary.json` | The same, machine-readable, with the reasons for a FAIL; the checks are under `package_checks` |
 | `DATETIMEPICKER-build-<sha12>.xlam` | The package (`-PackageName` sets another name) |
 | `ribbon-injection.json` | Each injected part with its size and SHA-256, and the root relationship |
 | `package-metadata.json` | The metadata found and removed, and the parts removed or edited |
+| `package-stamp.json` | The build stamp added: source commit, version and UTC build time |
 | `package-inspection.json`, `.md` | The advisory package inspection |
 | `session.log` | Each step with its time |
 
@@ -589,6 +624,35 @@ Before replacing anything, it checks the result:
 `tools/Build-Addin.cmd` runs it before reopening and hashing the add-in, and
 `check_release.py` refuses a package that still carries any of it.
 
+## Stamp a package with its build
+
+`tools/stamp_package.py` adds `docProps/custom.xml` to a built package, with
+three custom document properties
+([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)):
+
+| Property | Value |
+| --- | --- |
+| `DateTimePicker.SourceCommit` | The full commit the package was built from |
+| `DateTimePicker.Version` | `VERSION` at that commit |
+| `DateTimePicker.BuildTime` | The build time, UTC, `YYYY-MM-DDTHH:MM:SSZ` |
+
+```sh
+python tools/stamp_package.py --package <package> --commit <full-sha> --version <x.y.z> [--report <file.json>]
+```
+
+Excel shows them under **File > Info > Properties > Advanced Properties >
+Custom**. The stamp is a diagnostic convenience: it tells which build a file
+came from, while the [release manifest](../RELEASING.md#release-manifest)'s
+SHA-256 binds the published bytes. The tool refuses a package that already has
+custom document properties (a fresh build has none), copies every other part
+unchanged, and checks that the stamp reads back before it replaces the file.
+`tools/Build-Addin.ps1` runs it after `sanitize_package.py`, before the package
+is hashed and reopened, and records it as `stamp` in `summary.json`;
+`tools/assemble_release.py` refuses a build whose stamp did not pass, and
+`check_release.py` refuses a v1.3.0 or later package whose stamp does not name
+the release commit and version. `tools/test_stamp_package.py` holds the
+fixtures.
+
 ## Render the user manual to PDF
 
 `tools/render_manual.py` turns `docs/USER_MANUAL.md` into one self-contained
@@ -656,6 +720,48 @@ traffic spike, a new star or fork, or a new referrer. It never calls the
 traffic API and never receives the App key or token; see SECURITY.md,
 "Repository automation credentials". Its fixtures run in `tool-tests`.
 
+## Scheduled workflow health
+
+A scheduled workflow can stop running without any failed run to show for it,
+and it cannot notice that itself (#15). The **Scheduled workflow health**
+workflow (`.github/workflows/workflow-health.yml`) runs
+`tools/workflow_health.py` daily and again each time a monitored workflow
+completes on `main`, so its own schedule is checked by runs it does not
+start. For every workflow with an `on.schedule`:
+
+| Item | Rule |
+|---|---|
+| Cadence | From the cron: `minute hour * * *` is daily (24 h), `minute hour * * weekday` weekly (168 h); `check_source` rejects any other form |
+| Freshness threshold | Twice the cadence plus 6 h (54 h daily, 342 h weekly), so one dropped run is tolerated |
+| Unhealthy | The workflow is not `active`; its latest completed scheduled run ended `failure`, `timed_out`, `startup_failure` or `action_required`; or no scheduled run succeeded within the threshold (none ever, once the workflow is older than the threshold) |
+
+While anything is unhealthy one issue titled *Scheduled workflow health alert*
+stays open. It is opened on the first problem, names the failed job and step
+of a failed run (a failed *Mint a short-lived traffic token* step points at the
+traffic App key; see SECURITY.md), gets a new description and a comment when
+the set of problems changes, and is closed with a comment on recovery. A
+cancelled run is not a failure; the threshold covers it. The health run
+succeeds once the issue is up to date and fails only when it cannot read the
+Actions API or write the issue, which the next health run then reports.
+
+`check_source` keeps the arrangement complete: every scheduled workflow needs
+a name and one daily or weekly cron, names are unique, and
+`workflow-health.yml` must be scheduled and list every other scheduled
+workflow under `on.workflow_run.workflows`, with `types: [completed]` and
+`branches: [main]`. A workflow added with a schedule is therefore monitored or
+the gate fails. Not covered: GitHub disabling every scheduled workflow at
+once after 60 days without repository activity, because no run is then left
+to report it.
+
+To check without touching the issue:
+
+```sh
+python tools/workflow_health.py --repo danielep71/VBA-DATETIMEPICKER --no-issue
+```
+
+`ScheduledHealthTests` (in `test_tooling.py`) and `test_workflow_health.py`
+hold the fixtures.
+
 ## Prepare and check one release record
 
 After building the two packages from the exact candidate, prepare one record:
@@ -686,10 +792,22 @@ python tools/check_release.py --evidence test-results/release-evidence.json \
   --assets-dir release-assets --static-report test-results/static-checks.json
 ```
 
+From v1.3.0 validation also needs `--manifest release-assets/release-manifest.json`
+([format](../RELEASING.md#release-manifest)). The validator recomputes the
+manifest from Git at the candidate, the record, the PDF and the exact
+`--evidence` bytes, refuses any difference, and requires the `customUI/` parts
+of both packages to be the `src/ribbon/` inputs byte for byte and their
+[build stamp](#stamp-a-package-with-its-build) to name the candidate and its
+version. For a record
+filled by hand, `--write-manifest <new file>` with `--evidence` and
+`--assets-dir` writes it; it never overwrites a file.
+
 After tagging, add `--require-tag` to verify the annotated tag and its target.
 After publication, the **Verify published release evidence** manual workflow
 accepts the candidate SHA and completed JSON, downloads the two published
-packages and validates their hashes. It uses trusted `main` tooling and reads
+packages, the PDF, `release-evidence.json` and, when the release has one,
+`release-manifest.json`, and validates their hashes. It runs on its own when a
+release is published. It uses trusted `main` tooling and reads
 the successful exact-candidate static workflow artifact (30-day retention),
 without executing candidate code. It makes no repository changes. If that
 artifact has expired, use the local commands with retained evidence; the hosted
@@ -736,21 +854,23 @@ python tools/assemble_release.py --candidate-sha <full-sha> \
 It refuses the input unless every folder names the candidate SHA, a clean tree
 and PASS; each package's SHA-256 is the same in its build, its package run and
 `release-assets/`, and never changed during a run; every dispatched suite
-completed and the suites dispatched equal the `TST_DP_RunSuiteSafe` calls in the
-candidate's harness; and Excel, Windows and bitness are known. Each pack's
+completed and the suites dispatched equal the `TST_DP_RegisterSuite` lines of
+`TST_DP_SuiteRegistry` in the candidate's `test/M_cDP_TestSupport.bas` (all of
+them with UI smoke, all but `UISmoke` without); and Excel, Windows and bitness are known. Each pack's
 expected total is the source run's total for the same commit, so a package that
 runs fewer assertions than its source fails. The record is then validated with
 `check_release.py`.
 
-It writes four files into a new or empty `--output-dir` and never overwrites
-one:
+It also refuses a build of any configuration but `packaged-hosts`. It writes
+five files into a new or empty `--output-dir` and never overwrites one:
 
 | File | Content |
 | --- | --- |
 | `release-evidence.json` | The record, with the PDF under `documents` |
+| `release-manifest.json` | The [release manifest](../RELEASING.md#release-manifest) (#16): the SHA-256 of every build and test input at the candidate, of the published files and of `release-evidence.json` as written |
 | `release-check.json` | `check_release.py`'s result: `pass` or `pass_with_limitations` |
 | `tag-message.txt` | The annotated tag's message in the RELEASING §9 template |
-| `release-notes.md` | The candidate's dated CHANGELOG section with links resolved at the tag, the downloads with SHA-256, the results of both packs on both packages, the environment, the manual checks and the deviations |
+| `release-notes.md` | The candidate's dated CHANGELOG section with links resolved at the tag, the downloads with SHA-256 (the manifest's included), the results of both packs on both packages, the environment, the manual checks and the deviations |
 
 A manual check `NOT RUN` with a named `accepted_by` becomes a deviation in the
 tag message and the notes. The tool tags nothing and publishes nothing.
@@ -791,7 +911,7 @@ holds:
 | `addin-build/`, `demo-build/` | The builds, with the release file names |
 | `addin-run/`, `demo-run/` | The package runs of `Certify-Excel.ps1 -Package` |
 | `manual/`, `manual-checks.json` | The PDF as downloaded from CI with the commit it was rendered from, and the six manual records |
-| `release-assets/` | The two packages, the PDF and `release-evidence.json`, as published |
+| `release-assets/` | The two packages, the PDF, `release-evidence.json` and `release-manifest.json`, as published |
 | `evidence/` | The output of `tools/assemble_release.py` |
 | `assets-check-<stamp>.json` | The check of `release-assets/` against the evidence before the confirmation |
 | `published/`, `published-check.json` | The release downloaded again, and its validation with the tag |
@@ -820,8 +940,9 @@ first moves its earlier folders aside as `<name>.failed-<yyyyMMdd-HHmmss>`,
 because the tools never write into a folder that is not empty. A release
 resumes only at the same commit; a rehearsal may keep steps that ran at an
 earlier commit of the tools, and `release.txt` says so. Whether step 8 was
-kept or not, the final confirmation step first checks the packages, the PDF
-and `release-evidence.json` in `release-assets/` against the evidence again
+kept or not, the final confirmation step first checks the packages, the PDF,
+`release-evidence.json` and `release-manifest.json` in `release-assets/`
+against the evidence again
 (`assets-check-<stamp>.json`), so files changed after an earlier run are never
 published.
 
@@ -839,11 +960,49 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
 
 - `_gatelib.py`: docstrings no longer refer to template-only tools;
   `capture_output=True` replaces the equivalent explicit pipes.
-- `check_committed_whitespace.py`: unchanged.
+- `check_committed_whitespace.py`: also enforces the line-ending policy of
+  `.gitattributes` (#15). Every text file is stored normalized, with no CRLF in
+  the blob; `.bas`, `.cls`, `.frm` and `.md` must be text files (not `binary` or `-text`) that check out as CRLF and LF respectively;
+  working-tree mode also rejects files on disk whose line endings differ from
+  their `eol` attribute. The self-test has a fixture for each defect.
 - `check_vba_conditionals.py`: Windows environments explicitly set `Mac=False`;
   the unknown-symbol fixture uses a genuinely unknown project symbol.
 - `check_vba_jumps.py`: evaluates each reachable conditional source separately,
-  retaining original line numbers for alternative procedure declarations.
+  retaining original line numbers for alternative procedure declarations. It
+  also checks procedure structure (#15): every `Sub`, `Function` or `Property`
+  is closed by the `End` of the same kind before the next opener, and every
+  `Exit Sub` / `Exit Function` / `Exit Property` matches its procedure. `Rem`
+  comments are ignored at line start, after a colon and after a numeric label.
+  It also checks the documentation headers (#15): the component header after
+  the `Attribute` and `Option` lines (`MODULE:` for standard modules, forms and
+  document modules, `CLASS:` for class modules, naming the `VB_Name`), and the
+  header after each procedure signature (lone apostrophe, banner, centered
+  UPPERCASE title, banner). Both need the fields from PURPOSE to NOTES in
+  order, each non-empty and indented three spaces. A component header then
+  ends with UPDATED and one valid `YYYY-MM-DD` date, and may add fields between
+  NOTES and UPDATED. A procedure header ends instead with a lone apostrophe
+  line, `' Author: <name>` and `' Updated: YYYY-MM-DD` (one valid date), right
+  before its closing banner; the former UPDATED field fails there (#305).
+  Every banner line must be 80 columns. A signature split by `#If VBA7` is
+  checked once, at the header after its active alternative.
+  With `--base` (`tools/check.py` passes the pull request's base revision in
+  CI), it also reports a stale Updated date (#15): a procedure whose code
+  changed since the merge base must carry a later Updated date than it had
+  there; a base from before #305 is read from its UPDATED field. Code is compared without comments, blank lines, indentation, line
+  continuations or identifier case, and with the house-style reformat undone
+  (renamed locals declared with `Dim`, `Static` or `Const` in the procedure, so a
+  `ReDim` of a module-level array keeps its name; `VBA.` qualifiers, `$` string functions, a named `Next`
+  counter, an explicit default `ByRef`, `vbNullString` for `""`, split `:`
+  statements (except in a single-line `If`, whose colon statements stay
+  conditional), a `Set local = Nothing` with no later use and no loop closing
+  after it, an empty `Case Else`, and an `Exit` just before the procedure's
+  `End`),
+  so a pure restyle keeps its date as the house style requires. Any other
+  change, string literals included, needs a new date. Each definition of a
+  procedure given in several `#If` branches is compared. New, removed and moved
+  procedures are not compared, and the component header's own UPDATED date is
+  not checked. Without `--base` (local runs and pushes) the stale check is
+  skipped; an unresolvable base fails the gate.
 - CodeQL workflow: adds the `actions` language and a timeout on the eligibility
   job (#151). Dependabot keeps the action pins current, so they can be newer
   than the template's; the actionlint pin matches it. CodeQL action paths are
@@ -855,5 +1014,113 @@ and mypy gates require; their behaviour is unchanged.
 `check.py`, `check_source.py`, `check_release.py`, their tests and the static/release
 workflows are DateTimePicker-specific adapters. They preserve `src/`, `demo/`
 and `test/`; no initializer is run and no full template-contract adoption is claimed.
+
+`check_source.py` also keeps the split regression harness to its contract
+(#61): every `test/` module other than the runner `M_cDP_Test` is
+`Option Private Module`; the only argument-free Public Subs, which Excel lists
+in the macro dialog (Alt+F8), are the runner's `TST_DP_RunAll`,
+`TST_DP_RunAll_WithUISmoke` and `TST_DP_ReportEnvironment`, and
+`demo/test/M_DEMO_TEST.bas` has none; and every suite registered in
+`TST_DP_SuiteRegistry` has a `TST_DP_RunSuiteSafe` case, and every case a
+registration.
+
+It also rejects UserForm resource defects (a `.frm` without a `.frx`
+reference, an untracked or out-of-folder `.frx`, an offset outside the file)
+and, for #15, any workflow job other than `traffic` in `daily-traffic.yml`
+that requests the `analytics` environment. The reader accepts only
+`environment: <name>` or a block mapping with `name: <name>`, where the name
+is plain or simply quoted and uses letters, digits, `_`, `.` and `-`; quoted
+keys and `\x`, `\u`, `\U` escapes are decoded first. Everything else fails
+closed: an expression, a flow mapping, a sequence, block scalar, tag, anchor,
+alias or merge key, a value continued on the next line or with an unterminated
+quote, an inline `jobs:` mapping, a flow-style job, indented top-level keys,
+and any line at the top level, on a job line or among a job's keys that is not
+a plain `key:` line or a sequence item (explicit `? key` / `: value` keys). Block-scalar contents (`run: |` scripts) and quoted scalars are not read
+as anchors or aliases. A backstop then rejects any other non-comment mention of
+`analytics` in a workflow. The check is a text-level guard, not a YAML parser;
+the environment's protection rules remain the access control.
+`FormResourceTests` and `AnalyticsEnvironmentTests` hold the negative fixtures.
+
+For the #15 workflow failure policy, `check_source.py` reads each workflow's
+plain block YAML (mappings, sequences, block and continued scalars, quoted
+keys) and rejects any step that can hide a failure:
+
+- a job with `continue-on-error`, or a step with it unless its name contains
+  `(advisory` or a later step of the same job reads `steps.<id>.outcome`
+  (`.conclusion` does not count: `continue-on-error` turns it into success);
+- a run script that turns off `errexit` or `pipefail` (`set +e`,
+  `set +o pipefail`), discards a failure with `|| true`, `|| :`, `|| exit 0`
+  or `|| echo` / `|| printf` without an `exit`, or captures `$?` in a variable
+  it never reads; `|| true` after `head`, `tail`, `cat`, `echo` or `printf` is
+  diagnostic output and is allowed only when every command it rescues is one
+  of these. A `{ ... }` or `( ... )` fallback is read as a whole, even over
+  several lines, and a line that ends with `||`, `&&` or `|` is read together
+  with the next line, as bash runs it. Comments are stripped with quote
+  awareness, so a `#` inside a quoted string does not hide the rest of a line,
+  and the literal text of a quoted string is not read as shell syntax; the
+  `$( ... )` and backtick substitutions inside it are, because they run;
+- a pipe in a script not run by `shell: bash` (step, job or workflow
+  default) before `set -o pipefail` is in force, because only `shell: bash`
+  runs with `pipefail`. Only an unconditional top-level `set -o pipefail`
+  counts: at the start of a list, outside any `if`, loop, `case`, `{ }` or
+  `( )`, and not part of a pipeline; any other form counts as absent;
+- a shell other than `bash` and `sh`, the Windows default shell, a `steps`
+  value or a step that is not a block, and any line that is not a plain
+  `key:` line or a sequence item.
+
+The check is text-level, not a shell parser: it does not prove that an
+`outcome` check really fails the job, and shell forms it does not model
+(`trap`, `eval`, functions, a `case` pattern with `|`, here-documents) are
+read as plain text. Workflows should keep their run scripts to the forms
+above. `WorkflowFailurePolicyTests` holds the negative fixtures.
+
+For the #15 rule that secret material never reaches diagnostic output,
+`check_source.py` also reads every run script. GitHub masks registered
+secrets and tokens in logs, but not values derived from them, and a shell
+trace prints every expanded word. A workflow fails the gate when:
+
+- a run script expands `${{ secrets.* }}`, `${{ github.token }}` or
+  `${{ steps.<id>.outputs.token }}` itself instead of reading an `env`
+  variable;
+- a script turns on tracing (`set -x`, `set -o xtrace`, `bash -x`, also after
+  other options such as `bash -e -x`), a step's
+  `shell` or a workflow- or job-level `defaults.run.shell` does, or the
+  workflow sets `ACTIONS_STEP_DEBUG` / `ACTIONS_RUNNER_DEBUG`. Text inside a
+  quoted string is not a command, so `echo "Do not enable set -x"` passes;
+- in a step whose effective `env` (workflow, job and step levels merged, the
+  step winning) holds a credential, the
+  script `echo`es or `printf`s that variable to the log, dumps the environment
+  (`env`, `printenv`, `export -p`, a bare `set`), or derives a value from it
+  with `base64` without masking that value. The derived value must be
+  assigned on its own line (`NAME=$( ... | base64 )`), and the first later
+  line that expands `$NAME` must be `echo "::add-mask::$NAME"`, written to
+  stdout with no redirection; masking the original credential does not mask
+  its encoding. A print piped into another command, captured by `$( )` or
+  backticks, or redirected to a file is not a log write (a plain `( )`
+  subshell still writes to the log), and `echo "::add-mask::..."` is
+  allowed; a print sent to stderr (`>&2`, `/dev/stderr`) still reaches the
+  log.
+
+The audit found the two `AUTHORIZATION: basic` headers of
+`daily-traffic.yml`, which encoded `GITHUB_TOKEN` in base64 without masking
+the result; both are now masked. The check reads text, and it has known
+limits:
+
+- it does not follow a credential copied into another variable;
+- it reads each script line on its own, so a `$( )` capture split over several
+  lines is reported as a print: keep a capture on one line;
+- it accepts a mask line that expands the derived variable with a parameter
+  transformation, such as `${NAME:0:8}`, which masks only that fragment:
+  always mask the whole `$NAME`;
+- it accepts the mask anywhere on the first line that uses the derived value,
+  so `echo "$NAME" && echo "::add-mask::$NAME"` passes: put the mask on its
+  own line before any other use;
+- it ends a print's arguments at a `;`, `|`, `&` or `)` even inside a
+  double-quoted string, so `echo "token; ${TOKEN:0:8}"` is not reported: never
+  print any part of a credential.
+
+The Python and Node tools are covered by review (none of them prints a
+token). `SecretOutputTests` holds the negative fixtures.
+
 The canonical template's provisioning, portfolio, generated-project pilots and
 Wiki publication machinery are not applicable to this existing repository.

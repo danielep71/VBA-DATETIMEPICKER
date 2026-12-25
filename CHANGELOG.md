@@ -99,6 +99,16 @@ Use only the categories needed by a release.
 
 ### Added
 
+- The demo workbook opens on a cover instead of a panel of instructions
+  ([#312](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/312)). The
+  **Start** sheet shows the version and source commit of the build, links to
+  the project, its Releases page and the user manual, and how to start, beside
+  a mosaic of cell fills generated from a fixed seed. An amber line says that
+  macros are disabled: it is shown in the saved file and hidden when macros
+  run, without marking the workbook as changed. A workbook created by the
+  add-in's **Demo** command gets the same cover without that line. When
+  macros run, the cover is zoomed to fill the window, between 50 and 200
+  percent; without macros it opens at 115 percent.
 - The menu under the Ribbon **Show Picker** button has **Insert Today** and
   **Insert Now** above **Reset** and **Demo**, separated from them
   ([#256](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/256)). They
@@ -301,6 +311,198 @@ Use only the categories needed by a release.
   **Fill Table Column** button on the demo sheet sits a few points lower, clear
   of the table ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
 
+- The VBA source follows the house layout more closely, with no change in
+  behavior:
+  - procedure titles are centered;
+  - statements sit 8 spaces in plus 4 per open block;
+  - blank lines around signatures and banners follow one rule;
+  - declaration groups are aligned;
+  - exit and error sections are named **EXIT PROCEDURE** and
+    **ERROR HANDLER**;
+  - `Case` labels no longer share a line with their statement;
+  - every `Select Case` has a `Case Else`;
+  - event `Cancel` parameters are declared `ByRef`;
+  - local variables use PascalCase names, for example `ItemLabel` instead of
+    `Lbl_Item` and `FormHwnd` instead of `hWndForm`;
+  - every module and procedure has a documentation header: the nine fields
+    from PURPOSE to UPDATED, or a short form with at least PURPOSE and UPDATED
+    for a small private helper;
+    only the test module's own header keeps `=` banners.
+
+  These are the three layout passes
+  ([#278](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/278)).
+- Procedures whose exit and error paths sat outside the house sections now
+  have an **INITIALIZE**, an **EXIT PROCEDURE** with an explicit exit, and an
+  **ERROR HANDLER**, with no change in behavior. Four helpers that report
+  through out parameters (`M_ContextMenu_BarIsClean`, `M_ContextMenu_TryRemove`,
+  `M_KeyboardShortcut_TryRemove`, `M_Timer_TryStop`) get the full layout.
+  Procedures that arm their handler after a guard on purpose, or share one exit
+  between the normal and error paths, keep that structure
+  ([#282](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/282)).
+- The regression harness `test/M_cDP_Test.bas` no longer needs `demo/`. It
+  builds its own `TST_DP_RESULTS` sheet: same bands, columns and frozen rows,
+  without the demo-only hidden columns, tab colour and window settings. The
+  `DemoFastMode` and `DemoBuilder` suites moved to the new module
+  `demo/test/M_DEMO_TEST.bas`. The harness runs them by name when that module
+  is imported, and records "Demo suites not run" when it is not. Both release
+  packages import it, so their runs keep all 41 suites. `DemoBuilder` now builds
+  one template sheet itself, the build every harness run used to do, and holds
+  the installed-demo probe check that was in `RibbonDemo`. A new
+  `core-harness` configuration in `tools/vba-projects.json` (production source
+  and harness, without `demo/`) is checked like the others and can be run with
+  `tools/Certify-Excel.cmd -Configuration core-harness`
+  ([#35](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/35)).
+- The regression harness is split into eight modules
+  ([#61](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/61)).
+  `test/M_cDP_Test.bas` stays the runner, with the same entry points and
+  callbacks; the run engine, result recording and shared helpers move to
+  `M_cDP_TestSupport`, and the suites to `M_cDP_TestSettings`,
+  `M_cDP_TestUI`, `M_cDP_TestWriteBack`, `M_cDP_TestRuntime`,
+  `M_cDP_TestIntegrations` and `M_cDP_TestWindow`. Those seven modules are
+  `Option Private Module`, so the macro list shows only the runner macros. The
+  suites are registered once, in `TST_DP_SuiteRegistry`, which decides what
+  each run dispatches; `tools/assemble_release.py` now counts the expected
+  suites from those registrations. The new `TST_DP_RunSuites` runs chosen
+  suites with the full setup and teardown, and records an unknown or empty
+  selection as a failure. Run states, cleanup accounting and the summary cells
+  are unchanged. `tools/check_source.py` checks the module layout, the macro
+  list and that registry and dispatch agree. Harness procedures that lacked
+  part of the documentation header now have all nine fields, with no change in
+  behavior.
+- The demo builder is split into five private modules
+  ([#62](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/62)).
+  `demo/M_DEMO_BUILDER.bas` keeps the sheet build, reset and template; the
+  fast-mode transaction moves to `M_DEMO_FASTMODE`, the formatting and range
+  helpers to `M_DEMO_FORMAT`, the tables to `M_DEMO_TABLE` and the shape
+  buttons to `M_DEMO_BUTTONS`. `M_DP_DEMO` still composes the demo; only its
+  header comments change. Builder errors name the module that now holds the procedure, for
+  example `M_DEMO_FASTMODE.DEMO_FastMode_Begin`. Button actions are
+  workbook-qualified procedure names without a module name, so existing
+  buttons keep working. The Ribbon **Demo** message for a missing demo now
+  asks for `demo/M_DP_DEMO.bas` and the `demo/M_DEMO_*.bas` modules.
+  `tools/check_source.py` requires every builder module to be
+  `Option Private Module` and keeps the application settings of the fast-mode
+  transaction inside `M_DEMO_FASTMODE`.
+- A label hook with a click action now checks the binding when it is
+  initialized, not when the label is first clicked
+  ([#28](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/28)).
+  `cDatePickerLabelHook.Initialize` raises error `vbObjectError + 517` for a
+  click handler and `vbObjectError + 518` for an action that the new
+  registry in `M_DP_FormBridge` does not list; the message names the event,
+  owner type, label, member and action. The check calls nothing on the form,
+  so no click, drag or write-back runs. A blank action stays valid for
+  hover-only and drag-only labels. A click that fails keeps its error number,
+  and its source now also names the event and the handler. A suppressed hover
+  or drag failure is written to the Immediate window with the event, label and
+  member, and still does not interrupt the form. `DP_PICKER_ITEM_COUNT` moves
+  from `UF_DatePicker` to `M_DP_FormLayout`. `tools/check_source.py` keeps the
+  registry equal to the form's action router, checks that the form declares the
+  hover and drag members the hook calls, and that every hook the form creates
+  is stored in a hook collection. The `FormBridge` suite tests the registry and
+  valid and invalid bindings on a hidden form.
+- Three static checks now cover more of
+  [#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15), with no new
+  gate, so `tools/check.py` still runs thirteen:
+  - `check_vba_jumps` also checks procedure structure: each `Sub`, `Function`
+    or `Property` must be closed by the `End` of the same kind, and an
+    `Exit Sub` / `Exit Function` / `Exit Property` must match its procedure;
+  - `check_committed_whitespace` also checks line endings: no text file is
+    committed with CRLF, VBA exports and Markdown must be text files that
+    check out as CRLF and LF respectively, as `.gitattributes` declares (a
+    `binary` or `-text` attribute on them fails), and working-tree mode checks
+    the files on disk;
+  - `check_source` rejects any workflow job other than the traffic export that
+    requests the `analytics` environment, any environment not written as a
+    plain `environment: <name>` or block `name: <name>` (expressions, flow
+    mappings, anchors, aliases, explicit keys, continuation lines, flow-style
+    jobs and indented layouts fail closed), and any other mention of `analytics` in a
+    workflow; its UserForm resource checks now have negative fixtures.
+- `check_vba_jumps` also checks the documentation headers
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with no new gate. Every component must open with a `MODULE:` or `CLASS:`
+  header naming its `VB_Name`, every procedure must follow its signature with
+  a lone apostrophe, a banner, a centered UPPERCASE title and a banner, and both
+  must carry the nine fields from PURPOSE to UPDATED in order, none empty, with
+  one valid `YYYY-MM-DD` date under UPDATED. Every banner line must be 79
+  columns. A component may add its own fields between NOTES and UPDATED. The
+  gate does not judge whether an UPDATED date is still current. One procedure
+  header in `M_DP_Runtime` lost a duplicated apostrophe line; no code changed.
+- `check_public_surface` also checks the symbols named in the documentation
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with no new gate. Every project symbol (prefix `DP_`, `M_`, `TST_`,
+  `Ribbon_`, `UF_`, `gDP_`, `mDP_`, `cDP_`, or `cDatePicker`) named in a
+  tracked Markdown file must still be in the code of `src/`, `test/` or
+  `demo/`; a name kept only in a comment does not count. `CHANGELOG.md` is
+  exempt, because it names removed symbols on purpose. The README API lists
+  were already compared with the public-surface manifest (#234).
+- `check_source` also enforces the workflow failure policy
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with no new gate. No job may set `continue-on-error`; a step may only when its
+  name says `(advisory` or a later step reads its `steps.<id>.outcome`. Run
+  scripts may not turn off `errexit` or `pipefail`, discard a failure with
+  `|| true`, `|| :`, `|| exit 0` or `|| echo`, or capture `$?` without reading
+  it; `|| true` is allowed only when every command it rescues is `head`,
+  `tail`, `cat`, `echo` or `printf`, as diagnostic output. A pipe outside
+  `shell: bash` needs an unconditional top-level `set -o pipefail` before it,
+  and other shells fail closed. Quoted text is not read as shell syntax. The advisory VBA call report in
+  `static-checks.yml` now appends its summary even when the report fails.
+- Scheduled workflows are monitored
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)). The new
+  **Scheduled workflow health** workflow runs daily and after each monitored
+  workflow completes on `main`; `tools/workflow_health.py` keeps one alert
+  issue open while a scheduled workflow is disabled, its latest scheduled run
+  failed, or no scheduled run has succeeded within twice its cadence plus six
+  hours (54 h daily, 342 h weekly). The issue names the failed job and step,
+  is updated when the problems change and is closed on recovery. The cadence
+  comes from each cron, and `check_source` rejects a scheduled workflow whose
+  cron is not daily or weekly, that has no name, or that the health
+  workflow's `workflow_run` list does not follow. The traffic export now says
+  whether an HTTP 401 or 403/404 points at a rejected key or a missing
+  permission.
+- `check_source` keeps secret material out of workflow logs
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with 13 gates. A run script may not expand a secret or token expression
+  itself, turn on shell tracing (also through `defaults.run.shell`), print or
+  dump a credential held in its `env`, or encode one with `base64` unless the
+  encoded value is masked before its first use, and no workflow may set
+  `ACTIONS_STEP_DEBUG` or `ACTIONS_RUNNER_DEBUG`. The two
+  `AUTHORIZATION: basic` headers of `daily-traffic.yml`, built from the
+  base64 form of `GITHUB_TOKEN`, are now masked with `::add-mask::`.
+- `check_vba_jumps` reports a stale UPDATED date in pull requests
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)), still
+  with 13 gates: a procedure whose code changed since the base must carry a
+  later UPDATED date. Comments, layout, identifier case and the house-style
+  reformat are ignored, so a pure restyle keeps its date.
+- `check_public_surface` ties behavioural claims in the documentation to the
+  code they describe ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)),
+  still with 13 gates. A manifest procedure named in a tracked Markdown file
+  other than `CHANGELOG.md` records in `docs_contract` the UPDATED date its
+  claims were checked against; for a facade wrapper the date is the later of
+  the wrapper's and its `_Impl` procedure's. When the code changes and UPDATED
+  moves, the gate lists every line naming the procedure until the claims are
+  re-read and the date is updated.
+- `static-checks.yml` ends with a **Static checks complete** job
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)). It runs
+  even when another job fails or is skipped, and passes only when every other
+  job of the workflow succeeded, so it can be the one required status check on
+  `main`: GitHub reads a skipped required check as passing. A tool test fails
+  when its `needs` list misses a job or its condition is not `always()`.
+- `SECURITY.md` records the live protections of the `analytics` environment
+  ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)):
+  deployments limited to `main`, no required reviewers or wait timer,
+  administrator bypass allowed, and the names of its one secret and one
+  variable. The branch restriction was added during the inventory; before it,
+  any branch could deploy to the environment.
+- The comment layout of every VBA component follows the updated house style
+  ([#305](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/305)), with
+  no code change: banner lines are 80 columns instead of 79, procedure and
+  group titles are re-centered, and each procedure header ends with
+  `' Author:` and `' Updated:` lines instead of the UPDATED field, keeping its
+  date. Component headers keep UPDATED. `check_vba_jumps` enforces the new
+  layout (still 13 gates) and rejects the former UPDATED field in a procedure;
+  the stale-date check and `docs_contract` read the Updated line, and a pull
+  request base in the former layout is still read.
+
 ### Fixed
 
 - `tools/Release.ps1` expects the thirteen static gates that `tools/check.py`
@@ -332,6 +534,52 @@ Use only the categories needed by a release.
 - README shows the OpenSSF Best Practices **passing** badge, linked to the
   project's self-certification
   ([#275](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/275)).
+- Every procedure in `src`, `test` and `demo` now has all nine documentation
+  header fields, from PURPOSE to UPDATED
+  ([#236](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/236)). The
+  last three gaps were two grid-icon cache helpers and the write-back address
+  counter, whose body also moves to the section layout; no executable statement
+  changes.
+- RELEASING adds the wiki to the release procedure
+  ([#299](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/299)).
+  Section 4 reviews the wiki pages the release affects against the frozen
+  release branch and prepares the edits and the `UPDATE_NOTES` section without
+  publishing them. Section 11 publishes them after the GitHub Release, with
+  each page stamped with the release and the certified commit. The final
+  checklist and the certification record gain a wiki row, and CONTRIBUTING asks
+  pull requests to name the wiki pages they make wrong.
+- RELEASING adds a release tracker audit to the freeze, before the integration
+  PR is merged ([#301](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/301)).
+  It re-checks closed and open milestone issues, release pull request threads and
+  Final-head records, and the repository text, and records the result in the
+  certification record. The final checklist gains a row and CONTRIBUTING points
+  to the audit.
+- RELEASING section 1 has an optional style and performance review of the VBA
+  changed since the previous tag
+  ([#308](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/308)),
+  referenced from freeze step 1 without renumbering the steps. It covers what
+  the gates do not check, the slow patterns to look for on frequent paths, and
+  where findings go. It is not part of certification.
+- Each release from v1.3.0 publishes `release-manifest.json`
+  ([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)). It
+  records the certified commit and the SHA-256 of every source, test and
+  build-tool file at that commit, with its role (VBE import, document module,
+  Ribbon package part, tooling), and of each published file, including
+  `release-evidence.json`. `tools/assemble_release.py` writes it,
+  `tools/Release.cmd` publishes it, and `tools/check_release.py` recomputes it
+  and checks that both packages carry the Ribbon parts byte for byte; the
+  **Verify published release evidence** workflow checks the published one.
+  RELEASING documents the format, and SECURITY shows how to check a download
+  and its source against it.
+- Each built package carries its build stamp
+  ([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)): custom
+  document properties `DateTimePicker.SourceCommit`, `DateTimePicker.Version`
+  and `DateTimePicker.BuildTime` (UTC), visible in Excel under File > Info >
+  Properties > Advanced Properties. `tools/stamp_package.py` adds them;
+  `tools/Build-Addin.ps1` runs it after removing the build-machine metadata and
+  before hashing, and `tools/check_release.py` refuses a v1.3.0 or later
+  package whose stamp does not name the release commit and version. The stamp
+  is diagnostic; the manifest's hashes remain what verifies a file.
 
 ### Compatibility
 

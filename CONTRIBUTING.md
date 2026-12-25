@@ -289,6 +289,14 @@ impact and record it in `CHANGELOG.md`. Keep new helpers `Private` unless
 another component genuinely needs them, and never classify a `*_Test_*` seam as
 anything but `internal`.
 
+A procedure named in the documentation carries `docs_contract` in the
+manifest: the Updated date of the code its claims were last checked against
+(for a facade wrapper, the later of the wrapper's and its `_Impl`'s). A change
+that moves Updated makes `tools/check_public_surface.py` list every Markdown
+line naming the procedure; re-read those claims, correct them, and set
+`docs_contract` to the new date in the same pull request. `CHANGELOG.md` is
+history and is not checked.
+
 `M_DatePicker` is the non-private facade: supported declarations, the public
 types and enums they use, and callbacks live there. Every other production
 standard module must start with `Option Private Module`, which keeps its public
@@ -299,7 +307,7 @@ manifest records the issue that hides it in `pending`.
 The facade holds nothing else: no `Declare`, constant, variable, private
 member or logic. Each wrapper is one statement that calls `<Name>_Impl` in a
 private module, qualified with the module name, for example
-`M_DP_Core.DP_Show_Impl`. Calls flow one way, from the facade to the private
+`M_DP_Picker.DP_Show_Impl`. Calls flow one way, from the facade to the private
 modules: internal code (other modules, the form and the classes) calls the
 `_Impl` procedure, never the wrapper. Callback names registered with Excel
 are strings that name the facade procedure. The add-in's own `ThisWorkbook`
@@ -326,6 +334,15 @@ code: `tools/check_source.py` fails if it does
 demo command runs the demo package by name through `Application.Run`, and the
 names it runs are listed under `demo_targets` in the manifest with the `demo/`
 module that must declare them.
+
+A runtime label hook names its click handler and action as strings, so the
+compiler cannot check them. `cDatePickerLabelHook.Initialize` checks a click
+binding against the label action registry in `M_DP_FormBridge`
+([#28](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/28)). A new
+action handled by `UF_PickerPanel_HandleAction` goes into that registry in the
+same change: `tools/check_source.py` fails when the router and the registry
+differ, when the form lacks a hover or drag member the hook calls, or when a
+hook the form creates is not stored in a hook collection.
 
 `Application.OnKey` is an explicit ownership exception. Excel exposes no getter
 for the predecessor binding. The DatePicker may remove only the binding it
@@ -383,6 +400,21 @@ under review.
 - Record exact commit, Excel/Windows/Office bitness, test verdict, skipped paths, and cleanup result.
 
 A source regression pass does not by itself certify a packaged `.xlam` or demo workbook. Release evidence must establish the relationship among the tested source, rebuilt asset, artifact hash, release notes, and tag.
+
+A release is built, certified and recorded in this order, all at one frozen
+commit: build both packages from it (`tools/Build-Addin.cmd`,
+`tools/Build-Demo.cmd`); run both packs on the source and inside each built
+package (`tools/Certify-Excel.cmd`, with `-Package`); assemble
+`release-evidence.json` and `release-manifest.json` from those results and the
+tested bytes (`tools/assemble_release.py`); tag and publish; download the
+release again and verify it. `tools/Release.cmd` runs the whole chain
+([RELEASING.md](RELEASING.md#one-command)). A package rebuilt or edited after
+its test is a different, uncertified file, and a new commit needs new builds
+and certification: the tools refuse results from another commit, a dirty
+checkout or a changed file. The [release manifest](RELEASING.md#release-manifest)
+records the SHA-256 of every source, test and tool file of the commit and of
+every published file, and [SECURITY.md](SECURITY.md#verify-a-download) shows
+how a user checks a download against it.
 
 ### Evidence principles
 
@@ -446,6 +478,10 @@ Remove non-applicable fields, but do not omit a material limitation.
 Installation or packaging changes must keep [INSTALLATION.md](INSTALLATION.md) current. Release preparation must follow [RELEASING.md](RELEASING.md).
 
 Update the README, affected wiki/contract pages, examples, installation/recovery guidance, and the `[Unreleased]` section of `CHANGELOG.md` for user-visible changes.
+
+The wiki is a separate repository, so a pull request cannot change it. When a change makes a wiki page wrong or incomplete, name the page and what changes in the pull request description. The maintainer reviews those pages against the frozen release branch and publishes them after the GitHub Release ([RELEASING.md](RELEASING.md), sections 4 and 11).
+
+Keep issue and pull request text accurate as work lands: ticked criteria need evidence, and links and the `blocked` label must match the current state. The maintainer audits the release tracker before every release ([RELEASING.md](RELEASING.md#audit-the-release-tracker)).
 
 Documentation must say:
 

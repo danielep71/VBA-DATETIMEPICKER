@@ -58,13 +58,16 @@ def write_json(path: Path | None, value: object) -> None:
 
 
 def parse_report_args(
-    argv: list[str], *, description: str | None = None
+    argv: list[str], *, description: str | None = None, base: bool = False
 ) -> argparse.Namespace:
+    """The shared gate options; ``base`` adds ``--base`` for a pull request's base revision."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--output", type=Path)
     parser.add_argument("--summary", type=Path)
     parser.add_argument("--self-test", action="store_true")
+    if base:
+        parser.add_argument("--base", help="Pull request base revision")
     return parser.parse_args(argv)
 
 

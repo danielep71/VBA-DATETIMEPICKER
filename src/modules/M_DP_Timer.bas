@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Timer
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the picker's live footer clock through Application.OnTime
 '
@@ -48,17 +48,17 @@ Option Private Module
 '
 ' UPDATED
 '   2026-11-21
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_TIMER_SECONDS        As Long = 1   'Live clock interval in seconds
     Private Const DP_TIMER_LATEST_SECONDS As Long = 30  'Bounded OnTime delivery window in seconds
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mDP_NextTickTime               As Date      'Next OnTime tick
     Private mDP_TimerIsRunning             As Boolean   'Timer running flag
     Private mDP_TimerProcedureName         As String    'Qualified OnTime timer procedure name
@@ -82,19 +82,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                    TIMER
+'                                     TIMER
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function M_Timer_GetProcedureName() As String
 
 '
-'------------------------------------------------------------------------------
-'                         TIMER GET PROCEDURE NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           TIMER GET PROCEDURE NAME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the cached workbook-qualified DatePicker timer procedure name
 '
@@ -125,57 +125,57 @@ Private Function M_Timer_GetProcedureName() As String
 '   The workbook-name check protects Save As / rename scenarios during a live
 '   Excel session
 '
-' UPDATED
-'   2026-05-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME                 As String = "M_Timer_GetProcedureName"
     Const TIMER_TICK_PROCEDURE      As String = "M_Timer_Tick"
 
     Dim CurrentWorkbookName         As String       'Current host workbook name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CURRENT WORKBOOK NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the current host workbook name
         CurrentWorkbookName = VBA.CStr(ThisWorkbook.Name)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REBUILD CACHE WHEN NEEDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the cached procedure name when empty or stale
         If VBA.LenB(mDP_TimerProcedureName) = 0 _
         Or VBA.StrComp(mDP_TimerProcedureWorkbookName, CurrentWorkbookName, vbBinaryCompare) <> 0 Then
             'Build the workbook-qualified timer callback
-                mDP_TimerProcedureName = M_GetQualifiedMacroName(TIMER_TICK_PROCEDURE)
+            mDP_TimerProcedureName = M_GetQualifiedMacroName(TIMER_TICK_PROCEDURE)
             'Store the workbook name used for this cache entry
-                mDP_TimerProcedureWorkbookName = CurrentWorkbookName
+            mDP_TimerProcedureWorkbookName = CurrentWorkbookName
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN PROCEDURE NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the cached timer procedure name
         M_Timer_GetProcedureName = mDP_TimerProcedureName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Clear stale timer procedure cache
         mDP_TimerProcedureName = vbNullString
@@ -192,11 +192,10 @@ Private Function M_Timer_ApplySchedule( _
     ByVal LatestTime As Date, _
     ByVal ProcedureName As String, _
     ByVal ScheduleFlag As Boolean) As Boolean
-
 '
-'------------------------------------------------------------------------------
-'                        APPLY A TIMER SCHEDULING CALL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         APPLY A TIMER SCHEDULING CALL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   The single point through which every Application.OnTime call is made, and the
 '   recorder of what was asked for
@@ -241,18 +240,18 @@ Private Function M_Timer_ApplySchedule( _
 '   The injected fault is one-shot and is consumed whether or not it is observed,
 '   so an armed fault can never leak into a later test
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim FaultNumber     As Long         'One-shot injected failure being consumed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD THE REQUEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a scheduling call raise into its caller
         On Error Resume Next
     'Record what this call asked for, before it is attempted
@@ -266,9 +265,9 @@ Private Function M_Timer_ApplySchedule( _
     'Assume the call fails until it is accepted
         M_Timer_ApplySchedule = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONSUME AN INJECTED FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Consume a one-shot injected failure instead of calling Excel
         If mDP_TimerFaultNumber <> 0 Then
             FaultNumber = mDP_TimerFaultNumber
@@ -279,9 +278,9 @@ Private Function M_Timer_ApplySchedule( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALL EXCEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Schedule with a bounded delivery window, or cancel by matching identity
         Err.Clear
         If ScheduleFlag Then
@@ -312,11 +311,10 @@ Private Sub M_Timer_RetainUnresolved( _
     ByVal EarliestTime As Date, _
     ByVal LatestTime As Date, _
     ByVal ProcedureName As String)
-
 '
-'------------------------------------------------------------------------------
-'                      RETAIN AN UNRESOLVED REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RETAIN AN UNRESOLVED REGISTRATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Records the exact registration a failed cancellation left outstanding
 '
@@ -346,13 +344,13 @@ Private Sub M_Timer_RetainUnresolved( _
 '   This is deliberately distinct from a healthy current registration. An
 '   unresolved registration must never be treated as a running timer
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETAIN THE REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let bookkeeping raise into a caller
         On Error Resume Next
     'Store the exact identity the cancellation failed on
@@ -368,9 +366,9 @@ End Sub
 Private Sub M_Timer_ResolveUnresolved()
 
 '
-'------------------------------------------------------------------------------
-'                     RESOLVE AN UNRESOLVED REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      RESOLVE AN UNRESOLVED REGISTRATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Drains the outstanding registration once it can no longer fire
 '
@@ -397,13 +395,13 @@ Private Sub M_Timer_ResolveUnresolved()
 '   Called by all three drains: a stale callback arriving, a successful retry
 '   cancellation, and expiry of the retained LatestTime
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRAIN THE REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let bookkeeping raise into a caller
         On Error Resume Next
     'Forget the retained registration
@@ -421,9 +419,9 @@ End Sub
 Private Function M_Timer_TryDrainUnresolved() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                       TRY TO DRAIN THE REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         TRY TO DRAIN THE REGISTRATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a fresh registration may be scheduled
 '
@@ -458,13 +456,13 @@ Private Function M_Timer_TryDrainUnresolved() As Boolean
 '   The retry runs on every attempt. Only the refusal diagnostic is
 '   de-duplicated; suppressing the retry would strand the barrier
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ATTEMPT THE DRAINS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a drain attempt raise into a caller
         On Error Resume Next
     'Nothing outstanding means scheduling may proceed
@@ -502,9 +500,9 @@ End Function
 Private Sub M_Timer_ReportRestartRefusal(ByVal EntryPoint As String)
 
 '
-'------------------------------------------------------------------------------
-'                        REPORT A RESTART REFUSAL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           REPORT A RESTART REFUSAL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a diagnostic once while restarts are refused
 '
@@ -532,13 +530,13 @@ Private Sub M_Timer_ReportRestartRefusal(ByVal EntryPoint As String)
 '   Diagnostic only. It never suppresses the cancellation retry and never affects
 '   whether a registration is outstanding
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT THE REFUSAL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a diagnostic raise into a caller
         On Error Resume Next
     'Report only once per outstanding registration
@@ -560,9 +558,9 @@ End Sub
 Public Sub M_Timer_EnsureHealthy(ByVal EntryPoint As String)
 
 '
-'------------------------------------------------------------------------------
-'                        ENSURE THE LIVE CLOCK IS HEALTHY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       ENSURE THE LIVE CLOCK IS HEALTHY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   The only cross-module entry point to the timer health check
 '
@@ -609,13 +607,13 @@ Public Sub M_Timer_EnsureHealthy(ByVal EntryPoint As String)
 '   it does not appear in the macro dialog, and #25 classifies it as internal
 '   rather than supported API
 '
-' UPDATED
-'   2026-09-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let the bridge raise into a caller
         On Error Resume Next
     'Run the health check and nothing else
@@ -628,9 +626,9 @@ End Sub
 Private Sub M_Timer_CheckHealth(ByVal EntryPoint As String)
 
 '
-'------------------------------------------------------------------------------
-'                          CHECK TIMER HEALTH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              CHECK TIMER HEALTH
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Repairs a live clock whose registration was dropped by Excel
 '
@@ -671,19 +669,19 @@ Private Sub M_Timer_CheckHealth(ByVal EntryPoint As String)
 '   healed here. That case is a barrier, not a dropped tick, and is drained by
 '   M_Timer_TryDrainUnresolved
 '
-' UPDATED
-'   2026-09-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim NextEarliest    As Date         'Registration time of the replacement tick
     Dim NextLatest      As Date         'Bounded delivery deadline of the replacement tick
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECIDE WHETHER RECOVERY IS DUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a health check raise into a caller
         On Error Resume Next
     'A logically inactive timer has nothing to repair
@@ -695,9 +693,9 @@ Private Sub M_Timer_CheckHealth(ByVal EntryPoint As String)
     'A registration still inside its delivery window is healthy
         If VBA.Now <= mDP_TimerLatestTime Then GoTo ExitProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPLACE THE EXPIRED REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the stale active-registration state before rescheduling
         mDP_TimerIsRunning = False
         mDP_NextTickTime = 0
@@ -720,9 +718,9 @@ Private Sub M_Timer_CheckHealth(ByVal EntryPoint As String)
                 " | " & mDP_TimerLastErrDescription
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Clear any suppressed health-check error
         Err.Clear
@@ -732,9 +730,9 @@ End Sub
 Public Sub M_Timer_Test_ArmScheduleFault(ByVal ErrorNumber As Long)
 
 '
-'------------------------------------------------------------------------------
-'                      ARM A TIMER SCHEDULING FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         ARM A TIMER SCHEDULING FAULT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Makes the next scheduling or cancellation call fail deterministically
 '
@@ -763,13 +761,13 @@ Public Sub M_Timer_Test_ArmScheduleFault(ByVal ErrorNumber As Long)
 '   argument, so it does not appear in the macro dialog. It is classified
 '   internal in src/public-surface.json
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM THE FAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let arming raise into a caller
         On Error Resume Next
     'Store the one-shot fault
@@ -786,11 +784,10 @@ Public Sub M_Timer_Test_LastRegistration( _
     ByRef ScheduleFlag As Boolean, _
     ByRef ErrorNumber As Long, _
     ByRef CallCount As Long)
-
 '
-'------------------------------------------------------------------------------
-'                      READ THE LAST TIMER REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       READ THE LAST TIMER REGISTRATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports exactly what the last scheduling call asked Excel for
 '
@@ -819,13 +816,13 @@ Public Sub M_Timer_Test_LastRegistration( _
 '   Reading is free of side effects. It never drains, arms or reschedules
 '   anything
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COPY THE RECORDED VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a read raise into a caller
         On Error Resume Next
     'Copy the recorded registration
@@ -843,9 +840,9 @@ End Sub
 Public Function M_Timer_Test_IsUnresolved() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                   REPORT AN UNRESOLVED TIMER REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    REPORT AN UNRESOLVED TIMER REGISTRATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether a failed cancellation left a registration outstanding
 '
@@ -873,13 +870,13 @@ Public Function M_Timer_Test_IsUnresolved() As Boolean
 '   Deliberately does not retry the cancellation, so a test can observe the
 '   barrier before deciding to drain it
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT THE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a read raise into a caller
         On Error Resume Next
     'Report whether a registration is outstanding
@@ -892,9 +889,9 @@ End Function
 Public Function M_Timer_Test_IsRunning() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                       REPORT THE LOGICAL TIMER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        REPORT THE LOGICAL TIMER STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether the timer is logically active
 '
@@ -921,13 +918,13 @@ Public Function M_Timer_Test_IsRunning() As Boolean
 '   Deliberately does not call M_Timer_CheckHealth, so a test can observe a
 '   dropped registration before recovery is triggered
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT THE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a read raise into a caller
         On Error Resume Next
     'Report the logical timer state
@@ -940,9 +937,9 @@ End Function
 Public Sub M_Timer_Test_ExpireRegistration()
 
 '
-'------------------------------------------------------------------------------
-'                    EXPIRE THE RETAINED REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       EXPIRE THE RETAINED REGISTRATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Backdates the retained delivery deadlines so expiry can be tested
 '
@@ -970,13 +967,13 @@ Public Sub M_Timer_Test_ExpireRegistration()
 '   Backdates only the deadlines. It never cancels, schedules or drains anything,
 '   so what the production code then does is the thing under test
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BACKDATE THE DEADLINES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a test seam raise into a caller
         On Error Resume Next
     'Backdate the current registration deadline when one exists
@@ -995,9 +992,9 @@ End Sub
 Public Sub M_Timer_Test_Reset()
 
 '
-'------------------------------------------------------------------------------
-'                        RESET TIMER TEST STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RESET TIMER TEST STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the recorder, the injected fault and the barrier to a known state
 '
@@ -1024,13 +1021,13 @@ Public Sub M_Timer_Test_Reset()
 '   This clears bookkeeping only. It does not cancel a live registration, so a
 '   suite must still stop the timer through the supported path
 '
-' UPDATED
-'   2026-08-30
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-30
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET THE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Never let a reset raise into a caller
         On Error Resume Next
     'Disarm any injected fault
@@ -1053,9 +1050,9 @@ End Sub
 Public Sub M_Timer_ApplyClockMode()
 
 '
-'==============================================================================
-'                           TIMER APPLY CLOCK MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            TIMER APPLY CLOCK MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the current DatePicker clock mode to the already-loaded picker form
 '
@@ -1108,13 +1105,13 @@ Public Sub M_Timer_ApplyClockMode()
 '   started later by the form open / initialize lifecycle when the picker becomes
 '   loaded
 '
-' UPDATED
-'   2026-05-06
-'==============================================================================
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_Timer_ApplyClockMode"
 
     Dim LoadedForm             As Object       'Loaded DatePicker form instance
@@ -1123,60 +1120,60 @@ Public Sub M_Timer_ApplyClockMode()
     Dim StopErrNumber          As Long         'Captured timer-stop error number
     Dim StopErrDescription     As String       'Captured timer-stop error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the clock-mode flag
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STOP EXISTING TIMER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stop any existing DatePicker timer before applying the current mode
         M_Timer_Stop
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE LOADED FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the already-loaded DatePicker form instance
         Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT WHEN NO FORM IS LOADED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit without starting a timer when the DatePicker form is not loaded
         If LoadedForm Is Nothing Then GoTo ExitProcedure
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFRESH LOADED FORM CLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Update the loaded DatePicker clock once
         LoadedForm.UF_DP_UpdateLiveClock
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' START LIVE TIMER WHEN ENABLED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the live timer only when live clock mode is enabled
         If gDP_ClockMode = DP_ClockMode_Live Then M_Timer_Start
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Release the loaded form reference
         Set LoadedForm = Nothing
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1211,9 +1208,9 @@ End Sub
 Public Sub M_Timer_Start()
 
 '
-'------------------------------------------------------------------------------
-'                           START TIMER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  START TIMER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts the DatePicker live footer clock timer
 '
@@ -1254,13 +1251,13 @@ Public Sub M_Timer_Start()
 '   The procedure name is workbook-qualified so OnTime can find the callback
 '   reliably when multiple workbooks or add-ins are open
 '
-' UPDATED
-'   2026-09-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Timer_Start"
 
     Dim ErrorNumber             As Long          'Captured error number
@@ -1268,29 +1265,29 @@ Public Sub M_Timer_Start()
     Dim NextEarliest            As Date          'Registration time of the next tick
     Dim NextLatest              As Date          'Bounded delivery deadline of the next tick
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HEAL A DROPPED REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Repair a chain Excel dropped before deciding the timer is already running.
     'This runs before the guard below because a dropped registration leaves the
     'running flag True with nothing scheduled
         M_Timer_CheckHealth PROC_NAME
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF ALREADY RUNNING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit if the timer is already running
         If mDP_TimerIsRunning Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRAIN AN UNRESOLVED REGISTRATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Refuse a fresh registration while an uncancelled one may still fire. The
     'retry runs on every attempt; only the diagnostic is de-duplicated
         If Not M_Timer_TryDrainUnresolved() Then
@@ -1298,31 +1295,31 @@ Public Sub M_Timer_Start()
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TIMER PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the workbook-qualified timer procedure name
         mDP_TimerProcedureName = M_Timer_GetProcedureName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALCULATE NEXT TICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Calculate the next tick and its bounded delivery deadline
         NextEarliest = VBA.Now + VBA.TimeSerial(0, 0, DP_TIMER_SECONDS)
         NextLatest = NextEarliest + VBA.TimeSerial(0, 0, DP_TIMER_LATEST_SECONDS)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SCHEDULE NEXT TICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Schedule the next timer tick and raise when Excel refuses it
         If Not M_Timer_ApplySchedule(NextEarliest, NextLatest, _
             mDP_TimerProcedureName, True) Then
             Err.Raise mDP_TimerLastErrNumber, PROC_NAME, mDP_TimerLastErrDescription
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ARM THE TIMER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Establish the armed state only after the schedule call was accepted, so a
     'refused schedule can never leave a false running state behind
         mDP_TimerIsRunning = True
@@ -1330,15 +1327,15 @@ Public Sub M_Timer_Start()
         mDP_TimerLatestTime = NextLatest
         mDP_TimerRefusalReported = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -1358,9 +1355,9 @@ End Sub
 Public Sub M_Timer_Stop()
 
 '
-'------------------------------------------------------------------------------
-'                           STOP TIMER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  STOP TIMER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stops the DatePicker live footer clock timer
 '
@@ -1410,13 +1407,13 @@ Public Sub M_Timer_Stop()
 '   Whether an unresolved registration should also make shutdown incomplete and
 '   retain the provider lease is #50's contract, not this routine's
 '
-' UPDATED
-'   2026-09-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Timer_Stop"
 
     Dim CancelErrNumber         As Long          'Captured cancellation error number
@@ -1424,15 +1421,15 @@ Public Sub M_Timer_Stop()
     Dim NameErrNumber           As Long          'Captured procedure-name error number
     Dim NameErrDescription      As String        'Captured procedure-name error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress timer-stop errors because this is a best-effort cleanup routine
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TIMER PROCEDURE NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the timer procedure name only when cancellation may need it
         If mDP_TimerIsRunning Then
             If mDP_NextTickTime <> 0 Then
@@ -1445,9 +1442,9 @@ Public Sub M_Timer_Stop()
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CANCEL SCHEDULED TICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Cancel the next scheduled timer tick when active and cancellable
         If mDP_TimerIsRunning Then
             If mDP_NextTickTime <> 0 Then
@@ -1466,9 +1463,9 @@ Public Sub M_Timer_Stop()
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR TIMER STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear timer running state
         mDP_TimerIsRunning = False
     'Clear next tick time
@@ -1478,9 +1475,9 @@ Public Sub M_Timer_Stop()
         mDP_TimerLatestTime = 0
     'Keep the cached timer procedure name for the next timer start
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DIAGNOSTICS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write procedure-name diagnostics only when resolution failed
         If NameErrNumber <> 0 Then
             Debug.Print PROC_NAME & _
@@ -1496,9 +1493,9 @@ Public Sub M_Timer_Stop()
                 " | " & CancelErrDescription
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE ERROR HANDLING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any suppressed timer-stop error
         Err.Clear
     'Restore normal error handling
@@ -1509,9 +1506,9 @@ End Sub
 Public Sub M_Timer_Tick_Impl()
 
 '
-'------------------------------------------------------------------------------
-'                           TIMER TICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  TIMER TICK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Timer_Tick
 '
@@ -1523,7 +1520,7 @@ Public Sub M_Timer_Tick_Impl()
 '   As documented on M_DatePicker.M_Timer_Tick
 '
 ' RETURNS
-'   As documented on M_DatePicker.M_Timer_Tick
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.M_Timer_Tick
@@ -1547,13 +1544,13 @@ Public Sub M_Timer_Tick_Impl()
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_Timer_Tick" 'Current procedure name
 
     Dim LoadedForm             As Object       'Loaded DatePicker form instance
@@ -1564,15 +1561,15 @@ Public Sub M_Timer_Tick_Impl()
     Dim StopErrNumber          As Long         'Captured timer-stop error number
     Dim StopErrDescription     As String       'Captured timer-stop error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable fail-safe error handling
         On Error GoTo FailSafe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF TIMER IS NOT RUNNING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A callback arriving while the timer is inactive is the stale one a failed
     'cancellation left outstanding. Drain it, do no work and do not reschedule
         If Not mDP_TimerIsRunning Then
@@ -1580,43 +1577,43 @@ Public Sub M_Timer_Tick_Impl()
             Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE LOADED FORM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the already-loaded DatePicker form instance
         Set LoadedForm = M_FormBridge_GetLoadedForm(DP_FORM_NAME)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STOP TIMER WHEN FORM IS NOT LOADED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stop the timer if the DatePicker form is no longer loaded
         If LoadedForm Is Nothing Then
             M_Timer_Stop
             GoTo ExitProcedure
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFRESH LOADED FORM CLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Update the loaded DatePicker form clock
         LoadedForm.UF_DP_UpdateLiveClock
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE TIMER PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the workbook-qualified timer procedure name
         mDP_TimerProcedureName = M_Timer_GetProcedureName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CALCULATE NEXT TICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Calculate the next tick and its bounded delivery deadline
         NextEarliest = VBA.Now + VBA.TimeSerial(0, 0, DP_TIMER_SECONDS)
         NextLatest = NextEarliest + VBA.TimeSerial(0, 0, DP_TIMER_LATEST_SECONDS)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SCHEDULE NEXT TICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Keep the chain alive only while Excel accepts the next registration
         If M_Timer_ApplySchedule(NextEarliest, NextLatest, _
             mDP_TimerProcedureName, True) Then
@@ -1628,18 +1625,18 @@ Public Sub M_Timer_Tick_Impl()
             mDP_TimerLatestTime = 0
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ExitProcedure:
     'Release the loaded form reference
         Set LoadedForm = Nothing
     'Exit after successful handling
         Exit Sub
 
-'------------------------------------------------------------------------------
-' FAIL-SAFE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 FailSafe:
     'Capture the original error number before cleanup can alter Err
         ErrorNumber = Err.Number
@@ -1675,21 +1672,20 @@ FailSafe:
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              VERIFIED TEARDOWN
+'                               VERIFIED TEARDOWN
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_Timer_TryStop( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           STOP THE TIMER, VERIFIED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stops the live clock and proves nothing is left pending
 '
@@ -1727,33 +1723,62 @@ Public Function M_Timer_TryStop( _
 '
 '   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Report any failure through the out parameters
+        On Error GoTo Failed
+    'Start with no reported failure
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    M_Timer_Stop
-    If mDP_TimerIsRunning Then
-        ErrorNumber = vbObjectError + 2711
-        ErrorDescription = "Timer remained logically active after stop"
+'-------------------------------------------------------------------------------
+' STOP TIMER
+'-------------------------------------------------------------------------------
+    'Stop the timer
+        M_Timer_Stop
+
+'-------------------------------------------------------------------------------
+' VERIFY STOP
+'-------------------------------------------------------------------------------
+    'Report a timer that still believes it is running
+        If mDP_TimerIsRunning Then
+            ErrorNumber = vbObjectError + 2711
+            ErrorDescription = "Timer remained logically active after stop"
+            Exit Function
+        End If
+    'Report a cancellation that could not be confirmed
+        If mDP_TimerUnresolved Then
+            ErrorNumber = vbObjectError + 2712
+            ErrorDescription = "Timer cancellation is unresolved; the retained callback may still fire"
+            Exit Function
+        End If
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'The timer is stopped and resolved
+        M_Timer_TryStop = True
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
-    End If
-    If mDP_TimerUnresolved Then
-        ErrorNumber = vbObjectError + 2712
-        ErrorDescription = "Timer cancellation is unresolved; the retained callback may still fire"
-        Exit Function
-    End If
 
-    M_Timer_TryStop = True
-    Exit Function
-
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Err.Clear
-    M_Timer_TryStop = False
+    'Report the failure through the out parameters
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Clear the error and report the stop as failed
+        Err.Clear
+        M_Timer_TryStop = False
 
 End Function

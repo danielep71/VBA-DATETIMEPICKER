@@ -208,6 +208,124 @@ class PublicSurfaceTests(unittest.TestCase):
                            "supported block differs from the manifest: missing ['DP_Get']")
         self.assertFinding(self.run_case(readme="# API\n"), "no public-surface:callback block")
 
+    def run_docs(self, docs: dict[str, str]) -> list[str]:
+        project = {FACADE: FACADE_SOURCE, IMPL: IMPL_SOURCE, "src/forms/UF_X.frm": FORM_SOURCE,
+                   "test/M_T.bas": TEST_SOURCE}
+        report = surface.analyze(project, MANIFEST, RIBBON, README, {"README.md": README, **docs})
+        return [str(f) for f in report["findings"]]
+
+    def test_documented_symbols_must_exist(self) -> None:
+        self.assertEqual(self.run_docs({"docs/A.md": "Call `DP_Open`, then `M_Impl.DP_Get_Impl`.\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "Call `DP_Removed`.\n"}),
+                           "docs/A.md:1: DP_Removed is not in the VBA code")
+        self.assertFinding(self.run_docs({"docs/A.md": "Line one\n    DP_Opened\n"}),
+                           "docs/A.md:2: DP_Opened is not in the VBA code")
+
+    def test_documented_symbol_in_a_comment_only_fails(self) -> None:
+        project = {FACADE: FACADE_SOURCE, IMPL: IMPL_SOURCE + "' DP_Ghost was removed\nRem DP_Spirit too\n",
+                   "src/forms/UF_X.frm": FORM_SOURCE, "test/M_T.bas": TEST_SOURCE}
+        report = surface.analyze(project, MANIFEST, RIBBON, README,
+                                 {"docs/A.md": "`DP_Ghost` and `DP_Spirit`\n"})
+        self.assertFinding([str(f) for f in report["findings"]], "DP_Ghost is not in the VBA code")
+        self.assertFinding([str(f) for f in report["findings"]], "DP_Spirit is not in the VBA code")
+
+    def test_documented_prefix_file_name_and_history(self) -> None:
+        self.assertEqual(self.run_docs({"docs/A.md": "The `DP_Get*` and `M_Area_Test_*` procedures.\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "The `DP_Lost*` procedures.\n"}),
+                           "no VBA name starts with DP_Lost")
+        self.assertEqual(self.run_docs({"docs/A.md": "See `assets/DP_Icon_64.png`.\n"}), [])
+        self.assertEqual(self.run_docs({"CHANGELOG.md": "Removed `DP_Removed`.\n"}), [])
+        self.assertEqual(self.run_docs({"docs/A.md": "See https://example.invalid/DP_Removed and #DP_Removed.\n"}),
+                         [])
+        self.assertEqual(self.run_docs({"docs/A.md": "[guide](docs/DP_Removed.md#DP_Removed) <http://x.invalid/DP_Gone>\n"}),
+                         [])
+
+    def test_documented_symbols_compare_case_insensitively(self) -> None:
+        self.assertEqual(self.run_docs({"docs/A.md": "`DP_OPEN`, `Dp_Open` and `DP_OPEN_IMP*`.\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "`Dp_Removed`\n"}), "Dp_Removed is not in the VBA code")
+        self.assertEqual(self.run_docs({"docs/A.md": "images/ (dp_removed_icon, dp_gone)\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "`DP_LOST*`\n"}), "no VBA name starts with DP_LOST")
+
+    def test_documented_symbol_emphasis_is_not_a_wildcard(self) -> None:
+        for text in ("*DP_Ope*", "**DP_Ope**", "_DP_Ope_", "__DP_Ope__"):
+            with self.subTest(text=text):
+                self.assertFinding(self.run_docs({"docs/A.md": f"See {text} here.\n"}),
+                                   "DP_Ope is not in the VBA code")
+        self.assertEqual(self.run_docs({"docs/A.md": "See *DP_Open*, **DP_Get** and _DP_Open_.\n"}), [])
+        self.assertEqual(self.run_docs({"docs/A.md": "Run TST_DP_Unknown_Thing and `TST_DP_Open*`.\n"}),
+                         ["docs/A.md:1: TST_DP_Unknown_Thing is not in the VBA code of src/, test/ or demo/",
+                          "docs/A.md:1: no VBA name starts with TST_DP_Open (named as TST_DP_Open*)"])
+
+    def test_documented_qualified_member_is_checked(self) -> None:
+        self.assertEqual(self.run_docs({"docs/A.md": "Run `\"M_Impl.DP_Open_Impl\"`.\n"}), [])
+        self.assertFinding(self.run_docs({"docs/A.md": "Run `\"M_Impl.DP_Missing_Probe\"`.\n"}),
+                           "DP_Missing_Probe is not in the VBA code")
+        self.assertFinding(self.run_docs({"docs/A.md": "Call M_Gone.DP_Open_Impl.\n"}),
+                           "M_Gone is not in the VBA code")
+
+    def run_claims(self, docs: dict[str, str], manifest: dict[str, Any] | None = None,
+                   wrapper: str = "2026-01-01", impl: str = "2026-02-01") -> list[str]:
+        facade = FACADE_SOURCE.replace("Public Sub DP_Open()\n",
+                                       f"Public Sub DP_Open()\n'\n' Author: A\n' Updated: {wrapper}\n'\n")
+        implementation = IMPL_SOURCE.replace("Public Sub DP_Open_Impl()\n",
+                                             f"Public Sub DP_Open_Impl()\n'\n' Author: A\n' Updated: {impl}\n'\n")
+        project = {FACADE: facade, IMPL: implementation, "src/forms/UF_X.frm": FORM_SOURCE,
+                   "test/M_T.bas": TEST_SOURCE}
+        report = surface.analyze(project, manifest or MANIFEST, RIBBON, "", {"README.md": README, **docs})
+        return [str(f) for f in report["findings"] if "public-surface:" not in str(f)]
+
+    def test_claims_need_the_current_contract_date(self) -> None:
+        findings = self.run_claims({"docs/A.md": "Intro\n`DP_Open` opens the picker.\n"})
+        self.assertEqual(findings, [
+            "src/public-surface.json: DP_Open: docs_contract is missing but the contract is dated 2026-02-01 "
+            "(DP_Open_Impl Updated); check the claims at README.md:3; docs/A.md:2, then set docs_contract to "
+            "2026-02-01"])
+        self.assertEqual(self.run_claims({}, self.changed("DP_Open", docs_contract="2026-02-01")), [])
+        self.assertFinding(self.run_claims({}, self.changed("DP_Open", docs_contract="2026-01-01")),
+                           "DP_Open: docs_contract is 2026-01-01 but the contract is dated 2026-02-01")
+
+    def test_claim_contract_is_the_later_of_wrapper_and_impl(self) -> None:
+        pinned = self.changed("DP_Open", docs_contract="2026-02-01")
+        self.assertFinding(self.run_claims({}, pinned, wrapper="2026-03-01"),
+                           "the contract is dated 2026-03-01 (DP_Open Updated)")
+        self.assertEqual(self.run_claims({}, self.changed("DP_Open", docs_contract="2026-03-01"),
+                                         wrapper="2026-03-01"), [])
+
+    def test_claim_on_an_internal_procedure_uses_its_own_date(self) -> None:
+        docs = {"docs/A.md": "`DP_Open_Impl` does the work.\n"}
+        manifest = self.changed("DP_Open", docs_contract="2026-02-01")
+        self.assertFinding(self.run_claims(docs, manifest),
+                           "DP_Open_Impl: docs_contract is missing but the contract is dated 2026-02-01 "
+                           "(DP_Open_Impl Updated); check the claims at docs/A.md:1")
+        for item in manifest["symbols"]:
+            if item["name"] == "DP_Open_Impl":
+                item["docs_contract"] = "2026-02-01"
+        self.assertEqual(self.run_claims(docs, manifest), [])
+
+    def test_claim_pin_rules(self) -> None:
+        pinned = self.changed("DP_Open", docs_contract="2026-02-01")
+        for item in pinned["symbols"]:
+            if item["name"] in ("DP_Click_Impl", "DP_LIMIT"):
+                item["docs_contract"] = "2026-02-01"
+        findings = self.run_claims({"docs/A.md": "`DP_LIMIT` caps it.\n"}, pinned)
+        self.assertFinding(findings, "DP_Click_Impl: no Markdown names it; remove docs_contract")
+        self.assertFinding(findings, "DP_LIMIT: docs_contract is only for procedures")
+        self.assertFinding(self.run_claims({}, self.changed("DP_Open", docs_contract="Feb 2026")),
+                           "DP_Open: docs_contract must be a YYYY-MM-DD date, not 'Feb 2026'")
+
+    def test_claims_skip_prefixes_history_and_undated_procedures(self) -> None:
+        readme_only = {"README.md": ""}
+        self.assertEqual(self.run_claims({**readme_only, "docs/A.md": "The `DP_Op*` procedures.\n",
+                                          "CHANGELOG.md": "Changed `DP_Open`.\n"}), [])
+        # DP_Get has no Updated line in the fixture: the banner check reports that, not this one.
+        self.assertEqual(self.run_claims({**readme_only, "docs/A.md": "`DP_Get` returns the mode.\n"}), [])
+
+    def test_claim_contract_takes_the_latest_conditional_definition(self) -> None:
+        source = IMPL_SOURCE.replace("Public Sub DP_Click_Impl()\nEnd Sub\n", (
+            "#If Mac Then\nPublic Sub DP_Click_Impl()\n'\n' UPDATED\n'   2026-04-01\n'\nEnd Sub\n"
+            "#Else\nPublic Sub DP_Click_Impl()\n'\n' Author: A\n' Updated: 2026-05-01\n'\nEnd Sub\n#End If\n"))
+        self.assertEqual(surface.contract_dates({IMPL: source})["dp_click_impl"], "2026-05-01")
+
     def test_implementation_modules_need_option_private_module(self) -> None:
         implementation = 'Attribute VB_Name = "M_Other"\nOption Explicit\nPrivate Sub Work()\nEnd Sub\n'
         findings = self.run_case(files={"src/modules/M_Other.bas": implementation})

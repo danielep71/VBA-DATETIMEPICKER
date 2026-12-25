@@ -112,7 +112,8 @@ at the candidate. This record is not validated by `check_release.py`:
 
 Record source import and package construction steps, including the `.frm/.frx`
 pair, Ribbon XML, relationships and custom images. The packaged harness includes
-`test/M_cDP_Test.bas` as specified in `tools/vba-projects.json`; its absence
+the eight `test/M_cDP_Test*.bas` modules and `demo/test/M_DEMO_TEST.bas` as specified in
+`tools/vba-projects.json`; their absence
 cannot be replaced by a different smoke test. Remove no harness after testing.
 
 ## 4. Packaged regression evidence
@@ -177,6 +178,8 @@ python tools/check_release.py --evidence test-results/release-evidence.json --as
 | Published-package release-check workflow URL and result | <!-- --> |
 | Downloaded filenames, sizes and SHA-256 comparison | <!-- --> |
 | Installation / packaged entry-path verification | <!-- --> |
+| Wiki commit, pages updated and their stamps | <!-- --> |
+| Release tracker audit: date, scope, fixes and items not examined | <!-- --> |
 | Deviations and explicitly accepting reviewer | <!-- none or details --> |
 
 The validator checks record consistency and file hashes; it does not execute

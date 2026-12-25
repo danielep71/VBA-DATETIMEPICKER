@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Settings
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Owns the DatePicker settings: defaults, persistence namespace, registry
 '   load and save, parsing, validation and the effective setting state
@@ -51,11 +51,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_SETTINGS_SECTION_DISPLAY      As String = "Display"                 'Display settings section
     Private Const DP_SETTINGS_SECTION_BEHAVIOR     As String = "Behavior"                'Behavior settings section
     Private Const DP_SETTINGS_SECTION_FEATURES     As String = "Features"                'Feature settings section
@@ -76,9 +76,9 @@ Option Private Module
 
     Private Const DP_SETTINGS_NAMESPACE_SEPARATOR  As String = "__"                      'Separates the legacy name from an optional namespace
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Const DP_SETTINGS_APP_NAME              As String = "VBA_DATETIMEPICKER"      'Legacy registry application name
 
     Public Const DP_DEFAULT_FIRST_DAY_OF_WEEK               As Long = vbMonday          'Default first day of week
@@ -91,9 +91,9 @@ Option Private Module
     Public Const DP_DEFAULT_ENABLE_KEYBOARD                 As Boolean = True           'Default keyboard shortcut feature flag
     Public Const DP_DEFAULT_HOLIDAY_CALLBACK                As String = vbNullString    'Default holiday callback name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public gDP_ShowRightClick               As Boolean      'Show right-click menu entry
     Public gDP_ShowGridIcon                 As Boolean      'Show in-grid icon
     Public gDP_FirstDayOfWeek               As Long         'vbSunday or vbMonday
@@ -107,27 +107,27 @@ Option Private Module
     Public gDP_EnableKeyboardShortcut       As Boolean      'Ctrl+Shift+D shortcut enabled
     Public gDP_HolidayCallbackName          As String       'Optional holiday callback name
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mSettingsLoaded             As Boolean              'Settings loaded flag
     Private mDP_SettingsNamespace       As String               'Optional persistence namespace, empty for the legacy default
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                   SETTINGS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function M_Settings_GetEffectiveAppName() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      RESOLVE EFFECTIVE APPLICATION NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the VBA registry application name every settings read and write uses
 '
@@ -167,13 +167,13 @@ Private Function M_Settings_GetEffectiveAppName() As String
 '   inside a namespace, so two different namespaces cannot resolve to one
 '   effective name
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Use the legacy application name when nothing is configured
         If VBA.LenB(mDP_SettingsNamespace) = 0 Then
             M_Settings_GetEffectiveAppName = DP_SETTINGS_APP_NAME
@@ -187,9 +187,9 @@ End Function
 Public Sub M_Settings_SetNamespace_Impl(ByVal NamespaceName As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            SET SETTINGS NAMESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_SetNamespace
 '
@@ -217,20 +217,20 @@ Public Sub M_Settings_SetNamespace_Impl(ByVal NamespaceName As String)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Settings_SetNamespace"
 
     Dim Normalized      As String       'Validated namespace
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REJECT A LATE CHANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Settings already in memory came from the current namespace. Repointing now
     'would write them into a different one
         If mSettingsLoaded Then
@@ -239,15 +239,15 @@ Public Sub M_Settings_SetNamespace_Impl(ByVal NamespaceName As String)
                 "been loaded. Configure it before any DatePicker entry point runs."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the namespace this deployment will persist under
         Normalized = M_Settings_ValidateNamespace(NamespaceName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply the validated namespace to every later read and write
         mDP_SettingsNamespace = Normalized
 
@@ -256,9 +256,9 @@ End Sub
 Public Function M_Settings_GetNamespace_Impl() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            GET SETTINGS NAMESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetNamespace
 '
@@ -285,13 +285,13 @@ Public Function M_Settings_GetNamespace_Impl() As String
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN NAMESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report the configured namespace
         M_Settings_GetNamespace_Impl = mDP_SettingsNamespace
 
@@ -300,9 +300,9 @@ End Function
 Private Function M_Settings_ValidateNamespace( _
     ByVal NamespaceName As String) As String
 '
-'------------------------------------------------------------------------------
-'                         VALIDATE SETTINGS NAMESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          VALIDATE SETTINGS NAMESPACE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Normalizes a caller-supplied namespace and rejects one that cannot be used
 '
@@ -340,13 +340,13 @@ Private Function M_Settings_ValidateNamespace( _
 '   An empty namespace is not an error. It is how a caller returns to the legacy
 '   default before settings load
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_ValidateNamespace"
     Const MAX_LENGTH        As Long = 64            'Longest supported namespace
 
@@ -354,9 +354,9 @@ Private Function M_Settings_ValidateNamespace( _
     Dim CharIndex           As Long         'Current character position
     Dim CharCode            As Long         'Current character code
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Trim surrounding whitespace so " Books " and "Books" are one namespace
         Normalized = VBA.Trim$(NamespaceName)
     'An empty namespace selects the legacy default and is not an error
@@ -365,9 +365,9 @@ Private Function M_Settings_ValidateNamespace( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Bound the length so the effective application name stays usable
         If VBA.Len(Normalized) > MAX_LENGTH Then
             Err.Raise vbObjectError + 2602, PROC_NAME, _
@@ -393,13 +393,13 @@ Private Function M_Settings_ValidateNamespace( _
                         "The settings namespace cannot contain the character " & _
                         VBA.Mid$(Normalized, CharIndex, 1) & "."
                 Case Else
-                    'Accept every other character
+            'Accept every other character
             End Select
         Next CharIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN NORMALIZED NAMESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the validated namespace
         M_Settings_ValidateNamespace = Normalized
 
@@ -408,9 +408,9 @@ End Function
 Public Sub M_Settings_Load()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           LOAD DATEPICKER SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads persisted DatePicker settings into public project state
 '
@@ -471,13 +471,13 @@ Public Sub M_Settings_Load()
 '   picker is then opened through DP_Show, a Ribbon integration, or a
 '   caller-supplied entry point
 '
-' UPDATED
-'   2026-11-09
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-09
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Settings_Load"
 
     Dim RawValue                As String           'Raw setting value read from storage
@@ -486,9 +486,9 @@ Public Sub M_Settings_Load()
     Dim PlatformCanUseWinAPI    As Boolean          'True when WinAPI helpers are supported
     Dim HandlerStep             As String           'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
@@ -497,9 +497,9 @@ Public Sub M_Settings_Load()
     'Resolve platform support once for this load pass
         PlatformCanUseWinAPI = M_Platform_CanUseWinAPI
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD DISPLAY SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Load first-day-of-week setting"
 
@@ -547,9 +547,9 @@ Public Sub M_Settings_Load()
             gDP_HighlightWeekends = DP_DEFAULT_HIGHLIGHT_WEEKENDS
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD BEHAVIOR SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Load outside-month selection setting"
 
@@ -655,9 +655,9 @@ Public Sub M_Settings_Load()
             gDP_SizeMode = DP_SizeMode_Normal
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD FEATURE SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Load right-click integration setting"
 
@@ -706,9 +706,9 @@ Public Sub M_Settings_Load()
             gDP_EnableKeyboardShortcut = DP_DEFAULT_ENABLE_KEYBOARD
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD ADVANCED SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Load WinAPI setting"
 
@@ -735,9 +735,9 @@ Public Sub M_Settings_Load()
             DP_SETTING_HOLIDAY_CALLBACK, _
             DP_DEFAULT_HOLIDAY_CALLBACK))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FINALIZE SETTINGS LOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Finalize settings load"
 
@@ -748,15 +748,15 @@ Public Sub M_Settings_Load()
     'Save normalized settings back to the registry
         M_Settings_Save
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, _
@@ -768,9 +768,9 @@ End Sub
 Public Sub M_Settings_Save()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           SAVE DATEPICKER SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Saves current DatePicker settings for the current Windows user
 '
@@ -822,29 +822,29 @@ Public Sub M_Settings_Save()
 '   WinAPI styling is saved as disabled when the current platform does not
 '   support WinAPI helpers
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Settings_Save"
 
     Dim PlatformCanUseWinAPI    As Boolean      'True when WinAPI helpers are supported
     Dim HandlerStep             As String       'Current handler step for diagnostics
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE DEFAULTS IF NEEDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Initialize defaults if needed"
 
@@ -853,9 +853,9 @@ Public Sub M_Settings_Save()
             M_Settings_InitializeDefaults
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE PLATFORM SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Normalize platform settings"
 
@@ -866,18 +866,18 @@ Public Sub M_Settings_Save()
             gDP_UseWinAPI = False
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE TEXT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Normalize text settings"
 
     'Normalize the holiday callback name before persistence
         gDP_HolidayCallbackName = VBA.Trim$(gDP_HolidayCallbackName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Validate first-day setting"
 
@@ -905,9 +905,9 @@ Public Sub M_Settings_Save()
                 "gDP_SizeMode is unsupported"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAVE DISPLAY SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Save first-day-of-week setting"
 
@@ -938,9 +938,9 @@ Public Sub M_Settings_Save()
             DP_SETTING_HIGHLIGHT_WEEKENDS, _
             M_Settings_BooleanToStorageValue(gDP_HighlightWeekends)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAVE BEHAVIOR SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Save outside-month selection setting"
 
@@ -981,9 +981,9 @@ Public Sub M_Settings_Save()
             DP_SETTING_SIZE_MODE, _
             VBA.CStr(VBA.CLng(gDP_SizeMode))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAVE FEATURE SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Save right-click integration setting"
 
@@ -1014,9 +1014,9 @@ Public Sub M_Settings_Save()
             DP_SETTING_ENABLE_KEYBOARD, _
             M_Settings_BooleanToStorageValue(gDP_EnableKeyboardShortcut)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SAVE ADVANCED SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Save WinAPI setting"
 
@@ -1037,15 +1037,15 @@ Public Sub M_Settings_Save()
             DP_SETTING_HOLIDAY_CALLBACK, _
             gDP_HolidayCallbackName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, _
@@ -1057,9 +1057,9 @@ End Sub
 Private Sub M_Settings_InitializeDefaults()
 
 '
-'------------------------------------------------------------------------------
-'                         INITIALIZE DEFAULT SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          INITIALIZE DEFAULT SETTINGS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Initializes DatePicker settings to module defaults
 '
@@ -1099,20 +1099,20 @@ Private Sub M_Settings_InitializeDefaults()
 '   picker is then opened through DP_Show, a Ribbon integration, or a
 '   caller-supplied entry point
 '
-' UPDATED
-'   2026-11-09
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-09
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_DP_Settings.M_Settings_InitializeDefaults"
 
     Dim PlatformCanUseWinAPI    As Boolean      'True when WinAPI helpers are supported
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE PLATFORM DEFAULTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress platform-detection errors
         On Error Resume Next
     'Resolve whether WinAPI helpers can be used on the current platform
@@ -1122,9 +1122,9 @@ Private Sub M_Settings_InitializeDefaults()
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE DISPLAY SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Initialize the first-day setting
         gDP_FirstDayOfWeek = DP_DEFAULT_FIRST_DAY_OF_WEEK
     'Initialize the local-name setting
@@ -1132,9 +1132,9 @@ Private Sub M_Settings_InitializeDefaults()
     'Initialize the weekend-highlight setting
         gDP_HighlightWeekends = DP_DEFAULT_HIGHLIGHT_WEEKENDS
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE BEHAVIOR SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Initialize the outside-month setting
         gDP_AllowOutsideMonthSelection = DP_DEFAULT_ALLOW_OUTSIDE_MONTH_SELECTION
     'Initialize the close-after-selection setting
@@ -1144,9 +1144,9 @@ Private Sub M_Settings_InitializeDefaults()
     'Initialize the size mode
         gDP_SizeMode = DP_SizeMode_Normal
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE FEATURE SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Initialize the right-click feature setting
         gDP_ShowRightClick = DP_DEFAULT_SHOW_RIGHT_CLICK
     'Initialize the grid-icon feature setting
@@ -1154,17 +1154,17 @@ Private Sub M_Settings_InitializeDefaults()
     'Initialize the keyboard shortcut feature setting
         gDP_EnableKeyboardShortcut = DP_DEFAULT_ENABLE_KEYBOARD
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE ADVANCED SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Initialize the WinAPI styling setting from the safe platform capability result
         gDP_UseWinAPI = PlatformCanUseWinAPI
     'Initialize the holiday callback name
         gDP_HolidayCallbackName = VBA.Trim$(DP_DEFAULT_HOLIDAY_CALLBACK)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FINALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Mark settings as loaded
         mSettingsLoaded = True
 
@@ -1173,9 +1173,9 @@ End Sub
 Public Sub M_Settings_EnsureLoaded()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            ENSURE SETTINGS LOADED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Ensures DatePicker settings have been loaded before they are read or changed
 '
@@ -1207,42 +1207,42 @@ Public Sub M_Settings_EnsureLoaded()
 '   The routine is Public because it is intentionally used by UF_DatePicker and
 '   other project modules
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Settings_EnsureLoaded"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF ALREADY LOADED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit when settings have already been initialized
         If mSettingsLoaded Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Load persisted settings into project state
         M_Settings_Load
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, "Settings load check failed: " & Err.Description
@@ -1252,9 +1252,9 @@ End Sub
 Public Sub M_Settings_StoreFirstDayOfWeek(ByVal FirstDayOfWeek As Long)
 
 '
-'------------------------------------------------------------------------------
-'                       STORE FIRST DAY OF WEEK SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        STORE FIRST DAY OF WEEK SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory first-day-of-week setting
 '
@@ -1282,13 +1282,13 @@ Public Sub M_Settings_StoreFirstDayOfWeek(ByVal FirstDayOfWeek As Long)
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_FirstDayOfWeek = FirstDayOfWeek
 
@@ -1297,9 +1297,9 @@ End Sub
 Public Sub M_Settings_StoreUseLocalNames(ByVal UseLocalNames As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           STORE LOCAL-NAME SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory local-name setting
 '
@@ -1327,13 +1327,13 @@ Public Sub M_Settings_StoreUseLocalNames(ByVal UseLocalNames As Boolean)
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_UseLocalNames = UseLocalNames
 
@@ -1342,9 +1342,9 @@ End Sub
 Public Sub M_Settings_StoreClockMode(ByVal ClockMode As DP_ClockMode)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           STORE CLOCK MODE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory clock-mode setting
 '
@@ -1372,13 +1372,13 @@ Public Sub M_Settings_StoreClockMode(ByVal ClockMode As DP_ClockMode)
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_ClockMode = ClockMode
 
@@ -1387,9 +1387,9 @@ End Sub
 Public Sub M_Settings_StoreSizeMode(ByVal SizeMode As DP_SizeMode)
 
 '
-'------------------------------------------------------------------------------
-'                           STORE SIZE MODE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            STORE SIZE MODE SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory size-mode setting
 '
@@ -1417,13 +1417,13 @@ Public Sub M_Settings_StoreSizeMode(ByVal SizeMode As DP_SizeMode)
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_SizeMode = SizeMode
 
@@ -1432,9 +1432,9 @@ End Sub
 Public Sub M_Settings_StoreHighlightWeekends(ByVal HighlightWeekends As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                       STORE WEEKEND-HIGHLIGHT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        STORE WEEKEND-HIGHLIGHT SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory weekend-highlight setting
 '
@@ -1462,13 +1462,13 @@ Public Sub M_Settings_StoreHighlightWeekends(ByVal HighlightWeekends As Boolean)
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_HighlightWeekends = HighlightWeekends
 
@@ -1477,9 +1477,9 @@ End Sub
 Public Sub M_Settings_StoreAllowOutsideMonthSelection(ByVal AllowOutsideMonthSelection As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                         STORE OUTSIDE-MONTH SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          STORE OUTSIDE-MONTH SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory outside-month selection setting
 '
@@ -1507,13 +1507,13 @@ Public Sub M_Settings_StoreAllowOutsideMonthSelection(ByVal AllowOutsideMonthSel
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_AllowOutsideMonthSelection = AllowOutsideMonthSelection
 
@@ -1522,9 +1522,9 @@ End Sub
 Public Sub M_Settings_StoreCloseAfterSelection(ByVal CloseAfterSelection As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                     STORE CLOSE-AFTER-SELECTION SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      STORE CLOSE-AFTER-SELECTION SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory close-after-selection setting
 '
@@ -1552,13 +1552,13 @@ Public Sub M_Settings_StoreCloseAfterSelection(ByVal CloseAfterSelection As Bool
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_CloseAfterSelection = CloseAfterSelection
 
@@ -1567,9 +1567,9 @@ End Sub
 Public Sub M_Settings_StoreShowRightClick(ByVal ShowRightClick As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                          STORE RIGHT-CLICK SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           STORE RIGHT-CLICK SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory right-click menu setting
 '
@@ -1597,13 +1597,13 @@ Public Sub M_Settings_StoreShowRightClick(ByVal ShowRightClick As Boolean)
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_ShowRightClick = ShowRightClick
 
@@ -1612,9 +1612,9 @@ End Sub
 Public Sub M_Settings_StoreShowGridIcon(ByVal ShowGridIcon As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                           STORE GRID-ICON SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            STORE GRID-ICON SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory grid-icon setting
 '
@@ -1642,13 +1642,13 @@ Public Sub M_Settings_StoreShowGridIcon(ByVal ShowGridIcon As Boolean)
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_ShowGridIcon = ShowGridIcon
 
@@ -1657,9 +1657,9 @@ End Sub
 Public Sub M_Settings_StoreUseWinAPI(ByVal UseWinAPI As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             STORE WINAPI SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory WinAPI styling setting
 '
@@ -1687,13 +1687,13 @@ Public Sub M_Settings_StoreUseWinAPI(ByVal UseWinAPI As Boolean)
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_UseWinAPI = UseWinAPI
 
@@ -1702,9 +1702,9 @@ End Sub
 Public Sub M_Settings_StoreEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                       STORE KEYBOARD-SHORTCUT SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        STORE KEYBOARD-SHORTCUT SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory keyboard-shortcut setting
 '
@@ -1732,13 +1732,13 @@ Public Sub M_Settings_StoreEnableKeyboardShortcut(ByVal EnableKeyboardShortcut A
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_EnableKeyboardShortcut = EnableKeyboardShortcut
 
@@ -1747,9 +1747,9 @@ End Sub
 Public Sub M_Settings_StoreHolidayCallbackName(ByVal HolidayCallbackName As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        STORE HOLIDAY-CALLBACK SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stores the in-memory holiday-callback setting
 '
@@ -1777,13 +1777,13 @@ Public Sub M_Settings_StoreHolidayCallbackName(ByVal HolidayCallbackName As Stri
 ' NOTES
 '   Callers validate the value first and call M_Settings_Save to persist it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store the requested value
         gDP_HolidayCallbackName = HolidayCallbackName
 
@@ -1794,9 +1794,9 @@ Public Function M_Settings_ResolveKeyboardShortcutOnSave( _
     ByVal ResolvedShowRightClick As Boolean, _
     ByVal ResolvedShowGridIcon As Boolean) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                  RESOLVE KEYBOARD SHORTCUT ON SETTINGS SAVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the keyboard shortcut setting a settings save should persist
 '
@@ -1848,13 +1848,13 @@ Public Function M_Settings_ResolveKeyboardShortcutOnSave( _
 '   the real UserForm save handler executes, not a module-level setter standing
 '   in for it. It is classified internal in src/public-surface.json
 '
-' UPDATED
-'   2026-08-25
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-25
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Preserve the explicitly resolved setting exactly as the user chose it
         M_Settings_ResolveKeyboardShortcutOnSave = CurrentEnableKeyboard
 
@@ -1863,9 +1863,9 @@ End Function
 Public Function M_Settings_GetFirstDayOfWeek_Impl() As Long
 
 '
-'------------------------------------------------------------------------------
-'                            GET FIRST DAY OF WEEK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             GET FIRST DAY OF WEEK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetFirstDayOfWeek
 '
@@ -1894,51 +1894,51 @@ Public Function M_Settings_GetFirstDayOfWeek_Impl() As Long
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_Settings_GetFirstDayOfWeek"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject unsupported first-day settings
         If Not M_Settings_IsValidFirstDayOfWeek(gDP_FirstDayOfWeek) Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
                 "gDP_FirstDayOfWeek must be vbSunday or vbMonday"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current first-day setting
         M_Settings_GetFirstDayOfWeek_Impl = gDP_FirstDayOfWeek
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -1949,9 +1949,9 @@ End Function
 Public Function M_Settings_GetUseLocalNames_Impl() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                             GET USE LOCAL NAMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              GET USE LOCAL NAMES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetUseLocalNames
 '
@@ -1979,42 +1979,42 @@ Public Function M_Settings_GetUseLocalNames_Impl() As Boolean
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_Settings_GetUseLocalNames"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current local-name setting
         M_Settings_GetUseLocalNames_Impl = gDP_UseLocalNames
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2025,9 +2025,9 @@ End Function
 Public Function M_Settings_GetAllowOutsideMonthSelection_Impl() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                      GET ALLOW OUTSIDE MONTH SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       GET ALLOW OUTSIDE MONTH SELECTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetAllowOutsideMonthSelection
 '
@@ -2055,42 +2055,42 @@ Public Function M_Settings_GetAllowOutsideMonthSelection_Impl() As Boolean
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Settings_GetAllowOutsideMonthSelection"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current outside-month selection setting
         M_Settings_GetAllowOutsideMonthSelection_Impl = gDP_AllowOutsideMonthSelection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2101,9 +2101,9 @@ End Function
 Public Function M_Settings_GetFirstDayOfWeekText_Impl() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          GET FIRST DAY OF WEEK TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetFirstDayOfWeekText
 '
@@ -2133,52 +2133,52 @@ Public Function M_Settings_GetFirstDayOfWeekText_Impl() As String
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME            As String = "M_Settings_GetFirstDayOfWeekText"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject unsupported first-day settings
         If Not M_Settings_IsValidFirstDayOfWeek(gDP_FirstDayOfWeek) Then
             Err.Raise vbObjectError + 513, PROC_NAME, _
                 "gDP_FirstDayOfWeek must be vbSunday or vbMonday"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current first-day setting as text
         M_Settings_GetFirstDayOfWeekText_Impl = _
             M_Settings_FirstDayOfWeekToText(gDP_FirstDayOfWeek)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2189,9 +2189,9 @@ End Function
 Public Function M_Settings_GetShowRightClick_Impl() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             GET SHOW RIGHT-CLICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetShowRightClick
 '
@@ -2219,42 +2219,42 @@ Public Function M_Settings_GetShowRightClick_Impl() As Boolean
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_GetShowRightClick"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current right-click menu setting
         M_Settings_GetShowRightClick_Impl = gDP_ShowRightClick
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2265,9 +2265,9 @@ End Function
 Public Function M_Settings_GetShowGridIcon_Impl() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              GET SHOW GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetShowGridIcon
 '
@@ -2295,42 +2295,42 @@ Public Function M_Settings_GetShowGridIcon_Impl() As Boolean
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_GetShowGridIcon"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current in-grid icon setting
         M_Settings_GetShowGridIcon_Impl = gDP_ShowGridIcon
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2341,9 +2341,9 @@ End Function
 Public Function M_Settings_GetEnableKeyboardShortcut_Impl() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         GET ENABLE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetEnableKeyboardShortcut
 '
@@ -2371,42 +2371,42 @@ Public Function M_Settings_GetEnableKeyboardShortcut_Impl() As Boolean
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_GetEnableKeyboardShortcut"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current keyboard shortcut setting
         M_Settings_GetEnableKeyboardShortcut_Impl = gDP_EnableKeyboardShortcut
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2417,9 +2417,9 @@ End Function
 Public Function M_Settings_GetUseWinAPI_Impl() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                GET USE WINAPI
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetUseWinAPI
 '
@@ -2447,42 +2447,42 @@ Public Function M_Settings_GetUseWinAPI_Impl() As Boolean
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_GetUseWinAPI"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current WinAPI setting
         M_Settings_GetUseWinAPI_Impl = gDP_UseWinAPI
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2493,9 +2493,9 @@ End Function
 Public Function M_Settings_GetClockMode_Impl() As DP_ClockMode
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                GET CLOCK MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetClockMode
 '
@@ -2524,50 +2524,50 @@ Public Function M_Settings_GetClockMode_Impl() As DP_ClockMode
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Settings_GetClockMode"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject unsupported clock modes
         If Not M_Settings_IsValidClockMode(gDP_ClockMode) Then
             Err.Raise vbObjectError + 513, PROC_NAME, "gDP_ClockMode is unsupported"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current clock-mode setting
         M_Settings_GetClockMode_Impl = gDP_ClockMode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2578,9 +2578,9 @@ End Function
 Public Function M_Settings_GetSizeMode_Impl() As DP_SizeMode
 
 '
-'------------------------------------------------------------------------------
-'                                GET SIZE MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 GET SIZE MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetSizeMode
 '
@@ -2609,50 +2609,50 @@ Public Function M_Settings_GetSizeMode_Impl() As DP_SizeMode
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_GetSizeMode"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject unsupported size modes
         If Not M_Settings_IsValidSizeMode(gDP_SizeMode) Then
             Err.Raise vbObjectError + 513, PROC_NAME, "gDP_SizeMode is unsupported"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current size-mode setting
         M_Settings_GetSizeMode_Impl = gDP_SizeMode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2663,9 +2663,9 @@ End Function
 Public Function M_Settings_GetHighlightWeekends_Impl() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            GET HIGHLIGHT WEEKENDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetHighlightWeekends
 '
@@ -2693,42 +2693,42 @@ Public Function M_Settings_GetHighlightWeekends_Impl() As Boolean
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Settings_GetHighlightWeekends"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current weekend-highlight setting
         M_Settings_GetHighlightWeekends_Impl = gDP_HighlightWeekends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2739,9 +2739,9 @@ End Function
 Public Function M_Settings_GetCloseAfterSelection_Impl() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                          GET CLOSE AFTER SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           GET CLOSE AFTER SELECTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetCloseAfterSelection
 '
@@ -2769,42 +2769,42 @@ Public Function M_Settings_GetCloseAfterSelection_Impl() As Boolean
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Settings_GetCloseAfterSelection"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current close-after-selection setting
         M_Settings_GetCloseAfterSelection_Impl = gDP_CloseAfterSelection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2815,9 +2815,9 @@ End Function
 Public Function M_Settings_GetHolidayCallback_Impl() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             GET HOLIDAY CALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.M_Settings_GetHolidayCallback
 '
@@ -2845,42 +2845,42 @@ Public Function M_Settings_GetHolidayCallback_Impl() As String
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Settings_GetHolidayCallback"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ensure settings are loaded before reading the current value
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the current holiday-callback setting
         M_Settings_GetHolidayCallback_Impl = VBA.Trim$(gDP_HolidayCallbackName)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2891,9 +2891,9 @@ End Function
 Public Function M_Settings_FirstDayOfWeekToText(ByVal FirstDayOfWeek As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                      CONVERT FIRST DAY OF WEEK TO TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       CONVERT FIRST DAY OF WEEK TO TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Converts a supported DatePicker first-day-of-week value to stable text
 '
@@ -2929,24 +2929,24 @@ Public Function M_Settings_FirstDayOfWeekToText(ByVal FirstDayOfWeek As Long) As
 '   Returned values are intentionally aligned with
 '   M_Settings_TryParseFirstDayOfWeek
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_Settings_FirstDayOfWeekToText"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN TEXT VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the canonical text value for supported first-day settings
         Select Case FirstDayOfWeek
             Case vbSunday
@@ -2958,15 +2958,15 @@ Public Function M_Settings_FirstDayOfWeekToText(ByVal FirstDayOfWeek As Long) As
                     "FirstDayOfWeek must be vbSunday or vbMonday"
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
@@ -2977,9 +2977,9 @@ End Function
 Public Function M_Settings_IsValidFirstDayOfWeek(ByVal FirstDayOfWeek As Long) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          VALIDATE FIRST DAY OF WEEK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a supplied first-day-of-week value is supported by the
 '   DatePicker
@@ -3019,13 +3019,13 @@ Public Function M_Settings_IsValidFirstDayOfWeek(ByVal FirstDayOfWeek As Long) A
 '   This routine does not load settings, save settings, read the registry, or
 '   mutate DatePicker state
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALIDATION RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return whether the first-day value is supported
         Select Case FirstDayOfWeek
             Case vbSunday, vbMonday
@@ -3039,9 +3039,9 @@ End Function
 Public Function M_Settings_IsValidClockMode(ByVal ClockMode As Long) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                             VALIDATE CLOCK MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              VALIDATE CLOCK MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a supplied DatePicker clock mode is supported
 '
@@ -3085,13 +3085,13 @@ Public Function M_Settings_IsValidClockMode(ByVal ClockMode As Long) As Boolean
 '   Public so the setters in M_DP_SettingsApply validate with the same rule
 '   (#24)
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALIDATION RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return whether the clock mode is supported
         Select Case ClockMode
             Case DP_ClockMode_Static, DP_ClockMode_Live
@@ -3105,9 +3105,9 @@ End Function
 Public Function M_Settings_IsValidSizeMode(ByVal SizeMode As Long) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              VALIDATE SIZE MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether a supplied DatePicker size mode is supported
 '
@@ -3151,13 +3151,13 @@ Public Function M_Settings_IsValidSizeMode(ByVal SizeMode As Long) As Boolean
 '   Public so the setters in M_DP_SettingsApply validate with the same rule
 '   (#24)
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALIDATION RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return whether the size mode is supported
         Select Case SizeMode
             Case DP_SizeMode_Normal, DP_SizeMode_Compact
@@ -3172,9 +3172,9 @@ Private Function M_Settings_TryParseBoolean( _
     ByVal RawValue As String, _
     ByRef ParsedValue As Boolean) As Boolean
 '
-'------------------------------------------------------------------------------
-'                          TRY PARSE BOOLEAN SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           TRY PARSE BOOLEAN SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to parse a persisted Boolean DatePicker setting value
 '
@@ -3218,20 +3218,20 @@ Private Function M_Settings_TryParseBoolean( _
 '
 '   Canonical persisted Boolean values should remain 1 and 0
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_Settings.M_Settings_TryParseBoolean"
 
     Dim NormalizedValue     As String   'Normalized setting value
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable fail-safe parsing
         On Error GoTo ParseFail
     'Initialize the parsed value to a deterministic failure state
@@ -3239,17 +3239,17 @@ Private Function M_Settings_TryParseBoolean( _
     'Initialize the function result to parsing failure
         M_Settings_TryParseBoolean = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the raw setting value
         NormalizedValue = VBA.UCase$(VBA.Trim$(RawValue))
     'Return False for blank values
         If VBA.LenB(NormalizedValue) = 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PARSE BOOLEAN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Parse the normalized Boolean value
         Select Case NormalizedValue
             Case "1", "-1", "TRUE", "T", "YES", "Y", "ON"
@@ -3271,15 +3271,15 @@ Private Function M_Settings_TryParseBoolean( _
                 M_Settings_TryParseBoolean = False
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the fail-safe handler
         Exit Function
 
-'------------------------------------------------------------------------------
-' PARSE FAIL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 ParseFail:
     'Suppress secondary cleanup errors
         On Error Resume Next
@@ -3298,9 +3298,9 @@ Public Function M_Settings_TryParseFirstDayOfWeek( _
     ByVal RawValue As String, _
     ByRef ParsedValue As Long) As Boolean
 '
-'------------------------------------------------------------------------------
-'                     TRY PARSE FIRST DAY OF WEEK SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      TRY PARSE FIRST DAY OF WEEK SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to parse a persisted first-day-of-week DatePicker setting value
 '
@@ -3345,20 +3345,20 @@ Public Function M_Settings_TryParseFirstDayOfWeek( _
 '   Public so the setters in M_DP_SettingsApply validate with the same rule
 '   (#24)
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_Settings.M_Settings_TryParseFirstDayOfWeek"
 
     Dim NormalizedValue     As String   'Normalized first-day setting value
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable fail-safe parsing
         On Error GoTo ErrorHandler
     'Initialize the parsed value to a deterministic failure state
@@ -3366,17 +3366,17 @@ Public Function M_Settings_TryParseFirstDayOfWeek( _
     'Initialize the function result to parsing failure
         M_Settings_TryParseFirstDayOfWeek = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the raw first-day value
         NormalizedValue = VBA.UCase$(VBA.Trim$(RawValue))
     'Return False for blank values
         If VBA.LenB(NormalizedValue) = 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PARSE FIRST-DAY VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Parse the normalized first-day value
         Select Case NormalizedValue
             Case "1", "VBSUNDAY", "SUNDAY", "SUN"
@@ -3398,15 +3398,15 @@ Public Function M_Settings_TryParseFirstDayOfWeek( _
                 M_Settings_TryParseFirstDayOfWeek = False
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Suppress secondary cleanup errors
         On Error Resume Next
@@ -3425,9 +3425,9 @@ Private Function M_Settings_TryParseLong( _
     ByVal RawValue As String, _
     ByRef ParsedValue As Long) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            TRY PARSE LONG SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Attempts to parse a persisted Long DatePicker setting value
 '
@@ -3474,13 +3474,13 @@ Private Function M_Settings_TryParseLong( _
 '   This routine intentionally does not use IsNumeric because IsNumeric accepts
 '   formats that are not appropriate for persisted integer settings
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME              As String = "M_DP_Settings.M_Settings_TryParseLong"
     Const LONG_MAX_VALUE         As Double = 2147483647#    'Maximum VBA Long value
     Const LONG_MIN_ABS_VALUE     As Double = 2147483648#    'Absolute minimum VBA Long value
@@ -3494,9 +3494,9 @@ Private Function M_Settings_TryParseLong( _
     Dim AccumulatedValue         As Double                  'Accumulated absolute numeric value
     Dim SignedValue              As Double                  'Signed numeric value before Long conversion
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable fail-safe parsing
         On Error GoTo ParseFail
     'Initialize the parsed value to a deterministic failure state
@@ -3504,9 +3504,9 @@ Private Function M_Settings_TryParseLong( _
     'Initialize the function result to parsing failure
         M_Settings_TryParseLong = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NORMALIZE INPUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Normalize the raw numeric value
         NormalizedValue = VBA.Trim$(RawValue)
     'Return False for blank values
@@ -3514,9 +3514,9 @@ Private Function M_Settings_TryParseLong( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE SIGN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Initialize the sign multiplier
         SignMultiplier = 1
     'Read the first character
@@ -3535,15 +3535,15 @@ Private Function M_Settings_TryParseLong( _
     'Return False when only a sign was supplied
         If VBA.LenB(NumericText) = 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE DIGITS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject any non-digit character
         If NumericText Like "*[!0-9]*" Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PARSE NUMERIC VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Loop through the numeric characters
         For CharacterIndex = 1 To VBA.Len(NumericText)
             'Read the current digit
@@ -3560,9 +3560,9 @@ Private Function M_Settings_TryParseLong( _
             End If
         Next CharacterIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONVERT TO LONG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply the parsed sign
         SignedValue = AccumulatedValue * SignMultiplier
     'Store the parsed Long value
@@ -3570,15 +3570,15 @@ Private Function M_Settings_TryParseLong( _
     'Return successful parsing
         M_Settings_TryParseLong = True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the fail-safe handler
         Exit Function
 
-'------------------------------------------------------------------------------
-' PARSE FAIL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 ParseFail:
     'Suppress secondary cleanup errors
         On Error Resume Next
@@ -3596,9 +3596,9 @@ End Function
 Private Function M_Settings_BooleanToStorageValue(ByVal Value As Boolean) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       CONVERT BOOLEAN TO STORAGE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Converts a Boolean DatePicker setting to its canonical persisted string value
 '
@@ -3636,13 +3636,13 @@ Private Function M_Settings_BooleanToStorageValue(ByVal Value As Boolean) As Str
 '   Do not replace this with CStr(Value) or CStr(CLng(Value)), because VBA would
 '   persist True as "True" or "-1" instead of the canonical "1"
 '
-' UPDATED
-'   2026-05-03
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-03
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN STORAGE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the canonical storage value for True
         If Value Then
             M_Settings_BooleanToStorageValue = "1"

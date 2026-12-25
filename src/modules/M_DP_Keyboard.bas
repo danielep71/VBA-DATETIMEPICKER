@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Keyboard
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Registers and removes the Ctrl+Shift+D shortcut through
 '   Application.OnKey
@@ -44,28 +44,28 @@ Option Private Module
 '
 ' UPDATED
 '   2026-11-21
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_KEYBOARD_SHORTCUT_KEY As String = "^+d"    'Ctrl + Shift + D
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              KEYBOARD SHORTCUT
+'                               KEYBOARD SHORTCUT
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_KeyboardShortcut_Update()
 
 '
-'------------------------------------------------------------------------------
-'                         UPDATE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           UPDATE KEYBOARD SHORTCUT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Registers or removes the DatePicker keyboard shortcut according to settings
 '
@@ -103,38 +103,38 @@ Public Sub M_KeyboardShortcut_Update()
 '   The actual Application.OnKey assignment and removal remain delegated to the
 '   dedicated register / remove routines
 '
-' UPDATED
-'   2026-05-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_KeyboardShortcut_Update"
 
     Dim HandlerStep             As String       'Current handler step for diagnostics
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Ensure settings loaded"
     'Ensure settings are available before reading the keyboard shortcut flag
         M_Settings_EnsureLoaded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SYNCHRONIZE SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Synchronize keyboard shortcut"
     'Register the keyboard shortcut when the feature is enabled
@@ -145,15 +145,15 @@ Public Sub M_KeyboardShortcut_Update()
             M_KeyboardShortcut_Remove
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -169,9 +169,9 @@ End Sub
 Private Sub M_KeyboardShortcut_Register()
 
 '
-'------------------------------------------------------------------------------
-'                         REGISTER KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          REGISTER KEYBOARD SHORTCUT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Registers the DatePicker keyboard shortcut for the current Excel session
 '
@@ -214,13 +214,13 @@ Private Sub M_KeyboardShortcut_Register()
 '   The shortcut should be removed during teardown through
 '   M_KeyboardShortcut_Remove
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_KeyboardShortcut_Register"
 
     Dim CallbackMacroName       As String       'Workbook-qualified callback macro name
@@ -228,39 +228,39 @@ Private Sub M_KeyboardShortcut_Register()
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE CALLBACK MACRO NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Resolve callback macro name"
     'Build the workbook-qualified DatePicker launcher macro name
         CallbackMacroName = M_GetQualifiedMacroName("DP_OpenForActiveCell")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REGISTER SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Register keyboard shortcut"
     'Assign Ctrl + Shift + D to the DatePicker public launcher
         Application.OnKey DP_KEYBOARD_SHORTCUT_KEY, CallbackMacroName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the original error number
         ErrorNumber = Err.Number
@@ -276,9 +276,9 @@ End Sub
 Public Sub M_KeyboardShortcut_Remove()
 
 '
-'------------------------------------------------------------------------------
-'                         REMOVE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           REMOVE KEYBOARD SHORTCUT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores the DatePicker keyboard shortcut to Excel default handling
 '
@@ -320,33 +320,33 @@ Public Sub M_KeyboardShortcut_Remove()
 '   This routine intentionally does not call M_Settings_EnsureLoaded because it
 '   is a teardown-safe cleanup routine
 '
-' UPDATED
-'   2026-08-23
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-23
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_KeyboardShortcut_Remove"
 
     Dim RemoveErrNumber         As Long         'Captured shortcut-removal error number
     Dim RemoveErrDescription    As String       'Captured shortcut-removal error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress cleanup errors because shortcut removal is best-effort
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore the key to Excel default handling
         Application.OnKey DP_KEYBOARD_SHORTCUT_KEY
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CAPTURE DIAGNOSTICS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Capture shortcut-removal error number
         RemoveErrNumber = Err.Number
     'Capture shortcut-removal error description
@@ -354,9 +354,9 @@ Public Sub M_KeyboardShortcut_Remove()
     'Clear any suppressed shortcut-removal error
         Err.Clear
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE DIAGNOSTICS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write diagnostics only when shortcut removal failed
         If RemoveErrNumber <> 0 Then
             Debug.Print PROC_NAME & _
@@ -366,30 +366,29 @@ Public Sub M_KeyboardShortcut_Remove()
                 " | " & RemoveErrDescription
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE ERROR HANDLING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore normal error handling
         On Error GoTo 0
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                              VERIFIED TEARDOWN
+'                               VERIFIED TEARDOWN
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function M_KeyboardShortcut_TryRemove( _
     ByRef ErrorNumber As Long, _
     ByRef ErrorDescription As String) As Boolean
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         REMOVE THE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Restores Excel's default handling of the DatePicker shortcut key
 '
@@ -430,22 +429,41 @@ Public Function M_KeyboardShortcut_TryRemove( _
 '
 '   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-    On Error GoTo Failed
-    ErrorNumber = 0
-    ErrorDescription = VBA.vbNullString
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Report any failure through the out parameters
+        On Error GoTo Failed
+    'Start with no reported failure
+        ErrorNumber = 0
+        ErrorDescription = VBA.vbNullString
 
-    Excel.Application.OnKey DP_KEYBOARD_SHORTCUT_KEY
-    M_KeyboardShortcut_TryRemove = True
-    Exit Function
+'-------------------------------------------------------------------------------
+' REMOVE SHORTCUT
+'-------------------------------------------------------------------------------
+    'Remove the shortcut binding and report success
+        Excel.Application.OnKey DP_KEYBOARD_SHORTCUT_KEY
+        M_KeyboardShortcut_TryRemove = True
 
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 Failed:
-    ErrorNumber = Err.Number
-    ErrorDescription = Err.Description
-    Err.Clear
-    M_KeyboardShortcut_TryRemove = False
+    'Report the failure through the out parameters
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Clear the error and report the removal as failed
+        Err.Clear
+        M_KeyboardShortcut_TryRemove = False
 
 End Function

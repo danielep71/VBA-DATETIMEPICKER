@@ -89,7 +89,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          # GitHub masks the token, not its base64 form: mask the derived value before use.
+          basic=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::$basic"
+          auth="AUTHORIZATION: basic $basic"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -147,7 +150,13 @@ jobs:
               "$url")
 
             if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-              echo "::error::$label failed with HTTP $status"
+              if [ "$status" = "401" ]; then
+                echo "::error::$label failed with HTTP 401: the App token was rejected; check the App key (SECURITY.md)"
+              elif [ "$status" = "403" ] || [ "$status" = "404" ]; then
+                echo "::error::$label failed with HTTP $status: the App lacks Administration: read or is not installed here"
+              else
+                echo "::error::$label failed with HTTP $status"
+              fi
               echo "Response body:"
               head -c 2000 "$output" || true
               echo
@@ -180,7 +189,10 @@ jobs:
             git -C history commit -m "Update traffic history"
           fi
 
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          # GitHub masks the token, not its base64 form: mask the derived value before use.
+          basic=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::$basic"
+          auth="AUTHORIZATION: basic $basic"
           git -C history -c http.extraheader="$auth" push origin HEAD:traffic-history
 
       - name: Create alert issue on spike or new referrer

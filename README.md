@@ -190,8 +190,8 @@ src/classes/cDatePickerLabelHook.cls
 src/forms/UF_DatePicker.frm      (keep UF_DatePicker.frx beside it)
 ```
 
-These compile on their own. Add `demo/M_DP_DEMO.bas` and
-`demo/M_DEMO_BUILDER.bas` only if the workbook should offer the Ribbon **Demo**
+These compile on their own. Add `demo/M_DP_DEMO.bas` and the five builder
+modules `demo/M_DEMO_*.bas` only if the workbook should offer the Ribbon **Demo**
 command: production code reaches them by name, and without them **Demo** says
 the demo is not installed
 ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)).
@@ -350,8 +350,12 @@ from the repository's [Releases](https://github.com/danielep71/VBA-DATETIMEPICKE
 The binary demo is generated from:
 
 ```text
-demo/M_DEMO_BUILDER.bas
 demo/M_DP_DEMO.bas
+demo/M_DEMO_BUILDER.bas
+demo/M_DEMO_FASTMODE.bas
+demo/M_DEMO_FORMAT.bas
+demo/M_DEMO_TABLE.bas
+demo/M_DEMO_BUTTONS.bas
 ```
 
 rather than maintained as a hand-edited committed workbook.
@@ -362,9 +366,12 @@ The demo source can build the worksheet through:
 DP_Demo_CreateDemoSheet
 ```
 
-The released demo workbook opens on a **Start** sheet. Its demo sheet is
-hidden until you choose **Home → Date / Time Picker → Demo** (the drop-down
-part of **Show Picker**).
+The released demo workbook opens on a **Start** sheet: a cover with the
+version and source commit of the build, links to the project, its Releases page
+and the user manual, and, when macros are disabled, a line saying that the
+picker needs them. With macros enabled, the cover is zoomed to fill the
+window. Its demo sheet is hidden until you choose
+**Home → Date / Time Picker → Demo** (the drop-down part of **Show Picker**).
 
 ## Option 3 — install the `.xlam`
 
@@ -382,9 +389,10 @@ published there.
 Use this when you want the DatePicker available across workbooks and your Excel policy allows add-in installation.
 
 With the add-in, **Demo** builds the demo sheet in a new workbook unless an open
-workbook already holds it. That workbook starts with a **Start** sheet that says
-what it is; clicking **Demo** again hides the demo sheet and shows **Start**. You
-can close the workbook without saving it ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
+workbook already holds it. That workbook starts with a **Start** sheet, the same
+cover with the add-in's version, that says what it is; clicking **Demo** again
+hides the demo sheet and shows **Start**. You can close the workbook without
+saving it ([#248](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/248)).
 
 > [!CAUTION]
 > Do not mix a `v1.2.0` provider with a pre-`v1.2.0` provider and assume the new
@@ -1278,17 +1286,19 @@ flowchart TD
 | `M_DP_Lease.bas` | Private: the single-provider runtime lease, entry-point admission and refusal reports |
 | `M_DP_Runtime.bas` | Private: the runtime manager, start, stop, repair and the verified lifecycle cleanup |
 | `M_DP_Picker.bas` | Private: preload, show, close and hide, calendar selection, Today and Now |
-| `M_DP_FormBridge.bas` | Private: initial and selected-date state, form refresh and unload |
+| `M_DP_FormBridge.bas` | Private: initial and selected-date state, form refresh and unload, label action registry |
 | `M_DP_DateGrid.bas` | Private: display-month range and shifts, first visible date, highlighted date and day-cell state |
 | `M_DP_FormKeys.bas` | Private: maps a key, its modifiers and the open panels to one form command |
 | `M_DP_FormLayout.bas` | Private: calendar-grid constants, grid width and bottom, and the grid-constant check |
 | `M_DP_SettingsPanel.bas` | Private: settings-panel save: first-day choice, commit with rollback, integration refresh |
 | `cDatePickerManager.cls` | Application-level Excel events, selection refresh, workbook/worksheet lifecycle orchestration |
 | `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
-| `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels |
+| `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels; checks click bindings at initialization |
 | `customUI.xml` | Optional RibbonX layout, with its relationship part and images |
-| `M_cDP_Test.bas` | Regression harness |
-| `M_DEMO_BUILDER.bas` / `M_DP_DEMO.bas` | Source-built demo workbook/worksheet |
+| `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and six suite modules; needs the production source only |
+| `M_DP_DEMO.bas` | Source-built demo workbook/worksheet: composes the demo from the builder modules |
+| `M_DEMO_*.bas` | Private demo builder: sheet template (`M_DEMO_BUILDER`), fast-mode transaction (`M_DEMO_FASTMODE`), formatting (`M_DEMO_FORMAT`), tables (`M_DEMO_TABLE`), buttons (`M_DEMO_BUTTONS`) |
+| `M_DEMO_TEST.bas` | Demo-builder regression suites, run by the harness when imported |
 
 The manager, form and label hooks are deliberately separated so that high-frequency worksheet event handling does not become entangled with calendar rendering or dynamic label plumbing.
 
@@ -1385,11 +1395,32 @@ UserInterfaceOnly:=True
 
 # ✅ Regression testing
 
-Optional regression module:
+Optional regression modules, all eight imported together:
 
 ```text
-test/M_cDP_Test.bas
+test/M_cDP_Test.bas              runner: the macros and the Application.Run callbacks
+test/M_cDP_TestSupport.bas       run engine, suite registry, results, shared helpers
+test/M_cDP_TestSettings.bas      environment, settings, policy and caption suites
+test/M_cDP_TestUI.bas            grid, form, settings panel, selection and UI smoke suites
+test/M_cDP_TestWriteBack.bas     write-back suites
+test/M_cDP_TestRuntime.bas       manager, lifecycle, lease, timer and pre-create suites
+test/M_cDP_TestIntegrations.bas  grid icon, context menu, Ribbon and callback suites
+test/M_cDP_TestWindow.bas        Application state and window suites
 ```
+
+They need the production source only. Every module except `M_cDP_Test` is
+`Option Private Module`, so the macro list (Alt+F8) shows only the runners
+below. The demo-builder suites, `DemoFastMode`
+and `DemoBuilder`, are in a separate module that needs the harness and the
+six `demo/` modules:
+
+```text
+demo/test/M_DEMO_TEST.bas
+```
+
+The harness runs them when that module is imported. Without it, the run
+records "Demo suites not run" and dispatches two suites fewer. Both release
+packages include it.
 
 Primary runners:
 
@@ -1397,6 +1428,18 @@ Primary runners:
 TST_DP_RunAll
 TST_DP_RunAll_WithUISmoke
 ```
+
+Run chosen suites on their own, with the same setup and teardown, from the
+Immediate window:
+
+```vb
+TST_DP_RunSuites "WriteBack, AreaWriteBack"
+```
+
+The suite names, their order and their kind (core, demo, UI smoke) are the
+registrations in `TST_DP_SuiteRegistry` of `M_cDP_TestSupport`. An unknown or
+empty selection is recorded as a failure. A selective run is a diagnostic,
+not release evidence.
 
 Environment probe:
 
@@ -1481,7 +1524,7 @@ It does not blindly retry `Worksheets.Add`.
 State=PASS; Run=911; Passed=911; Failed=0; CleanupFailures=0
 ```
 
-This is the latest recorded **standard regression pack**, 911/911 at [`69a94d0`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/69a94d0a00d35f33bcb0ace7ca98a6b6399d94f2), during the unreleased `v1.2.3` work, on the embedded macro-enabled workbook. At that commit the harness had 31 standard suites, 32 with UI smoke; the UI smoke total was not observed. The current source has 40 standard suites, 41 with UI smoke, so 911 is not its total. The current source's totals are re-measured at release certification, which for a tagged commit on both packaged hosts will be recorded in [#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122).
+This is the latest recorded **standard regression pack**, 911/911 at [`69a94d0`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/69a94d0a00d35f33bcb0ace7ca98a6b6399d94f2), during the unreleased `v1.2.3` work, on the embedded macro-enabled workbook. At that commit the harness had 31 standard suites, 32 with UI smoke; the UI smoke total was not observed. The current source registers more suites, so 911 is not its total; release tooling counts them from the registrations in `TST_DP_SuiteRegistry` rather than from this page. The current source's totals are re-measured at release certification, which for a tagged commit on both packaged hosts will be recorded in [#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122).
 
 For `v1.2.2` the pack recorded 879 standard and 882 with UI smoke (28 and 29 suites).
 
@@ -1546,7 +1589,13 @@ VBA-DATETIMEPICKER/
 │  └─ README.md
 ├─ demo/
 │  ├─ M_DEMO_BUILDER.bas
-│  └─ M_DP_DEMO.bas
+│  ├─ M_DEMO_BUTTONS.bas
+│  ├─ M_DEMO_FASTMODE.bas
+│  ├─ M_DEMO_FORMAT.bas
+│  ├─ M_DEMO_TABLE.bas
+│  ├─ M_DP_DEMO.bas
+│  └─ test/
+│     └─ M_DEMO_TEST.bas   (demo regression suites; needs test/ and demo/)
 ├─ dist/
 │  └─ README.md
 ├─ docs/
@@ -1593,7 +1642,8 @@ VBA-DATETIMEPICKER/
 │     ├─ _rels/customUI.xml.rels
 │     └─ images/ (dp_show_picker, dp_reset, dp_demo, dp_today, dp_now; drawn by tools/build_ribbon_icons.py)
 ├─ test/
-│  └─ M_cDP_Test.bas
+│  ├─ M_cDP_Test.bas            (runner)
+│  └─ M_cDP_Test*.bas           (run engine and suite modules)
 ├─ tools/
 │  ├─ README.md
 │  ├─ check.py
@@ -2016,19 +2066,11 @@ See [SECURITY.md](SECURITY.md).
 
 ## 🙏 Acknowledgements
 
-`VBA-DATETIMEPICKER` was inspired by Sam Radakovitz's Excel Date Picker and by the broader VBA community's long tradition of building richer Excel input experiences with native VBA.
+Special thanks to [Sam Radakovitz](https://samradapps.com/datepicker) for his Excel Date Picker.
 
-This implementation is independent and open source, with emphasis on:
+I studied his VBA source code and used it as a reference during the early development of this project, particularly for worksheet integration, calendar layout and Excel table handling.
 
-```text
-embeddable source
-explicit API
-defensive lifecycle management
-structured outcomes
-regression evidence
-```
-
-rather than a closed compiled-only component.
+The project has since evolved substantially, introducing its own architecture, runtime-generated controls, centralized event handling, configurable write-back engine and extensive regression testing.
 
 ---
 

@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DP_Core
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the Ribbon callbacks and the demo-sheet operations
 '
@@ -32,6 +32,8 @@ Option Private Module
 '       Ribbon_Reset_Impl and Ribbon_Demo_Impl, with their decision and
 '       reporting helpers
 '     - the demo-sheet host resolution and hiding
+'     - the macro notice of the Start sheet, shown in saved files and hidden
+'       while macros run, and the zoom that fits the cover to the window (#312)
 '     - the by-name dispatch to the demo package (#86)
 '
 ' ERROR POLICY
@@ -56,42 +58,46 @@ Option Private Module
 '   Registry and context-menu identifiers retain VBA_DATETIMEPICKER as stable
 '   legacy names for backward compatibility
 '
-'   The demo package (demo/M_DP_DEMO.bas with demo/M_DEMO_BUILDER.bas) is
-'   reached only by name through Application.Run, so production source
-'   compiles without it (#86). When it is missing, the Ribbon demo command
-'   reports that the demo is not part of the installation
+'   The demo package (demo/M_DP_DEMO.bas with the demo/M_DEMO_*.bas builder
+'   modules) is reached only by name through Application.Run, so production
+'   source compiles without it (#86). When it is missing, the Ribbon demo
+'   command reports that the demo is not part of the installation
 '
 '   The constants several modules share moved to M_DP_Shared, because this
 '   module calls the runtime and the picker and a module they depend on
 '   cannot also hold their constants without a dependency cycle (#24)
 '
 ' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+'   2026-12-19
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const DP_DEMO_SHEET_NAME               As String = "DATE PICKER DEMO"        'Demo worksheet name
     Private Const DP_DEMO_START_SHEET_NAME         As String = "Start"                   'First sheet of a workbook created for the demo
     Private Const DP_DEMO_PROBE_MACRO              As String = "DP_Demo_IsInstalled"     'Demo macro that answers True when the demo is installed (#86)
     Private Const DP_DEMO_ENSURE_MACRO             As String = "DP_Demo_EnsureDemoSheet" 'Demo macro that returns or builds the demo sheet (#86)
+    Private Const DP_DEMO_MACRO_NOTICE_NAME        As String = "StartMacroNotice"        'Worksheet-level name of the Start sheet's macro notice (#312)
+    Private Const DP_DEMO_COVER_AREA_NAME          As String = "StartCoverArea"          'Worksheet-level name of the Start sheet's cover area (#312)
+    Private Const DP_DEMO_COVER_ZOOM_MIN           As Long = 50                          'Smallest zoom the cover fit applies
+    Private Const DP_DEMO_COVER_ZOOM_MAX           As Long = 200                         'Largest zoom the cover fit applies
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                               RIBBON CALLBACKS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub Ribbon_ShowPicker_Impl(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
-'                           RIBBON SHOW PICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RIBBON SHOW PICKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.Ribbon_ShowPicker
 '
@@ -103,7 +109,7 @@ Public Sub Ribbon_ShowPicker_Impl(ByVal control As IRibbonControl)
 '   As documented on M_DatePicker.Ribbon_ShowPicker
 '
 ' RETURNS
-'   As documented on M_DatePicker.Ribbon_ShowPicker
+'   Nothing
 '
 ' BEHAVIOR
 '   As documented on M_DatePicker.Ribbon_ShowPicker
@@ -120,36 +126,36 @@ Public Sub Ribbon_ShowPicker_Impl(ByVal control As IRibbonControl)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "Ribbon_ShowPicker"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SHOW PICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open or refresh the Date / Time Picker
         DP_Show_Impl
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Report the Ribbon callback failure
         Ribbon_ReportError PROC_NAME, Err.Number, Err.Description
@@ -159,9 +165,9 @@ End Sub
 Public Sub Ribbon_Today_Impl(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
-'                             RIBBON INSERT TODAY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RIBBON INSERT TODAY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.Ribbon_Today
 '
@@ -191,36 +197,36 @@ Public Sub Ribbon_Today_Impl(ByVal control As IRibbonControl)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "Ribbon_Today"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE TODAY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write today's date to the current Excel target
         DP_Today_Impl
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Report the Ribbon callback failure
         Ribbon_ReportError PROC_NAME, Err.Number, Err.Description
@@ -230,9 +236,9 @@ End Sub
 Public Sub Ribbon_Now_Impl(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
-'                              RIBBON INSERT NOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               RIBBON INSERT NOW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.Ribbon_Now
 '
@@ -262,36 +268,36 @@ Public Sub Ribbon_Now_Impl(ByVal control As IRibbonControl)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "Ribbon_Now"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE NOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the current date and time to the current Excel target
         DP_Now_Impl
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Report the Ribbon callback failure
         Ribbon_ReportError PROC_NAME, Err.Number, Err.Description
@@ -301,9 +307,9 @@ End Sub
 Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
-'                           RIBBON RESET DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RIBBON RESET DATEPICKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.Ribbon_Reset
 '
@@ -339,13 +345,13 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "Ribbon_Reset"
 
     Dim StartInstead    As Boolean      'True to start rather than repair
@@ -353,15 +359,15 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
     Dim LastOperation   As String       'Lifecycle operation that ran last
     Dim LastSucceeded   As Boolean      'True when that operation succeeded
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' START OR REPAIR RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start when no provider holds the lease; repair otherwise
         StartInstead = M_Ribbon_ResetShouldStart( _
             M_Lease_IsOwner(), (VBA.LenB(M_Lease_ReadOwner()) = 0))
@@ -373,9 +379,9 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
             DP_RepairRuntime_Impl
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CONFIRM SUCCESS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the outcome the lifecycle recorded
         M_Lifecycle_GetLastOutcome LastOperation, LastSucceeded
     'Say nothing more after a refusal: it has already been reported
@@ -396,15 +402,15 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
                 "You can now select a date cell or click Show Picker again."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Report the Ribbon callback failure
         Ribbon_ReportError PROC_NAME, Err.Number, Err.Description
@@ -414,11 +420,10 @@ End Sub
 Public Function M_Ribbon_ResetShouldStart( _
     ByVal IsLeaseOwner As Boolean, _
     ByVal LeaseIsFree As Boolean) As Boolean
-
 '
-'------------------------------------------------------------------------------
-'                  DECIDE WHETHER RIBBON RESET STARTS OR REPAIRS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                 DECIDE WHETHER RIBBON RESET STARTS OR REPAIRS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether the Ribbon Reset command starts the runtime or repairs it
 '
@@ -452,13 +457,13 @@ Public Function M_Ribbon_ResetShouldStart( _
 '   regression harness is a separate module. It takes arguments, so it does not
 '   appear in the macro dialog, and it is internal rather than supported API
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECIDE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start only a session that no provider holds
         M_Ribbon_ResetShouldStart = (Not IsLeaseOwner) And LeaseIsFree
 
@@ -468,11 +473,10 @@ Public Function M_Ribbon_LifecycleSucceeded( _
     ByVal ExpectedOperation As String, _
     ByVal ObservedOperation As String, _
     ByVal ObservedSucceeded As Boolean) As Boolean
-
 '
-'------------------------------------------------------------------------------
-'               DECIDE WHETHER A RIBBON LIFECYCLE ACTION SUCCEEDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'              DECIDE WHETHER A RIBBON LIFECYCLE ACTION SUCCEEDED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether a Ribbon command may report success for the lifecycle
 '   operation it just ran
@@ -510,13 +514,13 @@ Public Function M_Ribbon_LifecycleSucceeded( _
 '   regression harness is a separate module. It takes arguments, so it does not
 '   appear in the macro dialog, and it is internal rather than supported API
 '
-' UPDATED
-'   2026-10-01
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-10-01
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECIDE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A success flag counts only for the operation the caller actually ran
         M_Ribbon_LifecycleSucceeded = ObservedSucceeded And _
             (VBA.StrComp(ObservedOperation, ExpectedOperation, vbBinaryCompare) = 0)
@@ -526,11 +530,10 @@ End Function
 Public Function M_DemoSheet_ResolveShowOnToggle( _
     ByVal ExistedBefore As Boolean, _
     ByVal VisibleBefore As Boolean) As Boolean
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     RESOLVE THE DEMO SHEET TOGGLE ACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Decides whether the Ribbon demo command should show the demo sheet or hide it
 '
@@ -578,13 +581,13 @@ Public Function M_DemoSheet_ResolveShowOnToggle( _
 '   arguments, so it does not appear in the macro dialog, and #25 classifies it
 '   as internal rather than supported API
 '
-' UPDATED
-'   2026-09-17
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-09-17
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE THE ACTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A sheet this command just built is always shown, never hidden
         If Not ExistedBefore Then
             M_DemoSheet_ResolveShowOnToggle = True
@@ -598,9 +601,9 @@ End Function
 Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           RIBBON TOGGLE DEMO SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Implements the supported entry point M_DatePicker.Ribbon_Demo
 '
@@ -634,13 +637,13 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME As String = "Ribbon_Demo"
 
     Dim HostBook        As Excel.Workbook   'Workbook that holds the demo sheet
@@ -649,21 +652,21 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
     Dim ExistedBefore   As Boolean          'True when the demo sheet already existed
     Dim VisibleBefore   As Boolean          'True when that pre-existing sheet was visible
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REQUIRE THE DEMO PACKAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stop before a host workbook is created when the demo modules are missing
         M_DemoSheet_RequireDemoPackage
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE HOST WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the workbook that should hold the demo sheet, creating one when the
     'component runs as an add-in and no open workbook already holds it
         Set HostBook = DP_DemoSheet_ResolveHostWorkbook(True)
@@ -674,9 +677,9 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
                 "No workbook is available to hold the demo sheet."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE DEMO SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record whether the demo sheet already existed, and whether it was visible,
     'before anything can create it. Ensuring the sheet builds it visible, so a
     'visibility read taken afterwards cannot distinguish a sheet this command
@@ -695,9 +698,9 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
     'Build the demo sheet on first use, through the demo package, then return it
         Set DemoSheet = M_DemoSheet_EnsureFromDemoPackage(HostBook)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TOGGLE DEMO SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply the action resolved from the state captured before the sheet was
     'ensured, so a sheet this command just built is shown rather than hidden
         If M_DemoSheet_ResolveShowOnToggle(ExistedBefore, VisibleBefore) Then
@@ -707,15 +710,15 @@ Public Sub Ribbon_Demo_Impl(ByVal control As IRibbonControl)
             DP_DemoSheet_HideVeryHidden
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Report the Ribbon callback failure
         Ribbon_ReportError PROC_NAME, Err.Number, Err.Description
@@ -726,11 +729,10 @@ Private Sub Ribbon_ReportError( _
     ByVal ProcedureName As String, _
     ByVal ErrorNumber As Long, _
     ByVal ErrorDescription As String)
-
 '
-'------------------------------------------------------------------------------
-'                           REPORT RIBBON ERROR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              REPORT RIBBON ERROR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports Ribbon callback failures consistently
 '
@@ -767,24 +769,24 @@ Private Sub Ribbon_ReportError( _
 '   Keep this helper private. RibbonX should call only the public callback
 '   procedures
 '
-' UPDATED
-'   2026-05-15
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-15
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim MessageText As String       'User-facing diagnostic message
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress secondary reporting errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD MESSAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the diagnostic message
         MessageText = _
             "Date / Time Picker Ribbon action failed." & VBA.vbCrLf & VBA.vbCrLf & _
@@ -792,18 +794,18 @@ Private Sub Ribbon_ReportError( _
             "Error: " & VBA.CStr(ErrorNumber) & VBA.vbCrLf & _
             "Description: " & ErrorDescription
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT MESSAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the diagnostic message to the Immediate Window
         Debug.Print MessageText
 
     'Display the diagnostic message to the user
         VBA.MsgBox MessageText, vbExclamation, DP_MSGBOX_TITLE
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any suppressed reporting error
         Err.Clear
 
@@ -815,9 +817,9 @@ End Sub
 Public Sub DP_DemoSheet_HideVeryHidden()
 
 '
-'------------------------------------------------------------------------------
-'                       HIDE DEMO SHEET VERY HIDDEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          HIDE DEMO SHEET VERY HIDDEN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Hides the DatePicker demo worksheet using xlSheetVeryHidden
 '
@@ -853,26 +855,26 @@ Public Sub DP_DemoSheet_HideVeryHidden()
 '
 '   Safe to call repeatedly
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim HostBook        As Excel.Workbook        'Workbook that holds the demo sheet
     Dim DemoSheet       As Excel.Worksheet       'DatePicker demo worksheet
     Dim SafeSheet       As Excel.Worksheet       'Visible non-demo worksheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress lifecycle cleanup errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE DEMO SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the workbook that holds the demo sheet
         Set HostBook = DP_DemoSheet_ResolveHostWorkbook(False)
 
@@ -885,45 +887,45 @@ Public Sub DP_DemoSheet_HideVeryHidden()
     'Exit if the demo worksheet is not available
         If DemoSheet Is Nothing Then GoTo CleanExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT IF ALREADY VERY HIDDEN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit if the demo worksheet is already very hidden
         If DemoSheet.Visible = xlSheetVeryHidden Then GoTo CleanExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HANDLE NON-VISIBLE DEMO SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Convert ordinary hidden state to very hidden without changing active sheet
         If DemoSheet.Visible <> xlSheetVisible Then
             DemoSheet.Visible = xlSheetVeryHidden
             GoTo CleanExit
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE SAFE VISIBLE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find a visible non-demo worksheet before hiding the demo worksheet
         Set SafeSheet = DP_DemoSheet_GetSafeVisibleSheet(DemoSheet)
 
     'Exit if no safe visible worksheet exists
         If SafeSheet Is Nothing Then GoTo CleanExit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MOVE ACTIVE SHEET WHEN NEEDED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate the safe sheet when the demo sheet is currently active
         If Excel.Application.ActiveSheet Is DemoSheet Then SafeSheet.Activate
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HIDE DEMO SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the demo worksheet to very hidden
         DemoSheet.Visible = xlSheetVeryHidden
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanExit:
     'Clear any suppressed lifecycle error
         Err.Clear
@@ -933,12 +935,267 @@ CleanExit:
 
 End Sub
 
+Public Sub M_DemoSheet_SetMacroNotice( _
+    ByVal HostBook As Excel.Workbook, _
+    ByVal IsVisible As Boolean)
+'
+'-------------------------------------------------------------------------------
+'                         SHOW OR HIDE THE MACRO NOTICE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Shows or hides the macro notice row of the Start sheet of HostBook, without
+'   changing whether HostBook counts as saved
+'
+' WHY THIS EXISTS
+'   The Start sheet of the release demo workbook carries a notice that macros
+'   are disabled (#312). The notice must be visible in the saved file, where a
+'   reader without macros sees it, and hidden while macros run. Hiding a row
+'   marks the workbook as changed, which would make Excel prompt to save a
+'   workbook that was only opened
+'
+' INPUTS
+'   HostBook
+'     Workbook whose Start sheet holds the notice
+'
+'   IsVisible
+'     True to show the notice row, False to hide it
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing for Nothing, an add-in, a workbook without a Start sheet, a
+'   Start sheet without the notice name, or a row already in the requested
+'   state. Otherwise records HostBook.Saved, shows or hides the row and
+'   restores HostBook.Saved
+'
+' ERROR POLICY
+'   Best-effort. Suppresses every error, because workbook open and save must
+'   not be interrupted by the notice
+'
+' DEPENDENCIES
+'   DP_DEMO_START_SHEET_NAME
+'   DP_DEMO_MACRO_NOTICE_NAME
+'
+' NOTES
+'   Workbook_Open hides the notice; Workbook_BeforeSave shows it and
+'   Workbook_AfterSave hides it again, so every saved file shows it
+'
+'   The notice name is a worksheet-level name that demo/M_DP_DEMO.bas defines
+'   when it builds the release Start sheet. The two modules share its text, as
+'   they share the sheet names
+'
+'   Saved is restored to its own earlier value, not forced to True: a workbook
+'   with unsaved changes still prompts on close
+'
+'   Public only so the workbook module and the regression harness can call it;
+'   Option Private Module keeps it inside the project
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Core.M_DemoSheet_SetMacroNotice"
+
+    Dim StartSheet      As Excel.Worksheet      'Start sheet of HostBook
+    Dim NoticeCell      As Excel.Range          'Cell the notice name refers to
+    Dim WasSaved        As Boolean              'HostBook.Saved before the change
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Suppress errors: open and save must not be interrupted by the notice
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' RESOLVE NOTICE
+'-------------------------------------------------------------------------------
+    'Exit for a missing workbook or an add-in, which shows no worksheet
+        If HostBook Is Nothing Then GoTo CleanExit
+        If HostBook.IsAddin Then GoTo CleanExit
+    'Resolve the Start sheet
+        Set StartSheet = HostBook.Worksheets(DP_DEMO_START_SHEET_NAME)
+        If StartSheet Is Nothing Then GoTo CleanExit
+    'Resolve the notice cell through its worksheet-level name
+        Set NoticeCell = StartSheet.Range(DP_DEMO_MACRO_NOTICE_NAME)
+        If NoticeCell Is Nothing Then GoTo CleanExit
+    'Exit when the row is already in the requested state
+        If NoticeCell.EntireRow.Hidden <> IsVisible Then GoTo CleanExit
+
+'-------------------------------------------------------------------------------
+' CHANGE ROW
+'-------------------------------------------------------------------------------
+    'Remember whether the workbook counted as saved
+        WasSaved = HostBook.Saved
+    'Show or hide the notice row
+        NoticeCell.EntireRow.Hidden = Not IsVisible
+    'Restore the saved state that the change cleared
+        HostBook.Saved = WasSaved
+
+'-------------------------------------------------------------------------------
+' CLEAN EXIT
+'-------------------------------------------------------------------------------
+CleanExit:
+    'Release object references
+        Set NoticeCell = Nothing
+        Set StartSheet = Nothing
+    'Clear any suppressed error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
+
+Public Sub M_DemoSheet_FitStartSheet(ByVal HostBook As Excel.Workbook)
+
+'
+'-------------------------------------------------------------------------------
+'                          FIT THE COVER TO THE WINDOW
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Zooms the Start sheet of HostBook so its cover fills the window, without
+'   changing the active sheet or whether HostBook counts as saved
+'
+' WHY THIS EXISTS
+'   The cover of #312 is drawn at a fixed size. At one zoom it looks small on a
+'   large screen and is cut off at the bottom on a small one, because the free
+'   height under the Ribbon differs from screen to screen. Excel's zoom to
+'   selection computes the zoom for the window it is shown in
+'
+' INPUTS
+'   HostBook
+'     Workbook whose Start sheet holds the cover
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing for Nothing, an add-in, a workbook that is not the active
+'   workbook, a workbook without a Start sheet, or a Start sheet without the
+'   cover area name. Otherwise records HostBook.Saved and the active sheet,
+'   activates the Start sheet, selects the cover area, zooms the window to it,
+'   keeps the zoom between DP_DEMO_COVER_ZOOM_MIN and DP_DEMO_COVER_ZOOM_MAX,
+'   selects A1, scrolls to the top left, activates the earlier sheet again and
+'   restores HostBook.Saved
+'
+' ERROR POLICY
+'   Best-effort. Suppresses every error, because opening the workbook and
+'   showing the demo must not be interrupted by the zoom. On an error the
+'   sheet keeps the zoom saved in the file
+'
+' DEPENDENCIES
+'   DP_DEMO_START_SHEET_NAME
+'   DP_DEMO_COVER_AREA_NAME
+'   DP_DEMO_COVER_ZOOM_MIN
+'   DP_DEMO_COVER_ZOOM_MAX
+'
+' NOTES
+'   Workbook_Open calls it for the release demo workbook, and the demo package
+'   calls it after it builds the cover of a workbook that the add-in's Demo
+'   command created. With macros disabled the zoom saved in the file applies
+'
+'   The zoom of a window is kept per sheet, so the Start sheet keeps the fitted
+'   zoom after the earlier sheet is activated again
+'
+'   The cover area name is a worksheet-level name that demo/M_DP_DEMO.bas
+'   defines when it builds the cover. The two modules share its text, as they
+'   share the sheet names
+'
+'   Public only so the workbook module and the demo package can call it;
+'   Option Private Module keeps it inside the project
+'
+' Author: Daniele Penza
+' Updated: 2026-12-19
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Core.M_DemoSheet_FitStartSheet"
+
+    Dim StartSheet      As Excel.Worksheet      'Start sheet of HostBook
+    Dim CoverArea       As Excel.Range          'Range the cover area name refers to
+    Dim PriorSheet      As Object               'Sheet that was active before the fit
+    Dim FitWindow       As Excel.Window         'Window that shows HostBook
+    Dim WasSaved        As Boolean              'HostBook.Saved before the fit
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Suppress errors: opening and the demo must not be interrupted by the zoom
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' RESOLVE COVER
+'-------------------------------------------------------------------------------
+    'Exit for a missing workbook or an add-in, which shows no worksheet
+        If HostBook Is Nothing Then GoTo CleanExit
+        If HostBook.IsAddin Then GoTo CleanExit
+    'Exit unless HostBook is shown in the active window
+        If Not Excel.Application.ActiveWorkbook Is HostBook Then GoTo CleanExit
+        Set FitWindow = Excel.Application.ActiveWindow
+        If FitWindow Is Nothing Then GoTo CleanExit
+    'Resolve the Start sheet
+        Set StartSheet = HostBook.Worksheets(DP_DEMO_START_SHEET_NAME)
+        If StartSheet Is Nothing Then GoTo CleanExit
+    'Resolve the cover area through its worksheet-level name
+        Set CoverArea = StartSheet.Range(DP_DEMO_COVER_AREA_NAME)
+        If CoverArea Is Nothing Then GoTo CleanExit
+
+'-------------------------------------------------------------------------------
+' FIT ZOOM
+'-------------------------------------------------------------------------------
+    'Remember whether the workbook counted as saved, and the active sheet
+        WasSaved = HostBook.Saved
+        Set PriorSheet = HostBook.ActiveSheet
+    'Show the Start sheet in the window
+        If Not PriorSheet Is StartSheet Then StartSheet.Activate
+    'Zoom the window to the cover area
+        CoverArea.Select
+        FitWindow.Zoom = True
+    'Keep the zoom readable on a small window and moderate on a large one
+        If FitWindow.Zoom > DP_DEMO_COVER_ZOOM_MAX Then FitWindow.Zoom = DP_DEMO_COVER_ZOOM_MAX
+        If FitWindow.Zoom < DP_DEMO_COVER_ZOOM_MIN Then FitWindow.Zoom = DP_DEMO_COVER_ZOOM_MIN
+    'Leave one cell selected and the cover at the top left
+        StartSheet.Range("A1").Select
+        FitWindow.ScrollRow = 1
+        FitWindow.ScrollColumn = 1
+
+'-------------------------------------------------------------------------------
+' RESTORE STATE
+'-------------------------------------------------------------------------------
+    'Activate the earlier sheet again
+        If Not PriorSheet Is Nothing Then
+            If Not PriorSheet Is StartSheet Then PriorSheet.Activate
+        End If
+    'Restore the saved state that the fit may have cleared
+        HostBook.Saved = WasSaved
+
+'-------------------------------------------------------------------------------
+' CLEAN EXIT
+'-------------------------------------------------------------------------------
+CleanExit:
+    'Release object references
+        Set CoverArea = Nothing
+        Set StartSheet = Nothing
+        Set PriorSheet = Nothing
+        Set FitWindow = Nothing
+    'Clear any suppressed error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
+
 Public Function M_DemoSheet_CreateHostWorkbook() As Excel.Workbook
 
 '
-'------------------------------------------------------------------------------
-'                         CREATE A DEMO HOST WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          CREATE A DEMO HOST WORKBOOK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates the workbook that holds the demo sheet when the component runs as
 '   an add-in: one worksheet, named Start, carrying a short note
@@ -973,13 +1230,13 @@ Public Function M_DemoSheet_CreateHostWorkbook() As Excel.Workbook
 '   Public only so the regression harness can check the workbook it creates;
 '   Option Private Module keeps it inside the project
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_DP_Core.M_DemoSheet_CreateHostWorkbook"
 
     Dim NewBook             As Excel.Workbook       'Workbook created for the demo
@@ -987,22 +1244,22 @@ Public Function M_DemoSheet_CreateHostWorkbook() As Excel.Workbook
     Dim ErrorNumber         As Long                 'Captured error number
     Dim ErrorDescription    As String               'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route failures to the error handler
         On Error GoTo ErrorHandler
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE THE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start from the single-worksheet template, whatever Excel's default sheet count
         Set NewBook = Excel.Application.Workbooks.Add(xlWBATWorksheet)
         Set StartSheet = NewBook.Worksheets(1)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE THE START SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Name the sheet so it reads as part of the demo
         StartSheet.Name = DP_DEMO_START_SHEET_NAME
     'Title the note
@@ -1015,23 +1272,23 @@ Public Function M_DemoSheet_CreateHostWorkbook() As Excel.Workbook
         StartSheet.Range("A4").Value = "Click Demo on the Ribbon to show or hide the demo sheet."
         StartSheet.Range("A5").Value = "You can close this workbook without saving it."
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the prepared workbook
         Set M_DemoSheet_CreateHostWorkbook = NewBook
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Release object references
         Set StartSheet = Nothing
         Set NewBook = Nothing
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1053,9 +1310,9 @@ End Function
 Public Sub M_DemoSheet_RequireDemoPackage( _
     Optional ByVal ProbeName As String = DP_DEMO_PROBE_MACRO)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    REQUIRE THE DEMO PACKAGE TO BE PRESENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Raises a clear error when the demo modules are not part of this VBA project
 '
@@ -1096,21 +1353,21 @@ Public Sub M_DemoSheet_RequireDemoPackage( _
 '   Public only so the regression harness can call it; Option Private Module
 '   keeps it inside the project
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-12
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Core.M_DemoSheet_RequireDemoPackage"
 
     Dim ProbeAnswer     As Variant  'Value the probe returned
     Dim ProbeFailed     As Boolean  'True when the probe could not be run or raised
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ASK THE DEMO PACKAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the probe by name, so production source keeps no reference to demo code
         On Error Resume Next
         ProbeAnswer = Excel.Application.Run(M_GetQualifiedMacroName(ProbeName))
@@ -1119,9 +1376,9 @@ Public Sub M_DemoSheet_RequireDemoPackage( _
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REJECT A MISSING PACKAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept only a probe that ran and answered True
         If Not ProbeFailed Then
             If VBA.VarType(ProbeAnswer) = vbBoolean Then
@@ -1131,16 +1388,16 @@ Public Sub M_DemoSheet_RequireDemoPackage( _
     'Say what is missing and how to add it
         Err.Raise vbObjectError + 541, PROC_NAME, _
             "The demo sheet is not part of this installation. Import " & _
-            "demo/M_DP_DEMO.bas and demo/M_DEMO_BUILDER.bas to use it."
+            "demo/M_DP_DEMO.bas and the demo/M_DEMO_*.bas modules to use it."
 
 End Sub
 
 Private Function M_DemoSheet_EnsureFromDemoPackage( _
     ByVal HostBook As Excel.Workbook) As Excel.Worksheet
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                ENSURE THE DEMO SHEET THROUGH THE DEMO PACKAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Asks the demo package to build the demo sheet when it is missing, then
 '   returns the sheet
@@ -1181,26 +1438,26 @@ Private Function M_DemoSheet_EnsureFromDemoPackage( _
 '   return value, so the contract with the demo package is the sheet name both
 '   sides already share
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Core.M_DemoSheet_EnsureFromDemoPackage"
 
     Dim DemoSheet       As Excel.Worksheet  'Demo sheet read back from HostBook
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THROUGH THE DEMO PACKAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ask the demo package to return or build the demo sheet in HostBook
         Excel.Application.Run M_GetQualifiedMacroName(DP_DEMO_ENSURE_MACRO), HostBook
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ THE SHEET BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the sheet up by the name both sides share
         On Error Resume Next
         Set DemoSheet = HostBook.Worksheets(DP_DEMO_SHEET_NAME)
@@ -1213,9 +1470,9 @@ Private Function M_DemoSheet_EnsureFromDemoPackage( _
                 "The demo package did not create the '" & DP_DEMO_SHEET_NAME & "' sheet."
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the demo sheet
         Set M_DemoSheet_EnsureFromDemoPackage = DemoSheet
         Set DemoSheet = Nothing
@@ -1225,9 +1482,9 @@ End Function
 Private Function DP_DemoSheet_ResolveHostWorkbook( _
     ByVal CreateWhenMissing As Boolean) As Excel.Workbook
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          RESOLVE DEMO HOST WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the workbook that holds, or should hold, the DatePicker demo sheet
 '
@@ -1271,38 +1528,38 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
 '   An add-in, a workbook with protected structure, and a workbook already
 '   holding the demo are all distinguished here rather than left to fail later
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Core.DP_DemoSheet_ResolveHostWorkbook"
 
     Dim CandidateBook   As Excel.Workbook       'Workbook scan variable
     Dim ProbeSheet      As Excel.Worksheet      'Demo sheet probe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the safe default unless a workbook can be resolved
         Set DP_DemoSheet_ResolveHostWorkbook = Nothing
     'Suppress resolution errors through the local fail-safe path
         On Error GoTo FailSafe
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EMBEDDED DEPLOYMENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Use the host workbook when the component is embedded in one
         If Not ThisWorkbook.IsAddin Then
             Set DP_DemoSheet_ResolveHostWorkbook = ThisWorkbook
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REUSE AN OPEN DEMO WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the first open workbook that already holds the demo sheet
         For Each CandidateBook In Excel.Application.Workbooks
             'Skip add-ins, which cannot hold a worksheet
@@ -1321,24 +1578,24 @@ Private Function DP_DemoSheet_ResolveHostWorkbook( _
             End If
         Next CandidateBook
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CREATE A DEMO WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit with the safe default when the caller does not want one created
         If Not CreateWhenMissing Then Exit Function
 
     'Add a workbook to hold the demo rather than writing into the user's own
         Set DP_DemoSheet_ResolveHostWorkbook = M_DemoSheet_CreateHostWorkbook()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the fail-safe handler
         Exit Function
 
-'------------------------------------------------------------------------------
-' FAIL-SAFE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 FailSafe:
     'Return the safe default
         Set DP_DemoSheet_ResolveHostWorkbook = Nothing
@@ -1349,11 +1606,10 @@ End Function
 
 Private Function DP_DemoSheet_GetSafeVisibleSheet( _
     ByVal DemoSheet As Excel.Worksheet) As Excel.Worksheet
-
 '
-'------------------------------------------------------------------------------
-'                       GET SAFE VISIBLE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            GET SAFE VISIBLE SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns a visible non-demo worksheet that can remain visible while the demo
 '   worksheet is hidden
@@ -1386,38 +1642,38 @@ Private Function DP_DemoSheet_GetSafeVisibleSheet( _
 ' NOTES
 '   This helper does not create sheets and does not change visibility
 '
-' UPDATED
-'   2026-08-22
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-08-22
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim WS As Excel.Worksheet       'Worksheet scan variable
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress lookup errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND SAFE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Loop through worksheets in the workbook that owns the demo sheet
         For Each WS In DemoSheet.Parent.Worksheets
             'Return the first visible worksheet that is not the demo sheet
-                If Not WS Is DemoSheet Then
-                    If WS.Visible = xlSheetVisible Then
-                        Set DP_DemoSheet_GetSafeVisibleSheet = WS
-                        Exit Function
-                    End If
+            If Not WS Is DemoSheet Then
+                If WS.Visible = xlSheetVisible Then
+                    Set DP_DemoSheet_GetSafeVisibleSheet = WS
+                    Exit Function
                 End If
+            End If
         Next WS
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return Nothing when no safe visible sheet is available
         Set DP_DemoSheet_GetSafeVisibleSheet = Nothing
 
@@ -1426,9 +1682,9 @@ End Function
 Private Sub Ribbon_ReportInfo(ByVal MessageText As String)
 
 '
-'------------------------------------------------------------------------------
-'                           REPORT RIBBON INFO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              REPORT RIBBON INFO
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Displays a standard informational message for successful Ribbon actions
 '
@@ -1457,28 +1713,28 @@ Private Sub Ribbon_ReportInfo(ByVal MessageText As String)
 ' NOTES
 '   Keep this helper private. RibbonX should call only the public callbacks
 '
-' UPDATED
-'   2026-05-15
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-05-15
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Suppress secondary reporting errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT MESSAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the message to the Immediate Window
         Debug.Print MessageText
 
     'Show the message to the user
         VBA.MsgBox MessageText, vbInformation, DP_MSGBOX_TITLE
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear any suppressed reporting error
         Err.Clear
 

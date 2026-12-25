@@ -68,10 +68,10 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          status=0
           python tools/check_vba_calls.py --root . \
             --output test-results/check_vba_calls.json \
-            --summary test-results/check_vba_calls.md
-          status=$?
+            --summary test-results/check_vba_calls.md || status=$?
           if [[ -f test-results/check_vba_calls.md ]]; then
             cat test-results/check_vba_calls.md >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -114,3 +114,32 @@ jobs:
           for name in check_vba_conditionals check_vba_jumps check_committed_whitespace; do
             python "tools/$name.py" --self-test
           done
+  # The one status check to require (#15). A required check that is skipped
+  # reads as passing, so this job runs always() and passes only when every
+  # other job of this workflow succeeded; tools/test_workflow_triggers.py keeps
+  # its needs list complete.
+  complete:
+    name: Static checks complete
+    needs: [static, minimum-python]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every static job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r -a results <<< "$RESULTS"
+          if [[ ${#results[@]} -eq 0 ]]; then
+            echo "::error::no job results to check"
+            exit 1
+          fi
+          for result in "${results[@]}"; do
+            if [[ "$result" != success ]]; then
+              echo "::error::a static job ended '$result' (results: $RESULTS)"
+              exit 1
+            fi
+          done
+          echo "All static jobs succeeded: $RESULTS"

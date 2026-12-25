@@ -5,6 +5,13 @@ This checks consistency of maintainer assertions, not their authenticity. It
 does not run Excel, build packages, publish releases, or close milestones. It
 also refuses a package that still carries build-machine metadata (save folder,
 author, sensitivity label, document-library or printer data; #221).
+
+From v1.3.0 a release also needs its release-manifest.json (#16): the SHA-256
+of every build and test input at the candidate commit, of the Ribbon parts
+inside both packages, and of every published file, release-evidence.json
+included. The validator recomputes the whole manifest and refuses any
+difference, and requires each package's build stamp (tools/stamp_package.py)
+to name the release commit and version.
 """
 from __future__ import annotations
 
@@ -13,11 +20,14 @@ import hashlib
 import json
 import re
 import subprocess
+import zipfile
 from pathlib import Path
 from typing import Any, cast
 
-from _gatelib import git_text, write_json
+from _gatelib import git_bytes, git_text, write_json
+from build_ribbon_package import PackageError
 from sanitize_package import SanitizeError, check_package
+from stamp_package import COMMIT, VERSION, read_stamp
 
 MANUAL = ("provider-ownership", "clock-lifecycle", "grid-ownership",
           "application-state", "packaged-entry-paths", "ribbon-image-provenance")
@@ -26,6 +36,20 @@ STATIC_CHECKS = {"tool-tests", "check_vba_conditionals-fixtures", "check_vba_jum
                  "check_module_deps",
                  "check_vba_conditionals", "check_vba_jumps", "check_committed_whitespace", "check_markdown_links",
                  "labels-sync", "labels-drift"}
+
+# release-manifest.json (#16); RELEASING.md "Release manifest" documents the format.
+MANIFEST = "release-manifest.json"
+EVIDENCE = "release-evidence.json"
+MANIFEST_SCHEMA = 1
+MANIFEST_SINCE = (1, 3, 0)
+HASH_ALGORITHM = "sha256"
+RELEASE_CONFIGURATION = "packaged-hosts"  # tools/vba-projects.json, built by tools/Build-Addin.ps1
+PROJECTS = "tools/vba-projects.json"
+# Every tracked file under these paths is a build or test input of the packages.
+INPUT_PATHS = (".gitattributes", "VERSION", "src", "demo", "test", "tools",
+               ".github/scripts/check-ribbon-resources.py")
+RIBBON_SOURCE = "src/ribbon/"     # mirrors customUI/ in both packages (tools/build_ribbon_package.py)
+RIBBON_PART = "customUI/"
 
 
 def require(condition: object, message: str) -> None:
@@ -39,8 +63,156 @@ def read_object(path: Path) -> dict[str, Any]:
     return cast(dict[str, Any], value)
 
 
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def checkout_options(root: Path, sha: str) -> list[str]:
+    """Read attributes from the candidate when the working tree has others."""
+    wanted = git_text(root, "rev-parse", "--verify", "--quiet", f"{sha}:.gitattributes").stdout.strip()
+    present = (git_text(root, "hash-object", "--", ".gitattributes", check=True).stdout.strip()
+               if (root / ".gitattributes").is_file() else "")
+    return [] if wanted == present else [f"--attr-source={sha}"]
+
+
+def candidate_inputs(root: Path, sha: str) -> list[dict[str, Any]]:
+    """Every build and test input at the candidate, hashed as a checkout writes it.
+
+    The bytes are those of a fresh checkout of the candidate (line endings as
+    its .gitattributes say), which is what the builds and the source runs read.
+    """
+    listed = git_bytes(root, "ls-tree", "-r", "-z", "--name-only", sha, "--", *INPUT_PATHS, check=True).stdout
+    paths = sorted(item.decode("utf-8") for item in listed.split(b"\0") if item)
+    require(paths, f"No build inputs at {sha[:12]}")
+    projects = json.loads(git_text(root, "show", f"{sha}:{PROJECTS}", check=True).stdout)
+    configuration = as_dict(as_dict(projects, PROJECTS).get("configurations"), PROJECTS).get(RELEASE_CONFIGURATION)
+    configuration = as_dict(configuration, f"{PROJECTS} {RELEASE_CONFIGURATION}")
+    modules = set(configuration.get("modules") or [])
+    documents = set(configuration.get("document_modules") or [])
+    companions = {name[:-4] + ".frx" for name in modules if name.endswith(".frm")}
+    ribbon = configuration.get("ribbon")
+    missing = sorted((modules | documents | companions | {ribbon}) - set(paths), key=str)
+    require(modules and isinstance(ribbon, str) and not missing,
+            f"{PROJECTS} {RELEASE_CONFIGURATION} names files that are not build inputs: {missing}")
+    options = checkout_options(root, sha)
+    inputs = []
+    for path in paths:
+        data = git_bytes(root, *options, "cat-file", "--filters", f"{sha}:{path}", check=True).stdout
+        entry: dict[str, Any] = {"path": path, "size": len(data), "sha256": sha256_bytes(data)}
+        if path in documents:
+            entry["role"] = "document-module"
+        elif path in modules or path in companions:
+            entry["role"] = "vbe-import"
+        elif path.startswith(RIBBON_SOURCE):
+            entry["role"] = "package-part"
+            entry["part"] = RIBBON_PART + path[len(RIBBON_SOURCE):]
+        elif path.startswith(("tools/", ".github/")):
+            entry["role"] = "tooling"
+        else:
+            entry["role"] = "other"
+        inputs.append(entry)
+    return inputs
+
+
+def as_dict(value: object, where: str) -> dict[str, Any]:
+    require(isinstance(value, dict), f"{where}: expected an object")
+    return cast(dict[str, Any], value)
+
+
+def release_manifest(root: Path, record: dict[str, Any], assets_dir: Path, evidence: bytes) -> dict[str, Any]:
+    """The manifest of a release record, every value recomputed from Git and the files."""
+    sha = record["candidate_sha"]
+    documents = record.get("documents")
+    require(isinstance(documents, list) and len(documents) == 1 and isinstance(documents[0], dict),
+            "The record needs exactly one document, the user manual PDF")
+    pdf = cast(dict[str, Any], cast(list[object], documents)[0])
+    pdf_path = assets_dir / str(pdf.get("filename"))
+    require(pdf.get("filename") == f"DATETIMEPICKER-user-manual-{record['tag']}.pdf"
+            and pdf_path.is_file() and not pdf_path.is_symlink(),
+            f"{pdf_path.name}: the user manual PDF is missing or a symlink")
+    require(pdf.get("size") == pdf_path.stat().st_size and pdf.get("sha256") == sha256_file(pdf_path),
+            f"{pdf_path.name}: differs from the PDF in the record")
+    roles = {"xlam": "addin", "xlsm": "demo"}
+    assets = [{"role": roles[asset["host"]], "filename": asset["filename"], "size": asset["size"],
+               "sha256": asset["sha256"]} for asset in record["assets"]]
+    assets.append({"role": "user-manual", "filename": pdf["filename"], "size": pdf["size"],
+                   "sha256": pdf["sha256"]})
+    assets.append({"role": "evidence", "filename": EVIDENCE, "size": len(evidence),
+                   "sha256": sha256_bytes(evidence)})
+    return {"schema_version": MANIFEST_SCHEMA, "hash_algorithm": HASH_ALGORITHM, "candidate_sha": sha,
+            "version": record["version"], "tag": record["tag"], "configuration": RELEASE_CONFIGURATION,
+            "inputs": candidate_inputs(root, sha),
+            "assets": sorted(assets, key=lambda item: item["filename"])}
+
+
+def check_ribbon_parts(inputs: list[dict[str, Any]], assets_dir: Path, filenames: list[str]) -> None:
+    """Each package carries exactly the Ribbon source parts, byte for byte."""
+    wanted = {item["part"]: item["sha256"] for item in inputs if item["role"] == "package-part"}
+    require(wanted, "The manifest has no Ribbon parts")
+    for filename in filenames:
+        try:
+            with zipfile.ZipFile(assets_dir / filename) as archive:
+                found = {name: sha256_bytes(archive.read(name)) for name in archive.namelist()
+                         if name.startswith(RIBBON_PART) and not name.endswith("/")}
+        except (OSError, zipfile.BadZipFile) as error:
+            raise ValueError(f"{filename}: cannot be read as a package ({error})") from error
+        require(set(found) == set(wanted),
+                f"{filename}: Ribbon parts {sorted(set(found) ^ set(wanted))} differ from {RIBBON_SOURCE}")
+        changed = sorted(part for part, digest in found.items() if wanted[part] != digest)
+        require(not changed, f"{filename}: Ribbon parts {changed} differ from {RIBBON_SOURCE}")
+
+
+def validate_manifest(root: Path, record: dict[str, Any], assets_dir: Path, manifest: dict[str, Any],
+                      evidence: bytes) -> None:
+    """Fail closed unless the manifest is exactly the one recomputed for this record."""
+    require(manifest.get("schema_version") == MANIFEST_SCHEMA, "Unsupported manifest schema")
+    require(manifest.get("hash_algorithm") == HASH_ALGORITHM, f"The manifest must use {HASH_ALGORITHM}")
+    for field in ("candidate_sha", "version", "tag"):
+        require(manifest.get(field) == record.get(field), f"Manifest {field} differs from the evidence")
+    require(json.loads(evidence) == record, f"The {EVIDENCE} bytes are not this record")
+    expected = release_manifest(root, record, assets_dir, evidence)
+    inputs = manifest.get("inputs")
+    if inputs != expected["inputs"]:
+        found = {item.get("path"): item for item in inputs} if isinstance(inputs, list) and all(
+            isinstance(item, dict) for item in inputs) else {}
+        wanted = {item["path"]: item for item in expected["inputs"]}
+        differ = sorted(path for path in set(found) | set(wanted) if found.get(path) != wanted.get(path))
+        raise ValueError(f"Manifest inputs differ from {record['candidate_sha'][:12]}: "
+                         f"{', '.join(map(str, differ[:5])) or 'invalid list'}")
+    require(manifest.get("assets") == expected["assets"],
+            f"Manifest assets differ from the evidence, the PDF or the {EVIDENCE} bytes")
+    require(manifest == expected, "The manifest has fields that differ from the recomputed manifest")
+    filenames = [asset["filename"] for asset in record["assets"]]
+    check_ribbon_parts(expected["inputs"], assets_dir, filenames)
+    check_stamps(assets_dir, filenames, record["candidate_sha"], record["version"])
+
+
+def check_stamps(assets_dir: Path, filenames: list[str], sha: str, version: str) -> None:
+    """Each package's build stamp names the release commit and version (#16)."""
+    for filename in filenames:
+        try:
+            found = read_stamp(assets_dir / filename)
+        except PackageError as error:
+            raise ValueError(f"{filename}: build stamp: {error}") from error
+        require(found[COMMIT] == sha and found[VERSION] == version,
+                f"{filename}: stamped {found[COMMIT][:12]} {found[VERSION]}, not {sha[:12]} {version}")
+
+
 def validate(root: Path, record: dict[str, Any], assets_dir: Path, static: dict[str, Any],
-             require_tag: bool = False) -> dict[str, Any]:
+             require_tag: bool = False, manifest: dict[str, Any] | None = None,
+             evidence: bytes | None = None) -> dict[str, Any]:
     """Fail closed on missing evidence, stale identity, failures or changed bytes."""
     require(record.get("schema_version") == 1, "Unsupported evidence schema")
     sha = record.get("candidate_sha")
@@ -131,10 +303,17 @@ def validate(root: Path, record: dict[str, Any], assets_dir: Path, static: dict[
             require(isinstance(item.get("accepted_by"), str) and item["accepted_by"].strip(),
                     f"{name}: gap has not been explicitly accepted")
             limitations.append({"check": name, "detail": item["detail"], "accepted_by": item["accepted_by"]})
+    if manifest is not None:
+        require(evidence is not None, f"Checking {MANIFEST} needs the {EVIDENCE} bytes")
+        validate_manifest(root, record, assets_dir, manifest, cast(bytes, evidence))
+    else:
+        require(version_tuple(version) < MANIFEST_SINCE,
+                f"{MANIFEST} is required from v{'.'.join(map(str, MANIFEST_SINCE))}")
     return {"schema_version": 1, "candidate_sha": sha, "tag": record["tag"],
             "verified_main_sha": main,
             "status": "pass_with_limitations" if limitations else "pass",
             "accepted_limitations": limitations, "tag_verified": require_tag,
+            "manifest_verified": manifest is not None,
             "scope": "Record consistency and local hashes; Excel assertions are maintainer-supplied."}
 
 
@@ -169,6 +348,9 @@ def main() -> int:
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--assets-dir", type=Path, required=True)
     parser.add_argument("--static-report", type=Path)
+    parser.add_argument("--manifest", type=Path, help=f"{MANIFEST}; required from v1.3.0")
+    parser.add_argument("--write-manifest", type=Path,
+                        help=f"Write the {MANIFEST} of --evidence and --assets-dir to this new file")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--candidate-sha")
     parser.add_argument("--require-tag", action="store_true")
@@ -176,8 +358,27 @@ def main() -> int:
     args = parser.parse_args()
     if args.prepare and not args.candidate_sha:
         parser.error("--prepare requires --candidate-sha")
-    if not args.prepare and (not args.evidence or not args.static_report):
+    if args.write_manifest and (args.prepare or not args.evidence):
+        parser.error("--write-manifest requires --evidence and cannot be combined with --prepare")
+    if not args.prepare and not args.write_manifest and (not args.evidence or not args.static_report):
         parser.error("validation requires --evidence and --static-report")
+    if args.write_manifest:
+        try:
+            require(not args.write_manifest.exists(), f"Refusing to overwrite {args.write_manifest}")
+            evidence = args.evidence.read_bytes()
+            record = read_object(args.evidence)
+            require(isinstance(record.get("assets"), list) and isinstance(record.get("candidate_sha"), str),
+                    f"{args.evidence}: not a release record")
+            write_json(args.write_manifest, release_manifest(args.root, record, args.assets_dir, evidence))
+        except (ValueError, OSError, KeyError) as error:
+            print(f"FAIL: {error}")
+            return 1
+        except subprocess.CalledProcessError as error:
+            stderr = error.stderr.decode("utf-8", "replace") if isinstance(error.stderr, bytes) else error.stderr
+            print(f"FAIL: Git could not read the candidate: {(stderr or '').strip()}")
+            return 1
+        print(f"Wrote {args.write_manifest}; validate it with --manifest")
+        return 0
     try:
         if args.prepare:
             require(not args.output.exists(), "Refusing to overwrite an existing evidence record")
@@ -185,15 +386,20 @@ def main() -> int:
             print(f"Prepared {args.output}; Excel results are NOT RUN")
             return 0
         report = validate(args.root, read_object(args.evidence), args.assets_dir,
-                          read_object(args.static_report), args.require_tag)
+                          read_object(args.static_report), args.require_tag,
+                          read_object(args.manifest) if args.manifest else None,
+                          args.evidence.read_bytes())
     except (ValueError, OSError) as error:
         report = {"status": "fail", "error": str(error)}
     except subprocess.CalledProcessError as error:
-        report = {"status": "fail", "error": f"Git identity lookup failed: {error.stderr.strip()}"}
+        stderr = error.stderr.decode("utf-8", "replace") if isinstance(error.stderr, bytes) else error.stderr
+        report = {"status": "fail", "error": f"Git identity lookup failed: {(stderr or '').strip()}"}
     # A failed preparation must not overwrite an existing certification record.
     if not args.prepare:
         require(args.output.resolve() != args.evidence.resolve(), "Output must not overwrite evidence")
         require(args.output.resolve() != args.static_report.resolve(), "Output must not overwrite static report")
+        require(not args.manifest or args.output.resolve() != args.manifest.resolve(),
+                "Output must not overwrite the manifest")
         write_json(args.output, report)
     print(json.dumps(report, indent=2))
     return 1 if report["status"] == "fail" else 0

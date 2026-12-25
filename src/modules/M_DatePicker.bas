@@ -3,9 +3,9 @@ Attribute VB_Name = "M_DatePicker"
 Option Explicit
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_DatePicker
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stable public facade of the DatePicker: the supported enums and types, the
 '   supported API and the procedures Excel calls back by name
@@ -61,11 +61,11 @@ Option Explicit
 '
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC ENUMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Enum DP_WriteAction
         DP_WriteAction_DatePicker = 0
     End Enum
@@ -80,9 +80,9 @@ Option Explicit
         DP_SizeMode_Compact = 1
     End Enum
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC TYPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Structured outcome of one borderless-window styling operation
     Public Type DP_WindowStyleResult
         Attempted               As Boolean      'True when the native style was actually touched
@@ -118,19 +118,19 @@ Option Explicit
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                   SETTINGS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_Settings_SetNamespace(ByVal NamespaceName As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            SET SETTINGS NAMESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Isolates this deployment's persisted settings from every other deployment
 '   running under the same Windows user
@@ -176,13 +176,13 @@ Public Sub M_Settings_SetNamespace(ByVal NamespaceName As String)
 '   lease in #37 is runtime state that must not reach the registry, because a
 '   persisted lease would survive an Excel restart and block startup forever
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Settings.M_Settings_SetNamespace_Impl NamespaceName
 
@@ -191,9 +191,9 @@ End Sub
 Public Function M_Settings_GetNamespace() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            GET SETTINGS NAMESPACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports the configured settings namespace
 '
@@ -221,13 +221,13 @@ Public Function M_Settings_GetNamespace() As String
 '   An empty result means the deployment persists exactly where earlier releases
 '   did
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetNamespace = M_DP_Settings.M_Settings_GetNamespace_Impl()
 
@@ -236,9 +236,9 @@ End Function
 Public Sub M_Settings_SetFirstDayOfWeek(ByVal FirstDayOfWeek As Long)
 
 '
-'------------------------------------------------------------------------------
-'                            SET FIRST DAY OF WEEK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             SET FIRST DAY OF WEEK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves the DatePicker first-day-of-week preference
 '
@@ -277,13 +277,13 @@ Public Sub M_Settings_SetFirstDayOfWeek(ByVal FirstDayOfWeek As Long)
 '   If the form refresh fails after persistence succeeds, the saved preference is
 '   not rolled back because the user setting has already been committed
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetFirstDayOfWeek_Impl FirstDayOfWeek
 
@@ -292,9 +292,9 @@ End Sub
 Public Sub M_Settings_SetFirstDayOfWeekText(ByVal FirstDayOfWeekText As String)
 
 '
-'------------------------------------------------------------------------------
-'                       SET FIRST DAY OF WEEK FROM TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        SET FIRST DAY OF WEEK FROM TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets the DatePicker first-day-of-week preference from worksheet-friendly text
 '
@@ -329,13 +329,13 @@ Public Sub M_Settings_SetFirstDayOfWeekText(ByVal FirstDayOfWeekText As String)
 '   This routine intentionally delegates persistence and form refresh so there is
 '   only one canonical first-day update path
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetFirstDayOfWeekText_Impl FirstDayOfWeekText
 
@@ -344,9 +344,9 @@ End Sub
 Public Sub M_Settings_SetUseLocalNames(ByVal UseLocalDayNames As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                             SET USE LOCAL NAMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              SET USE LOCAL NAMES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker uses local day and month names
 '
@@ -384,13 +384,13 @@ Public Sub M_Settings_SetUseLocalNames(ByVal UseLocalDayNames As Boolean)
 '   The unchanged-value exit avoids unnecessary registry writes and unnecessary
 '   UserForm refresh work
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetUseLocalNames_Impl UseLocalDayNames
 
@@ -399,9 +399,9 @@ End Sub
 Public Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         SET ENABLE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker keyboard shortcut is enabled
 '
@@ -465,13 +465,13 @@ Public Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As 
 '   in every copy, because it is a user preference; only the owning copy
 '   applies it, here or when DP_Start reads it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetEnableKeyboardShortcut_Impl EnableKeyboardShortcut
 
@@ -480,9 +480,9 @@ End Sub
 Public Sub M_Settings_SetUseWinAPI(ByVal UseWinAPI As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                SET USE WINAPI
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether optional WinAPI-dependent native behavior is enabled
 '
@@ -537,13 +537,13 @@ Public Sub M_Settings_SetUseWinAPI(ByVal UseWinAPI As Boolean)
 '   Visual WinAPI-dependent effects are applied by the relevant window helper
 '   routines when they are next called
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetUseWinAPI_Impl UseWinAPI
 
@@ -552,9 +552,9 @@ End Sub
 Public Sub M_Settings_SetAllowOutsideMonthSelection(ByVal AllowOutsideMonthSelection As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                      SET ALLOW OUTSIDE MONTH SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       SET ALLOW OUTSIDE MONTH SELECTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether outside-month days can be selected
 '
@@ -591,13 +591,13 @@ Public Sub M_Settings_SetAllowOutsideMonthSelection(ByVal AllowOutsideMonthSelec
 '   The unchanged-value exit avoids unnecessary registry writes and unnecessary
 '   UserForm refresh work
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetAllowOutsideMonthSelection_Impl AllowOutsideMonthSelection
 
@@ -606,9 +606,9 @@ End Sub
 Public Sub M_Settings_SetHighlightWeekends(ByVal HighlightWeekends As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            SET HIGHLIGHT WEEKENDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether weekend days are visually highlighted in the
 '   DatePicker calendar grid
@@ -665,13 +665,13 @@ Public Sub M_Settings_SetHighlightWeekends(ByVal HighlightWeekends As Boolean)
 '   HighlightWeekends while the form is already loaded will be persisted
 '   correctly but may not be visually reflected until the form is reopened
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetHighlightWeekends_Impl HighlightWeekends
 
@@ -680,9 +680,9 @@ End Sub
 Public Sub M_Settings_SetCloseAfterSelection(ByVal CloseAfterSelection As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                          SET CLOSE AFTER SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           SET CLOSE AFTER SELECTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker closes after a successful write-back
 '
@@ -718,13 +718,13 @@ Public Sub M_Settings_SetCloseAfterSelection(ByVal CloseAfterSelection As Boolea
 '   It does not require a visual refresh of the loaded DatePicker form because
 '   the value is consumed at the next successful selection event
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetCloseAfterSelection_Impl CloseAfterSelection
 
@@ -733,9 +733,9 @@ End Sub
 Public Sub M_Settings_SetClockMode(ByVal ClockMode As DP_ClockMode)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                SET CLOCK MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves the DatePicker clock-mode preference
 '
@@ -774,13 +774,13 @@ Public Sub M_Settings_SetClockMode(ByVal ClockMode As DP_ClockMode)
 '   value is already active, because the live-clock timer may need to be
 '   resynchronized after form lifecycle changes
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetClockMode_Impl ClockMode
 
@@ -789,9 +789,9 @@ End Sub
 Public Sub M_Settings_SetSizeMode(ByVal SizeMode As DP_SizeMode)
 
 '
-'------------------------------------------------------------------------------
-'                                SET SIZE MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 SET SIZE MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves the DatePicker size-mode preference
 '
@@ -848,13 +848,13 @@ Public Sub M_Settings_SetSizeMode(ByVal SizeMode As DP_SizeMode)
 '   while the form is already loaded will be persisted correctly but may not be
 '   visually reflected until the form is reopened
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetSizeMode_Impl SizeMode
 
@@ -863,9 +863,9 @@ End Sub
 Public Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             SET HOLIDAY CALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves the DatePicker holiday-callback preference
 '
@@ -908,13 +908,13 @@ Public Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)
 '   Callback execution and callback-signature validation belong in the date
 '   policy layer, not in the settings persistence layer
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetHolidayCallback_Impl HolidayCallbackName
 
@@ -923,9 +923,9 @@ End Sub
 Public Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             SET SHOW RIGHT-CLICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker is available from the Excel right-click
 '   context menu
@@ -983,13 +983,13 @@ Public Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)
 '   owner's entry (#194). The value is still validated, stored and saved in
 '   every copy; only the owning copy applies it, here or when DP_Start reads it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetShowRightClick_Impl ShowRightClick
 
@@ -998,9 +998,9 @@ End Sub
 Public Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              SET SHOW GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets and saves whether the DatePicker in-grid worksheet icon is enabled
 '
@@ -1060,13 +1060,13 @@ Public Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)
 '   still validated, stored and saved in every copy; only the owning copy
 '   applies it, here or when DP_Start reads it
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetShowGridIcon_Impl ShowGridIcon
 
@@ -1075,9 +1075,9 @@ End Sub
 Public Function M_Settings_GetFirstDayOfWeek() As Long
 
 '
-'------------------------------------------------------------------------------
-'                            GET FIRST DAY OF WEEK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             GET FIRST DAY OF WEEK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker first-day-of-week setting
 '
@@ -1111,13 +1111,13 @@ Public Function M_Settings_GetFirstDayOfWeek() As Long
 '   Registry loading, migration, normalization, and defaulting are handled by
 '   M_Settings_Load through M_Settings_EnsureLoaded
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetFirstDayOfWeek = M_DP_Settings.M_Settings_GetFirstDayOfWeek_Impl()
 
@@ -1126,9 +1126,9 @@ End Function
 Public Function M_Settings_GetUseLocalNames() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                             GET USE LOCAL NAMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              GET USE LOCAL NAMES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker uses local day and month captions
 '
@@ -1160,13 +1160,13 @@ Public Function M_Settings_GetUseLocalNames() As Boolean
 '   Although the name refers to day names, the setting also controls month
 '   captions where applicable
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetUseLocalNames = M_DP_Settings.M_Settings_GetUseLocalNames_Impl()
 
@@ -1175,9 +1175,9 @@ End Function
 Public Function M_Settings_GetAllowOutsideMonthSelection() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                      GET ALLOW OUTSIDE MONTH SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       GET ALLOW OUTSIDE MONTH SELECTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether outside-month days can be selected in the DatePicker
 '
@@ -1210,13 +1210,13 @@ Public Function M_Settings_GetAllowOutsideMonthSelection() As Boolean
 '   Registry loading, migration, normalization, and defaulting are handled by
 '   M_Settings_Load through M_Settings_EnsureLoaded
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetAllowOutsideMonthSelection = M_DP_Settings.M_Settings_GetAllowOutsideMonthSelection_Impl()
 
@@ -1225,9 +1225,9 @@ End Function
 Public Function M_Settings_GetFirstDayOfWeekText() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          GET FIRST DAY OF WEEK TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker first-day-of-week setting as text
 '
@@ -1259,13 +1259,13 @@ Public Function M_Settings_GetFirstDayOfWeekText() As String
 '   Registry loading, migration, normalization, and defaulting are handled by
 '   M_Settings_Load through M_Settings_EnsureLoaded
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetFirstDayOfWeekText = M_DP_Settings.M_Settings_GetFirstDayOfWeekText_Impl()
 
@@ -1274,9 +1274,9 @@ End Function
 Public Function M_Settings_GetShowRightClick() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             GET SHOW RIGHT-CLICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether DatePicker right-click menu integration is enabled
 '
@@ -1305,13 +1305,13 @@ Public Function M_Settings_GetShowRightClick() As Boolean
 ' NOTES
 '   This routine does not read the registry directly
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetShowRightClick = M_DP_Settings.M_Settings_GetShowRightClick_Impl()
 
@@ -1320,9 +1320,9 @@ End Function
 Public Function M_Settings_GetShowGridIcon() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              GET SHOW GRID ICON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether DatePicker in-grid worksheet icon integration is enabled
 '
@@ -1351,13 +1351,13 @@ Public Function M_Settings_GetShowGridIcon() As Boolean
 ' NOTES
 '   This routine does not create, move, or remove the worksheet icon
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetShowGridIcon = M_DP_Settings.M_Settings_GetShowGridIcon_Impl()
 
@@ -1366,9 +1366,9 @@ End Function
 Public Function M_Settings_GetEnableKeyboardShortcut() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         GET ENABLE KEYBOARD SHORTCUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker keyboard shortcut is enabled
 '
@@ -1399,13 +1399,13 @@ Public Function M_Settings_GetEnableKeyboardShortcut() As Boolean
 '
 '   It does not register or remove the Application.OnKey binding
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetEnableKeyboardShortcut = M_DP_Settings.M_Settings_GetEnableKeyboardShortcut_Impl()
 
@@ -1414,9 +1414,9 @@ End Function
 Public Function M_Settings_GetUseWinAPI() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                GET USE WINAPI
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether optional WinAPI-dependent native behavior is enabled by
 '   DatePicker settings
@@ -1450,13 +1450,13 @@ Public Function M_Settings_GetUseWinAPI() As Boolean
 '   Use M_Platform_ShouldUseWinAPI when the caller needs the effective runtime
 '   policy combining platform capability and setting state
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetUseWinAPI = M_DP_Settings.M_Settings_GetUseWinAPI_Impl()
 
@@ -1465,9 +1465,9 @@ End Function
 Public Function M_Settings_GetClockMode() As DP_ClockMode
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                GET CLOCK MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker clock-mode setting
 '
@@ -1497,13 +1497,13 @@ Public Function M_Settings_GetClockMode() As DP_ClockMode
 ' NOTES
 '   This routine does not start, stop, or resynchronize the live-clock timer
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetClockMode = M_DP_Settings.M_Settings_GetClockMode_Impl()
 
@@ -1512,9 +1512,9 @@ End Function
 Public Function M_Settings_GetSizeMode() As DP_SizeMode
 
 '
-'------------------------------------------------------------------------------
-'                                GET SIZE MODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 GET SIZE MODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the current DatePicker size-mode setting
 '
@@ -1546,13 +1546,13 @@ Public Function M_Settings_GetSizeMode() As DP_SizeMode
 '
 '   It does not resize, rebuild, or repaint the loaded DatePicker form
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetSizeMode = M_DP_Settings.M_Settings_GetSizeMode_Impl()
 
@@ -1561,9 +1561,9 @@ End Function
 Public Function M_Settings_GetHighlightWeekends() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            GET HIGHLIGHT WEEKENDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether weekend days are visually highlighted in the DatePicker
 '   calendar grid
@@ -1595,13 +1595,13 @@ Public Function M_Settings_GetHighlightWeekends() As Boolean
 '
 '   It does not repaint or rebuild the loaded DatePicker form
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetHighlightWeekends = M_DP_Settings.M_Settings_GetHighlightWeekends_Impl()
 
@@ -1610,9 +1610,9 @@ End Function
 Public Function M_Settings_GetCloseAfterSelection() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                          GET CLOSE AFTER SELECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           GET CLOSE AFTER SELECTION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether the DatePicker closes after a successful write-back
 '
@@ -1644,13 +1644,13 @@ Public Function M_Settings_GetCloseAfterSelection() As Boolean
 '
 '   The setting is consumed during the successful write-back lifecycle
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetCloseAfterSelection = M_DP_Settings.M_Settings_GetCloseAfterSelection_Impl()
 
@@ -1659,9 +1659,9 @@ End Function
 Public Function M_Settings_GetHolidayCallback() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             GET HOLIDAY CALLBACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the configured DatePicker holiday-callback name
 '
@@ -1692,33 +1692,32 @@ Public Function M_Settings_GetHolidayCallback() As String
 '
 '   It does not execute, validate, or inspect the callback procedure
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetHolidayCallback = M_DP_Settings.M_Settings_GetHolidayCallback_Impl()
 
 End Function
 
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                            LIFECYCLE AND COMMANDS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub DP_Preload()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              PRELOAD DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the DatePicker UserForm once and keeps it hidden for fast later display
 '
@@ -1762,13 +1761,13 @@ Public Sub DP_Preload()
 '
 '   The visible-positioning logic remains inside DP_Show
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Picker.DP_Preload_Impl
 
@@ -1777,9 +1776,9 @@ End Sub
 Public Sub DP_ForceReleaseProviderLease()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         FORCE RELEASE PROVIDER LEASE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes the one-provider lease regardless of who owns it, so an operator can
 '   recover a session the automatic policy has locked out
@@ -1823,13 +1822,13 @@ Public Sub DP_ForceReleaseProviderLease()
 '   Restarting Excel achieves the same thing without the risk, because the lease
 '   is Temporary. Prefer that when in doubt
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Lease.DP_ForceReleaseProviderLease_Impl
 
@@ -1838,9 +1837,9 @@ End Sub
 Public Sub DP_Start()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               START DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Starts and synchronizes the DatePicker runtime as a transaction
 '
@@ -1885,13 +1884,13 @@ Public Sub DP_Start()
 '   Every step is followed by a fault seam, so the regression matrix can fail
 '   startup at each boundary and assert what rollback did
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Runtime.DP_Start_Impl
 
@@ -1900,9 +1899,9 @@ End Sub
 Public Sub DP_Show()
 
 '
-'------------------------------------------------------------------------------
-'                               SHOW DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                SHOW DATEPICKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the DatePicker UserForm modelessly using ActiveCell as the initial
 '   date context
@@ -1952,13 +1951,13 @@ Public Sub DP_Show()
 '   can fail inside nested Initialize routines and otherwise surface only as a
 '   generic DP_Show failure
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Picker.DP_Show_Impl
 
@@ -1967,9 +1966,9 @@ End Sub
 Public Sub DP_Click()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         DATEPICKER CLICK ENTRY POINT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Public macro callback entry point for DatePicker launch actions
 '
@@ -2001,13 +2000,13 @@ Public Sub DP_Click()
 '   Do not add business logic here. Keep DatePicker launch behavior centralized
 '   in DP_OpenForActiveCell
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Picker.DP_Click_Impl
 
@@ -2016,9 +2015,9 @@ End Sub
 Public Sub DP_OpenForActiveCell()
 
 '
-'------------------------------------------------------------------------------
-'                       OPEN DATEPICKER FOR ACTIVE CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        OPEN DATEPICKER FOR ACTIVE CELL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Opens the DatePicker for the current ActiveCell
 '
@@ -2057,13 +2056,13 @@ Public Sub DP_OpenForActiveCell()
 '   This routine is intended for Application.OnKey, RibbonX, QAT, worksheet
 '   button callbacks, and assigned Shape.OnAction macros
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Picker.DP_OpenForActiveCell_Impl
 
@@ -2072,9 +2071,9 @@ End Sub
 Public Sub DP_RepairRuntime()
 
 '
-'------------------------------------------------------------------------------
-'                          REPAIR DATEPICKER RUNTIME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           REPAIR DATEPICKER RUNTIME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Rebuilds the interactive runtime, but only after the previous owned runtime
 '   has been proven clean
@@ -2112,13 +2111,13 @@ Public Sub DP_RepairRuntime()
 '   own the session, so surrendering ownership would turn a repair into an
 '   unannounced shutdown
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Runtime.DP_RepairRuntime_Impl
 
@@ -2127,9 +2126,9 @@ End Sub
 Public Sub DP_Close()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               CLOSE DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Closes the DatePicker form when it is loaded and stops transient UI activity
 '
@@ -2167,13 +2166,13 @@ Public Sub DP_Close()
 '   Selected-date state is not cleared here because it is owned by the selection
 '   / write-back flow and is refreshed when the picker is opened again
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Picker.DP_Close_Impl
 
@@ -2182,9 +2181,9 @@ End Sub
 Public Sub DP_Hide()
 
 '
-'------------------------------------------------------------------------------
-'                               HIDE DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                HIDE DATEPICKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Hides the DatePicker form without unloading it
 '
@@ -2214,13 +2213,13 @@ Public Sub DP_Hide()
 '
 '   Use DP_Close when you want to unload and release the form
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Picker.DP_Hide_Impl
 
@@ -2229,9 +2228,9 @@ End Sub
 Public Sub DP_Stop()
 
 '
-'------------------------------------------------------------------------------
-'                               STOP DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                STOP DATEPICKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Tears down the DatePicker runtime as a transaction and releases the provider
 '   lease only when critical cleanup is proven clean
@@ -2281,13 +2280,13 @@ Public Sub DP_Stop()
 '   free lease and then stops as the owner. A lease held by another provider or
 '   unreadable is left untouched
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Runtime.DP_Stop_Impl
 
@@ -2296,9 +2295,9 @@ End Sub
 Public Sub DP_Today()
 
 '
-'------------------------------------------------------------------------------
-'                                 WRITE TODAY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  WRITE TODAY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current system date to the current Excel target
 '
@@ -2337,13 +2336,13 @@ Public Sub DP_Today()
 '   handled by DP_Hide inside M_Picker_SelectDate so the preloaded form remains
 '   available for fast reuse
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Picker.DP_Today_Impl
 
@@ -2352,9 +2351,9 @@ End Sub
 Public Sub DP_Now()
 
 '
-'------------------------------------------------------------------------------
-'                                  WRITE NOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                   WRITE NOW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current system date-time to the current Excel target
 '
@@ -2399,13 +2398,13 @@ Public Sub DP_Now()
 '   This is an interactive entry point, so it reports a partial write once, after
 '   the whole operation. The write engine collects the facts and displays nothing
 '
-' UPDATED
-'   2026-12-04
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-04
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Picker.DP_Now_Impl
 
@@ -2416,9 +2415,9 @@ Public Function DP_FillTableColumn( _
     Optional ByVal ConfirmFill As Boolean = True, _
     Optional ByVal OverwriteFormulas As Boolean = False) As DP_WriteResult
 '
-'------------------------------------------------------------------------------
-'                              FILL TABLE COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               FILL TABLE COLUMN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes one date to every cell of the Excel Table data column containing the
 '   current selection
@@ -2506,13 +2505,13 @@ Public Function DP_FillTableColumn( _
 '   A prediction that does not match AttemptedCount means the target changed
 '   between preview and application, or that the two resolution paths diverged
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         DP_FillTableColumn = M_DP_WriteBack.DP_FillTableColumn_Impl( _
             ValueToWrite, _
@@ -2521,21 +2520,20 @@ Public Function DP_FillTableColumn( _
 
 End Function
 
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                    TIMER
+'                                     TIMER
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_Timer_Tick()
 
 '
-'------------------------------------------------------------------------------
-'                           TIMER TICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                  TIMER TICK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Handles one DatePicker live footer clock timer callback
 '
@@ -2578,33 +2576,32 @@ Public Sub M_Timer_Tick()
 '   Application.OnTime is one-shot, so successful ticks must schedule the next
 '   tick explicitly
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Timer.M_Timer_Tick_Impl
 
 End Sub
 
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                  GRID ICON
+'                                   GRID ICON
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_GridIcon_PurgeAll()
 
 '
-'------------------------------------------------------------------------------
-'                         PURGE ALL GRID ICONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             PURGE ALL GRID ICONS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes DatePicker-owned canonical and pending grid-icon Shapes from every
 '   open workbook while leaving foreign same-named Shapes untouched
@@ -2634,33 +2631,32 @@ Public Sub M_GridIcon_PurgeAll()
 ' NOTES
 '   None
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_GridIcon.M_GridIcon_PurgeAll_Impl
 
 End Sub
 
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                         COMPATIBILITY / STARTUP WRAPPERS
+'                       COMPATIBILITY / STARTUP WRAPPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub M_Settings_UseLocalNames(ByVal UseLocalDayNames As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           SETTINGS USE LOCAL NAMES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Compatibility wrapper for setting whether DatePicker day names use local
 '   language names
@@ -2697,33 +2693,32 @@ Public Sub M_Settings_UseLocalNames(ByVal UseLocalDayNames As Boolean)
 '   Keep this routine as a thin compatibility wrapper
 '   Do not add duplicate settings logic here
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_UseLocalNames_Impl UseLocalDayNames
 
 End Sub
 
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                               RIBBON CALLBACKS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub Ribbon_ShowPicker(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
-'                           RIBBON SHOW PICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RIBBON SHOW PICKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Opens or refreshes the Date / Time Picker from a Ribbon button
 '
@@ -2754,13 +2749,13 @@ Public Sub Ribbon_ShowPicker(ByVal control As IRibbonControl)
 '   The Control argument is required by the RibbonX callback signature even when
 '   this routine does not use it directly
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Core.Ribbon_ShowPicker_Impl control
 
@@ -2769,9 +2764,9 @@ End Sub
 Public Sub Ribbon_Today(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
-'                             RIBBON INSERT TODAY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RIBBON INSERT TODAY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current system date to the current Excel target from the
 '   Ribbon Insert Today menu item
@@ -2805,13 +2800,13 @@ Public Sub Ribbon_Today(ByVal control As IRibbonControl)
 '   The Control argument is required by the RibbonX callback signature even when
 '   this routine does not use it directly
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Core.Ribbon_Today_Impl control
 
@@ -2820,9 +2815,9 @@ End Sub
 Public Sub Ribbon_Now(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
-'                              RIBBON INSERT NOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               RIBBON INSERT NOW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the current system date-time to the current Excel target from the
 '   Ribbon Insert Now menu item
@@ -2857,13 +2852,13 @@ Public Sub Ribbon_Now(ByVal control As IRibbonControl)
 '   The Control argument is required by the RibbonX callback signature even when
 '   this routine does not use it directly
 '
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-06
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Core.Ribbon_Now_Impl control
 
@@ -2872,9 +2867,9 @@ End Sub
 Public Sub Ribbon_Reset(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
-'                           RIBBON RESET DATEPICKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RIBBON RESET DATEPICKER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Repairs the DatePicker runtime from a Ribbon button
 '
@@ -2918,13 +2913,13 @@ Public Sub Ribbon_Reset(ByVal control As IRibbonControl)
 '   takes over a lease another provider holds. This gives a copy whose
 '   runtime never started a one-click recovery
 '
-' UPDATED
-'   2026-11-21
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-11-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Core.Ribbon_Reset_Impl control
 
@@ -2933,9 +2928,9 @@ End Sub
 Public Sub Ribbon_Demo(ByVal control As IRibbonControl)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           RIBBON TOGGLE DEMO SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows or hides the DatePicker demo worksheet from a Ribbon button
 '
@@ -2978,13 +2973,13 @@ Public Sub Ribbon_Demo(ByVal control As IRibbonControl)
 '   The demo builder is reached by name, so production source compiles without
 '   the demo/ modules (#86)
 '
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
+' Author: Daniele Penza
+' Updated: 2026-12-05
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELEGATE TO IMPLEMENTATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_Core.Ribbon_Demo_Impl control
 

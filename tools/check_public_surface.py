@@ -27,6 +27,32 @@ dispatched names that need no production procedure.
 Declared channels: ``direct-vba`` (required on, and only on, supported
 symbols) and ``operator`` (an internal helper documented for manual recovery).
 
+Documentation symbols (#15): every project symbol named in a tracked Markdown
+file other than ``CHANGELOG.md`` (the history names removed symbols on purpose)
+must still appear in the code of ``src/``, ``test/`` or ``demo/``. A project
+symbol is a name with a project prefix (``DP_``, ``M_``, ``TST_``, ``Ribbon_``,
+``UF_``, ``gDP_``, ``mDP_``, ``cDP_``) or ``cDatePicker...``; comments do not
+count as code, string literals do. A name followed by ``*`` is a prefix and
+must match at least one name; a name followed by a lower-case file extension is
+a file name and is left to the link gate. Both parts of ``Module.Member`` are
+checked; URLs and Markdown link targets are skipped. Names compare
+case-insensitively, as VBA resolves them; an all-lower-case token such as
+``dp_show_picker`` is a resource or file id and is skipped. Markdown emphasis
+around a name (``*Name*``, ``**Name**``, ``_Name_``) is not part of it.
+
+Behavioural claims (#15, criterion 9): a manifest procedure named in that
+Markdown carries ``docs_contract``, the ``Updated`` date of the contract its
+claims were last checked against. The contract date is the procedure's own
+``Updated`` date; for a facade wrapper it is the later of the wrapper's and its
+``_Impl`` procedure's. When the code changes, ``Updated`` moves (the stale-date
+check of ``check_vba_jumps`` enforces it in pull requests) and this gate fails
+with every line naming the procedure, until someone re-reads those claims and
+sets ``docs_contract`` to the new date. An entry that no Markdown names must not
+carry the field. The association is by name only: a claim that does not name
+the procedure, a name given as a ``Name*`` prefix, and a change in a helper the
+procedure calls are not seen. A procedure with no ``Updated`` date is left to
+the banner check.
+
 Facade rules (#55):
 
 - The facade holds only public enums, public types and public wrappers. It has
@@ -51,6 +77,7 @@ from xml.parsers import expat
 from _gatelib import parse_report_args, run_gate, tracked_files
 from check_source import ribbon_callbacks
 from check_vba_conditionals import logical_units, reachable_sources, strip_vba
+from check_vba_jumps import procedure_fingerprints
 
 MANIFEST = "src/public-surface.json"
 RIBBON = "src/ribbon/customUI.xml"
@@ -66,6 +93,19 @@ HOSTS = ("src/addin/",)
 # Production helpers that qualify a procedure name before Excel resolves it.
 QUALIFIERS = ("M_GetQualifiedMacroName",)
 README_BLOCKS = ("supported", "callback")
+# Markdown that may name symbols that no longer exist.
+HISTORY_DOCS = ("CHANGELOG.md",)
+# URLs and Markdown link targets are blanked before the scan, so a name in a
+# path or an anchor is not a symbol; a dot before a name is VBA qualification.
+DOC_URL = re.compile(r"<?[A-Za-z][\w+.-]*://[^\s)>\]]*>?|\]\([^)\s]*")
+# Prefixes match in any case, as VBA names do. A name may open after an
+# underscore only when that underscore is Markdown emphasis, not part of a
+# longer identifier such as TST_DP_RunAll.
+DOC_SYMBOL = re.compile(
+    r"(?<![A-Za-z0-9$/#-])(?<![A-Za-z0-9]_)((?:DP|M|TST|Ribbon|UF|gDP|mDP|cDP)_\w+|cDatePicker\w+)"
+    r"(?:(\*)|(?-i:(?=\.[a-z][a-z0-9]{0,4}\b))()|(?!\w))",
+    re.I,
+)
 
 PROCEDURE = re.compile(
     r"^(?:(Public|Global|Private|Friend)\s+)?(?:Static\s+)?"
@@ -295,6 +335,123 @@ def readme_block(readme: str, label: str) -> set[str] | None:
     return set(re.findall(r"`([A-Za-z]\w*_\w*)`", match.group(1)))
 
 
+def code_names(files: dict[str, str]) -> set[str]:
+    """Every identifier in the code of the VBA files, string literals included, comments not."""
+    names: set[str] = set()
+    for text in files.values():
+        for line in text.splitlines():
+            code: list[str] = []
+            quoted = False
+            for char in line:
+                if char == '"':
+                    quoted = not quoted
+                elif char == "'" and not quoted:
+                    break
+                code.append(char)
+            kept = "".join(code)
+            if re.match(r"^\s*(?:\d+\s+)?Rem(?:\s|$)", kept, re.I):
+                continue
+            kept = re.split(r":\s*Rem(?:\s|$)", kept, maxsplit=1, flags=re.I)[0]
+            names.update(re.findall(r"[A-Za-z_]\w*", kept))
+    return names
+
+
+def document_mentions(docs: dict[str, str]) -> list[tuple[str, int, str, bool]]:
+    """Project symbols named in Markdown: path, line, name and whether it is a ``Name*`` prefix."""
+    mentions: list[tuple[str, int, str, bool]] = []
+    for path, text in sorted(docs.items()):
+        if path in HISTORY_DOCS:
+            continue
+        for number, line in enumerate(text.splitlines(), start=1):
+            line = DOC_URL.sub(lambda url: " " * len(url.group(0)), line)
+            for match in DOC_SYMBOL.finditer(line):
+                name, star, file_name = match.group(1), match.group(2), match.group(3)
+                if file_name is not None:
+                    continue
+                opener = line[match.start() - 1] if match.start() else ""
+                if opener == "_":
+                    # Underscore emphasis also closes with underscores.
+                    name = name.rstrip("_")
+                if opener == "*":
+                    # Asterisk emphasis: the closing asterisk is not a wildcard.
+                    star = None
+                if name == name.casefold():
+                    # All lower case (dp_show_picker): a resource or file id, not a VBA name.
+                    continue
+                mentions.append((path, number, name, star is not None))
+    return mentions
+
+
+def document_symbol_findings(docs: dict[str, str], names: set[str]) -> list[str]:
+    """Project symbols named in Markdown that the VBA code no longer contains."""
+    findings: list[str] = []
+    folded = {name.casefold() for name in names}
+    for path, number, name, prefix in document_mentions(docs):
+        key = name.casefold()
+        if prefix:
+            if not any(known.startswith(key) for known in folded):
+                findings.append(f"{path}:{number}: no VBA name starts with {name} (named as {name}*)")
+        elif key not in folded:
+            findings.append(f"{path}:{number}: {name} is not in the VBA code of src/, test/ or demo/")
+    return findings
+
+
+def contract_dates(production: dict[str, str]) -> dict[str, str]:
+    """The latest ``Updated`` date of each procedure in the production standard modules, by folded name."""
+    dates: dict[str, str] = {}
+    for path, text in production.items():
+        if not path.endswith(".bas"):
+            continue
+        for definitions in procedure_fingerprints(text).values():
+            for name, _, updated in definitions:
+                if updated is not None:
+                    key = name.casefold()
+                    dates[key] = max(dates.get(key, updated[1]), updated[1])
+    return dates
+
+
+def claim_findings(entries: list[Any], docs: dict[str, str], dates: dict[str, str],
+                   facade_module: str) -> list[str]:
+    """Manifest procedures whose documented claims were checked against an older contract."""
+    findings: list[str] = []
+    places: dict[str, dict[str, list[int]]] = {}
+    for path, number, name, prefix in document_mentions(docs):
+        if not prefix:
+            lines = places.setdefault(name.casefold(), {}).setdefault(path, [])
+            if number not in lines:
+                lines.append(number)
+    for entry in entries:
+        name = str(entry.get("name", ""))
+        label = f"{MANIFEST}: {name}"
+        pinned = entry.get("docs_contract")
+        if pinned is not None and not (isinstance(pinned, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", pinned)):
+            findings.append(f"{label}: docs_contract must be a YYYY-MM-DD date, not {pinned!r}")
+            continue
+        named = places.get(name.casefold())
+        if entry.get("kind") not in ("Sub", "Function"):
+            if pinned is not None:
+                findings.append(f"{label}: docs_contract is only for procedures")
+            continue
+        if named is None:
+            if pinned is not None:
+                findings.append(f"{label}: no Markdown names it; remove docs_contract")
+            continue
+        sources = [name]
+        if entry.get("module") == facade_module and f"{name}_Impl".casefold() in dates:
+            sources.append(f"{name}_Impl")
+        dated = [(dates[s.casefold()], s) for s in sources if s.casefold() in dates]
+        if not dated:
+            continue
+        contract, source = max(dated)
+        if pinned == contract:
+            continue
+        where = "; ".join(f"{path}:{','.join(map(str, lines))}" for path, lines in sorted(named.items()))
+        state = f"docs_contract is {pinned}" if pinned is not None else "docs_contract is missing"
+        findings.append(f"{label}: {state} but the contract is dated {contract} ({source} Updated); "
+                        f"check the claims at {where}, then set docs_contract to {contract}")
+    return findings
+
+
 def object_findings(path: str, text: str) -> list[str]:
     """Class, form and document members must stay project-private."""
     exposed = re.search(r"^Attribute VB_Exposed = True\s*$", text, re.M) is not None
@@ -354,8 +511,13 @@ def facade_findings(path: str, text: str, private_modules: set[str]) -> list[str
 
 
 def analyze(files: dict[str, str], manifest: dict[str, Any], ribbon: bytes | None,
-            readme: str) -> dict[str, Any]:
-    """Compare the classified manifest with what the tracked source declares."""
+            readme: str, docs: dict[str, str] | None = None) -> dict[str, Any]:
+    """Compare the classified manifest with what the tracked source declares.
+
+    ``docs`` maps tracked Markdown paths to their text; their project symbols must
+    still be in the VBA code, and the manifest procedures they name must carry the
+    current contract date in ``docs_contract``.
+    """
     findings: list[str] = []
     facade_path = manifest.get("facade")
     production = {p: t for p, t in files.items() if p.startswith("src/")}
@@ -523,6 +685,10 @@ def analyze(files: dict[str, str], manifest: dict[str, Any], ribbon: bytes | Non
             missing = sorted(expected - documented)
             extra = sorted(documented - expected)
             findings.append(f"{README} {label} block differs from the manifest: missing {missing}, extra {extra}")
+    if docs is not None:
+        findings.extend(document_symbol_findings(docs, code_names(files)))
+        findings.extend(claim_findings(entries, docs, contract_dates(production),
+                                       Path(str(facade_path)).stem))
     counts = {c: len(by_class[c]) for c in CLASSIFICATIONS}
     return {"schema_version": 1, "status": "fail" if findings else "pass", "counts": counts,
             "findings": findings}
@@ -539,7 +705,8 @@ def run_check(root: Path) -> dict[str, Any]:
     manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
     ribbon = (root / RIBBON).read_bytes() if RIBBON in tracked else None
     readme = (root / README).read_text(encoding="utf-8")
-    return analyze(files, manifest, ribbon, readme)
+    docs = {path: (root / path).read_text(encoding="utf-8") for path in sorted(tracked) if path.endswith(".md")}
+    return analyze(files, manifest, ribbon, readme, docs)
 
 
 def markdown(report: dict[str, Any]) -> str:

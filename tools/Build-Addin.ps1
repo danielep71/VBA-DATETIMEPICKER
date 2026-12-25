@@ -33,7 +33,9 @@ For the commit checked out in this repository:
    tools\build_ribbon_package.py, which also adds the root relationship and
    verifies the result, then removes the save folder, author, sensitivity
    label, document-library and printer metadata that Excel recorded, with
-   tools\sanitize_package.py (#221);
+   tools\sanitize_package.py (#221), and stamps the build's commit, version
+   and UTC time as custom document properties with tools\stamp_package.py
+   (#16);
 9. records the package's size and SHA-256, and runs
    tools\inspect_vba_package.py on it (advisory; its verdict is recorded but
    does not decide the build);
@@ -550,6 +552,7 @@ $summary = [ordered]@{
     save               = [ordered]@{ status = "NOT_RUN" }
     ribbon_injection   = [ordered]@{ status = "NOT_RUN"; output = @() }
     metadata           = [ordered]@{ status = "NOT_RUN"; output = @() }
+    stamp              = [ordered]@{ status = "NOT_RUN"; output = @() }
     package            = [ordered]@{ file = $PackageName; bytes = $null; sha256 = $null; sha256_after_reopen = $null }
     package_inspection = [ordered]@{ status = "NOT_RUN"; exit_code = $null }
     package_checks     = [ordered]@{
@@ -729,7 +732,7 @@ try {
         $summary.demo_content.caption = $caption
         $workbook.Activate()
         $qualified = "'" + ([string]$workbook.Name).Replace("'", "''") + "'!"
-        $result = [string]$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption)
+        $result = [string]$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption, $version, $sha)
         $summary.demo_content.result = $result
         Write-Session "DP_Demo_PrepareReleaseWorkbook: $result"
         if ($result -ne "OK") {
@@ -811,6 +814,20 @@ try {
     }
     if ($sanitize.Code -ne 0) {
         throw "The package metadata could not be removed; see sanitize_package.py above."
+    }
+
+    # The build's identity as custom document properties: a diagnostic stamp
+    # only; the release manifest's hashes bind the published bytes (#16).
+    $stamper = Join-Path $RepoRoot "tools\stamp_package.py"
+    $stamped = Invoke-Python -Python $python -Arguments @(
+        $stamper, "--package", $packagePath, "--commit", $sha, "--version", $version,
+        "--report", (Join-Path $BundleDir "package-stamp.json"))
+    $summary.stamp = [ordered]@{ status = $(if ($stamped.Code -eq 0) { "PASS" } else { "FAIL" }); output = $stamped.Output }
+    foreach ($line in $stamped.Output) {
+        Write-Session "  $line"
+    }
+    if ($stamped.Code -ne 0) {
+        throw "The build stamp could not be added; see stamp_package.py above."
     }
     $summary.package.bytes = (Get-Item -LiteralPath $packagePath).Length
     $summary.package.sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $packagePath).Hash.ToLowerInvariant()
@@ -999,6 +1016,7 @@ if ($Demo -and $summary.demo_content.status -ne "PASS") { $summary.reasons += "D
 if ($summary.save.status -ne "PASS") { $summary.reasons += "Save as ${extension}: $($summary.save.status)" }
 if ($summary.ribbon_injection.status -ne "PASS") { $summary.reasons += "Ribbon injection: $($summary.ribbon_injection.status)" }
 if ($summary.metadata.status -ne "PASS") { $summary.reasons += "Metadata removal: $($summary.metadata.status)" }
+if ($summary.stamp.status -ne "PASS") { $summary.reasons += "Build stamp: $($summary.stamp.status)" }
 $recorded = @($expectedChecks | Where-Object { $summary.package_checks.checks.Contains($_) })
 $passed = @($recorded | Where-Object { $summary.package_checks.checks[$_].status -eq "PASS" })
 $summary.package_checks.status = $(if ($passed.Count -eq $expectedChecks.Count) { "PASS" }
@@ -1078,6 +1096,7 @@ $report = @(
     "Save as ${extension}:   $($summary.save.status)",
     "Ribbon inject:   $($summary.ribbon_injection.status)",
     "Metadata:        $($summary.metadata.status) - save folder, author, label and printer removed",
+    "Build stamp:     $($summary.stamp.status) - source commit, version and build time as custom properties",
     "Excel cleanup:   $($summary.cleanup.status)",
     "",
     "Package:         $PackageName",

@@ -9,13 +9,15 @@ Every value comes from a recorded file, never from typed numbers:
   Git at the candidate SHA;
 - the exact-candidate static-checks.json;
 - the operator's answers to the six manual checks (manual-checks.json);
-- the packages in the release-assets folder, hashed here.
+- the packages in the release-assets folder, hashed here;
+- the candidate's build and test inputs, hashed from Git into
+  release-manifest.json with the published files (#16).
 
 The tool cross-checks them: one candidate SHA everywhere, clean working trees,
 every run PASS, each package's hash equal across its build, its package run and
 the asset, and each pack's totals equal to the source run of the same commit.
-It then validates the record with check_release.validate and writes four files
-into a new output folder. It changes nothing else and never publishes.
+It then validates the record and the manifest with check_release.validate and
+writes five files into a new output folder. It changes nothing else and never publishes.
 """
 from __future__ import annotations
 
@@ -36,10 +38,11 @@ BUILDER = "tools/Build-Addin.ps1"
 KINDS = {"xlam": "addin", "xlsm": "demo"}  # Build-Addin.ps1, and with -Demo (Build-Demo.cmd)
 PACKS = {"standard": "TST_DP_RunAll", "ui_smoke": "TST_DP_RunAll_WithUISmoke"}
 UI_SMOKE_SUITE = "UISmoke"
-HARNESS = "test/M_cDP_Test.bas"
+SUITE_REGISTRY = "test/M_cDP_TestSupport.bas"  # TST_DP_SuiteRegistry (#61)
 REQUIRED_KNOWN = ("excel", "windows", "bitness")
 NOTES_LIMIT = 120_000
-OUTPUTS = ("release-evidence.json", "release-check.json", "tag-message.txt", "release-notes.md")
+OUTPUTS = ("release-evidence.json", "release-manifest.json", "release-check.json", "tag-message.txt",
+           "release-notes.md")
 
 
 def require(condition: object, message: str) -> None:
@@ -102,12 +105,20 @@ def checked_harness(harness: object, label: str) -> dict[str, int]:
     return counts
 
 
+REGISTRATION = re.compile(
+    r'^[ \t]*TST_DP_RegisterSuite Registry, "(\w+)", TST_DP_SUITE_(CORE|DEMO|UISMOKE)[ \t]*$', re.M)
+
+
 def expected_suites(root: Path, sha: str) -> dict[str, int]:
-    """Suites each pack dispatches, counted in the candidate's harness source."""
-    source = git_text(root, "show", f"{sha}:{HARNESS}", check=True).stdout
-    names = re.findall(r'^[ \t]*TST_DP_RunSuiteSafe "(\w+)"', source, flags=re.M)
-    require(names and names.count(UI_SMOKE_SUITE) == 1,
-            f"{HARNESS} at {sha[:12]}: expected suite dispatches with one {UI_SMOKE_SUITE}")
+    """Suites each pack dispatches, counted from the candidate's suite registrations."""
+    source = git_text(root, "show", f"{sha}:{SUITE_REGISTRY}", check=True).stdout.replace("\r\n", "\n")
+    kinds = dict(REGISTRATION.findall(source))
+    names = [name for name, _ in REGISTRATION.findall(source)]
+    require(names and len(set(names)) == len(names),
+            f"{SUITE_REGISTRY} at {sha[:12]}: expected suite registrations with distinct names")
+    smoke = [name for name in names if kinds[name] == "UISMOKE"]
+    require(smoke == [UI_SMOKE_SUITE],
+            f"{SUITE_REGISTRY} at {sha[:12]}: expected {UI_SMOKE_SUITE} as the only UI smoke registration")
     return {"standard": len(names) - 1, "ui_smoke": len(names)}
 
 
@@ -140,12 +151,16 @@ def package_asset(host: str, build_dir: Path, run_dir: Path, assets_dir: Path, v
     build = load_summary(build_dir, label)
     check_common(build, label, BUILDER, sha)
     require(build.get("kind") == KINDS[host], f"{label}: built a {build.get('kind')!r} package, not {KINDS[host]}")
+    require(build.get("configuration") == check_release.RELEASE_CONFIGURATION,
+            f"{label}: configuration {build.get('configuration')!r}, not {check_release.RELEASE_CONFIGURATION}")
     built = as_object(build.get("package"), label)
     require(built.get("sha256") == digest and built.get("bytes") == size,
             f"{label}: the built package is not {filename} in {assets_dir}")
     require(built.get("sha256_after_reopen") == digest, f"{label}: the package changed after reopening")
     require(as_object(build.get("metadata"), label).get("status") == "PASS",
             f"{label}: build-machine metadata was not removed")
+    require(as_object(build.get("stamp"), label).get("status") == "PASS",
+            f"{label}: the build stamp was not added")
 
     label = f"{host} package run"
     run = load_summary(run_dir, label)
@@ -259,7 +274,7 @@ def environment_lines(hosts: dict[str, dict[str, Any]]) -> list[str]:
 
 
 def release_notes(root: Path, record: dict[str, Any], title: str, evidence_issue: int,
-                  manual_pdf: dict[str, Any]) -> str:
+                  manual_pdf: dict[str, Any], manifest: dict[str, Any], manifest_text: str) -> str:
     """The GitHub Release body: changes, assets with SHA-256, and certification."""
     sha, tag, version = record["candidate_sha"], record["tag"], record["version"]
     changes, date = changelog_section(root, sha, version)
@@ -270,10 +285,18 @@ def release_notes(root: Path, record: dict[str, Any], title: str, evidence_issue
              "## Changes", "", absolute_links(changes, tag), "",
              "## Downloads", "",
              "| File | Bytes | SHA-256 |", "| --- | ---: | --- |"]
-    for item in (hosts["xlam"], hosts["xlsm"], manual_pdf):
+    evidence = next(item for item in manifest["assets"] if item["role"] == "evidence")
+    manifest_bytes = manifest_text.encode("utf-8")
+    for item in (hosts["xlam"], hosts["xlsm"], manual_pdf, evidence,
+                 {"filename": check_release.MANIFEST, "size": len(manifest_bytes),
+                  "sha256": check_release.sha256_bytes(manifest_bytes)}):
         lines.append(f"| `{item['filename']}` | {item['size']} | `{item['sha256']}` |")
     lines += ["", "`release-evidence.json` is the machine-readable certification record. "
-              "A workflow checks it against the published files after publication.", "",
+              "`release-manifest.json` binds this release together: the commit, the SHA-256 of every "
+              f"one of its {len(manifest['inputs'])} source, test and build-tool files, of the Ribbon parts "
+              "inside both packages, and of every file above but itself. A workflow checks both against the "
+              "published files after publication. [SECURITY.md]"
+              f"({REPOSITORY_URL}/blob/{tag}/SECURITY.md#verify-a-download) shows how to check a download.", "",
               "The `.xlam` and `.xlsm` files contain VBA macros. Download them only from this page and "
               "compare the SHA-256 before you enable macros:", "",
               "```powershell", f"Get-FileHash -Algorithm SHA256 .\\{hosts['xlam']['filename']}", "```", "",
@@ -326,11 +349,16 @@ def assemble(args: argparse.Namespace) -> dict[str, str]:
     record: dict[str, Any] = {"schema_version": 1, "candidate_sha": sha, "version": version,
                               "tag": f"v{version}", "assets": assets, "documents": [manual_pdf],
                               "manual": read_manual(args.manual)}
+    evidence = json.dumps(record, indent=2, sort_keys=True) + "\n"
+    manifest = check_release.release_manifest(root, record, args.assets_dir, evidence.encode("utf-8"))
+    manifest_text = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
     static = check_release.read_object(args.static_report)
-    report = check_release.validate(root, record, args.assets_dir, static)
+    report = check_release.validate(root, record, args.assets_dir, static, manifest=manifest,
+                                    evidence=evidence.encode("utf-8"))
     message = tag_message(record, args.title.strip(), sorted(set(args.refs)), args.evidence_issue)
-    notes = release_notes(root, record, args.title.strip(), args.evidence_issue, manual_pdf)
-    return {"release-evidence.json": json.dumps(record, indent=2, sort_keys=True) + "\n",
+    notes = release_notes(root, record, args.title.strip(), args.evidence_issue, manual_pdf, manifest,
+                          manifest_text)
+    return {"release-evidence.json": evidence, "release-manifest.json": manifest_text,
             "release-check.json": json.dumps(report, indent=2, sort_keys=True) + "\n",
             "tag-message.txt": message, "release-notes.md": notes}
 
@@ -362,7 +390,8 @@ def main() -> int:
         print(f"FAIL: {error}")
         return 1
     except subprocess.CalledProcessError as error:
-        print(f"FAIL: Git could not read the candidate: {error.stderr.strip()}")
+        stderr = error.stderr.decode("utf-8", "replace") if isinstance(error.stderr, bytes) else error.stderr
+        print(f"FAIL: Git could not read the candidate: {(stderr or '').strip()}")
         return 1
     for name in OUTPUTS:
         write_text(output / name, files[name])

@@ -2,4 +2,4 @@
 # HTML, pypdf to read the PDF outline for the page numbers in the contents. Edit this
 # file, then regenerate requirements-docs.txt as described in tools/README.md.
 markdown==3.11.4
-pypdf==7.2.0
+pypdf==7.4.1
