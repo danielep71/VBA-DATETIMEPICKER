@@ -1368,7 +1368,8 @@ Private Sub DEMO_TST_Case_DemoSheet()
 '   - Checks that the steps name D13 and the four ways to open the picker
 '   - Checks that each legend key has the fill of the cells it explains
 '   - Checks the section bands, the Expected verdicts, the formula row, the
-'     table, the button macro and the caption beside the button
+'     table, the button macro and the caption beside the button, and that the
+'     button and the caption sit below the table at their own addresses
 '   - Checks that the protected-sheet caveat is in the technical notes, not in
 '     the top block, and that the notes start below the button
 '   - Closes the scratch workbook without saving
@@ -1521,6 +1522,14 @@ Private Sub DEMO_TST_Case_DemoSheet()
             VBA.InStr(1, VBA.CStr(Demo.Range("I29").Value), "only that cell", vbBinaryCompare) > 0
         TST_DP_AssertTrue "The caption names Fill Table Column", _
             VBA.InStr(1, VBA.CStr(Demo.Range("I29").Value), "Fill Table Column", vbBinaryCompare) > 0
+    'The table ends in row 27, and the button and its caption sit below it at
+    'their own addresses
+        TST_DP_AssertEqualsString "The demo table ends in row 27", _
+            "$H$22:$K$27", DemoTable.Range.Address
+        TST_DP_AssertEqualsString "The caption spans I29:K30", _
+            "$I$29:$K$30", Demo.Range("I29").MergeArea.Address
+        TST_DP_AssertTrue "The button starts in row 29", _
+            FillButton.Top >= Demo.Range("H29").Top
 
 '-------------------------------------------------------------------------------
 ' TECHNICAL NOTES

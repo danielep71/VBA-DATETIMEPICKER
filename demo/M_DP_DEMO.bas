@@ -2623,8 +2623,9 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '
 ' BEHAVIOR
 '   Creates the section band and ListObject, appends sample rows, applies date
-'   and datetime formats to the table columns, adds the Fill Table Column
-'   button and writes the caption beside it that states the two write scopes
+'   and datetime formats to the table columns, removes the filter buttons and
+'   the stray empty first row, then adds the Fill Table Column button and
+'   writes the caption beside it that states the two write scopes
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error to the caller
@@ -2643,8 +2644,12 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
 '   The caption beside the button keeps the two write scopes side by side; it
 '   replaces the third instruction line the sheet had before #92
 '
+'   The button and the caption are placed after the table is tidied. Deleting
+'   the stray first row shifts the cells below the table up one row, so
+'   anything placed earlier ends a row higher than its address says (#92)
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-24
+' Updated: 2026-12-25
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2705,6 +2710,22 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
         DemoTable.ListColumns("Timestamp").DataBodyRange.NumberFormat = DEMO_FORMAT_DATETIME
 
 '-------------------------------------------------------------------------------
+' TIDY TABLE
+'-------------------------------------------------------------------------------
+    'Remove the filter buttons. They add no value to a five-row demo and they
+    'obscure the header captions at this column width
+        DemoTable.ShowAutoFilter = False
+    'A newly created ListObject carries one empty data row. Appending leaves it
+    'stranded above the sample rows, so it is removed once the rows exist
+        If DemoTable.ListRows.Count > DEMO_TABLE_ROWS Then
+            If VBA.Len(VBA.CStr(DemoTable.ListRows(1).Range.Cells(1, 1).Value)) = 0 Then
+                DemoTable.ListRows(1).Delete
+            End If
+        End If
+    'Centre the table body
+        DemoTable.DataBodyRange.HorizontalAlignment = xlCenter
+
+'-------------------------------------------------------------------------------
 ' ADD EXPLICIT FILL BUTTON
 '-------------------------------------------------------------------------------
     'Give the deliberate bulk operation a visible control, so the two write
@@ -2724,22 +2745,6 @@ Private Sub DP_Demo_BuildTableSection(ByVal WS As Worksheet)
         End With
     'Give the button and its caption room for three lines of text
         WS.Rows(DEMO_TABLE_CAPTION_ROWS).RowHeight = DEMO_TABLE_CAPTION_HEIGHT
-
-'-------------------------------------------------------------------------------
-' TIDY TABLE
-'-------------------------------------------------------------------------------
-    'Remove the filter buttons. They add no value to a five-row demo and they
-    'obscure the header captions at this column width
-        DemoTable.ShowAutoFilter = False
-    'A newly created ListObject carries one empty data row. Appending leaves it
-    'stranded above the sample rows, so it is removed once the rows exist
-        If DemoTable.ListRows.Count > DEMO_TABLE_ROWS Then
-            If VBA.Len(VBA.CStr(DemoTable.ListRows(1).Range.Cells(1, 1).Value)) = 0 Then
-                DemoTable.ListRows(1).Delete
-            End If
-        End If
-    'Centre the table body
-        DemoTable.DataBodyRange.HorizontalAlignment = xlCenter
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
