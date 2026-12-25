@@ -807,7 +807,8 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   scratch sheet, asserts its bands and hidden columns, and deletes it
 '
 '   Ends with DEMO_TST_Case_StartCover, which checks the Start sheet cover in a
-'   scratch workbook of its own (#312)
+'   scratch workbook of its own (#312), and DEMO_TST_Case_DemoSheet, which
+'   builds the real demo sheet in another and checks its layout (#92)
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues. Ends fast mode, deletes the
@@ -827,6 +828,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   DEMO_COLOR_BUTTON_SECONDARY_FILL
 '   M_DemoSheet_RequireDemoPackage
 '   DEMO_TST_Case_StartCover
+'   DEMO_TST_Case_DemoSheet
 '   TST_DP_GetScratchSheet
 '   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
 '   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_TestSupport
@@ -844,7 +846,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   name, when this module is imported
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-23
+' Updated: 2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1059,6 +1061,13 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '-------------------------------------------------------------------------------
     'Check the cover in its own scratch workbook; the case records its own failures
         DEMO_TST_Case_StartCover
+
+'-------------------------------------------------------------------------------
+' THE DEMO SHEET
+'-------------------------------------------------------------------------------
+    'Check the demo sheet in its own scratch workbook; the case records its own
+    'failures
+        DEMO_TST_Case_DemoSheet
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1330,6 +1339,303 @@ CaseFail:
         Resume CaseExit
 
 End Sub
+
+Private Sub DEMO_TST_Case_DemoSheet()
+
+'
+'-------------------------------------------------------------------------------
+'                            DEMO SHEET LAYOUT CASE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Builds the real demo sheet in a scratch workbook and checks its layout: the
+'   try-it-first steps, the colour legend, the four scenario sections, the
+'   table and its button, and the technical notes below them
+'
+' WHY THIS EXISTS
+'   #92 rewrote the top of the demo sheet and moved the protected-sheet caveat
+'   to the bottom. No other case builds the real demo sheet, so without this
+'   one a broken layout would only show when someone opened the demo
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Adds a scratch workbook and builds the demo sheet into it twice, checking
+'     that the second build replaces the first
+'   - Checks that the steps name D13 and the four ways to open the picker
+'   - Checks that each legend key has the fill of the cells it explains
+'   - Checks the section bands, the Expected verdicts, the formula row, the
+'     table, the button macro and the caption beside the button, and that the
+'     button and the caption sit below the table at their own addresses
+'   - Checks that the protected-sheet caveat is in the technical notes, not in
+'     the top block, and that the notes start below the button
+'   - Closes the scratch workbook without saving
+'
+' ERROR POLICY
+'   Records a case-level failure and continues. Closes the scratch workbook and
+'   reactivates the caller's workbook on every path
+'
+' DEPENDENCIES
+'   DP_Demo_CreateDemoSheet of M_DP_DEMO
+'   DEMO_TST_RangeContains
+'   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
+'   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_TestSupport
+'
+' NOTES
+'   The case runs inside the DemoBuilder suite, so the suite count does not
+'   change. It checks structure and wording, not looks: whether the sheet
+'   reads well at 100% zoom is checked by eye on the built demo (#92)
+'
+'   A case-level failure names the phase it stopped in (first build, second
+'   build or checks), so a build error can be placed without a debugger
+'
+' Author: Daniele Penza
+' Updated: 2026-12-25
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DEMO_TEST.DEMO_TST_Case_DemoSheet"
+    Const SHEET_NAME        As String = "DATE PICKER DEMO"          'Demo sheet name of M_DP_DEMO
+    Const TABLE_NAME        As String = "tblDatePickerDemo"         'Demo table name of M_DP_DEMO
+    Const BUTTON_NAME       As String = "Btn_FillTableColumn"       'Fill button name of M_DP_DEMO
+    Const FILL_MACRO        As String = "DP_Demo_FillTableColumn"   'Fill button macro of M_DP_DEMO
+
+    Dim CallerBook          As Excel.Workbook       'Workbook active before the case
+    Dim DemoBook            As Excel.Workbook       'Scratch workbook the case builds into
+    Dim Demo                As Excel.Worksheet      'Demo sheet under test
+    Dim DemoTable           As Excel.ListObject     'Demo table
+    Dim FillButton          As Excel.Shape          'Fill Table Column button
+    Dim SheetCount          As Long                 'Worksheets after the first build
+    Dim StepText            As String               'Text of the second step
+    Dim ActionText          As String               'Macro the button runs
+    Dim PhaseText           As String               'Phase named in a case-level failure
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Route failures to the case handler
+        On Error GoTo CaseFail
+    'Remember the active workbook and add a scratch workbook
+        Set CallerBook = Excel.Application.ActiveWorkbook
+        Set DemoBook = Excel.Application.Workbooks.Add(xlWBATWorksheet)
+
+'-------------------------------------------------------------------------------
+' BUILD TWICE
+'-------------------------------------------------------------------------------
+    'Build the demo sheet, then build it again over itself
+        PhaseText = "first build"
+        DP_Demo_CreateDemoSheet DemoBook
+        SheetCount = DemoBook.Worksheets.Count
+        PhaseText = "second build"
+        DP_Demo_CreateDemoSheet DemoBook
+        PhaseText = "checks"
+        Set Demo = DemoBook.Worksheets(SHEET_NAME)
+    'The second build replaces the first
+        TST_DP_AssertEqualsLong "A rebuilt demo sheet is not duplicated", _
+            SheetCount, DemoBook.Worksheets.Count
+        TST_DP_AssertEqualsLong "The demo table exists once", 1, Demo.ListObjects.Count
+
+'-------------------------------------------------------------------------------
+' TRY IT FIRST
+'-------------------------------------------------------------------------------
+    'The steps panel has its heading and names the cell the build selects
+        TST_DP_AssertEqualsString "The steps heading reads Try it first", _
+            "Try it first", VBA.CStr(Demo.Range("C5").Value)
+        TST_DP_AssertTrue "The first step names D13", _
+            VBA.InStr(1, VBA.CStr(Demo.Range("C6").Value), "D13", vbBinaryCompare) > 0
+    'The second step names the four ways to open the picker (#213)
+        StepText = VBA.CStr(Demo.Range("C7").Value)
+        TST_DP_AssertTrue "The second step names the icon", _
+            VBA.InStr(1, StepText, "icon", vbBinaryCompare) > 0
+        TST_DP_AssertTrue "The second step names the right-click entry", _
+            VBA.InStr(1, StepText, "right-click", vbBinaryCompare) > 0
+        TST_DP_AssertTrue "The second step names the keyboard shortcut", _
+            VBA.InStr(1, StepText, "Ctrl + Shift + D", vbBinaryCompare) > 0
+        TST_DP_AssertTrue "The second step names Show Picker", _
+            VBA.InStr(1, StepText, "Show Picker", vbBinaryCompare) > 0
+
+'-------------------------------------------------------------------------------
+' LEGEND
+'-------------------------------------------------------------------------------
+    'The green key has the fill of a qualifying cell in each section
+        TST_DP_AssertEqualsLong "The green key matches a qualifying single cell", _
+            Demo.Range("D13").Interior.Color, Demo.Range("H6").Interior.Color
+        TST_DP_AssertEqualsLong "The green key matches a format sample", _
+            Demo.Range("I13").Interior.Color, Demo.Range("H6").Interior.Color
+        TST_DP_AssertEqualsLong "The green key matches a multi-cell input", _
+            Demo.Range("D25").Interior.Color, Demo.Range("H6").Interior.Color
+    'The yellow key has the fill of both non-qualifying cells
+        TST_DP_AssertEqualsLong "The yellow key matches the General cell", _
+            Demo.Range("D16").Interior.Color, Demo.Range("H7").Interior.Color
+        TST_DP_AssertEqualsLong "The yellow key matches the text cell", _
+            Demo.Range("D17").Interior.Color, Demo.Range("H7").Interior.Color
+        TST_DP_AssertFalse "The green and yellow keys differ", _
+            Demo.Range("H6").Interior.Color = Demo.Range("H7").Interior.Color
+
+'-------------------------------------------------------------------------------
+' SCENARIO SECTIONS
+'-------------------------------------------------------------------------------
+    'The four section bands keep their captions
+        TST_DP_AssertEqualsString "The single-cell band", _
+            "Basic Single-Cell Scenarios", VBA.CStr(Demo.Range("C11").Value)
+        TST_DP_AssertEqualsString "The format band", _
+            "Format Showcase", VBA.CStr(Demo.Range("H11").Value)
+        TST_DP_AssertEqualsString "The multi-cell band", _
+            "Multi-Cell Selection", VBA.CStr(Demo.Range("C21").Value)
+        TST_DP_AssertEqualsString "The table band", _
+            "Excel Table Demo", VBA.CStr(Demo.Range("H21").Value)
+    'The single-cell verdicts keep their positive and negative cases
+        TST_DP_AssertEqualsString "An empty date cell is positive", _
+            "Positive", VBA.CStr(Demo.Range("E13").Value)
+        TST_DP_AssertEqualsString "An empty General cell is usually negative", _
+            "Usually negative", VBA.CStr(Demo.Range("E16").Value)
+        TST_DP_AssertEqualsString "A text cell is negative", _
+            "Negative", VBA.CStr(Demo.Range("E17").Value)
+        TST_DP_AssertTrue "The formula row holds a formula", Demo.Range("D18").HasFormula
+    'The multi-cell rows name the cells of the discontiguous case
+        TST_DP_AssertTrue "The discontiguous row names D25 and D27", _
+            VBA.InStr(1, VBA.CStr(Demo.Range("C24").Value), "D25, D27", vbBinaryCompare) > 0
+        TST_DP_AssertTrue "The discontiguous row says D26 does not change", _
+            VBA.InStr(1, VBA.CStr(Demo.Range("F24").Value), "D26", vbBinaryCompare) > 0
+
+'-------------------------------------------------------------------------------
+' TABLE AND BUTTON
+'-------------------------------------------------------------------------------
+    'The table has its five sample rows and an empty Expiry Date column
+        Set DemoTable = Demo.ListObjects(TABLE_NAME)
+        TST_DP_AssertEqualsLong "The demo table has five rows", 5, DemoTable.ListRows.Count
+        TST_DP_AssertEqualsLong "The Expiry Date column is empty", 0, _
+            Excel.Application.WorksheetFunction.CountA( _
+            DemoTable.ListColumns("Expiry Date").DataBodyRange)
+    'The button runs the fill macro; the action is workbook-qualified
+        Set FillButton = Demo.Shapes(BUTTON_NAME)
+        ActionText = FillButton.OnAction
+        TST_DP_AssertEqualsString "The button runs the fill macro", _
+            FILL_MACRO, VBA.Mid$(ActionText, VBA.InStrRev(ActionText, "!") + 1)
+    'The caption beside the button states both write scopes
+        TST_DP_AssertTrue "The caption names the single-cell scope", _
+            VBA.InStr(1, VBA.CStr(Demo.Range("I29").Value), "only that cell", vbBinaryCompare) > 0
+        TST_DP_AssertTrue "The caption names Fill Table Column", _
+            VBA.InStr(1, VBA.CStr(Demo.Range("I29").Value), "Fill Table Column", vbBinaryCompare) > 0
+    'The table ends in row 27, and the button and its caption sit below it at
+    'their own addresses
+        TST_DP_AssertEqualsString "The demo table ends in row 27", _
+            "$H$22:$K$27", DemoTable.Range.Address
+        TST_DP_AssertEqualsString "The caption spans I29:K30", _
+            "$I$29:$K$30", Demo.Range("I29").MergeArea.Address
+        TST_DP_AssertTrue "The button starts in row 29", _
+            FillButton.Top >= Demo.Range("H29").Top
+
+'-------------------------------------------------------------------------------
+' TECHNICAL NOTES
+'-------------------------------------------------------------------------------
+    'The caveat is in the notes and no longer in the top block
+        TST_DP_AssertEqualsString "The notes band", _
+            "Technical Notes", VBA.CStr(Demo.Range("C32").Value)
+        TST_DP_AssertTrue "The notes keep the protected-sheet caveat", _
+            VBA.InStr(1, VBA.CStr(Demo.Range("C33").Value), "DrawingObjects", vbBinaryCompare) > 0
+        TST_DP_AssertFalse "The top block has no protection caveat", _
+            DEMO_TST_RangeContains(Demo.Range("C4:K9"), "DrawingObjects")
+    'The notes start below the button
+        TST_DP_AssertTrue "The notes start below the button", _
+            FillButton.Top + FillButton.Height <= Demo.Range("C32").Top
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+CaseExit:
+    'Close the scratch workbook without saving and return to the caller's
+        On Error Resume Next
+        If Not DemoBook Is Nothing Then DemoBook.Close SaveChanges:=False
+        If Not CallerBook Is Nothing Then CallerBook.Activate
+        Set FillButton = Nothing
+        Set DemoTable = Nothing
+        Set Demo = Nothing
+        Set DemoBook = Nothing
+        Set CallerBook = Nothing
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the case completes
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+CaseFail:
+    'Record the case-level failure and clear the error
+        TST_DP_RecordFail "Demo sheet layout case failed", _
+            "Phase " & PhaseText & ": Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
+        Resume CaseExit
+
+End Sub
+
+Private Function DEMO_TST_RangeContains( _
+    ByVal Target As Excel.Range, _
+    ByVal Needle As String) As Boolean
+'
+'-------------------------------------------------------------------------------
+'                             FIND TEXT IN A RANGE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Tells whether any cell of a range holds the given text
+'
+' WHY THIS EXISTS
+'   The demo sheet case checks that a caveat is absent from a whole block, not
+'   from one known cell
+'
+' INPUTS
+'   Target
+'     Range to search
+'   Needle
+'     Text to look for, case-sensitive
+'
+' RETURNS
+'   True when a cell's value contains Needle, otherwise False
+'
+' BEHAVIOR
+'   Reads each cell's value as text and stops at the first match
+'
+' ERROR POLICY
+'   None. A cell holding an error value is skipped
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   The block is a few dozen cells, so a cell-by-cell read costs nothing
+'
+' Author: Daniele Penza
+' Updated: 2026-12-24
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim Cell                As Excel.Range      'Cell being read
+
+'-------------------------------------------------------------------------------
+' SEARCH
+'-------------------------------------------------------------------------------
+    'Return True at the first cell that holds the text
+        For Each Cell In Target.Cells
+            If Not VBA.IsError(Cell.Value) Then
+                If VBA.InStr(1, VBA.CStr(Cell.Value), Needle, vbBinaryCompare) > 0 Then
+                    DEMO_TST_RangeContains = True
+                    Exit For
+                End If
+            End If
+        Next Cell
+    'Release the object reference
+        Set Cell = Nothing
+
+End Function
 
 Private Sub DEMO_TST_AssertCoverMosaic( _
     ByVal Cover As Excel.Worksheet, _
