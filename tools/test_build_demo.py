@@ -126,6 +126,20 @@ class DemoBuildTests(unittest.TestCase):
                          and not re.match(rf"\s*{name} = ", line)]
                 self.assertTrue(calls, f"{name} is never called")
 
+    def test_no_address_joins_cells_with_a_comma(self) -> None:
+        # A comma between areas in an address string is read with the locale's
+        # list separator when the builder is reached through Application.Run;
+        # with a semicolon locale the address fails with error 1004 (#92).
+        folders = ("src", "demo", "test")
+        pattern = re.compile(r'\.Range\("[A-Z$]+[0-9$]+[^"]*,[^"]*"\)|& "," &')
+        for path in sorted(p for folder in folders for p in (ROOT / folder).rglob("*")
+                           if p.suffix in (".bas", ".cls", ".frm")):
+            for number, line in enumerate(path.read_text(encoding="cp1252").splitlines(), 1):
+                if line.lstrip().startswith("'"):
+                    continue
+                with self.subTest(file=path.name, line=number):
+                    self.assertIsNone(pattern.search(line), line.strip())
+
     def test_ribbon_demo_workbook_gets_the_cover(self) -> None:
         ensure = vba_procedure(self.demo, "Public Function DP_Demo_EnsureDemoSheet(")
         self.assertIn("If ThisWorkbook.IsAddin Then", ensure)

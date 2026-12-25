@@ -519,6 +519,14 @@ Use only the categories needed by a release.
 
 ### Fixed
 
+- The demo sheet builder joins separate cells with `Application.Union`
+  instead of comma-separated addresses such as `"D13,D14,D18"`
+  ([#92](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/92)). In
+  the Excel regression run, which reaches the builder through
+  `Application.Run` on an Excel whose list separator is a semicolon, such an
+  address stopped the build with error 1004. The add-in's Demo command reaches
+  the same builder the same way. A tool test now rejects comma-separated
+  addresses in the VBA sources.
 - `tools/Release.ps1` expects the thirteen static gates that `tools/check.py`
   runs since `check_module_deps` was added
   ([#264](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/264)). It

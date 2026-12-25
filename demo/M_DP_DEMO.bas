@@ -2216,6 +2216,7 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 '   DEMO_Format_Labels
 '   DEMO_Format_InputCell
 '   DEMO_SetRangeBorder
+'   Excel.Application.Union
 '
 ' NOTES
 '   The formula row uses a live formula rather than a literal so that the
@@ -2226,6 +2227,11 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 '
 '   The error message names the step that failed, so a failure seen only in
 '   the regression run can be located without a debugger (#92)
+'
+'   Separate cells are joined with Application.Union, never with a comma in an
+'   address string. In the regression run, which reaches the builder through
+'   Application.Run on an Excel whose list separator is a semicolon, the
+'   address "D13,D14,D18" was refused with error 1004 (#92)
 '
 ' Author: Daniele Penza
 ' Updated: 2026-12-25
@@ -2310,10 +2316,11 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 '-------------------------------------------------------------------------------
     'Apply the date format to the date-formatted rows
         StepText = "Apply the date format to D13, D14, D18"
-        WS.Range("D13,D14,D18").NumberFormat = DEMO_FORMAT_DATE
+        Application.Union(WS.Range("D13"), WS.Range("D14"), WS.Range("D18")).NumberFormat = _
+            DEMO_FORMAT_DATE
     'Apply the datetime format to the datetime rows
         StepText = "Apply the datetime format to D15, D19"
-        WS.Range("D15,D19").NumberFormat = DEMO_FORMAT_DATETIME
+        Application.Union(WS.Range("D15"), WS.Range("D19")).NumberFormat = DEMO_FORMAT_DATETIME
     'Leave the general-format row deliberately unformatted
         StepText = "Apply the General format to D16"
         WS.Range("D16").NumberFormat = "General"
@@ -2329,11 +2336,12 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
         DEMO_Format_InputCell WS.Range(DEMO_SINGLE_INPUTS)
     'Mark the cells that should qualify for the picker in green
         StepText = "Colour the qualifying cells"
-        WS.Range("D13,D14,D15,D18,D19").Interior.Color = DEMO_COLOR_QUALIFY
+        Application.Union(WS.Range("D13:D15"), WS.Range("D18:D19")).Interior.Color = _
+            DEMO_COLOR_QUALIFY
     'Leave the two non-qualifying cells in the builder's input colour, so the
     'positive and negative cases are distinguishable without reading the row
         StepText = "Colour the non-qualifying cells"
-        WS.Range("D16,D17").Interior.Color = DEMO_COLOR_INPUT_FILL
+        WS.Range("D16:D17").Interior.Color = DEMO_COLOR_INPUT_FILL
     'Outline the section body
         StepText = "Outline the section"
         DEMO_SetRangeBorder WS.Range(DEMO_SINGLE_COLUMNS & ":" & "F19")
@@ -2784,6 +2792,7 @@ Private Sub DP_Demo_WriteTechnicalNotes(ByVal WS As Worksheet)
 ' DEPENDENCIES
 '   DEMO_Write_BandHeader
 '   DEMO_SetRangeBorder
+'   Excel.Application.Union
 '
 ' NOTES
 '   The in-grid icon is a worksheet Shape, so sheet protection can suppress it
@@ -2792,8 +2801,12 @@ Private Sub DP_Demo_WriteTechnicalNotes(ByVal WS As Worksheet)
 '   The band starts below the Fill Table Column button and its caption, which
 '   end in row 30
 '
+'   The two note rows are joined with Application.Union, not with a comma in
+'   an address string, so the result does not depend on the locale's list
+'   separator
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-24
+' Updated: 2026-12-25
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2807,7 +2820,8 @@ Private Sub DP_Demo_WriteTechnicalNotes(ByVal WS As Worksheet)
 ' INITIALIZE
 '-------------------------------------------------------------------------------
         On Error GoTo ErrorHandler
-        Set NotesBlock = WS.Range(DEMO_NOTES_PROTECTION & "," & DEMO_NOTES_ACCEPTANCE)
+        Set NotesBlock = Application.Union(WS.Range(DEMO_NOTES_PROTECTION), _
+            WS.Range(DEMO_NOTES_ACCEPTANCE))
 
 '-------------------------------------------------------------------------------
 ' WRITE NOTES
