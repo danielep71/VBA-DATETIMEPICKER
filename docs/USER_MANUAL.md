@@ -394,7 +394,7 @@ Then come four sections:
 
 <p align="center">
   <img width="100%"
-       alt="The DATE PICKER DEMO sheet: title band, Try it first steps and colour legend, Basic Single-Cell Scenarios, Format Showcase, Multi-Cell Selection and the Excel Table Demo with its Fill Table Column button"
+       alt="The DATE PICKER DEMO sheet: title band, Try it first steps and colour legend, Basic Single-Cell Scenarios, Format Showcase, Multi-Cell Selection, the Excel Table Demo with its Fill Table Column button and caption, and the Technical Notes band"
        src="../assets/datepicker-demosheet.png">
 </p>
 
