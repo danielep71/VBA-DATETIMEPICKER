@@ -1541,7 +1541,7 @@ The `v1.2.2` figures are historical development-host figures at `d99fefa`, taken
 
 <p align="center">
   <img width="100%"
-       alt="Date / Time Picker demo worksheet: instructions, single-cell, format, multi-cell and Excel Table scenarios, with the Fill Table Column button"
+       alt="Date / Time Picker demo worksheet: Try it first steps, colour legend, single-cell, format, multi-cell and Excel Table scenarios, the Fill Table Column button with its caption, and the Technical Notes band"
        src="assets/datepicker-demosheet.png">
 </p>
 

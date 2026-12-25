@@ -153,6 +153,24 @@ Use only the categories needed by a release.
 
 ### Changed
 
+- The demo sheet reads as a first-run showcase
+  ([#92](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/92)). Under
+  the title band, a one-line introduction, a **Try it first** panel with three
+  steps that name all four ways to open the picker, and a **What the colours
+  mean** legend replace the grey instruction block. Green cells qualify for
+  the in-grid icon; yellow cells do not, and the legend says the right-click
+  entry and `Ctrl + Shift + D` still work on them. The protected-sheet note
+  moves to **Technical Notes** at the bottom of the sheet, with a note on using
+  the sheet as a checklist. A caption beside **Fill Table Column** states the
+  two Table write scopes. The notes column uses "Icon appears" and "No icon"
+  throughout, and the multi-cell rows name the cells to select. The
+  **Fill Table Column** button sits in row 29, below a free row, as its code
+  intended: removing the Table's stray first row used to move it up against
+  the Table. The four sections, their cells, verdicts and Table are
+  unchanged, and so are the API, callbacks and settings. The `DemoBuilder`
+  suite builds the real demo sheet in a scratch workbook and checks its
+  layout. The demo-sheet screenshot in README, the user manual and the project
+  website shows the new layout.
 - `tools/Build-Addin.cmd` and `tools/Build-Demo.cmd` run unattended
   ([#257](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/257)). They
   no longer ask the Ribbon questions or wait for a key. The reopened package is
@@ -505,6 +523,14 @@ Use only the categories needed by a release.
 
 ### Fixed
 
+- The demo sheet builder joins separate cells with `Application.Union`
+  instead of comma-separated addresses such as `"D13,D14,D18"`
+  ([#92](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/92)). In
+  the Excel regression run, which reaches the builder through
+  `Application.Run` on an Excel whose list separator is a semicolon, such an
+  address stopped the build with error 1004. The add-in's Demo command reaches
+  the same builder the same way. A tool test now rejects comma-separated
+  addresses in the VBA sources.
 - `tools/Release.ps1` expects the thirteen static gates that `tools/check.py`
   runs since `check_module_deps` was added
   ([#264](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/264)). It
