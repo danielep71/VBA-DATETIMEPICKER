@@ -2066,19 +2066,11 @@ See [SECURITY.md](SECURITY.md).
 
 ## 🙏 Acknowledgements
 
-`VBA-DATETIMEPICKER` was inspired by Sam Radakovitz's Excel Date Picker and by the broader VBA community's long tradition of building richer Excel input experiences with native VBA.
+Special thanks to [Sam Radakovitz](https://samradapps.com/datepicker) for his Excel Date Picker.
 
-This implementation is independent and open source, with emphasis on:
+I studied his VBA source code and used it as a reference during the early development of this project, particularly for worksheet integration, calendar layout and Excel table handling.
 
-```text
-embeddable source
-explicit API
-defensive lifecycle management
-structured outcomes
-regression evidence
-```
-
-rather than a closed compiled-only component.
+The project has since evolved substantially, introducing its own architecture, runtime-generated controls, centralized event handling, configurable write-back engine and extensive regression testing.
 
 ---
 
