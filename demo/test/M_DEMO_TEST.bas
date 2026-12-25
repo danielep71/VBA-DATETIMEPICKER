@@ -1388,8 +1388,11 @@ Private Sub DEMO_TST_Case_DemoSheet()
 '   change. It checks structure and wording, not looks: whether the sheet
 '   reads well at 100% zoom is checked by eye on the built demo (#92)
 '
+'   A case-level failure names the phase it stopped in (first build, second
+'   build or checks), so a build error can be placed without a debugger
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-24
+' Updated: 2026-12-25
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1409,6 +1412,7 @@ Private Sub DEMO_TST_Case_DemoSheet()
     Dim SheetCount          As Long                 'Worksheets after the first build
     Dim StepText            As String               'Text of the second step
     Dim ActionText          As String               'Macro the button runs
+    Dim PhaseText           As String               'Phase named in a case-level failure
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1423,9 +1427,12 @@ Private Sub DEMO_TST_Case_DemoSheet()
 ' BUILD TWICE
 '-------------------------------------------------------------------------------
     'Build the demo sheet, then build it again over itself
+        PhaseText = "first build"
         DP_Demo_CreateDemoSheet DemoBook
         SheetCount = DemoBook.Worksheets.Count
+        PhaseText = "second build"
         DP_Demo_CreateDemoSheet DemoBook
+        PhaseText = "checks"
         Set Demo = DemoBook.Worksheets(SHEET_NAME)
     'The second build replaces the first
         TST_DP_AssertEqualsLong "A rebuilt demo sheet is not duplicated", _
@@ -1553,7 +1560,7 @@ CaseExit:
 CaseFail:
     'Record the case-level failure and clear the error
         TST_DP_RecordFail "Demo sheet layout case failed", _
-            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+            "Phase " & PhaseText & ": Error " & VBA.CStr(Err.Number) & " - " & Err.Description
         Err.Clear
     'Clean up regardless
         Resume CaseExit

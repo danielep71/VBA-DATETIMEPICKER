@@ -2224,14 +2224,19 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 '   The notes say "Icon appears" or "No icon", the observable result of the
 '   Positive and Negative verdicts, in the words of the legend (#92)
 '
+'   The error message names the step that failed, so a failure seen only in
+'   the regression run can be located without a debugger (#92)
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-24
+' Updated: 2026-12-25
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_DEMO.DP_Demo_BuildSingleCellSection"
+
+    Dim StepText        As String       'Step running when an error is raised
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2242,49 +2247,60 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 ' WRITE SECTION HEADER
 '-------------------------------------------------------------------------------
     'Write the section band
+        StepText = "Write the section band"
         DEMO_Write_BandHeader WS.Range(DEMO_SINGLE_HEADER), "Basic Single-Cell Scenarios"
     'Write the column headers
+        StepText = "Write the column headers"
         WS.Range("C12").Value = "Scenario"
         WS.Range("D12").Value = "Input Cell"
         WS.Range("E12").Value = "Expected"
         WS.Range("F12").Value = "Notes"
     'Format the column header row
+        StepText = "Format the column header row"
         DEMO_Format_Labels WS.Range(DEMO_SINGLE_COLUMNS)
     'Centre the header captions over their columns
+        StepText = "Centre the column headers"
         WS.Range(DEMO_SINGLE_COLUMNS).HorizontalAlignment = xlCenter
 
 '-------------------------------------------------------------------------------
 ' WRITE SCENARIO ROWS
 '-------------------------------------------------------------------------------
     'Empty date-formatted cell
+        StepText = "Write the empty date row"
         WS.Range("C13").Value = "Empty date-formatted cell"
         WS.Range("E13").Value = "Positive"
         WS.Range("F13").Value = "Icon appears; the cell takes the picked date."
     'Pre-filled date
+        StepText = "Write the pre-filled date row"
         WS.Range("C14").Value = "Pre-filled date"
         WS.Range("D14").Value = VBA.DateSerial(2026, 4, 5)
         WS.Range("E14").Value = "Positive"
         WS.Range("F14").Value = "Icon appears; the cell holds a date value."
     'Pre-filled datetime
+        StepText = "Write the pre-filled datetime row"
         WS.Range("C15").Value = "Pre-filled datetime"
         WS.Range("D15").Value = VBA.DateSerial(2026, 4, 6) + VBA.TimeSerial(20, 21, 13)
         WS.Range("E15").Value = "Positive"
         WS.Range("F15").Value = "Icon appears; the cell holds a date and time."
     'Empty general-format cell
+        StepText = "Write the General row"
         WS.Range("C16").Value = "Empty general-format cell"
         WS.Range("E16").Value = "Usually negative"
         WS.Range("F16").Value = "No icon while it is empty and General."
     'Text cell
+        StepText = "Write the text row"
         WS.Range("C17").Value = "Text cell"
         WS.Range("D17").Value = "ABC123"
         WS.Range("E17").Value = "Negative"
         WS.Range("F17").Value = "No icon; plain text does not qualify."
     'Formula returning a date
+        StepText = "Write the formula row"
         WS.Range("C18").Value = "Formula returning date"
         WS.Range("D18").Formula = "=TODAY()"
         WS.Range("E18").Value = "Positive"
         WS.Range("F18").Value = "Icon appears; the formula is never overwritten."
     'Empty datetime-formatted cell
+        StepText = "Write the empty datetime row"
         WS.Range("C19").Value = "Empty datetime-formatted cell"
         WS.Range("E19").Value = "Positive"
         WS.Range("F19").Value = "Icon appears; formatted for a date and time."
@@ -2293,25 +2309,33 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 ' APPLY NUMBER FORMATS
 '-------------------------------------------------------------------------------
     'Apply the date format to the date-formatted rows
+        StepText = "Apply the date format to D13, D14, D18"
         WS.Range("D13,D14,D18").NumberFormat = DEMO_FORMAT_DATE
     'Apply the datetime format to the datetime rows
+        StepText = "Apply the datetime format to D15, D19"
         WS.Range("D15,D19").NumberFormat = DEMO_FORMAT_DATETIME
     'Leave the general-format row deliberately unformatted
+        StepText = "Apply the General format to D16"
         WS.Range("D16").NumberFormat = "General"
     'Force the text row to text so it cannot be coerced to a date
+        StepText = "Apply the text format to D17"
         WS.Range("D17").NumberFormat = "@"
 
 '-------------------------------------------------------------------------------
 ' FORMAT SECTION
 '-------------------------------------------------------------------------------
     'Format the whole input column as demo input cells
+        StepText = "Format the input column"
         DEMO_Format_InputCell WS.Range(DEMO_SINGLE_INPUTS)
     'Mark the cells that should qualify for the picker in green
+        StepText = "Colour the qualifying cells"
         WS.Range("D13,D14,D15,D18,D19").Interior.Color = DEMO_COLOR_QUALIFY
     'Leave the two non-qualifying cells in the builder's input colour, so the
     'positive and negative cases are distinguishable without reading the row
+        StepText = "Colour the non-qualifying cells"
         WS.Range("D16,D17").Interior.Color = DEMO_COLOR_INPUT_FILL
     'Outline the section body
+        StepText = "Outline the section"
         DEMO_SetRangeBorder WS.Range(DEMO_SINGLE_COLUMNS & ":" & "F19")
 
 '-------------------------------------------------------------------------------
@@ -2325,7 +2349,7 @@ Private Sub DP_Demo_BuildSingleCellSection(ByVal WS As Worksheet)
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
-            "Single-cell section creation failed: " & Err.Description
+            "Single-cell section creation failed at step '" & StepText & "': " & Err.Description
 
 End Sub
 
