@@ -872,7 +872,9 @@ def workflow_failure_file_findings(path: str, text: str) -> list[str]:
 CREDENTIAL_EXPRESSION = re.compile(
     r"\$\{\{[^}]*\b(?:secrets\.|github\.token\b|steps\.[\w-]+\.outputs\.token\b)")
 DEBUG_LOGGING = re.compile(r"^(?:ACTIONS_STEP_DEBUG|ACTIONS_RUNNER_DEBUG)$")
-XTRACE = re.compile(r"\b(?:set|bash|sh)\s+(?:(?:[-+][A-Za-z]*o\s+[\w-]+|[-+][A-Za-z]+|--[\w-]+)\s+)*"
+# An option argument starts with a word character, so "+o -A" can only be read
+# as two options: with [\w-]+ the two readings made the repetition exponential.
+XTRACE = re.compile(r"\b(?:set|bash|sh)\s+(?:(?:[-+][A-Za-z]*o\s+\w[\w-]*|[-+][A-Za-z]+|--[\w-]+)\s+)*"
                     r"(?:-[A-Za-z]*x|-[A-Za-z]*o\s+xtrace\b)")
 FILE_REDIRECT = re.compile(r"(?<![2-9>])>>?(?!&)\s*(?!/dev/(?:stderr|stdout|tty|fd/[12])\b)[^\s&|;)]")
 TRACING_SHELL = re.compile(r"\s-[A-Za-z]*x|\s-o\s+xtrace\b")

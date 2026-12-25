@@ -692,6 +692,12 @@ class SecretOutputTests(unittest.TestCase):
             with self.subTest(script=script):
                 self.assertEqual(self.findings(self.step(script, env="          A: b\n")), [])
 
+    def test_tracing_pattern_is_linear(self) -> None:
+        # "+o -A" repeated used to have two readings per repetition, so a
+        # failing search took exponential time (CodeQL py/redos).
+        self.assertIsNone(check_source.XTRACE.search("set " + "+o -A " * 40 + "!"))
+        self.assertIsNotNone(check_source.XTRACE.search("set +o errexit -o pipefail -x"))
+
     def test_tracing_in_inherited_defaults_is_rejected(self) -> None:
         defaults = "defaults:\n  run:\n    shell: bash -x {0}\n"
         text = defaults + "jobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: make\n"
