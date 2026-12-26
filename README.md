@@ -1116,9 +1116,10 @@ the callback names registered with Excel point back at the facade.
 `tools/check_public_surface.py` enforces both rules.
 
 The Alt+F8 dialog therefore lists only the facade's parameterless procedures:
-the supported commands such as `DP_Start`, `DP_Show` and `DP_Today`, and the two
-by-name callbacks `DP_Click` and `M_Timer_Tick`, which Excel needs in a
-non-private module.
+the supported commands such as `DP_Start`, `DP_Show` and `DP_Today`, and the three
+by-name callbacks `DP_Click`, `DP_OpenForActiveCell` and `M_Timer_Tick`, which
+Excel needs in a non-private module. The Ribbon callbacks take a control
+argument, so the dialog does not list them.
 
 [#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24) split the
 former `M_DP_Core` into private responsibility modules without changing the facade.

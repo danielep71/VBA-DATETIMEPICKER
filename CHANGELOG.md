@@ -648,9 +648,9 @@ in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
   longer appear in Alt+F8, and another VBA project that referenced the add-in
   can no longer reach internal constants, global variables or helpers. They
   were never supported API. Alt+F8 now lists only the facade's supported
-  commands and the `DP_Click` and `M_Timer_Tick` callbacks. The maintenance
-  helpers remain callable from the Immediate window of the project that holds
-  the DatePicker.
+  commands and the `DP_Click`, `DP_OpenForActiveCell` and `M_Timer_Tick`
+  callbacks. The maintenance helpers remain callable from the Immediate window
+  of the project that holds the DatePicker.
 
 ---
 
