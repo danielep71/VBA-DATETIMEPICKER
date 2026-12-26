@@ -524,6 +524,13 @@ in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
   administrator bypass allowed, and the names of its one secret and one
   variable. The branch restriction was added during the inventory; before it,
   any branch could deploy to the environment.
+- Tool tests now feed every non-`PASS` harness state to the release evidence
+  checks ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)):
+  `FAIL`, `FAIL_CLEANUP`, `FAIL_DIRTY_START`, `INCOMPLETE_SKIPPED`, a state
+  added later and near misses such as `pass`. `tools/assemble_release.py` and
+  `tools/check_release.py` refuse each one, and the validator refuses a record
+  without its UI smoke result. The checks already compared the state with
+  `PASS`; the tests keep it that way.
 - The comment layout of every VBA component follows the updated house style
   ([#305](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/305)), with
   no code change: banner lines are 80 columns instead of 79, procedure and
