@@ -360,15 +360,21 @@ function Get-MacroTarget {
     return [pscustomobject]@{ Workbook = $book; Macro = $macro }
 }
 
-function Test-PickerLoaded {
+function Get-PickerState {
     # M_FormBridge_GetLoadedForm returns the loaded picker form or Nothing,
-    # and never loads the form itself. The reference is dropped here and
-    # released when Close-ExcelInstance closes the instance.
+    # and never loads the form itself. Workbook_Open preloads the form hidden
+    # (DP_Preload), so being loaded does not prove that DP_Show displayed it:
+    # the form's Visible property tells the two apart. Returns "unloaded",
+    # "hidden" or "visible". The reference is dropped here and released when
+    # Close-ExcelInstance closes the instance.
     param([object]$Excel, [string]$Qualified)
     $form = $Excel.Run($Qualified + "M_FormBridge_GetLoadedForm", $script:pickerFormName)
-    $loaded = ($null -ne $form)
+    if ($null -eq $form) {
+        return "unloaded"
+    }
+    $visible = [bool]$form.Visible
     $form = $null
-    return $loaded
+    return $(if ($visible) { "visible" } else { "hidden" })
 }
 
 function Set-PackageCheck {
@@ -928,17 +934,16 @@ try {
     }
 
     # Show Picker runs DP_Show. The supported API opens the picker and closes
-    # it again; the form is looked up in between without loading it.
+    # it again; the form is looked up in between without loading it, and it
+    # must be visible after DP_Show, not only loaded (#301).
     try {
         [void]$excel.Run($qualifiedPackage + "DP_Show")
         Set-PackageCheck "macros_run" $true "DP_Show ran in the package"
-        $opened = Test-PickerLoaded -Excel $excel -Qualified $qualifiedPackage
-        Set-PackageCheck "picker_opens" $opened $(if ($opened) { "$pickerFormName is loaded after DP_Show" } else {
-                "$pickerFormName is not loaded after DP_Show" })
+        $shownState = Get-PickerState -Excel $excel -Qualified $qualifiedPackage
+        Set-PackageCheck "picker_opens" ($shownState -eq "visible") "$pickerFormName is $shownState after DP_Show"
         [void]$excel.Run($qualifiedPackage + "DP_Close")
-        $closed = -not (Test-PickerLoaded -Excel $excel -Qualified $qualifiedPackage)
-        Set-PackageCheck "picker_closes" $closed $(if ($closed) { "$pickerFormName is unloaded after DP_Close" } else {
-                "$pickerFormName is still loaded after DP_Close" })
+        $closedState = Get-PickerState -Excel $excel -Qualified $qualifiedPackage
+        Set-PackageCheck "picker_closes" ($closedState -eq "unloaded") "$pickerFormName is $closedState after DP_Close"
     }
     catch {
         Set-FirstMissingCheck @("macros_run", "picker_opens", "picker_closes") ("Stopped: " + $_.Exception.Message)

@@ -140,6 +140,13 @@ decision; record it in `CHANGELOG.md` in the same pull request. The gate reads
 source text only: it does not compile VBA or prove that Excel resolves a
 callback.
 
+Known limit (#301): a declaration is looked up in the union of the modelled
+environments, so a supported or callback symbol removed from only some of
+them (for example a procedure wrapped whole in `#If Win64 Then`) still passes
+when its signature is unchanged where it remains. Keep supported declarations
+available in every environment, and review any `#If` around a whole public
+procedure by hand.
+
 ## Markdown links and anchors
 
 ```sh
@@ -486,8 +493,11 @@ The run:
      a public procedure of the package's VBA project;
    - the package's macros run: `DP_Show`, the procedure behind Show Picker,
      runs;
-   - `DP_Show` loads the picker form and `DP_Close` unloads it, as
-     `M_FormBridge_GetLoadedForm` reports (it never loads the form itself);
+   - the picker form is visible after `DP_Show` and unloaded after
+     `DP_Close`, as `M_FormBridge_GetLoadedForm` and the form's `Visible`
+     property report (the lookup never loads the form itself). Being loaded
+     is not enough after `DP_Show`, because `Workbook_Open` preloads the form
+     hidden;
 10. closes without saving and checks that the package hash is unchanged.
 
 Whether Excel renders the Ribbon icons cannot be read by automation. Step 2
@@ -1002,7 +1012,15 @@ Adopted from `danielep71/EXCEL-VBA-PROJECT-TEMPLATE` at
   procedure given in several `#If` branches is compared. New, removed and moved
   procedures are not compared, and the component header's own UPDATED date is
   not checked. Without `--base` (local runs and pushes) the stale check is
-  skipped; an unresolvable base fails the gate.
+  skipped; an unresolvable base fails the gate. Known limits, not reported:
+  swapping the bodies of two full `#If` definitions of a procedure; a final
+  `Set x = Nothing` on a `Static` local, which is read as cleanup (#297);
+  locals renamed in sequence, which can collide when a procedure declares a
+  local named like the canonical names (`v0`, `v1`, ...), so that swapping
+  two such locals keeps the fingerprint; and a named-argument label
+  (`Name:=`) that matches a local, which is renamed with it, so changing
+  which parameter a call supplies can keep the fingerprint (#301). Give
+  such a change a new Updated date by hand.
 - CodeQL workflow: adds the `actions` language and a timeout on the eligibility
   job (#151). Dependabot keeps the action pins current, so they can be newer
   than the template's; the actionlint pin matches it. CodeQL action paths are
@@ -1074,6 +1092,19 @@ The check is text-level, not a shell parser: it does not prove that an
 read as plain text. Workflows should keep their run scripts to the forms
 above. `WorkflowFailurePolicyTests` holds the negative fixtures.
 
+Known limits of the reader (#301), which are not reported:
+
+- the YAML reader strips ` #` comments without regard to quotes, so an inline
+  quoted `run:` value with ` #` inside a nested string (`run: 'echo " # x";
+  false || true'`) is cut there before the shell checks read it: write such
+  scripts as block scalars (`run: |`);
+- quoted literal text is blanked, so `|| exit "0"` reads as `|| exit ""` and
+  is accepted: write exit statuses unquoted;
+- a fallback that contains a bare `exit` is accepted even when an earlier
+  command in it has replaced `$?` (`false || { echo failed; exit; }` exits
+  with success): always give the fallback's `exit` an explicit non-zero
+  status.
+
 For the #15 rule that secret material never reaches diagnostic output,
 `check_source.py` also reads every run script. GitHub masks registered
 secrets and tokens in logs, but not values derived from them, and a shell
@@ -1117,7 +1148,10 @@ limits:
   own line before any other use;
 - it ends a print's arguments at a `;`, `|`, `&` or `)` even inside a
   double-quoted string, so `echo "token; ${TOKEN:0:8}"` is not reported: never
-  print any part of a credential.
+  print any part of a credential;
+- it treats `printenv` with arguments as a selection, not a dump, and the
+  `base64` rule looks for a `$NAME` expansion, so `printenv TOKEN | base64`
+  is not reported (#301): never pass a credential's name to `printenv`.
 
 The Python and Node tools are covered by review (none of them prints a
 token). `SecretOutputTests` holds the negative fixtures.
