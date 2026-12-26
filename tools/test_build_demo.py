@@ -126,6 +126,30 @@ class DemoBuildTests(unittest.TestCase):
                          and not re.match(rf"\s*{name} = ", line)]
                 self.assertTrue(calls, f"{name} is never called")
 
+    def test_template_case_keeps_an_existing_sheet(self) -> None:
+        # The DemoBuilder suite must not clear or delete a TST_DP_TEMPLATE sheet
+        # that was there before the run (#301).
+        text = DEMO_TESTS.read_text(encoding="ascii").replace("\r\n", "\n")
+        suite = vba_procedure(text, "Private Sub DEMO_TST_Suite_DemoBuilder(")
+        guard = suite.index("If TST_DP_SheetExists(HostBook, TEMPLATE_SHEET) Then")
+        self.assertLess(guard, suite.index("OwnsSheet = True"))
+        self.assertLess(suite.index("OwnsSheet = True"), suite.index("DEMO_Sheet_BuildTemplate TEMPLATE_SHEET,"))
+        cleanup = suite[suite.index("SuiteExit:"):]
+        self.assertIn("If OwnsSheet Then", cleanup)
+        self.assertLess(cleanup.index("If OwnsSheet Then"),
+                        cleanup.index("HostBook.Worksheets(TEMPLATE_SHEET).Delete"))
+        self.assertEqual(suite.count("HostBook.Worksheets(TEMPLATE_SHEET).Delete"), 1)
+
+    def test_picker_must_be_visible_after_show(self) -> None:
+        # Workbook_Open preloads the form hidden, so a loaded form does not
+        # prove that DP_Show displayed it (#301).
+        self.assertIn('$visible = [bool]$form.Visible', self.code)
+        self.assertIn('Set-PackageCheck "picker_opens" ($shownState -eq "visible")', self.code)
+        self.assertIn('Set-PackageCheck "picker_closes" ($closedState -eq "unloaded")', self.code)
+        self.assertNotIn("Test-PickerLoaded", self.code)
+        workbook = WORKBOOK_MODULE.read_text(encoding="cp1252")
+        self.assertRegex(workbook, r"(?m)^\s+DP_Preload\s*$")
+
     def test_no_address_joins_cells_with_a_comma(self) -> None:
         # A comma between areas in an address string is read with the locale's
         # list separator when the builder is reached through Application.Run;

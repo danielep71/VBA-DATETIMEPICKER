@@ -804,7 +804,9 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   number and source
 '
 '   Builds one template sheet, TST_DP_TEMPLATE, in the workbook that holds the
-'   scratch sheet, asserts its bands and hidden columns, and deletes it
+'   scratch sheet, asserts its bands and hidden columns, and deletes it. When
+'   that workbook already has a sheet with the name, the suite records a
+'   failure, skips the template case and leaves the sheet as it is
 '
 '   Ends with DEMO_TST_Case_StartCover, which checks the Start sheet cover in a
 '   scratch workbook of its own (#312), and DEMO_TST_Case_DemoSheet, which
@@ -812,8 +814,8 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues. Ends fast mode, deletes the
-'   table, the button and the template sheet, and clears the scratch area on
-'   every path
+'   table and the button, deletes the template sheet only when this run built
+'   it, and clears the scratch area on every path
 '
 ' DEPENDENCIES
 '   DEMO_Sheet_BuildTemplate
@@ -830,6 +832,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   DEMO_TST_Case_StartCover
 '   DEMO_TST_Case_DemoSheet
 '   TST_DP_GetScratchSheet
+'   TST_DP_SheetExists
 '   TST_DP_AssertTrue, TST_DP_AssertFalse, TST_DP_AssertEqualsLong,
 '   TST_DP_AssertEqualsString and TST_DP_RecordFail of M_cDP_TestSupport
 '
@@ -845,8 +848,12 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '   Like DemoFastMode, this suite lived in M_cDP_Test until #35 and runs, by
 '   name, when this module is imported
 '
+'   The free-name check came with #301: before it, a sheet of the host
+'   workbook named TST_DP_TEMPLATE was cleared by the build and deleted by
+'   the cleanup
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-24
+' Updated: 2026-12-26
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -871,6 +878,7 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
     Dim ActionText  As String               'OnAction text read back from the button
     Dim ItemIndex   As Long                 'Shape or table loop index
     Dim MatchCount  As Long                 'Shapes or tables carrying the tested name
+    Dim OwnsSheet   As Boolean              'True once this run builds the template sheet
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -912,21 +920,33 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '-------------------------------------------------------------------------------
 ' THE TEMPLATE BUILDS A SHEET
 '-------------------------------------------------------------------------------
-    'Build a template sheet with the arguments the harness used for its result
-    'sheet until #35
-        DEMO_Sheet_BuildTemplate TEMPLATE_SHEET, "DATE PICKER", "Test Sheet", _
-            FreezeAtRow:=5, TargetWorkbook:=HostBook
-        Set Template = HostBook.Worksheets(TEMPLATE_SHEET)
-    'The bands carry the title and the subtitle in their first cells
-        TST_DP_AssertEqualsString "The template writes the title in B1", _
-            "DATE PICKER", VBA.CStr(Template.Range("B1").Value)
-        TST_DP_AssertEqualsString "The template writes the subtitle in B2", _
-            "Test Sheet", VBA.CStr(Template.Range("B2").Value)
-    'The columns after the separator are hidden and the content columns are not
-        TST_DP_AssertTrue "The template hides the columns after the separator", _
-            Template.Columns("O").Hidden
-        TST_DP_AssertFalse "The template keeps the content columns visible", _
-            Template.Columns("M").Hidden
+    'Leave a sheet that already carries the name untouched: the build would
+    'clear it and the cleanup would delete it
+        If TST_DP_SheetExists(HostBook, TEMPLATE_SHEET) Then
+            'Record why the template case does not run
+            TST_DP_RecordFail "The template case needs a free sheet name", _
+                "Worksheet " & TEMPLATE_SHEET & " already exists in the host " & _
+                "workbook; it is left unchanged and the template case is skipped"
+        Else
+            'Build a template sheet with the arguments the harness used for
+            'its result sheet until #35; from here on the sheet belongs to
+            'this run
+            OwnsSheet = True
+            DEMO_Sheet_BuildTemplate TEMPLATE_SHEET, "DATE PICKER", "Test Sheet", _
+                FreezeAtRow:=5, TargetWorkbook:=HostBook
+            Set Template = HostBook.Worksheets(TEMPLATE_SHEET)
+            'The bands carry the title and the subtitle in their first cells
+            TST_DP_AssertEqualsString "The template writes the title in B1", _
+                "DATE PICKER", VBA.CStr(Template.Range("B1").Value)
+            TST_DP_AssertEqualsString "The template writes the subtitle in B2", _
+                "Test Sheet", VBA.CStr(Template.Range("B2").Value)
+            'The columns after the separator are hidden and the content
+            'columns are not
+            TST_DP_AssertTrue "The template hides the columns after the separator", _
+                Template.Columns("O").Hidden
+            TST_DP_AssertFalse "The template keeps the content columns visible", _
+                Template.Columns("M").Hidden
+        End If
 
 '-------------------------------------------------------------------------------
 ' THE DEMO PACKAGE CHECK IS SILENT
@@ -1074,13 +1094,17 @@ Private Sub DEMO_TST_Suite_DemoBuilder()
 '-------------------------------------------------------------------------------
 SuiteExit:
     'Leave fast mode, delete what the suite built and clear the scratch area.
-    'The run keeps alerts off, so deleting the template sheet does not prompt
+    'The template sheet is deleted only when this run built it. The run keeps
+    'alerts off, so deleting it does not prompt
         On Error Resume Next
         DEMO_FastMode_End FastState
         Scratch.ListObjects(TABLE_NAME).Delete
         Scratch.Shapes(BUTTON_NAME).Delete
         If Not Area Is Nothing Then Area.Clear
-        If Not HostBook Is Nothing Then HostBook.Worksheets(TEMPLATE_SHEET).Delete
+        If OwnsSheet Then
+            'Delete the template sheet this run built
+            If Not HostBook Is Nothing Then HostBook.Worksheets(TEMPLATE_SHEET).Delete
+        End If
         Set Lo = Nothing
         Set Area = Nothing
         Set Template = Nothing

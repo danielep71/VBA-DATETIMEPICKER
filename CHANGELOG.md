@@ -557,6 +557,15 @@ in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
   test now fails when a `target-branch` differs from the release branch
   CONTRIBUTING names as current. The change takes effect once integrated into
   `main`, where GitHub reads the file.
+- Two post-merge review findings from the v1.3.0 tracker audit
+  ([#301](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/301)):
+  the demo builder suite no longer clears and deletes a `TST_DP_TEMPLATE`
+  sheet that was already in the host workbook (it records a failure and
+  leaves the sheet as it is), and the `picker_opens` package check of
+  `tools/Build-Addin.ps1` requires the picker to be visible after `DP_Show`,
+  because `Workbook_Open` preloads the form hidden and a loaded form proved
+  nothing. `tools/README.md` lists the remaining limits of the static
+  checkers that the same audit found.
 
 ### Documentation
 
