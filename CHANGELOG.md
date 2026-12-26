@@ -575,6 +575,13 @@ in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
   manifest, the `Option Private Module` rule for implementation modules and the
   facade dependency rule. README and INSTALLATION list `M_DP_Core` and the
   other `M_DP_*` modules, and describe the facade.
+- CONTRIBUTING (Final-head review) asks to mark a draft pull request ready
+  for review before its final review, wait until every review of the head has
+  finished, and look again after the merge; the RELEASING tracker audit looks
+  for threads posted after a merge
+  ([#301](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/301)). The
+  ready-for-review step starts a review on its own, and in v1.3.0 nine
+  findings arrived on merged heads that way.
 - SECURITY names GitHub private vulnerability reporting, now enabled for the
   repository, as the first private channel for vulnerability reports, with
   email as the alternative

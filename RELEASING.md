@@ -231,7 +231,9 @@ every list to the end and name anything you did not examine.
    explicitly, with the reason, if it will not ship.
 3. **Release pull requests.** Resolve a review thread only when it is addressed.
    The Final-head record names the head that is merged, and keeps self-review,
-   automated review, CI and manual testing apart.
+   automated review, CI and manual testing apart. Look also for review threads
+   posted on a merged head after its merge, which nobody has answered (see
+   CONTRIBUTING, Final-head review).
 4. **Repository text.** Look for references copied from another repository,
    and for third-person wording about the maintainer in text written on their
    behalf. Keep employer, client and personal data out of everything public.
