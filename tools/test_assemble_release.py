@@ -455,6 +455,36 @@ class AssembleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "2 of 3 suites completed"):
             self.assemble()
 
+    def test_only_the_pass_state_is_accepted(self) -> None:
+        # The gate is State == PASS, not a list of failure states: the named
+        # states, a state added later and near misses all block (#15).
+        states = ("FAIL", "FAIL_CLEANUP", "FAIL_DIRTY_START", "INCOMPLETE_SKIPPED",
+                  "FAIL_STATE_ADDED_LATER", "pass", "PASS ", "", None)
+        for place in ("source-ui_smoke", "xlam-run"):
+            for state in states:
+                with self.subTest(place=place, state=state):
+                    original = copy.deepcopy(self.summaries[place])
+                    target = (self.summaries[place]["harness"] if place.startswith("source-")
+                              else self.summaries[place]["packs"]["standard"]["harness"])
+                    target["state"] = state
+                    with self.assertRaisesRegex(ValueError, "state"):
+                        self.assemble()
+                    self.summaries[place] = original
+
+    def test_validator_accepts_only_the_pass_state(self) -> None:
+        record = json.loads(self.assemble()["release-evidence.json"])
+        for state in ("FAIL", "FAIL_CLEANUP", "FAIL_DIRTY_START", "INCOMPLETE_SKIPPED",
+                      "FAIL_STATE_ADDED_LATER", "pass", None):
+            with self.subTest(state=state):
+                changed = copy.deepcopy(record)
+                changed["assets"][0]["ui_smoke"]["state"] = state
+                with self.assertRaisesRegex(ValueError, "did not PASS"):
+                    check_release.validate(self.root, changed, self.assets, self.static)
+        changed = copy.deepcopy(record)
+        del changed["assets"][1]["ui_smoke"]
+        with self.assertRaisesRegex(ValueError, "ui_smoke result required"):
+            check_release.validate(self.root, changed, self.assets, self.static)
+
     def test_unanswered_manual_check_fails(self) -> None:
         del self.manual["clock-lifecycle"]
         with self.assertRaisesRegex(ValueError, "expected exactly"):
