@@ -365,7 +365,7 @@ matrices of a release certification (RELEASING §6) are still separate.
 checkout of the commit that built the package:
 
 ```powershell
-.	ools\Certify-Excel.cmd -Package ..\DATETIMEPICKER-addin-<sha12>-<stamp>\DATETIMEPICKER.v1.2.3.xlam
+.\tools\Certify-Excel.cmd -Package ..\DATETIMEPICKER-addin-<sha12>-<stamp>\DATETIMEPICKER.v1.3.0.xlam
 ```
 
 It records the package's size and SHA-256, then runs two sessions, each in a
@@ -930,7 +930,7 @@ before the evidence, so its result is never release evidence.
 `-Resume <release folder>` continues a run that stopped, in the same folder:
 
 ```powershell
-.\tools\Release.cmd -Resume ..\DATETIMEPICKER-release-v1.2.3-<sha12>-<stamp>
+.\tools\Release.cmd -Resume ..\DATETIMEPICKER-release-v1.3.0-<sha12>-<stamp>
 ```
 
 The title, references and certification issue are taken from that run. The
