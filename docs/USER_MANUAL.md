@@ -19,9 +19,8 @@ If you build or integrate the picker yourself, read [README.md](../README.md)
 and [INSTALLATION.md](../INSTALLATION.md) instead.
 
 > [!NOTE]
-> This manual describes the current source, planned for `v1.2.3`. The published
-> `v1.2.2` add-in looks slightly different. See
-> [Older versions](#older-versions).
+> This manual describes `v1.3.0`. The earlier `v1.2.3` and `v1.2.2` add-ins
+> look slightly different. See [Older versions](#older-versions).
 
 ## 🧭 Contents
 
@@ -131,13 +130,21 @@ counts as one) and that cell:
 Cells in **General** or **Text** format with no date in them get no icon. The
 right-click entry and the keyboard shortcut work on any cell.
 
-**The Ribbon menu.** The **Show Picker** button has a drop-down part with two
+**The Ribbon menu.** The **Show Picker** button has a drop-down part with four
 more commands:
 
 | Command | What it does |
 |---|---|
+| **Insert Today** | Writes today's date into the selected cells, without opening the picker. |
+| **Insert Now** | Writes the current date and time into the selected cells, without opening the picker. |
 | **Reset** | Starts the picker if it is not running, or repairs it if it is. See [Nothing happens](#nothing-happens). |
 | **Demo** | Shows or hides the demo sheet. See [The demo sheet](#the-demo-sheet). |
+
+**Insert Today** and **Insert Now** work on any cell, also a General or Text
+cell or a new column, where the icon and the right-click entry do not appear.
+They follow the same rules as the picker: they write every selected cell, never
+overwrite a formula or a locked cell on a protected sheet, and tell you which
+cells they skipped.
 
 ---
 
@@ -544,10 +551,19 @@ down and [report the problem](#get-help).
 
 ## 🕰 Older versions
 
-The published `v1.2.2` add-in differs from this manual in a few visible ways
+The published `v1.2.3` add-in differs from this manual in a few visible ways
+(see [CHANGELOG.md](../CHANGELOG.md#v1.3.0)):
+
+| In `v1.2.3` | In this manual (`v1.3.0`) |
+|---|---|
+| The **Show Picker** menu has **Reset** and **Demo** | It also has **Insert Today** and **Insert Now** |
+| Ribbon icons of different sizes and styles | One icon set in the style of the in-grid calendar icon |
+| The demo workbook opens on a **Start** sheet of instructions | It opens on a cover with the version, links to the project, its Releases page and this manual, and how to start |
+
+The `v1.2.2` add-in also differs in these ways
 (see [CHANGELOG.md](../CHANGELOG.md#v1.2.3)):
 
-| In `v1.2.2` | In this manual (`v1.2.3`) |
+| In `v1.2.2` | In `v1.2.3` and later |
 |---|---|
 | Ribbon group **DateTime Picker** | **Date / Time Picker** |
 | Right-click entry **Date Picker** | **Date / Time Picker** |

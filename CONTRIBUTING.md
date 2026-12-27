@@ -578,7 +578,23 @@ A review covers the commit it read, not the pull request. Before merging:
    the static-checks result for that SHA, using the **Final-head review** table
    in the pull-request template.
 
-Merge only when the recorded SHA is the head being merged.
+Merge only when the recorded SHA is the head being merged, and only when no
+review of it is still running.
+
+**Mark a draft ready before the final review, not just before the merge.**
+Marking a draft pull request ready for review starts a new automated review of
+its head on its own. If the pull request is marked ready and merged at once,
+that review posts on the merged head, and its findings are easy to miss: in
+v1.3.0 nine findings, one of them a P1, arrived this way one or two minutes
+after the merge (#301). So, for a draft:
+
+1. Mark the pull request ready for review when the head is final. This starts
+   the review; no separate request is needed for that head.
+2. Wait until every review of that head has finished, including any requested
+   earlier, and handle its findings as in steps 3–4 above.
+3. Fill the **Final-head review** record and merge.
+4. After the merge, look at the pull request once more for review threads that
+   arrived late, and handle any as a follow-up.
 
 **Exception for bot pull requests.** Dependabot and other automated pull
 requests that only bump a pinned dependency need no review record. Instead,

@@ -11,11 +11,11 @@ excluded via `.gitignore`.
 
 To get the add-in, download the latest release asset from the
 [Releases page](https://github.com/danielep71/VBA-DATETIMEPICKER/releases). The
-demo workbook is published there too. At `v1.2.3` the assets are:
+demo workbook is published there too. At `v1.3.0` the assets are:
 
 ```text
-DATETIMEPICKER.v1.2.3.xlam
-DATETIMEPICKER-demo-v1.2.3.xlsm
+DATETIMEPICKER.v1.3.0.xlam
+DATETIMEPICKER-demo-v1.3.0.xlsm
 ```
 
 Take the exact names from the Release page rather than assuming them. From

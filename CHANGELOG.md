@@ -97,6 +97,19 @@ Use only the categories needed by a release.
 
 ## [Unreleased]
 
+No changes yet.
+
+---
+
+<a id="v1.3.0"></a>
+
+## [1.3.0] - 2026-12-28
+
+> 🧱 **Minor** · modular architecture release · no supported API break
+
+Release certification of the tagged commit and both packaged hosts is recorded
+in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
+
 ### Added
 
 - The demo workbook opens on a cover instead of a panel of instructions
@@ -511,6 +524,13 @@ Use only the categories needed by a release.
   administrator bypass allowed, and the names of its one secret and one
   variable. The branch restriction was added during the inventory; before it,
   any branch could deploy to the environment.
+- Tool tests now feed every non-`PASS` harness state to the release evidence
+  checks ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)):
+  `FAIL`, `FAIL_CLEANUP`, `FAIL_DIRTY_START`, `INCOMPLETE_SKIPPED`, a state
+  added later and near misses such as `pass`. `tools/assemble_release.py` and
+  `tools/check_release.py` refuse each one, and the validator refuses a record
+  without its UI smoke result. The checks already compared the state with
+  `PASS`; the tests keep it that way.
 - The comment layout of every VBA component follows the updated house style
   ([#305](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/305)), with
   no code change: banner lines are 80 columns instead of 79, procedure and
@@ -544,6 +564,15 @@ Use only the categories needed by a release.
   test now fails when a `target-branch` differs from the release branch
   CONTRIBUTING names as current. The change takes effect once integrated into
   `main`, where GitHub reads the file.
+- Two post-merge review findings from the v1.3.0 tracker audit
+  ([#301](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/301)):
+  the demo builder suite no longer clears and deletes a `TST_DP_TEMPLATE`
+  sheet that was already in the host workbook (it records a failure and
+  leaves the sheet as it is), and the `picker_opens` package check of
+  `tools/Build-Addin.ps1` requires the picker to be visible after `DP_Show`,
+  because `Workbook_Open` preloads the form hidden and a loaded form proved
+  nothing. `tools/README.md` lists the remaining limits of the static
+  checkers that the same audit found.
 
 ### Documentation
 
@@ -553,6 +582,13 @@ Use only the categories needed by a release.
   manifest, the `Option Private Module` rule for implementation modules and the
   facade dependency rule. README and INSTALLATION list `M_DP_Core` and the
   other `M_DP_*` modules, and describe the facade.
+- CONTRIBUTING (Final-head review) asks to mark a draft pull request ready
+  for review before its final review, wait until every review of the head has
+  finished, and look again after the merge; the RELEASING tracker audit looks
+  for threads posted after a merge
+  ([#301](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/301)). The
+  ready-for-review step starts a review on its own, and in v1.3.0 nine
+  findings arrived on merged heads that way.
 - SECURITY names GitHub private vulnerability reporting, now enabled for the
   repository, as the first private channel for vulnerability reports, with
   email as the alternative
@@ -635,9 +671,9 @@ Use only the categories needed by a release.
   longer appear in Alt+F8, and another VBA project that referenced the add-in
   can no longer reach internal constants, global variables or helpers. They
   were never supported API. Alt+F8 now lists only the facade's supported
-  commands and the `DP_Click` and `M_Timer_Tick` callbacks. The maintenance
-  helpers remain callable from the Immediate window of the project that holds
-  the DatePicker.
+  commands and the `DP_Click`, `DP_OpenForActiveCell` and `M_Timer_Tick`
+  callbacks. The maintenance helpers remain callable from the Immediate window
+  of the project that holds the DatePicker.
 
 ---
 
@@ -2380,7 +2416,8 @@ Backfilled from the repository history.
 
 ---
 
-[Unreleased]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/danielep71/VBA-DATETIMEPICKER/compare/v1.2.0...v1.2.1
