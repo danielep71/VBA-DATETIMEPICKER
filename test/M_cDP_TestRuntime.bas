@@ -86,7 +86,10 @@ Public Sub TST_DP_RunSuite_Manager()
 '   Tests manager creation, picker loaded and visible state predicates,
 '   Should_ShowGridIcon gating for date value cells, date-formatted cells,
 '   general blank cells, multi-cell ranges, and merged cells, selection-change
-'   handling for eligible and ineligible targets, and Reset_DatePickerUI
+'   handling for eligible and ineligible targets, a preloaded hidden form that
+'   stays loaded across resolved and unresolved selection changes with no
+'   live-clock timer running, and Reset_DatePickerUI, which still purges the
+'   grid icons and unloads the hidden form
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
@@ -95,13 +98,18 @@ Public Sub TST_DP_RunSuite_Manager()
 '   cDatePickerManager
 '   M_GridIcon_PurgeAll
 '   DP_Close
+'   DP_Preload
+'   M_Timer_Test_IsRunning
 '
 ' NOTES
 '   The ineligible-target assertion checks that no visible grid icon remains,
 '   which allows either the remove or the hide implementation path
 '
+'   The multi-cell selection resolves no target cell, so it covers the
+'   unresolved-target path of the selection refresh (#243)
+'
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-27
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -211,6 +219,37 @@ Public Sub TST_DP_RunSuite_Manager()
             TST_DP_ShapeIsVisible(gTST_DP_ScratchSheet, DP_GRID_ICON_NAME)
 
 '-------------------------------------------------------------------------------
+' HIDDEN FORM ACROSS SELECTION CHANGES
+'-------------------------------------------------------------------------------
+    'Start from no loaded picker form
+        DP_Close
+    'Load the picker form hidden, as DP_Preload does when a workbook opens
+        DP_Preload
+    'Assert the precondition: the preloaded form is loaded and hidden
+        TST_DP_AssertTrue "DP_Preload leaves the picker loaded", _
+            Manager.Is_PickerLoaded
+        TST_DP_AssertFalse "DP_Preload leaves the picker hidden", _
+            Manager.PickerVisible
+
+    'Handle a selection change to an eligible target cell
+        Manager.Handle_SelectionChange gTST_DP_ScratchSheet.Range("E10")
+    'Assert the preloaded form survives the selection change (#243)
+        TST_DP_AssertTrue "A preloaded picker stays loaded after a selection change", _
+            Manager.Is_PickerLoaded
+
+    'Handle a selection change to a multi-cell range that resolves no target
+        Manager.Handle_SelectionChange gTST_DP_ScratchSheet.Range("D10:D11")
+    'Assert the preloaded form survives the unresolved selection change
+        TST_DP_AssertTrue "A preloaded picker stays loaded after an unresolved selection change", _
+            Manager.Is_PickerLoaded
+    'Assert the preloaded form is still hidden
+        TST_DP_AssertFalse "A preloaded picker stays hidden after selection changes", _
+            Manager.PickerVisible
+    'Assert no live-clock timer runs for the hidden form
+        TST_DP_AssertFalse "No live-clock timer runs for a preloaded hidden picker", _
+            M_Timer_Test_IsRunning()
+
+'-------------------------------------------------------------------------------
 ' RESET BEHAVIOR
 '-------------------------------------------------------------------------------
     'Show the icon again for the reset test
@@ -221,6 +260,9 @@ Public Sub TST_DP_RunSuite_Manager()
         TST_DP_AssertEqualsLong "Reset_DatePickerUI purges all grid icons", _
             0, _
             TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+    'Assert the reset still unloads the hidden form kept by DP_Preload
+        TST_DP_AssertFalse "Reset_DatePickerUI unloads a preloaded hidden picker", _
+            Manager.Is_PickerLoaded
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE

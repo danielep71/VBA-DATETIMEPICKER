@@ -1365,6 +1365,10 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 '   that same resolved target cell, and either moves / shows or hides the
 '   in-grid icon
 '
+'   Only a visible picker is closed. A form kept loaded and hidden by
+'   DP_Preload or DP_Hide stays loaded across selection changes, and only its
+'   live-clock timer is stopped (#243)
+'
 '   When the form bridge fails, the failure is logged and the picker is closed
 '   on a best-effort basis to avoid leaving stale form state on screen
 '
@@ -1375,6 +1379,7 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 ' DEPENDENCIES
 '   Should_KeepPickerOpenOnContextChange
 '   Resolve_TargetCell
+'   Close_PickerOnContextChange
 '   DP_Close
 '   M_FormBridge_RefreshFromCell
 '   Should_ShowGridIcon_ForCell
@@ -1397,8 +1402,11 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 '
 '   This routine no longer falls back to ActiveCell after target resolution
 '
+'   The fail-safe path still unloads a hidden form: after an unexpected error
+'   the next DP_Show rebuilds the form instead of reusing uncertain state
+'
 ' Author: Daniele Penza
-' Updated: 2026-05-04
+' Updated: 2026-12-27
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1444,9 +1452,13 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 '-------------------------------------------------------------------------------
 ' HANDLE UNRESOLVED TARGET
 '-------------------------------------------------------------------------------
-    'Close transient UI when no authoritative target cell is available
+    'Close a visible picker and remove the grid icon when no authoritative
+    'target cell is available; a hidden form stays loaded
         If Not TargetWasResolved Then
-            Clear_AllDatePickerUI True, False
+            'Close only a visible picker
+            Close_PickerOnContextChange "UnresolvedTarget", vbNullString
+            'Remove the tracked grid icon without closing the picker again
+            Clear_AllDatePickerUI False, False
             'Exit after unresolved-target cleanup
             Exit Sub
         End If
@@ -1472,32 +1484,12 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 '-------------------------------------------------------------------------------
 ' UPDATE PICKER FORM LIFECYCLE
 '-------------------------------------------------------------------------------
-    'Close the picker when the current policy does not keep it open
+    'Close the picker when the current policy does not keep it open. Only a
+    'visible picker is closed; a form kept hidden by DP_Preload or DP_Hide
+    'stays loaded for fast reuse
         If Not KeepPickerOpen Then
-            'Reset close diagnostics
-            CloseErrNumber = 0
-            'Reset close diagnostic description
-            CloseErrDescription = vbNullString
-            'Suppress close errors while capturing diagnostics
-            On Error Resume Next
-            'Close the DatePicker form
-            DP_Close_Impl
-            'Capture picker-close error number
-            CloseErrNumber = Err.Number
-            'Capture picker-close error description
-            CloseErrDescription = Err.Description
-            'Clear any suppressed picker-close error
-            Err.Clear
-            'Restore refresh error handling
-            On Error GoTo FailSafe
-            'Log picker-close failure without interrupting refresh flow
-            If CloseErrNumber <> 0 Then
-                Debug.Print PROC_NAME & _
-                    " | Step=DP_Close" & _
-                    " | Target=" & TargetAddress & _
-                    " | Error=" & VBA.CStr(CloseErrNumber) & _
-                    " | " & CloseErrDescription
-            End If
+            'Close a visible picker or stop the timer of a hidden one
+            Close_PickerOnContextChange "DP_Close", TargetAddress
     'Otherwise refresh the open picker from the same resolved target cell
         Else
             'Reset bridge diagnostics
@@ -1590,6 +1582,105 @@ FailSafe:
             " | " & ErrorDescription
 
     'Clear any suppressed failure-cleanup error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
+
+Private Sub Close_PickerOnContextChange( _
+    ByVal StepName As String, _
+    ByVal TargetAddress As String)
+'
+'-------------------------------------------------------------------------------
+'                   CLOSE A VISIBLE PICKER ON CONTEXT CHANGE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Closes the DatePicker form on a context change only when it is visible
+'
+' WHY THIS EXISTS
+'   DP_Preload and DP_Hide keep the form loaded and hidden so the next DP_Show
+'   is fast. Closing on every selection change unloaded that form and made the
+'   next open rebuild it from scratch (#243)
+'
+' INPUTS
+'   StepName
+'     Diagnostic step name written with a close failure
+'
+'   TargetAddress
+'     Diagnostic target address written with a close failure; may be empty
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - A visible picker is closed and unloaded through DP_Close_Impl, as before
+'   - A hidden or unloaded form is left as it is; only the live-clock timer is
+'     stopped, so no timer runs for a hidden form
+'
+' ERROR POLICY
+'   Best-effort. A failure is written to the Immediate window and is not
+'   raised, so Excel event flow is never interrupted
+'
+' DEPENDENCIES
+'   PickerVisible
+'   DP_Close_Impl
+'   M_Timer_Stop
+'
+' NOTES
+'   Hard boundaries (save, close, print, workbook deactivation, reset,
+'   DP_Close, DP_Stop, DP_RepairRuntime) still unload the form through
+'   Clear_AllDatePickerUI or DP_Close_Impl
+'
+' Author: Daniele Penza
+' Updated: 2026-12-27
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "cDatePickerManager.Close_PickerOnContextChange"
+
+    Dim CloseErrNumber          As Long             'Captured picker-close error number
+    Dim CloseErrDescription     As String           'Captured picker-close error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Suppress close errors while capturing diagnostics
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' CLOSE OR KEEP THE FORM
+'-------------------------------------------------------------------------------
+    'Close and unload a visible picker
+        If PickerVisible Then
+            DP_Close_Impl
+    'Otherwise keep a hidden form loaded and stop any live-clock timer
+        Else
+            M_Timer_Stop
+        End If
+    'Capture the close error number
+        CloseErrNumber = Err.Number
+    'Capture the close error description
+        CloseErrDescription = Err.Description
+
+'-------------------------------------------------------------------------------
+' LOG FAILURE
+'-------------------------------------------------------------------------------
+    'Log a close failure without interrupting Excel event flow
+        If CloseErrNumber <> 0 Then
+            Debug.Print PROC_NAME & _
+                " | Step=" & StepName & _
+                " | Target=" & TargetAddress & _
+                " | Error=" & VBA.CStr(CloseErrNumber) & _
+                " | " & CloseErrDescription
+        End If
+
+'-------------------------------------------------------------------------------
+' RESTORE ERROR HANDLING
+'-------------------------------------------------------------------------------
+    'Clear any suppressed close error
         Err.Clear
     'Restore normal error handling
         On Error GoTo 0
