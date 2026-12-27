@@ -141,9 +141,16 @@ class DemoBuildTests(unittest.TestCase):
         self.assertEqual(suite.count("HostBook.Worksheets(TEMPLATE_SHEET).Delete"), 1)
 
     def test_picker_must_be_visible_after_show(self) -> None:
-        # Workbook_Open preloads the form hidden, so a loaded form does not
-        # prove that DP_Show displayed it (#301).
-        self.assertIn('$visible = [bool]$form.Visible', self.code)
+        # Workbook_Open may preload the form hidden, so a loaded form does not
+        # prove that DP_Show displayed it (#301). PowerShell's adapter reads a
+        # UserForm's Visible as $null, so it is read through IDispatch (#335).
+        state = self.code[self.code.index("function Get-PickerState {"):]
+        state = state[:state.index("function Set-PackageCheck {")]
+        self.assertIn('$getProperty = [System.Reflection.BindingFlags]::GetProperty', state)
+        self.assertIn('[System.__ComObject].InvokeMember("Visible", $getProperty, $null, $form, $null)', state)
+        self.assertNotIn('$form.Visible', state)
+        self.assertIn('if ($visible -isnot [bool]) {', state)
+        self.assertIn('return "unreadable"', state)
         self.assertIn('Set-PackageCheck "picker_opens" ($shownState -eq "visible")', self.code)
         self.assertIn('Set-PackageCheck "picker_closes" ($closedState -eq "unloaded")', self.code)
         self.assertNotIn("Test-PickerLoaded", self.code)
