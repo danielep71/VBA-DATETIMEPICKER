@@ -362,18 +362,32 @@ function Get-MacroTarget {
 
 function Get-PickerState {
     # M_FormBridge_GetLoadedForm returns the loaded picker form or Nothing,
-    # and never loads the form itself. Workbook_Open preloads the form hidden
-    # (DP_Preload), so being loaded does not prove that DP_Show displayed it:
-    # the form's Visible property tells the two apart. Returns "unloaded",
-    # "hidden" or "visible". The reference is dropped here and released when
-    # Close-ExcelInstance closes the instance.
+    # and never loads the form itself. Workbook_Open asks for a hidden preload
+    # (DP_Preload), which may or may not have run in an instance driven by
+    # automation, so being loaded does not prove that DP_Show displayed it:
+    # the form's Visible property tells the two apart. PowerShell's COM
+    # adapter has no type information for a VBA UserForm reached through
+    # Excel, so reading Visible through it returns $null; the property is
+    # read through IDispatch instead (#335). Returns "unloaded", "hidden",
+    # "visible", or "unreadable" when Visible cannot be read as a Boolean.
+    # The reference is dropped here and released when Close-ExcelInstance
+    # closes the instance.
     param([object]$Excel, [string]$Qualified)
     $form = $Excel.Run($Qualified + "M_FormBridge_GetLoadedForm", $script:pickerFormName)
     if ($null -eq $form) {
         return "unloaded"
     }
-    $visible = [bool]$form.Visible
+    try {
+        $getProperty = [System.Reflection.BindingFlags]::GetProperty
+        $visible = [System.__ComObject].InvokeMember("Visible", $getProperty, $null, $form, $null)
+    }
+    catch {
+        $visible = $null
+    }
     $form = $null
+    if ($visible -isnot [bool]) {
+        return "unreadable"
+    }
     return $(if ($visible) { "visible" } else { "hidden" })
 }
 
@@ -935,7 +949,7 @@ try {
 
     # Show Picker runs DP_Show. The supported API opens the picker and closes
     # it again; the form is looked up in between without loading it, and it
-    # must be visible after DP_Show, not only loaded (#301).
+    # must be visible after DP_Show, not only loaded (#301, #335).
     try {
         [void]$excel.Run($qualifiedPackage + "DP_Show")
         Set-PackageCheck "macros_run" $true "DP_Show ran in the package"

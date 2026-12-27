@@ -496,8 +496,10 @@ The run:
    - the picker form is visible after `DP_Show` and unloaded after
      `DP_Close`, as `M_FormBridge_GetLoadedForm` and the form's `Visible`
      property report (the lookup never loads the form itself). Being loaded
-     is not enough after `DP_Show`, because `Workbook_Open` preloads the form
-     hidden;
+     is not enough after `DP_Show`, because `Workbook_Open` may preload the
+     form hidden. `Visible` is read through `IDispatch`, because PowerShell's
+     COM adapter has no type information for a VBA UserForm and reads it as
+     `$null`; a value that is not a Boolean is reported as `unreadable`;
 10. closes without saving and checks that the package hash is unchanged.
 
 Whether Excel renders the Ribbon icons cannot be read by automation. Step 2
