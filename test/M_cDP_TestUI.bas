@@ -1157,22 +1157,31 @@ Public Sub TST_DP_RunSuite_UISmoke()
 '   DP_Show, validates loaded and visible predicates, closes the picker through
 '   DP_Close, and validates that the picker is no longer visible
 '
+'   Then opens and hides the picker with DP_Hide and checks that a selection
+'   change keeps the hidden form loaded and hidden with no live-clock timer,
+'   and that with CloseAfterSelection on a selection change still closes and
+'   unloads a visible picker (#243)
+'
 ' ERROR POLICY
 '   Records suite-level failures and continues. Attempts DP_Close after any
-'   failure to ensure the form is not left open
+'   failure to ensure the form is not left open, and restores
+'   gDP_CloseAfterSelection when the suite changed it
 '
 ' DEPENDENCIES
 '   DP_Show
+'   DP_Hide
 '   DP_Close
 '   M_Picker_EnsureManager
+'   M_Timer_Test_IsRunning
 '   gDP_Manager
+'   gDP_CloseAfterSelection
 '
 ' NOTES
 '   This suite briefly opens UF_DatePicker and should be run manually before a
 '   release rather than on every development edit
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-22
+' Updated: 2026-12-27
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1180,6 +1189,8 @@ Public Sub TST_DP_RunSuite_UISmoke()
 '-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestUI.TST_DP_RunSuite_UISmoke"  'Current procedure name
 
+    Dim PriorCloseAfter     As Boolean              'CloseAfterSelection before the suite
+    Dim CloseAfterChanged   As Boolean              'True while the suite overrides it
     Dim ErrorNumber         As Long                 'Captured error number
     Dim ErrorDescription    As String               'Captured error description
 
@@ -1194,6 +1205,8 @@ Public Sub TST_DP_RunSuite_UISmoke()
         TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
     'Prepare the target cell with a deterministic date value
         gTST_DP_ScratchSheet.Range("H2").Value = VBA.DateSerial(2026, 5, 3)
+    'Prepare the selection-change target cell with a date value
+        gTST_DP_ScratchSheet.Range("H3").Value = VBA.DateSerial(2026, 5, 4)
     'Select the target date cell
         gTST_DP_ScratchSheet.Range("H2").Select
     'Ensure the manager infrastructure is available
@@ -1225,8 +1238,58 @@ Public Sub TST_DP_RunSuite_UISmoke()
             gDP_Manager.PickerVisible
 
 '-------------------------------------------------------------------------------
+' HIDDEN FORM ACROSS SELECTION CHANGES
+'-------------------------------------------------------------------------------
+    'Open the picker again
+        DP_Show
+        DoEvents
+    'Hide the picker, which keeps the form loaded for fast reuse
+        DP_Hide
+        DoEvents
+    'Handle a selection change through the live manager
+        gDP_Manager.Handle_SelectionChange gTST_DP_ScratchSheet.Range("H3")
+        DoEvents
+    'Assert the hidden form survives the selection change (#243)
+        TST_DP_AssertTrue "A picker hidden by DP_Hide stays loaded after a selection change", _
+            gDP_Manager.Is_PickerLoaded
+    'Assert the hidden form stays hidden
+        TST_DP_AssertFalse "A picker hidden by DP_Hide stays hidden after a selection change", _
+            gDP_Manager.PickerVisible
+    'Assert no live-clock timer runs for the hidden form
+        TST_DP_AssertFalse "No live-clock timer runs for a picker hidden by DP_Hide", _
+            M_Timer_Test_IsRunning()
+
+'-------------------------------------------------------------------------------
+' VISIBLE FORM CLOSES ON SELECTION CHANGE
+'-------------------------------------------------------------------------------
+    'Turn CloseAfterSelection on for this check and remember the prior value
+        PriorCloseAfter = gDP_CloseAfterSelection
+        CloseAfterChanged = True
+        gDP_CloseAfterSelection = True
+    'Show the hidden form again
+        DP_Show
+        DoEvents
+    'Assert the precondition: the picker is visible
+        TST_DP_AssertTrue "DP_Show makes the reused picker visible", _
+            gDP_Manager.PickerVisible
+    'Handle a selection change through the live manager
+        gDP_Manager.Handle_SelectionChange gTST_DP_ScratchSheet.Range("H2")
+        DoEvents
+    'Assert the visible picker closed, as before
+        TST_DP_AssertFalse "A visible picker closes on a selection change with CloseAfterSelection on", _
+            gDP_Manager.PickerVisible
+    'Assert the visible picker was unloaded, as before
+        TST_DP_AssertFalse "A visible picker is unloaded on a selection change with CloseAfterSelection on", _
+            gDP_Manager.Is_PickerLoaded
+    'Restore the prior CloseAfterSelection value
+        gDP_CloseAfterSelection = PriorCloseAfter
+        CloseAfterChanged = False
+
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Close any picker left loaded by the checks above
+        DP_Close
     'Exit after the suite completes
         Exit Sub
 
@@ -1240,6 +1303,8 @@ SuiteFail:
     'Attempt to close the picker after a UI smoke failure
         On Error Resume Next
         DP_Close
+    'Restore CloseAfterSelection when the suite changed it
+        If CloseAfterChanged Then gDP_CloseAfterSelection = PriorCloseAfter
         Err.Clear
         On Error GoTo 0
     'Record the captured suite-level failure

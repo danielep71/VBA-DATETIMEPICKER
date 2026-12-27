@@ -97,7 +97,25 @@ Use only the categories needed by a release.
 
 ## [Unreleased]
 
-No changes yet.
+### Fixed
+
+- A picker form kept loaded and hidden by `DP_Preload` or `DP_Hide` now stays
+  loaded when the selection changes
+  ([#243](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/243)).
+  Before, every selection change unloaded it, so the next `DP_Show` rebuilt
+  the form from scratch and the first open was slow again. A selection change
+  now closes only a visible picker, as before when `CloseAfterSelection` is
+  on, and stops the live-clock timer; a selection that resolves to no single
+  cell, such as a multi-cell range, keeps the hidden form too. `DP_Close`,
+  `DP_Stop`, `DP_RepairRuntime`, the Ribbon **Reset** command and the
+  workbook save, print, close and switch boundaries still unload the form.
+  The `Manager` suite checks that a preloaded form survives resolved and
+  unresolved selection changes with no timer running and that
+  `Reset_DatePickerUI` still unloads it; the `LifecyclePair` and
+  `RepairRuntime` suites check that `DP_Stop` and `DP_RepairRuntime` unload a
+  preloaded form; the `UISmoke` suite checks the same survival for a form
+  hidden by `DP_Hide` and that a visible picker still closes and unloads with
+  `CloseAfterSelection` on.
 
 ---
 

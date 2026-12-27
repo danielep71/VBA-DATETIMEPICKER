@@ -2290,6 +2290,7 @@
       "classification": "supported",
       "channels": [
         "macro-dialog",
+        "test-harness",
         "direct-vba"
       ],
       "signatures": [

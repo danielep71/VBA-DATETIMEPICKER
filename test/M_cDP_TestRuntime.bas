@@ -86,7 +86,10 @@ Public Sub TST_DP_RunSuite_Manager()
 '   Tests manager creation, picker loaded and visible state predicates,
 '   Should_ShowGridIcon gating for date value cells, date-formatted cells,
 '   general blank cells, multi-cell ranges, and merged cells, selection-change
-'   handling for eligible and ineligible targets, and Reset_DatePickerUI
+'   handling for eligible and ineligible targets, a preloaded hidden form that
+'   stays loaded across resolved and unresolved selection changes with no
+'   live-clock timer running, and Reset_DatePickerUI, which still purges the
+'   grid icons and unloads the hidden form
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
@@ -95,13 +98,18 @@ Public Sub TST_DP_RunSuite_Manager()
 '   cDatePickerManager
 '   M_GridIcon_PurgeAll
 '   DP_Close
+'   DP_Preload
+'   M_Timer_Test_IsRunning
 '
 ' NOTES
 '   The ineligible-target assertion checks that no visible grid icon remains,
 '   which allows either the remove or the hide implementation path
 '
+'   The multi-cell selection resolves no target cell, so it covers the
+'   unresolved-target path of the selection refresh (#243)
+'
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-27
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -211,6 +219,37 @@ Public Sub TST_DP_RunSuite_Manager()
             TST_DP_ShapeIsVisible(gTST_DP_ScratchSheet, DP_GRID_ICON_NAME)
 
 '-------------------------------------------------------------------------------
+' HIDDEN FORM ACROSS SELECTION CHANGES
+'-------------------------------------------------------------------------------
+    'Start from no loaded picker form
+        DP_Close
+    'Load the picker form hidden, as DP_Preload does when a workbook opens
+        DP_Preload
+    'Assert the precondition: the preloaded form is loaded and hidden
+        TST_DP_AssertTrue "DP_Preload leaves the picker loaded", _
+            Manager.Is_PickerLoaded
+        TST_DP_AssertFalse "DP_Preload leaves the picker hidden", _
+            Manager.PickerVisible
+
+    'Handle a selection change to an eligible target cell
+        Manager.Handle_SelectionChange gTST_DP_ScratchSheet.Range("E10")
+    'Assert the preloaded form survives the selection change (#243)
+        TST_DP_AssertTrue "A preloaded picker stays loaded after a selection change", _
+            Manager.Is_PickerLoaded
+
+    'Handle a selection change to a multi-cell range that resolves no target
+        Manager.Handle_SelectionChange gTST_DP_ScratchSheet.Range("D10:D11")
+    'Assert the preloaded form survives the unresolved selection change
+        TST_DP_AssertTrue "A preloaded picker stays loaded after an unresolved selection change", _
+            Manager.Is_PickerLoaded
+    'Assert the preloaded form is still hidden
+        TST_DP_AssertFalse "A preloaded picker stays hidden after selection changes", _
+            Manager.PickerVisible
+    'Assert no live-clock timer runs for the hidden form
+        TST_DP_AssertFalse "No live-clock timer runs for a preloaded hidden picker", _
+            M_Timer_Test_IsRunning()
+
+'-------------------------------------------------------------------------------
 ' RESET BEHAVIOR
 '-------------------------------------------------------------------------------
     'Show the icon again for the reset test
@@ -221,6 +260,9 @@ Public Sub TST_DP_RunSuite_Manager()
         TST_DP_AssertEqualsLong "Reset_DatePickerUI purges all grid icons", _
             0, _
             TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+    'Assert the reset still unloads the hidden form kept by DP_Preload
+        TST_DP_AssertFalse "Reset_DatePickerUI unloads a preloaded hidden picker", _
+            Manager.Is_PickerLoaded
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -274,9 +316,10 @@ Public Sub TST_DP_RunSuite_LifecyclePair()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls DP_Stop and verifies teardown state, then calls DP_Start and verifies
-'   the manager is recreated with EnableEvents True, then calls DP_Stop again
-'   and verifies a clean second teardown.
+'   Preloads the picker form hidden, calls DP_Stop and verifies teardown state,
+'   including that the hidden form was unloaded, then calls DP_Start and
+'   verifies the manager is recreated with EnableEvents True, then calls
+'   DP_Stop again and verifies a clean second teardown.
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues.
@@ -286,10 +329,12 @@ Public Sub TST_DP_RunSuite_LifecyclePair()
 ' DEPENDENCIES
 '   DP_Start
 '   DP_Stop
+'   DP_Preload
 '   M_Picker_EnsureManager
 '   gDP_Manager
 '   M_GridIcon_PurgeAll
 '   TST_DP_CountNamedShapes
+'   TST_DP_IsPickerFormLoadedForTest
 '
 ' NOTES
 '   DP_Stop suppresses its own errors and DP_Start raises outward. Neither
@@ -297,8 +342,11 @@ Public Sub TST_DP_RunSuite_LifecyclePair()
 '   re-arm. What DP_Start reports on failure is asserted; what it does to its
 '   own error state is its own business
 '
+'   A selection change keeps a hidden form loaded (#243), so DP_Stop must
+'   still be the boundary that unloads it
+'
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-27
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -317,10 +365,23 @@ Public Sub TST_DP_RunSuite_LifecyclePair()
         On Error GoTo SuiteFail
 
 '-------------------------------------------------------------------------------
+' PRELOAD A HIDDEN FORM
+'-------------------------------------------------------------------------------
+    'Load the picker form hidden, as DP_Preload does when a workbook opens
+        DP_Preload
+    'Assert the precondition: the hidden form is loaded before DP_Stop
+        TST_DP_AssertTrue "DP_Preload leaves the picker loaded before DP_Stop", _
+            TST_DP_IsPickerFormLoadedForTest()
+
+'-------------------------------------------------------------------------------
 ' FIRST STOP - TEARDOWN STATE
 '-------------------------------------------------------------------------------
     'Call DP_Stop to tear down the DatePicker runtime
         DP_Stop
+
+    'Assert DP_Stop unloaded the hidden form kept by DP_Preload
+        TST_DP_AssertFalse "DP_Stop unloads a preloaded hidden picker", _
+            TST_DP_IsPickerFormLoadedForTest()
 
     'Assert the global manager reference is released after DP_Stop
         TST_DP_AssertTrue "Manager is Nothing after DP_Stop", _
@@ -1338,9 +1399,10 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
 '   Nothing
 '
 ' BEHAVIOR
-'   Disables Application.EnableEvents, verifies the disabled state, calls
-'   DP_RepairRuntime, and asserts that events are re-enabled, the manager is
-'   alive and not busy, and context-menu and keyboard-shortcut integration is
+'   Preloads the picker form hidden, disables Application.EnableEvents,
+'   verifies the disabled state, calls DP_RepairRuntime, and asserts that
+'   events are re-enabled, the hidden form was unloaded, the manager is alive
+'   and not busy, and context-menu and keyboard-shortcut integration is
 '   synchronized.
 '
 '   Calls DP_RepairRuntime a second time against a healthy runtime to verify
@@ -1353,10 +1415,15 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
 '
 ' DEPENDENCIES
 '   DP_RepairRuntime
+'   DP_Preload
 '   M_Picker_EnsureManager
 '   gDP_Manager
+'   TST_DP_IsPickerFormLoadedForTest
 '
 ' NOTES
+'   A selection change keeps a hidden form loaded (#243), so DP_RepairRuntime
+'   must still be the boundary that unloads it
+'
 '   DP_RepairRuntime raises outward on its own failure path and is not
 '   followed by a re-arm. Handle_SelectionChange runs inside its call stack
 '   and ends with On Error GoTo 0, but that statement belongs to
@@ -1375,7 +1442,7 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
 '   cleanup path at the end of the run.
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-27
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1390,6 +1457,15 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
         gTST_DP_CurrentSuite = "RepairRuntime"
     'Enable suite-level error handling
         On Error GoTo SuiteFail
+
+'-------------------------------------------------------------------------------
+' PRELOAD A HIDDEN FORM
+'-------------------------------------------------------------------------------
+    'Load the picker form hidden, as DP_Preload does when a workbook opens
+        DP_Preload
+    'Assert the precondition: the hidden form is loaded before the repair
+        TST_DP_AssertTrue "DP_Preload leaves the picker loaded before DP_RepairRuntime", _
+            TST_DP_IsPickerFormLoadedForTest()
 
 '-------------------------------------------------------------------------------
 ' SIMULATE DISABLED EVENTS
@@ -1414,6 +1490,10 @@ Public Sub TST_DP_RunSuite_RepairRuntime()
     'Assert EnableEvents was re-enabled by DP_RepairRuntime
         TST_DP_AssertTrue "EnableEvents is True after DP_RepairRuntime", _
             Excel.Application.EnableEvents
+
+    'Assert DP_RepairRuntime unloaded the hidden form kept by DP_Preload
+        TST_DP_AssertFalse "DP_RepairRuntime unloads a preloaded hidden picker", _
+            TST_DP_IsPickerFormLoadedForTest()
 
     'Assert the manager is alive after repair
         TST_DP_AssertFalse "Manager is instantiated after DP_RepairRuntime", _
