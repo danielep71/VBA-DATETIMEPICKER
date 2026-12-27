@@ -570,9 +570,17 @@ in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
   sheet that was already in the host workbook (it records a failure and
   leaves the sheet as it is), and the `picker_opens` package check of
   `tools/Build-Addin.ps1` requires the picker to be visible after `DP_Show`,
-  because `Workbook_Open` preloads the form hidden and a loaded form proved
+  because `Workbook_Open` may preload the form hidden and a loaded form proved
   nothing. `tools/README.md` lists the remaining limits of the static
   checkers that the same audit found.
+- The `picker_opens` package check reads the form's `Visible` property through
+  `IDispatch`
+  ([#335](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/335)).
+  PowerShell's COM adapter has no type information for a VBA UserForm reached
+  through Excel and read the property as `$null`, so the check reported the
+  picker as hidden after `DP_Show` and stopped the first certification run of
+  the candidate, although the form was shown. A value that is not a Boolean is
+  now reported as `unreadable`.
 
 ### Documentation
 
