@@ -111,9 +111,11 @@ Use only the categories needed by a release.
   workbook save, print, close and switch boundaries still unload the form.
   The `Manager` suite checks that a preloaded form survives resolved and
   unresolved selection changes with no timer running and that
-  `Reset_DatePickerUI` still unloads it; the `UISmoke` suite checks the same
-  for a form hidden by `DP_Hide` and that a visible picker still closes and
-  unloads with `CloseAfterSelection` on.
+  `Reset_DatePickerUI` still unloads it; the `LifecyclePair` and
+  `RepairRuntime` suites check that `DP_Stop` and `DP_RepairRuntime` unload a
+  preloaded form; the `UISmoke` suite checks the same survival for a form
+  hidden by `DP_Hide` and that a visible picker still closes and unloads with
+  `CloseAfterSelection` on.
 
 ---
 
