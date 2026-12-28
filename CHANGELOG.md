@@ -581,6 +581,17 @@ in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
   picker as hidden after `DP_Show` and stopped the first certification run of
   the candidate, although the form was shown. A value that is not a Boolean is
   now reported as `unreadable`.
+- `tools/assemble_release.py` accepts the demo package run, which has more
+  assertions than the source run
+  ([#350](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/350)). The
+  `CallbackResolution` suite exercises `Ribbon_Demo` only where the workbook it
+  would use holds the demo sheet, which is the packaged demo workbook, so that
+  run has four more assertions in each pack. The tool required every package
+  run to equal the source run and stopped the release of the candidate at the
+  evidence step. The demo package's expected totals are now the source totals
+  plus the assertions of that section, counted from the candidate's source; a
+  missing section, a section without assertions or one with a loop is refused,
+  and the add-in package still has to equal the source run.
 
 ### Documentation
 
