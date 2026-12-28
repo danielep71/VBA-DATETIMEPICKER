@@ -116,6 +116,19 @@ Use only the categories needed by a release.
   preloaded form; the `UISmoke` suite checks the same survival for a form
   hidden by `DP_Hide` and that a visible picker still closes and unloads with
   `CloseAfterSelection` on.
+- Dependabot targets the active release branch, `release/v1.4.0`
+  ([#354](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/354)). Both
+  ecosystems still named `release/v1.3.0`, so the updates opened after that
+  release had to be moved to the new branch by hand. CONTRIBUTING names the
+  same branch. The change takes effect once integrated into `main`, where
+  GitHub reads the file. The `actions/create-github-app-token` pin in the
+  daily traffic workflow is labelled `v3.5.0`, the version it pins; the comment
+  said `v3.3.0`. That label and the two `actions/checkout` labels that stood on
+  a line of their own now follow the pin on the same line, where Dependabot
+  updates them with the pin.
+  The tool test that compares the Dependabot target with CONTRIBUTING no
+  longer names a release branch of its own, so it needs no edit at the next
+  cycle.
 
 ---
 

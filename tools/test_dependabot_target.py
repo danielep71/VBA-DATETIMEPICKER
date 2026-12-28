@@ -44,15 +44,18 @@ class DependabotTargetTests(unittest.TestCase):
         self.assertEqual(target_findings(DEPENDABOT.read_text(encoding="utf-8"), active), [])
 
     def test_a_stale_target_is_reported(self) -> None:
+        # The active branch is read, not written here, so the test survives a new cycle.
+        active = active_branch(CONTRIBUTING.read_text(encoding="utf-8"))
         config = DEPENDABOT.read_text(encoding="utf-8")
-        stale = TARGET.sub(lambda m: m.group(0).replace(m.group(1), "release/v1.2.3"), config, count=1)
-        findings = target_findings(stale, "release/v1.3.0")
-        self.assertEqual(findings, ["target-branch release/v1.2.3 is not the active release branch release/v1.3.0"])
+        stale = TARGET.sub(lambda m: m.group(0).replace(m.group(1), "release/v0.0.0"), config, count=1)
+        findings = target_findings(stale, active)
+        self.assertEqual(findings, [f"target-branch release/v0.0.0 is not the active release branch {active}"])
 
     def test_an_update_without_a_target_is_reported(self) -> None:
+        active = active_branch(CONTRIBUTING.read_text(encoding="utf-8"))
         config = DEPENDABOT.read_text(encoding="utf-8")
         missing = TARGET.sub("", config, count=1)
-        self.assertIn("2 update entries but 1 target-branch lines", target_findings(missing, "release/v1.3.0"))
+        self.assertIn("2 update entries but 1 target-branch lines", target_findings(missing, active))
 
     def test_contributing_must_name_one_current_branch(self) -> None:
         self.assertEqual(active_branch("on `release/vX.Y.Z` (currently `release/v2.0.1`); "), "release/v2.0.1")

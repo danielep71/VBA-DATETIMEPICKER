@@ -71,8 +71,8 @@ jobs:
 
     steps:
       - name: Checkout main branch
-        # v7.0.1 - pinned to a full commit SHA so a moved tag cannot change what runs
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        # Pinned to a full commit SHA so a moved tag cannot change what runs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 1
@@ -115,8 +115,8 @@ jobs:
 
       - name: Mint a short-lived traffic token
         id: traffic-token
-        # v3.3.0 - pinned to a full commit SHA. Revokes the token when the job ends.
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        # Pinned to a full commit SHA. Revokes the token when the job ends.
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.TRAFFIC_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRAFFIC_APP_PRIVATE_KEY }}
