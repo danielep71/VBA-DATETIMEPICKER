@@ -15,7 +15,9 @@ Every value comes from a recorded file, never from typed numbers:
 
 The tool cross-checks them: one candidate SHA everywhere, clean working trees,
 every run PASS, each package's hash equal across its build, its package run and
-the asset, and each pack's totals equal to the source run of the same commit.
+the asset, and each pack's totals equal to the source run of the same commit;
+the demo package adds the assertions that only the packaged demo workbook can
+run, counted from the candidate's source (#350).
 It then validates the record and the manifest with check_release.validate and
 writes five files into a new output folder. It changes nothing else and never publishes.
 """
@@ -39,6 +41,14 @@ KINDS = {"xlam": "addin", "xlsm": "demo"}  # Build-Addin.ps1, and with -Demo (Bu
 PACKS = {"standard": "TST_DP_RunAll", "ui_smoke": "TST_DP_RunAll_WithUISmoke"}
 UI_SMOKE_SUITE = "UISmoke"
 SUITE_REGISTRY = "test/M_cDP_TestSupport.bas"  # TST_DP_SuiteRegistry (#61)
+# The CallbackResolution section that runs only where the workbook Ribbon_Demo
+# would use holds the demo sheet beside another visible sheet: in the packaged
+# demo workbook, never in a source run or the add-in package run (#350).
+DEMO_ONLY_SOURCE = "test/M_cDP_TestIntegrations.bas"
+DEMO_ONLY_SECTION = "RIBBON DEMO TOGGLES AND RESTORES AN EXISTING SHEET"
+BANNER = re.compile(r"^'-{20,}[ \t]*$")
+ASSERTION = re.compile(r"^[ \t]*TST_DP_Assert\w*\b")
+LOOP = re.compile(r"^[ \t]*(?:For|Do|While)\b", re.I)
 REQUIRED_KNOWN = ("excel", "windows", "bitness")
 NOTES_LIMIT = 120_000
 OUTPUTS = ("release-evidence.json", "release-manifest.json", "release-check.json", "tag-message.txt",
@@ -120,6 +130,31 @@ def expected_suites(root: Path, sha: str) -> dict[str, int]:
     require(smoke == [UI_SMOKE_SUITE],
             f"{SUITE_REGISTRY} at {sha[:12]}: expected {UI_SMOKE_SUITE} as the only UI smoke registration")
     return {"standard": len(names) - 1, "ui_smoke": len(names)}
+
+
+def demo_only_assertions(root: Path, sha: str) -> int:
+    """Assertions of the section only the packaged demo workbook runs, counted at the candidate.
+
+    The section runs once per pack, so its assertions are added to the demo
+    package's expected totals. A loop would make the count depend on data, so
+    it is refused, as are a missing section and a section without assertions."""
+    source = git_text(root, "show", f"{sha}:{DEMO_ONLY_SOURCE}", check=True).stdout.replace("\r\n", "\n")
+    lines = source.split("\n")
+    titles = [index for index, line in enumerate(lines) if line.strip() == f"' {DEMO_ONLY_SECTION}"]
+    require(len(titles) == 1 and 0 < titles[0] < len(lines) - 1
+            and BANNER.match(lines[titles[0] - 1]) and BANNER.match(lines[titles[0] + 1]),
+            f"{DEMO_ONLY_SOURCE} at {sha[:12]}: expected one section {DEMO_ONLY_SECTION!r}")
+    body = []
+    for line in lines[titles[0] + 2:]:
+        if BANNER.match(line):
+            break
+        body.append(line)
+    code = [line for line in body if not line.lstrip().startswith("'")]
+    require(not any(LOOP.match(line) for line in code),
+            f"{DEMO_ONLY_SOURCE} at {sha[:12]}: {DEMO_ONLY_SECTION!r} has a loop; its assertions cannot be counted")
+    found = sum(1 for line in code if ASSERTION.match(line))
+    require(found > 0, f"{DEMO_ONLY_SOURCE} at {sha[:12]}: {DEMO_ONLY_SECTION!r} has no assertion")
+    return found
 
 
 def source_totals(folders: dict[str, Path], sha: str, suites: dict[str, int]) -> dict[str, int]:
@@ -339,10 +374,12 @@ def assemble(args: argparse.Namespace) -> dict[str, str]:
     require("\n" not in args.title and args.title.strip(), "The title must be one non-empty line")
     suites = expected_suites(root, sha)
     totals = source_totals({"standard": args.source_standard, "ui_smoke": args.source_ui_smoke}, sha, suites)
+    extra = {"xlam": 0, "xlsm": demo_only_assertions(root, sha)}
     assets = []
     for host, build_dir, run_dir in (("xlam", args.addin_build, args.addin_run),
                                      ("xlsm", args.demo_build, args.demo_run)):
-        assets.append(package_asset(host, build_dir, run_dir, args.assets_dir, version, sha, suites, totals))
+        expected = {pack: total + extra[host] for pack, total in totals.items()}
+        assets.append(package_asset(host, build_dir, run_dir, args.assets_dir, version, sha, suites, expected))
     pdf = args.assets_dir / f"DATETIMEPICKER-user-manual-v{version}.pdf"
     require(pdf.is_file() and not pdf.is_symlink(), f"{pdf} is missing or a symlink")
     manual_pdf = {"filename": pdf.name, "size": pdf.stat().st_size, "sha256": sha256_of(pdf)}

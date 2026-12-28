@@ -60,6 +60,21 @@ SOURCES = {
     ".github/scripts/check-ribbon-resources.py": b"# check\n",
     ".github/workflows/other.yml": b"name: not an input\n",
 }
+BANNER = "'" + "-" * 79 + "\r\n"
+INTEGRATIONS = (
+    "Public Sub TST_DP_RunSuite_CallbackResolution()\r\n"
+    + BANNER + "' RESOLVE THE WORKBOOK RIBBON_DEMO WOULD USE\r\n" + BANNER
+    + "        TST_DP_AssertTrue \"Not demo-only\", True\r\n"
+    + BANNER + "' RIBBON DEMO TOGGLES AND RESTORES AN EXISTING SHEET\r\n" + BANNER
+    + "    'Toggle once and back\r\n"
+    + "        TST_DP_AssertEqualsString \"Ribbon_Demo resolves\", vbNullString, RunError\r\n"
+    + "    'TST_DP_AssertTrue in a comment is not counted\r\n"
+    + "        TST_DP_AssertTrue \"Ribbon_Demo toggles the demo sheet\", Toggled\r\n"
+    + BANNER + "' EXIT PROCEDURE\r\n" + BANNER
+    + "        TST_DP_AssertTrue \"After the section\", True\r\n"
+    + "End Sub\r\n"
+)
+DEMO_ONLY = 2
 TOTALS = {"standard": 20, "ui_smoke": 23}
 SUITES = {"standard": 2, "ui_smoke": 3}
 
@@ -96,6 +111,7 @@ class AssembleTests(unittest.TestCase):
         (self.root / "CHANGELOG.md").write_text(CHANGELOG)
         (self.root / "test").mkdir()
         (self.root / "test" / "M_cDP_TestSupport.bas").write_bytes(REGISTRY.encode("ascii"))
+        (self.root / "test" / "M_cDP_TestIntegrations.bas").write_bytes(INTEGRATIONS.encode("ascii"))
         (self.root / ".gitattributes").write_text(ATTRIBUTES)
         for name, data in SOURCES.items():
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -128,7 +144,8 @@ class AssembleTests(unittest.TestCase):
             self.summaries[f"{host_name}-run"] = self.common(assemble_release.CERTIFY) | {
                 "mode": "package", "host": host(),
                 "package": {"file": "built", "host": host_name, "bytes": size, "sha256": digest},
-                "packs": {pack: {"entry_point": entry, "compile": {"status": "PASS"}, "harness": harness(pack),
+                "packs": {pack: {"entry_point": entry, "compile": {"status": "PASS"},
+                                 "harness": harness(pack, run=TOTALS[pack] + (DEMO_ONLY if host_name == "xlsm" else 0)),
                                  "sha256_after": digest} for pack, entry in assemble_release.PACKS.items()}}
         self.manual = {name: {"status": "PASS", "detail": "Fixture check"} for name in check_release.MANUAL}
         self.static = {"schema_version": 1, "status": "pass", "candidate_sha": self.sha, "dirty": False,
@@ -195,6 +212,9 @@ class AssembleTests(unittest.TestCase):
                                             "cleanup_failures": 0, "expected_run": 20, "suites": 2,
                                             "expected_suites": 2})
         self.assertEqual(xlam["ui_smoke"]["expected_suites"], 3)
+        xlsm = next(asset for asset in record["assets"] if asset["host"] == "xlsm")
+        self.assertEqual((xlsm["standard"]["run"], xlsm["standard"]["expected_run"]), (22, 22))
+        self.assertEqual((xlsm["ui_smoke"]["run"], xlsm["ui_smoke"]["expected_run"]), (25, 25))
         self.assertEqual(xlam["environment"]["other_addins"], "none")
         self.assertEqual(record["documents"][0]["filename"], "DATETIMEPICKER-user-manual-v1.2.3.pdf")
 
@@ -409,7 +429,7 @@ class AssembleTests(unittest.TestCase):
         self.assertEqual(self.assemble()["tag-message.txt"], (
             "v1.2.3 - Fixture release\n\n"
             f"Certified at {self.sha}.\n"
-            "Embedded .xlsm: standard 20/20, UI smoke 23/23, Failed=0, CleanupFailures=0.\n"
+            "Embedded .xlsm: standard 22/22, UI smoke 25/25, Failed=0, CleanupFailures=0.\n"
             "Packaged .xlam: standard 20/20, UI smoke 23/23, Failed=0, CleanupFailures=0.\n"
             "Refs #7, #9.\n"
             "Deviations: none.\n"
@@ -504,6 +524,41 @@ class AssembleTests(unittest.TestCase):
         self.summaries["source-standard"]["harness"] = harness("standard", run=21)
         with self.assertRaisesRegex(ValueError, "incomplete"):
             self.assemble()
+
+    def test_demo_package_must_run_its_demo_only_assertions(self) -> None:
+        self.summaries["xlsm-run"]["packs"]["standard"]["harness"] = harness("standard")
+        with self.assertRaisesRegex(ValueError, "xlsm: standard is failed, incomplete"):
+            self.assemble()
+
+    def test_addin_package_has_no_demo_only_assertions(self) -> None:
+        extra = harness("ui_smoke", run=TOTALS["ui_smoke"] + DEMO_ONLY)
+        self.summaries["xlam-run"]["packs"]["ui_smoke"]["harness"] = extra
+        with self.assertRaisesRegex(ValueError, "xlam: ui_smoke is failed, incomplete"):
+            self.assemble()
+
+    def commit_integrations(self, source: str) -> str:
+        (self.root / "test" / "M_cDP_TestIntegrations.bas").write_bytes(source.encode("ascii"))
+        self.git("commit", "-qam", "integrations")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def test_demo_only_assertions_are_counted_at_the_candidate(self) -> None:
+        self.assertEqual(assemble_release.demo_only_assertions(self.root, self.sha), DEMO_ONLY)
+
+    def test_missing_demo_only_section_fails(self) -> None:
+        sha = self.commit_integrations(INTEGRATIONS.replace("RIBBON DEMO TOGGLES", "RIBBON DEMO FLIPS"))
+        with self.assertRaisesRegex(ValueError, "expected one section"):
+            assemble_release.demo_only_assertions(self.root, sha)
+
+    def test_demo_only_section_without_assertion_fails(self) -> None:
+        sha = self.commit_integrations(INTEGRATIONS.replace("        TST_DP_Assert", "        TST_DP_Record"))
+        with self.assertRaisesRegex(ValueError, "has no assertion"):
+            assemble_release.demo_only_assertions(self.root, sha)
+
+    def test_demo_only_section_with_a_loop_fails(self) -> None:
+        sha = self.commit_integrations(INTEGRATIONS.replace(
+            "    'Toggle once and back\r\n", "    'Toggle once and back\r\n        For Index = 1 To 2\r\n"))
+        with self.assertRaisesRegex(ValueError, "has a loop"):
+            assemble_release.demo_only_assertions(self.root, sha)
 
     def test_suites_must_match_the_harness_source(self) -> None:
         self.summaries["source-ui_smoke"]["harness"] = harness("ui_smoke", suites=4)
