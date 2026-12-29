@@ -365,12 +365,14 @@ that window removes it.
 
 ## 5. Facts measured in Excel
 
-Measured on 2026-12-28 in Excel 16.0 build 20625, 32-bit, with throwaway
+Measured on 2026-12-28 in Excel 16.0 build 20625, 64-bit, with throwaway
 probe modules that are not part of the repository. The raw lines are in #14.
+They label the runs 32-bit: the bitness check of the probes was wrong, and
+the same Excel reports 64-bit in its About dialog and in the regression run.
 
 | # | Question | Result | Decision |
 | --- | --- | --- | --- |
-| P1 | Does `IUnknown_GetWindow` return the UserForm window? | Yes on 32-bit, by name and by ordinal, with two forms of two projects sharing one caption (`FindWindow` saw two frames). 64-bit is still to be run. | D11 |
+| P1 | Does `IUnknown_GetWindow` return the UserForm window? | Yes on 64-bit, by name and by ordinal, with two forms of two projects sharing one caption (`FindWindow` saw two frames). The `WindowIdentity` suite confirms it for a form that is loaded and not shown. 32-bit Office has not been run. | D11 |
 | P2 | Does `Application.Workbooks(name)` resolve an installed add-in and a hidden workbook, and is the name unique? | Yes. Installed add-ins resolve by name but are not returned when `Workbooks` is enumerated. A second file with the same name is refused. | D2, D3 |
 | P3 | Does every provider's manager receive `Application` events while another workbook is active? | Yes, activation and selection. The order of the handlers does not follow the workbook. | D5, D6 |
 | P4 | Does an `OnKey` binding made inside a `WorkbookActivate` handler take effect, and does a second project's binding replace it cleanly? | Yes. In four presses, with the active workbook alternating between two projects, the key reached the active workbook's own project every time. | D5 |
@@ -392,7 +394,7 @@ entry were found missing and the actor stayed unknown. That link is not
 verified on the product.
 
 Not measured: where a new window takes its copies from when the window active
-at that moment does not hold them, and P1 on 64-bit Office. D11 keeps its
+at that moment does not hold them, and P1 on 32-bit Office. D11 keeps its
 fallback for the second; D7 and D12 do not depend on the first.
 
 ## 6. Delivery plan
@@ -404,7 +406,7 @@ weakened before every surface is owner-aware.
 | Step | Content | Coexistence visible |
 | --- | --- | --- |
 | 1 | This design, with the probes of section 5 run on the maintainer's Excel and recorded in #14. | No |
-| 2 | Instance-exact window resolution (D11), run on 64-bit Office as well. | No |
+| 2 | Instance-exact window resolution (D11). | No |
 | 3 | Owner token on the context-menu entry; removal bounded to the provider's own entry in the active window (D7). | No |
 | 4 | Token-equality grid ownership and the reclaim rule (D8). | No |
 | 5 | Registry in the process, liveness, self re-adoption and mixed-version rule (D1 to D3, D12); serving rule, reconciliation and shortcut holder (D4 to D6); repair scope (D10). Admission opens to several providers. | Yes |
