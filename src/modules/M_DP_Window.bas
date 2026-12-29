@@ -27,15 +27,17 @@ Option Private Module
 '     - the platform policy M_Platform_ShouldUseWinAPI, which combines the
 '       M_DP_Shared.M_Platform_CanUseWinAPI capability with the setting
 '     - borderless styling as one transaction: M_Window_RemoveTitleBar
-'     - native drag, handle lookup and positioning near the mouse
-'     - the test-only window-style fault seam
+'     - native drag and positioning near the mouse
+'     - M_Window_GetUserFormHwnd, the one lookup of the window that belongs
+'       to a form instance
+'     - the test-only seams for the styling faults and for the window lookup
 '
 ' ERROR POLICY
 '   Each procedure documents its own policy. Native styling reports its
 '   outcome through DP_WindowStyleResult instead of raising
 '
 ' DEPENDENCIES
-'   user32 and kernel32 on Windows
+'   user32, kernel32 and shlwapi on Windows
 '   M_DatePicker (DP_WindowStyleResult)
 '   M_DP_Settings (gDP_UseWinAPI)
 '   M_DP_Shared (M_Platform_CanUseWinAPI)
@@ -52,7 +54,7 @@ Option Private Module
 '   of the macro dialog
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -94,9 +96,24 @@ Option Private Module
                 ByVal hMonitor As LongPtr, _
                 ByRef lpmi As MONITORINFO) As Long
 
-            Private Declare PtrSafe Function FindWindow Lib "user32" Alias "FindWindowA" ( _
+            Private Declare PtrSafe Function FindWindowEx Lib "user32" Alias "FindWindowExA" ( _
+                ByVal hWndParent As LongPtr, _
+                ByVal hWndChildAfter As LongPtr, _
+                ByVal lpszClass As String, _
+                ByVal lpszWindow As String) As LongPtr
+
+            Private Declare PtrSafe Function GetClassName Lib "user32" Alias "GetClassNameA" ( _
+                ByVal hWnd As LongPtr, _
                 ByVal lpClassName As String, _
-                ByVal lpWindowName As String) As LongPtr
+                ByVal nMaxCount As Long) As Long
+
+            Private Declare PtrSafe Function GetWindowThreadProcessId Lib "user32" ( _
+                ByVal hWnd As LongPtr, _
+                ByRef lpdwProcessId As Long) As Long
+
+            Private Declare PtrSafe Function IUnknown_GetWindow Lib "shlwapi" ( _
+                ByVal punk As LongPtr, _
+                ByRef phwnd As LongPtr) As Long
 
             Private Declare PtrSafe Function GetWindowRect Lib "user32" ( _
                 ByVal hWnd As LongPtr, _
@@ -153,9 +170,24 @@ Option Private Module
                 ByVal hMonitor As Long, _
                 ByRef lpmi As MONITORINFO) As Long
 
-            Private Declare Function FindWindow Lib "user32" Alias "FindWindowA" ( _
+            Private Declare Function FindWindowEx Lib "user32" Alias "FindWindowExA" ( _
+                ByVal hWndParent As Long, _
+                ByVal hWndChildAfter As Long, _
+                ByVal lpszClass As String, _
+                ByVal lpszWindow As String) As Long
+
+            Private Declare Function GetClassName Lib "user32" Alias "GetClassNameA" ( _
+                ByVal hWnd As Long, _
                 ByVal lpClassName As String, _
-                ByVal lpWindowName As String) As Long
+                ByVal nMaxCount As Long) As Long
+
+            Private Declare Function GetWindowThreadProcessId Lib "user32" ( _
+                ByVal hWnd As Long, _
+                ByRef lpdwProcessId As Long) As Long
+
+            Private Declare Function IUnknown_GetWindow Lib "shlwapi" ( _
+                ByVal punk As Long, _
+                ByRef phwnd As Long) As Long
 
             Private Declare Function GetWindowRect Lib "user32" ( _
                 ByVal hWnd As Long, _
@@ -198,10 +230,14 @@ Option Private Module
 
             Private Declare PtrSafe Sub SetLastError Lib "kernel32" ( _
                 ByVal dwErrCode As Long)
+
+            Private Declare PtrSafe Function GetCurrentProcessId Lib "kernel32" () As Long
         #Else
 
             Private Declare Sub SetLastError Lib "kernel32" ( _
                 ByVal dwErrCode As Long)
+
+            Private Declare Function GetCurrentProcessId Lib "kernel32" () As Long
         #End If
     #End If
 
@@ -221,6 +257,11 @@ Option Private Module
     Private Const DP_WM_NCLBUTTONDOWN      As Long = &HA1       'Non-client left-button down message
     Private Const DP_HTCAPTION             As Long = 2          'Title-bar hit-test code
 
+    Private Const DP_FRAME_CLASS_MAIN      As String = "ThunderDFrame"  'UserForm frame window class
+    Private Const DP_FRAME_CLASS_ALT       As String = "ThunderXFrame"  'Alternate UserForm frame window class
+    Private Const DP_FRAME_CLASS_CHARS     As Long = 64                 'Buffer length for a window class name
+    Private Const DP_FRAME_SCAN_LIMIT      As Long = 4096               'Most windows one caption search walks
+
 '-------------------------------------------------------------------------------
 ' TEST FAULT INJECTION STATE
 '-------------------------------------------------------------------------------
@@ -228,6 +269,8 @@ Option Private Module
     Private mDP_TestWindowPrimaryFailure    As Long
     'Armed rollback failure point for that same call, zero when disarmed
     Private mDP_TestWindowRollbackFailure   As Long
+    'True when the next window lookup must skip the form's own answer
+    Private mDP_TestWindowSkipDirectLookup  As Boolean
 
 
 '
@@ -534,6 +577,67 @@ Public Sub M_Window_Test_SetFaultInjection( _
         mDP_TestWindowPrimaryFailure = PrimaryFailurePoint
     'Arm the requested rollback failure point for the next call only
         mDP_TestWindowRollbackFailure = RollbackFailurePoint
+
+End Sub
+
+Public Sub M_Window_Test_SkipDirectLookup(ByVal SkipNextCall As Boolean)
+
+'
+'-------------------------------------------------------------------------------
+'                          ARM THE CAPTION-SEARCH SEAM
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Makes the next window lookup skip the form's own answer and go straight to
+'   the caption search
+'
+' WHY THIS EXISTS
+'   M_Window_GetUserFormHwnd reaches the caption search only when the form
+'   object gives no window, which a test cannot arrange. The search is the
+'   part that must refuse an ambiguous match, so it needs deterministic
+'   coverage
+'
+'   The regression module is a separate VBA module and cannot assign private
+'   state in M_DP_Window, so the setter has to be technically Public
+'
+' INPUTS
+'   SkipNextCall
+'     True arms the seam for the next lookup. False disarms it
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stores the request for the next call of M_Window_GetUserFormHwnd only
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API
+'   and must not appear in the README public API table
+'
+'   The seam is one-shot. M_Window_GetUserFormHwnd copies the value and clears
+'   it before any lookup, so an armed test cannot leak into a later real call.
+'   Borderless styling, drag and positioning resolve the window too, and any
+'   of them consumes an armed seam
+'
+'   The required argument keeps this out of the Alt+F8 macro list
+'
+'   No state is persisted. Nothing is written to the registry, a workbook, or
+'   any Excel object
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' ARM THE SEAM
+'-------------------------------------------------------------------------------
+    'Arm or disarm the skip for the next lookup only
+        mDP_TestWindowSkipDirectLookup = SkipNextCall
 
 End Sub
 
@@ -895,8 +999,9 @@ Public Sub M_Window_BeginUserFormDrag(ByVal TargetForm As Object)
 '   Nothing
 '
 ' BEHAVIOR
-'   Resolves the UserForm window handle from its Caption, releases current mouse
-'   capture, and sends a title-bar drag message to the UserForm window
+'   Resolves the window of the form instance through the single module
+'   resolver, releases current mouse capture, and sends a title-bar drag message
+'   to that window
 '
 ' ERROR POLICY
 '   Best-effort helper
@@ -913,15 +1018,14 @@ Public Sub M_Window_BeginUserFormDrag(ByVal TargetForm As Object)
 '   DP_HTCAPTION
 '
 ' NOTES
-'   The UserForm Caption should remain stable and sufficiently unique while the
-'   form is open. The title bar may be hidden, but the Caption property can still
-'   be used internally to resolve the window handle
+'   The window is the one of the instance supplied, so the drag never moves the
+'   form of another copy that has the same caption (#14)
 '
 '   This routine uses capability only, not the optional styling setting. Mouse
 '   movement is safe on Windows even when optional WinAPI styling is disabled
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-21
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 #If Mac Then
@@ -932,10 +1036,12 @@ Public Sub M_Window_BeginUserFormDrag(ByVal TargetForm As Object)
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_Window.M_Window_BeginUserFormDrag"
+
     #If VBA7 Then
-        Dim FormHandle As LongPtr       'Resolved UserForm window handle
+        Dim FormHandle          As LongPtr       'Resolved UserForm window handle
     #Else
-        Dim FormHandle As Long          'Resolved UserForm window handle
+        Dim FormHandle          As Long          'Resolved UserForm window handle
     #End If
 
 '-------------------------------------------------------------------------------
@@ -993,55 +1099,64 @@ Public Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long
 '                           WINDOW GET USERFORM HWND
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Resolves the native window handle for a loaded UserForm
+'   Resolves the native window handle of one loaded UserForm instance
 '
 ' WHY THIS EXISTS
-'   Some DatePicker visual and positioning operations require the native Windows
-'   window handle of the UserForm. This lookup must remain centralized so all
-'   WinAPI-dependent behavior uses the same Mac-safe and fail-safe handle policy
+'   Borderless styling, native drag and positioning need the native window of
+'   the form. The lookup stays in one place so every WinAPI-dependent routine
+'   uses the same Mac-safe and fail-safe policy
+'
+'   The window must be the one of the instance supplied. Two copies of the
+'   DatePicker in one Excel session show forms with the same caption, and a
+'   lookup by caption alone returns whichever window Windows lists first (#14)
 '
 ' INPUTS
 '   Frm
 '     UserForm instance whose native window handle should be resolved
 '
 ' RETURNS
-'   Native UserForm window handle on Windows
-'   Zero when running on Mac, when WinAPI behavior is disabled by setting, when
-'   no form is supplied, when the caption is blank, when the handle cannot be
-'   found, or when lookup fails
+'   Native window handle of that instance on Windows
+'   Zero on Mac, when WinAPI calls are not available, when no form is supplied,
+'   when the window cannot be told apart from another one, or when lookup fails
 '
 ' BEHAVIOR
-'   Returns zero on Mac. On Windows, validates the supplied form, reads its
-'   caption, then attempts to find the UserForm window using the common
-'   ThunderDFrame class and the alternate ThunderXFrame class
+'   Returns zero on Mac. On Windows:
+'     - asks the form object for its own window, which needs no caption and no
+'       search
+'     - when that gives no UserForm frame, searches the frames of this Excel
+'       process that carry the form caption and accepts exactly one match
+'     - returns zero when several frames match
 '
 ' ERROR POLICY
 '   Safe default. Returns zero on lookup failure and writes diagnostics to the
 '   Immediate Window
 '
 ' DEPENDENCIES
-'   FindWindow
-'   ThunderDFrame UserForm window class
-'   ThunderXFrame UserForm window class
-'   M_Platform_ShouldUseWinAPI
+'   M_Window_ResolveFromObject
+'   M_Window_ResolveFromCaption
+'   M_Platform_CanUseWinAPI
 '
 ' NOTES
-'   This routine deliberately avoids raising outward because native handle lookup
-'   is required only for optional WinAPI-dependent UI behavior
+'   This routine deliberately avoids raising outward because the handle is
+'   needed only for optional WinAPI-dependent UI behavior. Every caller treats
+'   zero as "no native operation"
 '
-'   The lookup is caption-based because MSForms UserForms do not expose their
-'   native window handle directly through the object model
+'   The check is the WinAPI capability, not the styling setting: drag and
+'   positioning need the window when borderless styling is turned off too
 '
-'   If multiple loaded UserForms share the same caption, Windows may return the
-'   first matching window. DatePicker captions should therefore remain unique
-'   while WinAPI behavior is enabled
+'   The caption is never changed to make a form findable (#3)
+'
+'   A blank caption disables only the caption search, which would otherwise
+'   match every frame without a title
 '
 '   This is the single handle resolver for the module. Callers must not perform
-'   their own FindWindow lookup, so the caption policy and the blank-caption
-'   guard apply to every WinAPI-dependent routine
+'   their own window lookup
+'
+'   M_Window_Test_SkipDirectLookup makes the next call skip the first step, so
+'   the regression harness can reach the caption search
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-21
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 #If Mac Then
@@ -1057,8 +1172,9 @@ Public Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_Window_GetUserFormHwnd"
+    Const PROC_NAME             As String = "M_DP_Window.M_Window_GetUserFormHwnd"
 
+    Dim SkipDirectLookup        As Boolean       'True when the armed test seam skips the first step
     Dim FormCaption             As String        'Current form caption
     Dim ErrorNumber             As Long          'Captured error number
     Dim ErrorDescription        As String        'Captured error description
@@ -1070,6 +1186,10 @@ Public Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long
         M_Window_GetUserFormHwnd = 0
     'Suppress handle lookup errors through the local fail-safe path
         On Error GoTo FailSafe
+    'Consume the armed test seam at once, so a test call cannot leave this
+    'routine changed for a later real one
+        SkipDirectLookup = mDP_TestWindowSkipDirectLookup
+        mDP_TestWindowSkipDirectLookup = False
 
 '-------------------------------------------------------------------------------
 ' VALIDATE INPUT
@@ -1084,26 +1204,24 @@ Public Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long
         If Not M_Platform_CanUseWinAPI Then Exit Function
 
 '-------------------------------------------------------------------------------
-' READ FORM CAPTION
+' ASK THE FORM FOR ITS OWN WINDOW
+'-------------------------------------------------------------------------------
+    'Take the window the form object reports, which is exact for this instance
+        If Not SkipDirectLookup Then
+            M_Window_GetUserFormHwnd = M_Window_ResolveFromObject(Frm)
+        End If
+    'Exit when the form answered
+        If M_Window_GetUserFormHwnd <> 0 Then Exit Function
+
+'-------------------------------------------------------------------------------
+' FALL BACK TO THE CAPTION SEARCH
 '-------------------------------------------------------------------------------
     'Read the current form caption
         FormCaption = VBA.CStr(Frm.Caption)
     'Exit if the caption is blank
         If VBA.LenB(FormCaption) = 0 Then Exit Function
-
-'-------------------------------------------------------------------------------
-' TRY PRIMARY USERFORM WINDOW CLASS
-'-------------------------------------------------------------------------------
-    'Try the most common MSForms UserForm window class
-        M_Window_GetUserFormHwnd = FindWindow("ThunderDFrame", FormCaption)
-
-'-------------------------------------------------------------------------------
-' TRY ALTERNATE USERFORM WINDOW CLASS
-'-------------------------------------------------------------------------------
-    'Try the alternate MSForms UserForm window class
-        If M_Window_GetUserFormHwnd = 0 Then
-            M_Window_GetUserFormHwnd = FindWindow("ThunderXFrame", FormCaption)
-        End If
+    'Accept the only frame of this process with that caption, or none
+        M_Window_GetUserFormHwnd = M_Window_ResolveFromCaption(FormCaption)
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1129,6 +1247,360 @@ FailSafe:
         End If
     'Clear the suppressed lookup error
         Err.Clear
+
+#End If
+
+End Function
+
+#If VBA7 Then
+Private Function M_Window_ResolveFromObject(ByVal Frm As Object) As LongPtr
+#Else
+Private Function M_Window_ResolveFromObject(ByVal Frm As Object) As Long
+#End If
+
+'
+'-------------------------------------------------------------------------------
+'                        RESOLVE WINDOW FROM FORM OBJECT
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the frame window that a UserForm object reports as its own
+'
+' WHY THIS EXISTS
+'   A UserForm does not expose its window through the object model, but the
+'   object answers the standard OLE question "which window is yours". That
+'   answer belongs to the instance, so it stays right when another form has the
+'   same caption
+'
+' INPUTS
+'   Frm
+'     Loaded UserForm instance. The caller has already rejected Nothing
+'
+' RETURNS
+'   The frame window of the instance
+'   Zero on Mac, when the object reports no window, when the window it reports
+'   is not a UserForm frame, or when the call fails
+'
+' BEHAVIOR
+'   Calls IUnknown_GetWindow with the object pointer and accepts the window
+'   only when the call succeeds and the window has a UserForm frame class
+'
+' ERROR POLICY
+'   Safe default. Returns zero and writes diagnostics to the Immediate Window,
+'   so the caller can still try the caption search
+'
+' DEPENDENCIES
+'   IUnknown_GetWindow (shlwapi)
+'   M_Window_IsUserFormFrame
+'
+' NOTES
+'   The pointer is passed by value and is not kept: no reference is added or
+'   released
+'
+'   The class check keeps an unexpected answer, such as an inner window of the
+'   form, from reaching the styling and positioning code
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+#If Mac Then
+
+'-------------------------------------------------------------------------------
+' MAC SAFE DEFAULT
+'-------------------------------------------------------------------------------
+    'Return zero on Mac
+        M_Window_ResolveFromObject = 0
+
+#Else
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_Window.M_Window_ResolveFromObject"
+
+    #If VBA7 Then
+        Dim FormHwnd            As LongPtr       'Window reported by the form object
+    #Else
+        Dim FormHwnd            As Long          'Window reported by the form object
+    #End If
+
+    Dim CallResult              As Long          'HRESULT of the window query, zero on success
+    Dim ErrorNumber             As Long          'Captured error number
+    Dim ErrorDescription        As String        'Captured error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Return the safe default unless the form answers
+        M_Window_ResolveFromObject = 0
+    'Suppress query errors through the local fail-safe path
+        On Error GoTo FailSafe
+
+'-------------------------------------------------------------------------------
+' ASK THE OBJECT
+'-------------------------------------------------------------------------------
+    'Ask the form object for its window
+        CallResult = IUnknown_GetWindow(VBA.ObjPtr(Frm), FormHwnd)
+    'Exit when the object gave no window
+        If CallResult <> 0 Then Exit Function
+        If FormHwnd = 0 Then Exit Function
+
+'-------------------------------------------------------------------------------
+' ACCEPT ONLY A USERFORM FRAME
+'-------------------------------------------------------------------------------
+    'Return the window when it is a UserForm frame
+        If M_Window_IsUserFormFrame(FormHwnd) Then
+            M_Window_ResolveFromObject = FormHwnd
+        End If
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit after the query
+        Exit Function
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+FailSafe:
+    'Capture the query error number
+        ErrorNumber = Err.Number
+    'Capture the query error description
+        ErrorDescription = Err.Description
+    'Return the safe default
+        M_Window_ResolveFromObject = 0
+    'Write diagnostics only when the query failed with an error
+        If ErrorNumber <> 0 Then
+            Debug.Print PROC_NAME & _
+                " | Error=" & VBA.CStr(ErrorNumber) & _
+                " | " & ErrorDescription
+        End If
+    'Clear the suppressed query error
+        Err.Clear
+
+#End If
+
+End Function
+
+#If VBA7 Then
+Private Function M_Window_ResolveFromCaption(ByVal FormCaption As String) As LongPtr
+#Else
+Private Function M_Window_ResolveFromCaption(ByVal FormCaption As String) As Long
+#End If
+
+'
+'-------------------------------------------------------------------------------
+'                          RESOLVE WINDOW FROM CAPTION
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the only UserForm frame of this Excel process that carries a given
+'   caption
+'
+' WHY THIS EXISTS
+'   This is the fallback of M_Window_GetUserFormHwnd. A caption does not
+'   identify a form: another copy of the DatePicker, or another Excel process,
+'   can show a frame with the same one. Returning the first match would style
+'   or move a window that belongs to someone else
+'
+' INPUTS
+'   FormCaption
+'     Caption to look for. The caller has already rejected a blank one
+'
+' RETURNS
+'   The matching frame when exactly one exists in this process
+'   Zero on Mac, when none matches, when several match, or when the search
+'   walks more windows than DP_FRAME_SCAN_LIMIT
+'
+' BEHAVIOR
+'   Walks the top-level windows of both UserForm frame classes that carry the
+'   caption, keeps those of the current process and counts them
+'
+' ERROR POLICY
+'   Does not trap. An error reaches the fail-safe path of the caller
+'
+' DEPENDENCIES
+'   FindWindowEx
+'   GetWindowThreadProcessId
+'   GetCurrentProcessId
+'
+' NOTES
+'   The walk asks Windows for the next match after the previous one. The scan
+'   limit ends it if the window order changes underneath and the walk would
+'   not finish
+'
+'   An ambiguous match is reported in the Immediate Window, because it means
+'   the form's own answer was not available and no native operation will run
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+#If Mac Then
+
+'-------------------------------------------------------------------------------
+' MAC SAFE DEFAULT
+'-------------------------------------------------------------------------------
+    'Return zero on Mac
+        M_Window_ResolveFromCaption = 0
+
+#Else
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_Window.M_Window_ResolveFromCaption"
+
+    #If VBA7 Then
+        Dim Candidate           As LongPtr       'Frame currently examined
+        Dim MatchHwnd           As LongPtr       'Last frame of this process with the caption
+    #Else
+        Dim Candidate           As Long          'Frame currently examined
+        Dim MatchHwnd           As Long          'Last frame of this process with the caption
+    #End If
+
+    Dim FrameClass              As String        'Frame class currently searched
+    Dim ClassIndex              As Long          'Index of the frame class
+    Dim OwnProcessId            As Long          'Identifier of this Excel process
+    Dim WindowProcessId         As Long          'Identifier of the process that owns the candidate
+    Dim MatchCount              As Long          'Frames of this process with the caption
+    Dim ScanCount               As Long          'Windows walked so far
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Return the safe default unless exactly one frame matches
+        M_Window_ResolveFromCaption = 0
+    'Read the identifier of this process
+        OwnProcessId = GetCurrentProcessId()
+
+'-------------------------------------------------------------------------------
+' COUNT THE FRAMES OF THIS PROCESS
+'-------------------------------------------------------------------------------
+    'Search both UserForm frame classes
+        For ClassIndex = 1 To 2
+            'Select the frame class of this pass
+            If ClassIndex = 1 Then
+                FrameClass = DP_FRAME_CLASS_MAIN
+            Else
+                FrameClass = DP_FRAME_CLASS_ALT
+            End If
+            'Start from the first top-level frame with the caption
+            Candidate = FindWindowEx(0, 0, FrameClass, FormCaption)
+            'Walk every further match
+            Do While Candidate <> 0
+                'Give up when the walk does not end
+                ScanCount = ScanCount + 1
+                If ScanCount > DP_FRAME_SCAN_LIMIT Then Exit Function
+                'Keep the frame only when this process owns it
+                WindowProcessId = 0
+                GetWindowThreadProcessId Candidate, WindowProcessId
+                If WindowProcessId = OwnProcessId Then
+                    MatchCount = MatchCount + 1
+                    MatchHwnd = Candidate
+                End If
+                'Move to the next match
+                Candidate = FindWindowEx(0, Candidate, FrameClass, FormCaption)
+            Loop
+        Next ClassIndex
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the frame only when it is the single match
+        If MatchCount = 1 Then
+            M_Window_ResolveFromCaption = MatchHwnd
+        End If
+    'Report an ambiguous match, which leaves the form without native operations
+        If MatchCount > 1 Then
+            Debug.Print PROC_NAME & _
+                " | Ambiguous caption | Frames=" & VBA.CStr(MatchCount)
+        End If
+
+#End If
+
+End Function
+
+#If VBA7 Then
+Private Function M_Window_IsUserFormFrame(ByVal WindowHandle As LongPtr) As Boolean
+#Else
+Private Function M_Window_IsUserFormFrame(ByVal WindowHandle As Long) As Boolean
+#End If
+
+'
+'-------------------------------------------------------------------------------
+'                           WINDOW IS USERFORM FRAME
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether a window has one of the UserForm frame classes
+'
+' WHY THIS EXISTS
+'   The styling and positioning code changes the frame of the form. A handle
+'   that names any other window must not reach it
+'
+' INPUTS
+'   WindowHandle
+'     Native window handle to classify
+'
+' RETURNS
+'   True when the window class is the UserForm frame class or its alternate
+'   False on Mac, for any other class, or when the class cannot be read
+'
+' BEHAVIOR
+'   Reads the window class name and compares it with both frame class names
+'
+' ERROR POLICY
+'   Does not trap. An error reaches the fail-safe path of the caller
+'
+' DEPENDENCIES
+'   GetClassName
+'
+' NOTES
+'   Windows matches class names without regard to case, so the comparison does
+'   the same
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+#If Mac Then
+
+'-------------------------------------------------------------------------------
+' MAC SAFE DEFAULT
+'-------------------------------------------------------------------------------
+    'Return False on Mac
+        M_Window_IsUserFormFrame = False
+
+#Else
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_Window.M_Window_IsUserFormFrame"
+
+    Dim ClassBuffer             As String        'Buffer that receives the class name
+    Dim ClassLength             As Long          'Characters written to the buffer
+    Dim ClassName               As String        'Window class name
+
+'-------------------------------------------------------------------------------
+' READ THE WINDOW CLASS
+'-------------------------------------------------------------------------------
+    'Return the safe default unless the class matches
+        M_Window_IsUserFormFrame = False
+    'Read the class name of the window
+        ClassBuffer = VBA.String$(DP_FRAME_CLASS_CHARS, VBA.vbNullChar)
+        ClassLength = GetClassName(WindowHandle, ClassBuffer, DP_FRAME_CLASS_CHARS)
+    'Exit when the class cannot be read
+        If ClassLength <= 0 Then Exit Function
+    'Keep the characters that were written
+        ClassName = VBA.Left$(ClassBuffer, ClassLength)
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return whether the class is one of the UserForm frame classes
+        M_Window_IsUserFormFrame = _
+            (VBA.StrComp(ClassName, DP_FRAME_CLASS_MAIN, vbTextCompare) = 0) Or _
+            (VBA.StrComp(ClassName, DP_FRAME_CLASS_ALT, vbTextCompare) = 0)
 
 #End If
 

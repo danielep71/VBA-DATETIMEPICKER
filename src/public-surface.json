@@ -2830,6 +2830,19 @@
       "docs_contract": "2026-08-23"
     },
     {
+      "name": "M_Window_Test_SkipDirectLookup",
+      "module": "M_DP_Window",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_Window_Test_SkipDirectLookup(ByVal SkipNextCall As Boolean)"
+      ],
+      "docs_contract": "2026-12-29"
+    },
+    {
       "name": "M_Window_RemoveTitleBar",
       "module": "M_DP_Window",
       "kind": "Function",
@@ -2868,7 +2881,7 @@
         "Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long",
         "Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As LongPtr"
       ],
-      "docs_contract": "2026-08-21"
+      "docs_contract": "2026-12-29"
     },
     {
       "name": "M_Window_MoveFormToMouse",

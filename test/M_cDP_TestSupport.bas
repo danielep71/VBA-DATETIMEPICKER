@@ -1202,7 +1202,7 @@ Private Function TST_DP_SuiteRegistry() As Collection
 '   are skipped and the run records why
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-08
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1300,6 +1300,8 @@ Private Function TST_DP_SuiteRegistry() As Collection
         TST_DP_RegisterSuite Registry, "WindowStyle", TST_DP_SUITE_CORE
     'Register form-level window recovery checks
         TST_DP_RegisterSuite Registry, "WindowRecovery", TST_DP_SUITE_CORE
+    'Register the checks that a form resolves to its own native window
+        TST_DP_RegisterSuite Registry, "WindowIdentity", TST_DP_SUITE_CORE
     'Register the harness run-state and preflight self-checks
         TST_DP_RegisterSuite Registry, "HarnessSelfCheck", TST_DP_SUITE_CORE
     'Register optional UF_DatePicker open / close smoke check when requested
@@ -1310,6 +1312,8 @@ Private Function TST_DP_SuiteRegistry() As Collection
 '-------------------------------------------------------------------------------
     'Return the registry
         Set TST_DP_SuiteRegistry = Registry
+    'Release the local reference
+        Set Registry = Nothing
 
 End Function
 
@@ -1698,7 +1702,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '   through the same boundary, so an error escaping them is recorded here
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-07
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1830,11 +1834,16 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "APPLICATIONSTATE"
                 TST_DP_RunSuite_ApplicationState
+
             Case "WINDOWRECOVERY"
                 TST_DP_RunSuite_WindowRecovery
 
+            Case "WINDOWIDENTITY"
+                TST_DP_RunSuite_WindowIdentity
+
             Case "WINDOWSTYLE"
                 TST_DP_RunSuite_WindowStyle
+
             Case "HARNESSSELFCHECK"
                 TST_DP_RunSuite_HarnessSelfCheck
 
