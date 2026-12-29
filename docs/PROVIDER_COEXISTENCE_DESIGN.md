@@ -120,6 +120,28 @@ state lost after a reset), and does not need to: both are left alone. This is
 the difference #14 asks for between stale ownership and a temporarily inactive
 but live provider.
 
+**Renamed while dormant.** A dormant provider cannot keep its host name
+current, because D2 needs its code to run. When its host is saved under
+another name before the provider is entered again, the entry names a workbook
+that is no longer open, and a survivor classifies it as dead although the
+project is still loaded. The first save of a new workbook is the common case.
+No identity that survives a rename can be checked from another project
+without running code in it or writing the token into the workbook, so the
+case is accepted and bounded:
+
+- The entry is removed. The provider registers again, with a new token, the
+  next time it is entered; it cannot re-adopt the old entry, whose name it no
+  longer has.
+- Its context-menu entry and its icons carry the old token, which is then in
+  no entry. They are reclaimable under D7 and D8, and the provider rebuilds
+  them when it serves its host again.
+- Until then rule 2 or 3 of D4 gives its host to another provider, as for any
+  workbook without a provider of its own.
+
+Nothing that runs is disturbed, and nothing is lost that the provider does
+not rebuild. The untouchable guarantee of the table therefore covers a dormant
+provider only while its host keeps the name in its entry.
+
 A provider never runs `Application.Run` against another provider to probe it.
 A qualified call can open a closed file, and it would execute code in a project
 whose state is unknown.
@@ -131,6 +153,8 @@ provider with no token finds an entry whose
 host name equals its own `ThisWorkbook.Name`, that entry can only be its own
 earlier registration, or one left by a dead host of the same name; no other
 loaded project can have that name. The provider adopts the entry and its token.
+A provider whose host was renamed while it was dormant finds no such entry and
+registers as new (see above).
 Its icons and its context-menu entry are then its own again, with no orphan
 left behind. This replaces today's policy of refusing until Excel is restarted.
 
