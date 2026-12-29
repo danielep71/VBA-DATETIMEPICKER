@@ -77,7 +77,7 @@ Option Private Module
 '   cells TST_DP_WriteSummary writes. Keep both in this module
 '
 ' UPDATED
-'   2026-12-08
+'   2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6181,9 +6181,9 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
 ' BEHAVIOR
 '   In order:
 '     - Stops the live-clock timer and closes any loaded DatePicker form
-'     - Removes the context menu entries, the keyboard shortcut and every grid
-'       icon
+'     - Removes the keyboard shortcut and every grid icon
 '     - Force-releases the provider lease and acquires it for this run
+'     - Removes the context menu entries, now as the owner
 '     - Disarms window-style fault injection
 '
 ' ERROR POLICY
@@ -6194,8 +6194,8 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
 '   own errors cannot report which operation failed, or that any did.
 '
 ' DEPENDENCIES
-'   M_Timer_Stop, DP_Close, M_ContextMenu_Remove, M_KeyboardShortcut_Remove,
-'   M_GridIcon_PurgeAll, DP_ForceReleaseProviderLease, M_Lease_TryAcquire,
+'   M_Timer_Stop, DP_Close, M_KeyboardShortcut_Remove, M_GridIcon_PurgeAll,
+'   DP_ForceReleaseProviderLease, M_Lease_TryAcquire, M_ContextMenu_Remove,
 '   M_Window_Test_SetFaultInjection
 '
 ' NOTES
@@ -6206,8 +6206,12 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
 '   single-provider environment, and a genuine two-provider session is a manual
 '   validation case that this pack cannot construct anyway.
 '
+'   The menu entries go after the lease. An entry carries the token of the lease
+'   it was added under, and M_ContextMenu_Remove leaves the entry of a lease
+'   another project holds, which is how a stranded lease looks (#14).
+'
 ' Author: Daniele Penza
-' Updated: 2026-09-18
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6219,8 +6223,6 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
         M_Timer_Stop
     'Close any loaded DatePicker form
         DP_Close
-    'Remove the right-click menu entry
-        M_ContextMenu_Remove
     'Remove the keyboard shortcut
         M_KeyboardShortcut_Remove
     'Purge all in-grid DatePicker icons
@@ -6232,6 +6234,8 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
     'failing on a lease it cannot otherwise reach
         DP_ForceReleaseProviderLease
         M_Lease_TryAcquire
+    'Remove the right-click menu entries, including those of a stranded lease
+        M_ContextMenu_Remove
     'Disarm any window-style fault injection left by an aborted run
         M_Window_Test_SetFaultInjection 0, 0
     'Clear any suppressed error
@@ -6557,6 +6561,315 @@ Public Function TST_DP_CountMenuTagOnBarForTest( _
         Err.Clear
 
 End Function
+
+Public Function TST_DP_CountMenuTokenForTest(ByVal OwnerToken As String) As Long
+
+'
+'-------------------------------------------------------------------------------
+'                        COUNT MENU ENTRIES OF ONE OWNER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Counts the DatePicker entries on the Excel context menus that carry the
+'   given owner token.
+'
+' WHY THIS EXISTS
+'   Two copies tag their entries alike. The ownership checks have to tell the
+'   entry of one copy from the entry of the other (#14)
+'
+' INPUTS
+'   OwnerToken
+'     Token to count. An empty string counts the entries without a token
+'
+' RETURNS
+'   The number of entries with that token on every Cell and List Range Popup
+'   command bar; 0 when none can be read
+'
+' BEHAVIOR
+'   Walks every command bar the DatePicker registers on, counts the controls
+'   that carry the DatePicker tag and whose Parameter equals the token
+'
+' ERROR POLICY
+'   Never raises. Read errors are suppressed and cleared
+'
+' DEPENDENCIES
+'   TST_DP_IsContextMenuBarForTest
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_CountMenuTokenForTest"    'Current procedure name
+
+    Const MENU_TAG          As String = "VBA_DATETIMEPICKER"    'Legacy context-menu tag
+
+    Dim Bar                 As Object       'Current command bar
+    Dim Ctl                 As Object       'Current command bar control
+    Dim CtlTag              As String       'Tag read from the control
+    Dim CtlToken            As String       'Owner token read from the control
+    Dim FoundCount          As Long         'Entries found with the token
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Treat an unreadable control as no match
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' COUNT ENTRIES
+'-------------------------------------------------------------------------------
+    'Count every tagged control whose token is the requested one
+        For Each Bar In Excel.Application.CommandBars
+            If TST_DP_IsContextMenuBarForTest(Bar) Then
+                For Each Ctl In Bar.Controls
+                    'Read the tag and the token, leaving a marker when unreadable
+                    CtlTag = VBA.vbNullString
+                    CtlTag = VBA.CStr(Ctl.Tag)
+                    CtlToken = "(unreadable)"
+                    CtlToken = VBA.CStr(Ctl.Parameter)
+                    'Count a match on both
+                    If VBA.StrComp(CtlTag, MENU_TAG, vbBinaryCompare) = 0 Then
+                        If VBA.StrComp(CtlToken, OwnerToken, vbBinaryCompare) = 0 Then
+                            FoundCount = FoundCount + 1
+                        End If
+                    End If
+                Next Ctl
+            End If
+        Next Bar
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the count
+        TST_DP_CountMenuTokenForTest = FoundCount
+    'Release object references
+        Set Ctl = Nothing
+        Set Bar = Nothing
+    'Clear any suppressed read error
+        Err.Clear
+
+End Function
+
+Public Function TST_DP_PlantMenuEntriesForTest(ByVal OwnerToken As String) As Long
+
+'
+'-------------------------------------------------------------------------------
+'                        PLANT MENU ENTRIES OF ONE OWNER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Adds one DatePicker entry with the given owner token to every Excel context
+'   menu the DatePicker registers on.
+'
+' WHY THIS EXISTS
+'   It stands in for the entries another copy added, or an earlier copy left
+'   behind, which this project cannot produce through its own code (#14)
+'
+' INPUTS
+'   OwnerToken
+'     Token to write. An empty string plants the entry of a release without
+'     tokens
+'
+' RETURNS
+'   The number of command bars that received an entry
+'
+' BEHAVIOR
+'   Adds a temporary button with the DatePicker tag to every Cell and List Range
+'   Popup command bar. Its caption says it is a test entry and it runs nothing
+'
+' ERROR POLICY
+'   Has no handler: an error propagates to the calling suite
+'
+' DEPENDENCIES
+'   TST_DP_IsContextMenuBarForTest
+'
+' NOTES
+'   TST_DP_DeleteMenuEntriesForTest removes them whoever owns the lease
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_PlantMenuEntriesForTest"  'Current procedure name
+
+    Const MENU_TAG          As String = "VBA_DATETIMEPICKER"    'Legacy context-menu tag
+
+    Dim Bar                 As Object       'Current command bar
+    Dim Ctl                 As Object       'Planted control
+    Dim PlantedCount        As Long         'Bars that received an entry
+
+'-------------------------------------------------------------------------------
+' PLANT ENTRIES
+'-------------------------------------------------------------------------------
+    'Add one tagged temporary button to every supported bar
+        For Each Bar In Excel.Application.CommandBars
+            If TST_DP_IsContextMenuBarForTest(Bar) Then
+                Set Ctl = Bar.Controls.Add(Type:=1, Before:=1, Temporary:=True)
+                Ctl.Caption = "DatePicker test entry"
+                Ctl.Tag = MENU_TAG
+                If VBA.LenB(OwnerToken) > 0 Then Ctl.Parameter = OwnerToken
+                PlantedCount = PlantedCount + 1
+            End If
+        Next Bar
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return how many bars received an entry
+        TST_DP_PlantMenuEntriesForTest = PlantedCount
+    'Release object references
+        Set Ctl = Nothing
+        Set Bar = Nothing
+
+End Function
+
+Public Sub TST_DP_DeleteMenuEntriesForTest()
+
+'
+'-------------------------------------------------------------------------------
+'                            DELETE EVERY MENU ENTRY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Deletes every DatePicker entry from the Excel context menus, whoever added
+'   it.
+'
+' WHY THIS EXISTS
+'   The component never removes the entry of another running copy, so a suite
+'   that planted one needs its own way to clear it (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Scans every Cell and List Range Popup command bar backwards and deletes each
+'   control that carries the DatePicker tag
+'
+' ERROR POLICY
+'   Never raises. A control that cannot be read or deleted is left, and the
+'   caller's count shows it
+'
+' DEPENDENCIES
+'   TST_DP_IsContextMenuBarForTest
+'
+' NOTES
+'   Harness-only. Production code removes entries through M_ContextMenu_Remove
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_DeleteMenuEntriesForTest" 'Current procedure name
+
+    Const MENU_TAG          As String = "VBA_DATETIMEPICKER"    'Legacy context-menu tag
+
+    Dim Bar                 As Object       'Current command bar
+    Dim CtlIndex            As Long         'Position of the current control
+    Dim CtlTag              As String       'Tag read from the control
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Never let cleanup raise into a test
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' DELETE ENTRIES
+'-------------------------------------------------------------------------------
+    'Scan backwards so deletion does not disturb pending positions
+        For Each Bar In Excel.Application.CommandBars
+            If TST_DP_IsContextMenuBarForTest(Bar) Then
+                For CtlIndex = Bar.Controls.Count To 1 Step -1
+                    CtlTag = VBA.vbNullString
+                    CtlTag = VBA.CStr(Bar.Controls(CtlIndex).Tag)
+                    If VBA.StrComp(CtlTag, MENU_TAG, vbBinaryCompare) = 0 Then
+                        Bar.Controls(CtlIndex).Delete
+                    End If
+                Next CtlIndex
+            End If
+        Next Bar
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Release object references
+        Set Bar = Nothing
+    'Clear any suppressed cleanup error
+        Err.Clear
+
+End Sub
+
+Public Sub TST_DP_SetLeaseOwnerForTest(ByVal OwnerToken As String)
+
+'
+'-------------------------------------------------------------------------------
+'                              SET THE LEASE OWNER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Rewrites the owner token on the existing provider lease.
+'
+' WHY THIS EXISTS
+'   It hands the lease to another copy while this project keeps its own token,
+'   the state of a copy whose lease was force-released and taken over (#14)
+'
+' INPUTS
+'   OwnerToken
+'     Token to write on the lease marker
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Resolves the lease bar and writes the token on its marker control
+'
+' ERROR POLICY
+'   Has no handler: a missing lease bar raises to the calling suite
+'
+' DEPENDENCIES
+'   Provider lease command bar
+'
+' NOTES
+'   Harness-only
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_SetLeaseOwnerForTest" 'Current procedure name
+
+    Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Runtime-provider lease bar name
+    Const MARKER_TAG    As String = "VBA_DATETIMEPICKER_RUNTIME_LEASE_OWNER"        'Lease owner marker tag
+
+    Dim Ctl             As Object       'Current control on the lease bar
+
+'-------------------------------------------------------------------------------
+' WRITE THE TOKEN
+'-------------------------------------------------------------------------------
+    'Write the token on the marker control
+        For Each Ctl In Excel.Application.CommandBars(LEASE_BAR).Controls
+            If VBA.StrComp(Ctl.Tag, MARKER_TAG, vbBinaryCompare) = 0 Then
+                Ctl.Parameter = OwnerToken
+            End If
+        Next Ctl
+    'Release object references
+        Set Ctl = Nothing
+
+End Sub
 
 Private Sub TST_DP_RestoreManagerState()
 

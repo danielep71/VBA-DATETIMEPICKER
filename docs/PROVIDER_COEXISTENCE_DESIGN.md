@@ -37,7 +37,7 @@ works.
 | Admission | `M_DP_Lease` keeps one owner token on a temporary command bar. A second copy is refused (#37). | The model is exclusive by design. The bar is also one copy per window (section 5), so it is not one record for the process. |
 | Events | `cDatePickerManager` handles `Application` events for every workbook and never looks at its host. | Two managers would both react to the same cell. |
 | Shortcut | `M_DP_Keyboard` binds `^+d` with `Application.OnKey` and clears it by key alone. | Clearing the key removes whoever holds it. |
-| Context menu | `M_DP_ContextMenu` finds its entry by the shared tag `VBA_DATETIMEPICKER`. | Removal deletes every tagged entry of the active window, including another provider's. |
+| Context menu | `M_DP_ContextMenu` tags its entry `VBA_DATETIMEPICKER` and writes its owner token in `Parameter` (D7, delivered with step 3). | It no longer does. Before step 3 removal deleted every tagged entry of the active window, including another provider's. |
 | Grid icons | `M_DP_GridIcon` stamps an owner token in the marker (`dp-owner-v1=`), but ownership is decided at product level (#53). | Cleanup purges every DatePicker icon in every open workbook. |
 | Timers | `M_DP_Timer` registers `Application.OnTime` with a workbook-qualified callback (#27, #56). | Already provider-specific; only untested with two providers. |
 | Native window | `M_Window_GetUserFormHwnd` asks the form object for its own window. A caption search is the fallback and accepts one match in this process (D11, delivered with step 2). | It no longer does. Before step 2 the lookup took the first window with the caption, and two picker forms have the same caption. |
@@ -265,6 +265,22 @@ Excel closes. When no provider is left, a stale copy remains clickable. This
 follows from how Excel keeps command bars and is not introduced by
 coexistence; whether `v1.3.0` shows it is to be checked on the product and
 tracked in its own issue.
+
+Delivered with step 3, under the exclusive admission that lasts until step 5.
+Until then a provider knows one other owner at most, the one that holds the
+lease, so the rules read:
+
+- the provider that owns the lease adds the entry, with the token of the lease;
+- a provider may always remove its own entry;
+- it may remove any other entry only while it owns the lease or nobody does.
+  Under the lease of another copy it leaves the rest alone, including entries
+  without a token, because the lease holder can be a legacy provider;
+- at right-click the owner applies its setting to that window: enabled, it
+  replaces leftovers with its entry; disabled, it clears the entry.
+
+Step 5 replaces the lease with the registry in these rules and adds the removal
+by the providers that do not serve the right-click. The `ContextMenuResync`
+suite represents the other copy by its token and its entries.
 
 ### D8. Grid icons
 

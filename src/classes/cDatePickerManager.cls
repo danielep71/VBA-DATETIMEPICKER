@@ -119,7 +119,7 @@ Option Explicit
 '   by an external module-level or global object reference
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3599,7 +3599,8 @@ Private Sub mExcelApp_SheetBeforeRightClick( _
 '
 ' BEHAVIOR
 '   Delegates to M_ContextMenu_EnsureForRightClick, which acts only for the
-'   runtime owner with the right-click setting enabled
+'   runtime owner and brings the menus of the active window in line with the
+'   right-click setting
 '
 ' ERROR POLICY
 '   Best-effort. Does not raise into Excel event flow
@@ -3614,7 +3615,7 @@ Private Sub mExcelApp_SheetBeforeRightClick( _
 '   instance already exists
 '
 ' Author: Daniele Penza
-' Updated: 2026-10-03
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------

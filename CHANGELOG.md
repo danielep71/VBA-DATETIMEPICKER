@@ -115,6 +115,21 @@ Use only the categories needed by a release.
   `WindowIdentity` suite loads two instances of the picker form with the same
   caption and checks that each resolves to its own window, that the caption
   search finds a form that is alone and refuses two.
+- The right-click entry records which copy of the DatePicker added it
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)). The tag
+  `VBA_DATETIMEPICKER` stays, and the entry now also carries the owner token of
+  the provider lease. A copy may always remove its own entry; it removes any
+  other only while no other copy holds the lease. Before, removal deleted every
+  tagged entry, and an entry left by a closed or reset copy kept the running
+  copy from adding its own, so a click still called the copy that had left it.
+  Such a leftover is now replaced at start and at right-click. A right-click also
+  clears the entry when the setting is off, which corrects windows that were
+  not active when it was turned off: Excel keeps one set of menus per window
+  and only the active one can be changed. `M_ContextMenu_Update` adds nothing
+  from a copy that does not own the runtime. A second copy is still refused:
+  this is step 3 of the
+  [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). The
+  `ContextMenuResync` suite covers both sides of the rule.
 
 ### Fixed
 

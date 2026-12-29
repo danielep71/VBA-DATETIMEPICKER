@@ -1879,6 +1879,14 @@ again, or run `M_ContextMenu_Update` once from the Immediate window with
 not start at all, use `DP_Start`; in `v1.2.3` the Ribbon **Reset** command also
 starts it.
 
+From `v1.4.0` each entry records which copy of the DatePicker added it. The
+running copy removes entries left by a copy that was closed or reset, and
+`M_ContextMenu_Update` adds an entry only from the copy that owns the runtime.
+Excel keeps one set of right-click menus per window and only the active window
+can be changed, so an entry in another window is corrected when you right-click
+a cell there. After the last copy closes, an entry can stay in another window
+until Excel closes.
+
 ### Accessibility / DPI
 
 High-DPI, high-contrast and accessibility behavior should be validated in the target deployment environment; they are not yet treated as fully certified across all Office/display configurations. Tracked as [#29](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/29).

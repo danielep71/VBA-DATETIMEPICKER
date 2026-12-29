@@ -2934,7 +2934,7 @@
         "Sub M_ContextMenu_Update()"
       ],
       "note": "Documented recovery step in the README recovery guide.",
-      "docs_contract": "2026-05-06"
+      "docs_contract": "2026-12-29"
     },
     {
       "name": "M_ContextMenu_EnsureForRightClick",
@@ -2967,7 +2967,8 @@
       "kind": "Function",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Function M_ContextMenu_TryRemove(ByRef ErrorNumber As Long, ByRef ErrorDescription As String) As Boolean"
