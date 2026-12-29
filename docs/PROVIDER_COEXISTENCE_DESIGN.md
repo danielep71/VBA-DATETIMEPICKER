@@ -40,7 +40,7 @@ works.
 | Context menu | `M_DP_ContextMenu` finds its entry by the shared tag `VBA_DATETIMEPICKER`. | Removal deletes every tagged entry of the active window, including another provider's. |
 | Grid icons | `M_DP_GridIcon` stamps an owner token in the marker (`dp-owner-v1=`), but ownership is decided at product level (#53). | Cleanup purges every DatePicker icon in every open workbook. |
 | Timers | `M_DP_Timer` registers `Application.OnTime` with a workbook-qualified callback (#27, #56). | Already provider-specific; only untested with two providers. |
-| Native window | `M_Window_GetUserFormHwnd` calls `FindWindow` with the form caption. | Two picker forms have the same caption. |
+| Native window | `M_Window_GetUserFormHwnd` asks the form object for its own window. A caption search is the fallback and accepts one match in this process (D11, delivered with step 2). | It no longer does. Before step 2 the lookup took the first window with the caption, and two picker forms have the same caption. |
 | Repair | `DP_RepairRuntime` cleans and rebuilds every registration; `DP_ForceReleaseProviderLease` deletes the lease whoever owns it. | Both are process-wide. |
 
 ## 3. Decisions
@@ -321,13 +321,17 @@ with it the provider chosen by rules 2 and 3 of D4.
 `M_Window_GetUserFormHwnd` stays the only resolver. It must return the window
 of the form instance it was given, never the first window with that caption.
 
-- Proposed: ask the form object itself for its window
+- First: ask the form object itself for its window
   (`IUnknown_GetWindow` in `shlwapi`), which needs no caption and no search.
+  The answer is accepted only when the window has a UserForm frame class.
 - Fallback: enumerate the top-level windows of the `ThunderDFrame` and
   `ThunderXFrame` classes that belong to this process and carry the caption.
   Exactly one match is accepted. More than one returns 0, and every caller
   already treats 0 as "no native operation".
 - The caption is never changed (#3).
+
+Delivered with step 2. The `WindowIdentity` suite loads two instances of the
+picker form, which share one caption, and checks both paths.
 
 ### D12. Mixed versions
 

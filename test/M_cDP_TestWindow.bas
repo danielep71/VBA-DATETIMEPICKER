@@ -8,8 +8,8 @@ Option Private Module
 ' MODULE: M_cDP_TestWindow
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Holds the Application-state, window-style and window-recovery regression
-'   suites
+'   Holds the Application-state, window-style, window-recovery and
+'   window-identity regression suites
 '
 ' WHY THIS EXISTS
 '   Splits the regression harness by domain (#61), so each module stays
@@ -47,11 +47,11 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-08
+'   2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
-' NATIVE DECLARATIONS FOR INDEPENDENT WINDOW-STYLE VERIFICATION
+' NATIVE DECLARATIONS FOR INDEPENDENT WINDOW VERIFICATION
 '-------------------------------------------------------------------------------
 '   The window-style suite must be able to read the native style itself. Proving
 '   a transaction only from the result the transaction returns is the function
@@ -59,6 +59,9 @@ Option Private Module
 '
 '   GWL_STYLE and WS_CAPTION are duplicated from M_DP_Window, where they are
 '   Private. They are fixed Windows values and cannot drift
+'
+'   The window-identity suite reads the class and the owning process of a
+'   window for the same reason
 '-------------------------------------------------------------------------------
     Private Const TST_DP_GWL_STYLE      As Long = -16           'Window style index
     Private Const TST_DP_WS_CAPTION     As Long = &HC00000      'Window caption style flag
@@ -75,10 +78,32 @@ Option Private Module
                     ByVal hWnd As LongPtr, _
                     ByVal nIndex As Long) As LongPtr
             #End If
+
+            Private Declare PtrSafe Function TST_DP_GetClassName Lib "user32" Alias "GetClassNameA" ( _
+                ByVal hWnd As LongPtr, _
+                ByVal lpClassName As String, _
+                ByVal nMaxCount As Long) As Long
+
+            Private Declare PtrSafe Function TST_DP_GetWindowThreadProcessId Lib "user32" Alias "GetWindowThreadProcessId" ( _
+                ByVal hWnd As LongPtr, _
+                ByRef lpdwProcessId As Long) As Long
+
+            Private Declare PtrSafe Function TST_DP_GetCurrentProcessId Lib "kernel32" Alias "GetCurrentProcessId" () As Long
         #Else
             Private Declare Function TST_DP_GetWindowLong Lib "user32" Alias "GetWindowLongA" ( _
                 ByVal hWnd As Long, _
                 ByVal nIndex As Long) As Long
+
+            Private Declare Function TST_DP_GetClassName Lib "user32" Alias "GetClassNameA" ( _
+                ByVal hWnd As Long, _
+                ByVal lpClassName As String, _
+                ByVal nMaxCount As Long) As Long
+
+            Private Declare Function TST_DP_GetWindowThreadProcessId Lib "user32" Alias "GetWindowThreadProcessId" ( _
+                ByVal hWnd As Long, _
+                ByRef lpdwProcessId As Long) As Long
+
+            Private Declare Function TST_DP_GetCurrentProcessId Lib "kernel32" Alias "GetCurrentProcessId" () As Long
         #End If
     #End If
 
@@ -443,6 +468,98 @@ Private Function TST_DP_ReadWindowStyle(ByVal WindowHandle As Long) As Long
 
 End Function
 
+#If VBA7 Then
+Private Function TST_DP_IsOwnUserFormFrame(ByVal WindowHandle As LongPtr) As Boolean
+#Else
+Private Function TST_DP_IsOwnUserFormFrame(ByVal WindowHandle As Long) As Boolean
+#End If
+
+'
+'-------------------------------------------------------------------------------
+'                      IS A USERFORM FRAME OF THIS PROCESS
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether a window is a UserForm frame that belongs to this Excel
+'   process
+'
+' WHY THIS EXISTS
+'   The window-identity suite must check the handle it gets back without asking
+'   the lookup it is testing
+'
+' INPUTS
+'   WindowHandle
+'     Native window handle to verify
+'
+' RETURNS
+'   True when the window class is a UserForm frame class and the window is
+'   owned by the current process
+'   False otherwise, on Mac, or when the window cannot be read
+'
+' BEHAVIOR
+'   Reads the window class and the owning process with the test module's own
+'   declarations
+'
+' ERROR POLICY
+'   Best-effort. Never raises; a failed read returns False
+'
+' DEPENDENCIES
+'   TST_DP_GetClassName
+'   TST_DP_GetWindowThreadProcessId
+'   TST_DP_GetCurrentProcessId
+'
+' NOTES
+'   The two class names are duplicated from M_DP_Window, where they are
+'   Private. They are fixed names of the UserForm frame
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+#If Mac Then
+
+'-------------------------------------------------------------------------------
+' MAC SAFE DEFAULT
+'-------------------------------------------------------------------------------
+    'No native window on Mac
+        TST_DP_IsOwnUserFormFrame = False
+
+#Else
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_cDP_TestWindow.TST_DP_IsOwnUserFormFrame"    'Current procedure name
+
+    Dim ClassBuffer         As String       'Buffer that receives the class name
+    Dim ClassLength         As Long         'Characters written to the buffer
+    Dim ClassName           As String       'Window class name
+    Dim WindowProcessId     As Long         'Process that owns the window
+
+'-------------------------------------------------------------------------------
+' VERIFY
+'-------------------------------------------------------------------------------
+    'Never let a verification read raise into a test
+        On Error Resume Next
+    'Set safe default result
+        TST_DP_IsOwnUserFormFrame = False
+    'Read the window class name
+        ClassBuffer = VBA.String$(64, VBA.vbNullChar)
+        ClassLength = TST_DP_GetClassName(WindowHandle, ClassBuffer, 64)
+        If ClassLength > 0 Then ClassName = VBA.Left$(ClassBuffer, ClassLength)
+    'Read the process that owns the window
+        TST_DP_GetWindowThreadProcessId WindowHandle, WindowProcessId
+    'Report a frame class owned by this process
+        If VBA.StrComp(ClassName, "ThunderDFrame", vbTextCompare) = 0 _
+            Or VBA.StrComp(ClassName, "ThunderXFrame", vbTextCompare) = 0 Then
+            TST_DP_IsOwnUserFormFrame = (WindowProcessId = TST_DP_GetCurrentProcessId())
+        End If
+    'Clear any suppressed read error
+        Err.Clear
+
+#End If
+
+End Function
+
 Public Sub TST_DP_RunSuite_WindowRecovery()
 
 '
@@ -693,7 +810,7 @@ Public Sub TST_DP_RunSuite_WindowStyle()
 '   left with its native title bar for whatever runs next
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -724,6 +841,8 @@ Public Sub TST_DP_RunSuite_WindowStyle()
 
     Dim StyleResult         As DP_WindowStyleResult 'Outcome under test
     Dim PriorUseWinAPI      As Boolean              'WinAPI setting before the suite
+    Dim ErrorNumber         As Long                 'Captured suite error number
+    Dim ErrorDescription    As String               'Captured suite error description
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -738,8 +857,8 @@ Public Sub TST_DP_RunSuite_WindowStyle()
 '-------------------------------------------------------------------------------
     'Load the picker form without showing it
         DP_Preload
-    'The runtime title is the canonical caption, and the window must still be
-    'found by it, because native-window lookup goes through the caption (#88)
+    'The runtime title is the canonical caption (#88). The window lookup falls
+    'back to the caption when the form object gives no window
         TST_DP_AssertEqualsString "Picker form caption is the canonical caption", _
             DP_MSGBOX_TITLE, UF_DatePicker.Caption
     'Resolve the native window the transaction will operate on
@@ -919,13 +1038,222 @@ SuiteExit:
 ' ERROR HANDLER
 '-------------------------------------------------------------------------------
 SuiteFail:
+    'Capture the suite error number
+        ErrorNumber = Err.Number
+    'Capture the suite error description
+        ErrorDescription = Err.Description
     'Never leave the seam armed after a failed assertion
         M_Window_Test_SetFaultInjection 0, 0
     'Restore the WinAPI setting the suite may have changed
         M_Settings_SetUseWinAPI PriorUseWinAPI
     'Record the failure and clear the error
         TST_DP_RecordFail "Window style suite", _
-            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+            "Error " & VBA.CStr(ErrorNumber) & " - " & ErrorDescription
+        Err.Clear
+
+End Sub
+
+Public Sub TST_DP_RunSuite_WindowIdentity()
+
+'
+'-------------------------------------------------------------------------------
+'                            SUITE: WINDOW IDENTITY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Proves that the window lookup returns the window of the form instance it
+'   was given, including when another form has the same caption
+'
+' WHY THIS EXISTS
+'   Two copies of the DatePicker in one Excel session show forms with the same
+'   caption (#14). A lookup that answers with the first window of that caption
+'   would remove the title bar of, drag or move the form of the other copy
+'
+'   The harness cannot load a second VBA project, but a second instance of the
+'   picker form has the same caption and its own window, which is the same
+'   situation for the lookup
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Loads the picker form and checks its window independently. Loads a second
+'   instance and checks that each one resolves to its own window. Arms the
+'   caption-search seam and checks that the search accepts a single match and
+'   refuses two
+'
+' ERROR POLICY
+'   Records suite-level failures and continues
+'
+'   Always disarms the seam and unloads every picker form, including on a
+'   failed assertion
+'
+' DEPENDENCIES
+'   UF_DatePicker
+'   M_Window_GetUserFormHwnd
+'   M_Window_Test_SkipDirectLookup
+'   TST_DP_IsOwnUserFormFrame
+'   TST_DP_UnloadAllPickerFormsForTest
+'
+' NOTES
+'   The forms are loaded and never shown. The picker resolves its window while
+'   it loads, before it is visible, so that is the state the lookup must work
+'   in
+'
+'   With two forms loaded, a handle that is not zero can only come from the
+'   form object: the caption search returns zero for two matches. The cases
+'   after the second load therefore prove the first step of the lookup, and the
+'   armed cases prove the search
+'
+'   The second instance runs the full form initialization, including borderless
+'   styling of its own window. It is never shown and is unloaded before the
+'   suite ends
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_cDP_TestWindow.TST_DP_RunSuite_WindowIdentity"   'Current procedure name
+
+    #If VBA7 Then
+        Dim FirstHandle         As LongPtr      'Window of the default picker form
+        Dim SecondHandle        As LongPtr      'Window of the second instance
+        Dim SearchHandle        As LongPtr      'Answer of the caption search
+    #Else
+        Dim FirstHandle         As Long         'Window of the default picker form
+        Dim SecondHandle        As Long         'Window of the second instance
+        Dim SearchHandle        As Long         'Answer of the caption search
+    #End If
+
+    Dim SecondForm              As Object       'Second instance of the picker form
+    Dim ErrorNumber             As Long         'Captured suite error number
+    Dim ErrorDescription        As String       'Captured suite error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
+        On Error GoTo SuiteFail
+        gTST_DP_CurrentSuite = "WindowIdentity"
+
+'-------------------------------------------------------------------------------
+' START FROM ONE LOADED FORM
+'-------------------------------------------------------------------------------
+    'Begin with no picker form loaded, so exactly one frame carries the caption
+        TST_DP_UnloadAllPickerFormsForTest
+    'Load the default instance without showing it
+        Load UF_DatePicker
+
+'-------------------------------------------------------------------------------
+' ONE FORM
+'-------------------------------------------------------------------------------
+    'Resolve the window of the only form
+        FirstHandle = M_Window_GetUserFormHwnd(UF_DatePicker)
+    'Assert the precondition. A missing handle is a setup failure, never a pass
+        TST_DP_AssertTrue "A loaded form resolves to a native window", _
+            FirstHandle <> 0
+    'Stop here when there is no window to test against
+        If FirstHandle = 0 Then
+            TST_DP_RecordFail "Window identity suite setup", _
+                "No native window handle for the loaded picker form."
+            GoTo SuiteExit
+        End If
+    'Verify the window independently of the lookup under test
+        TST_DP_AssertTrue "The resolved window is a UserForm frame of this process", _
+            TST_DP_IsOwnUserFormFrame(FirstHandle)
+    'The caption search must agree while only one form carries the caption
+        M_Window_Test_SkipDirectLookup True
+        SearchHandle = M_Window_GetUserFormHwnd(UF_DatePicker)
+        TST_DP_AssertTrue "The caption search finds the only form", _
+            SearchHandle = FirstHandle
+    'A missing form must resolve to nothing
+        TST_DP_AssertTrue "A missing form resolves to no window", _
+            M_Window_GetUserFormHwnd(Nothing) = 0
+
+'-------------------------------------------------------------------------------
+' TWO FORMS WITH THE SAME CAPTION
+'-------------------------------------------------------------------------------
+    'Load a second instance of the picker form without showing it
+        Set SecondForm = New UF_DatePicker
+        Load SecondForm
+    'The case is only meaningful when both forms carry one caption
+        TST_DP_AssertEqualsString "Both forms carry the same caption", _
+            UF_DatePicker.Caption, SecondForm.Caption
+    'Each instance must resolve to its own window
+        SecondHandle = M_Window_GetUserFormHwnd(SecondForm)
+        TST_DP_AssertTrue "The second instance resolves to a native window", _
+            SecondHandle <> 0
+        TST_DP_AssertTrue "The second instance resolves to its own window", _
+            SecondHandle <> FirstHandle
+        TST_DP_AssertTrue "The second window is a UserForm frame of this process", _
+            TST_DP_IsOwnUserFormFrame(SecondHandle)
+        TST_DP_AssertTrue "The first instance still resolves to its own window", _
+            M_Window_GetUserFormHwnd(UF_DatePicker) = FirstHandle
+    'The caption search cannot tell the two apart and must refuse both
+        M_Window_Test_SkipDirectLookup True
+        SearchHandle = M_Window_GetUserFormHwnd(UF_DatePicker)
+        TST_DP_AssertTrue "The caption search refuses an ambiguous first form", _
+            SearchHandle = 0
+        M_Window_Test_SkipDirectLookup True
+        SearchHandle = M_Window_GetUserFormHwnd(SecondForm)
+        TST_DP_AssertTrue "The caption search refuses an ambiguous second form", _
+            SearchHandle = 0
+    'An armed seam must affect exactly one lookup
+        M_Window_Test_SkipDirectLookup True
+        SearchHandle = M_Window_GetUserFormHwnd(UF_DatePicker)
+        TST_DP_AssertTrue "The armed seam does not affect the next lookup", _
+            M_Window_GetUserFormHwnd(UF_DatePicker) = FirstHandle
+
+'-------------------------------------------------------------------------------
+' ONE FORM AGAIN
+'-------------------------------------------------------------------------------
+    'Unload the second instance
+        Unload SecondForm
+        Set SecondForm = Nothing
+    'The caption search must accept the first form again
+        M_Window_Test_SkipDirectLookup True
+        SearchHandle = M_Window_GetUserFormHwnd(UF_DatePicker)
+        TST_DP_AssertTrue "The caption search finds the form left alone", _
+            SearchHandle = FirstHandle
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+SuiteExit:
+    'Suppress cleanup errors
+        On Error Resume Next
+    'Disarm the seam before anything else runs
+        M_Window_Test_SkipDirectLookup False
+    'Leave no loaded picker form behind, including the second instance
+        TST_DP_UnloadAllPickerFormsForTest
+        Set SecondForm = Nothing
+    'Clear any suppressed cleanup error
+        Err.Clear
+    'Exit after the suite completes
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+SuiteFail:
+    'Capture the suite error number
+        ErrorNumber = Err.Number
+    'Capture the suite error description
+        ErrorDescription = Err.Description
+    'Suppress cleanup errors
+        On Error Resume Next
+    'Never leave the seam armed or a form loaded after a failure
+        M_Window_Test_SkipDirectLookup False
+        TST_DP_UnloadAllPickerFormsForTest
+        Set SecondForm = Nothing
+    'Record the failure and clear the error
+        TST_DP_RecordFail "Window identity suite", _
+            "Error " & VBA.CStr(ErrorNumber) & " - " & ErrorDescription
         Err.Clear
 
 End Sub

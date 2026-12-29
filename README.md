@@ -1098,6 +1098,7 @@ M_Timer_Test_*        ArmScheduleFault, LastRegistration, IsUnresolved,
                       IsRunning, ExpireRegistration, Reset
 M_WriteBack_Test_SetFaultInjection
 M_Window_Test_SetFaultInjection
+M_Window_Test_SkipDirectLookup
 M_SettingsPanel_Test_ArmSaveFault
 ```
 

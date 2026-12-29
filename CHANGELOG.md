@@ -97,6 +97,25 @@ Use only the categories needed by a release.
 
 ## [Unreleased]
 
+### Changed
+
+- The picker form resolves its own native window, not the first window that
+  carries its caption
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
+  `M_Window_GetUserFormHwnd` now asks the form object for its window. When the
+  object gives none, it searches the UserForm frames of the current Excel
+  process for the caption and accepts exactly one match; with several it
+  returns no handle, and borderless styling, native drag and positioning at
+  the mouse are skipped for that call, as they already are when no window is
+  found. Before, the search covered every window of the desktop and took the
+  first match, which could be the form of another copy of the DatePicker or of
+  another Excel process. One picker in one Excel process behaves as before,
+  and a second copy is still refused: this is step 2 of the
+  [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). The new
+  `WindowIdentity` suite loads two instances of the picker form with the same
+  caption and checks that each resolves to its own window, that the caption
+  search finds a form that is alone and refuses two.
+
 ### Fixed
 
 - A picker form kept loaded and hidden by `DP_Preload` or `DP_Hide` now stays
