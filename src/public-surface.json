@@ -1801,7 +1801,8 @@
       ],
       "signatures": [
         "Function M_Lease_NewOwnerId() As String"
-      ]
+      ],
+      "docs_contract": "2026-11-21"
     },
     {
       "name": "M_Lease_LocalOwnerId",
@@ -2866,7 +2867,8 @@
       "signatures": [
         "Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As Long",
         "Function M_Window_GetUserFormHwnd(ByVal Frm As Object) As LongPtr"
-      ]
+      ],
+      "docs_contract": "2026-08-21"
     },
     {
       "name": "M_Window_MoveFormToMouse",
