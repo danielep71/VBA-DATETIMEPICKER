@@ -51,7 +51,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-08
+'   2026-12-29
 '-------------------------------------------------------------------------------
 
 
@@ -895,6 +895,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '   With no lease at all they save silently and take nothing. As the owner they
 '   still apply at once (#194)
 '
+'   Calls the menu update and removal directly under the foreign lease too, and
+'   asserts the owner's entries stay as they were (#14)
+'
 ' ERROR POLICY
 '   Records a suite-level failure and continues
 '
@@ -907,7 +910,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '   M_Lease_Test_SilenceRefusalReport
 '   M_Settings_* integration getters and setters
 '   M_Picker_EnsureManager
+'   M_ContextMenu_Update, M_ContextMenu_Remove
 '   TST_DP_ReadLeaseOwnerForTest, TST_DP_ForceClearLeaseForTest
+'   TST_DP_PlantMenuEntriesForTest, TST_DP_DeleteMenuEntriesForTest
 '
 ' NOTES
 '   Refusal reporting is silenced for the duration. Application.DisplayAlerts
@@ -925,7 +930,7 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '   owner, in both exit paths
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-14
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -964,8 +969,9 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         SavedShowRightClick = M_Settings_GetShowRightClick()
         SavedShowGridIcon = M_Settings_GetShowGridIcon()
         SavedKeyboard = M_Settings_GetEnableKeyboardShortcut()
-    'Begin from a defined position
+    'Begin from a defined position, with no entry an earlier suite registered
         TST_DP_ForceClearLeaseForTest
+        TST_DP_DeleteMenuEntriesForTest
         Set gDP_Manager = Nothing
 
 '-------------------------------------------------------------------------------
@@ -1075,7 +1081,6 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '-------------------------------------------------------------------------------
     'Enabling from a copy that does not own the runtime stores the value and
     'refuses, without adding an entry
-        M_ContextMenu_Remove
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
         M_Settings_SetShowRightClick True
         TST_DP_AssertTrue "SetShowRightClick True refuses under a foreign lease", _
@@ -1085,9 +1090,13 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertEqualsLong _
             "SetShowRightClick True adds no entry under a foreign lease", _
             0, TST_DP_ContextMenuControlCount()
-    'Give the owner its registered entries. The direct update stands in for the
-    'owner's own registration; it is not the path under test
+    'The update itself adds nothing either, whoever calls it
         M_ContextMenu_Update
+        TST_DP_AssertEqualsLong _
+            "A direct menu update adds no entry under a foreign lease", _
+            0, TST_DP_ContextMenuControlCount()
+    'Give the owner its registered entries, with the token of its lease
+        TST_DP_PlantMenuEntriesForTest OwnerToken
         MenuBefore = TST_DP_ContextMenuControlCount()
         TST_DP_AssertTrue "Setter setup: the owner's right-click entries exist", _
             (MenuBefore > 0)
@@ -1110,8 +1119,13 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertEqualsLong _
             "Unchanged SetShowRightClick keeps the owner's entries", _
             MenuBefore, TST_DP_ContextMenuControlCount()
-    'Remove the stand-in entries
+    'A direct removal keeps them as well
         M_ContextMenu_Remove
+        TST_DP_AssertEqualsLong _
+            "A direct menu removal keeps the owner's entries under a foreign lease", _
+            MenuBefore, TST_DP_ContextMenuControlCount()
+    'Remove the stand-in entries
+        TST_DP_DeleteMenuEntriesForTest
 
 '-------------------------------------------------------------------------------
 ' FOREIGN LEASE + GRID-ICON SETTER

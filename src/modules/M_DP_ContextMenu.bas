@@ -14,7 +14,9 @@ Option Private Module
 ' WHY THIS EXISTS
 '   CommandBars are shared by every workbook and add-in in the Excel
 '   process. One module owns the tagged entry, so adding, removing and
-'   proving removal use the same identity (#57)
+'   proving removal use the same identity (#57). The tag names the product;
+'   the owner token in Parameter names the copy that added the entry, so one
+'   copy never removes the entry of another one that is running (#14)
 '
 ' INPUTS
 '   None at module level
@@ -25,7 +27,8 @@ Option Private Module
 ' BEHAVIOR
 '   Provides:
 '     - M_ContextMenu_Update and M_ContextMenu_EnsureForRightClick
-'     - M_ContextMenu_Remove, best-effort removal
+'     - M_ContextMenu_Remove, best-effort removal of this copy's entries and
+'       of leftovers
 '     - M_ContextMenu_TryRemove, removal verified on every Cell and
 '       List Range Popup bar, used by lifecycle cleanup
 '
@@ -36,18 +39,23 @@ Option Private Module
 '   Office CommandBars object model
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ShowRightClick, M_Settings_EnsureLoaded)
-'   M_DP_Lease (M_Lease_IsOwner, M_Lease_TryReclaimVanished)
+'   M_DP_Lease (M_Lease_IsOwner, M_Lease_LocalOwnerId, M_Lease_ReadOwner,
+'   M_Lease_TryReclaimVanished)
 '
 ' NOTES
 '   The entry runs the facade callback DP_Click. Its tag keeps the legacy
 '   VBA_DATETIMEPICKER identifier for backward compatibility
+'
+'   Excel keeps one copy of its command bars per window, and
+'   Application.CommandBars reaches those of the active window only. Every
+'   procedure here therefore acts on the menus of the active window
 '
 '   Option Private Module keeps every procedure out of other VBA projects
 '   and out of the macro dialog. Procedures are Public only where another
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -77,10 +85,9 @@ Public Sub M_ContextMenu_Update()
 '   Synchronizes DatePicker right-click menu integration with the current setting
 '
 ' WHY THIS EXISTS
-'   Context-menu entries should be added, detected, and removed consistently
-'   using the DatePicker stable tag. Centralizing the update policy keeps menu
-'   state aligned with persisted settings and avoids duplicate or stale command
-'   bar controls
+'   Context-menu entries must be added, detected and removed with one identity.
+'   Centralizing the update policy keeps menu state aligned with persisted
+'   settings and avoids duplicate or stale command-bar controls
 '
 ' INPUTS
 '   None
@@ -91,6 +98,9 @@ Public Sub M_ContextMenu_Update()
 ' BEHAVIOR
 '   Ensures settings are loaded, then adds DatePicker right-click entries when
 '   gDP_ShowRightClick is True and removes them when gDP_ShowRightClick is False
+'
+'   Only the copy that owns the runtime adds an entry. A copy that does not own
+'   it adds nothing and removes nothing that belongs to the running copy
 '
 ' ERROR POLICY
 '   Raises unexpected failures back to the caller with this procedure name as
@@ -110,13 +120,13 @@ Public Sub M_ContextMenu_Update()
 '   and M_ContextMenu_Remove
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-06
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_ContextMenu_Update"
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_Update"  'Current procedure name
 
     Dim ErrorNumber             As Long          'Captured error number
     Dim ErrorDescription        As String        'Captured error description
@@ -170,8 +180,8 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '                          RIGHT-CLICK MENU RE-ENSURE
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Restores a missing DatePicker right-click entry just before Excel shows a
-'   cell context menu
+'   Brings the DatePicker right-click entry of the active window in line with
+'   the current setting just before Excel shows a cell context menu
 '
 ' WHY THIS EXISTS
 '   The entry is a temporary command-bar control added once by DP_Start. When
@@ -181,6 +191,10 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '   gone as well, so the copy still held its owner token but could no longer
 '   prove ownership. Re-ensuring on demand repairs both, whenever and by
 '   whatever they were removed
+'
+'   Excel also keeps one copy of the menus per window, and an entry can be
+'   added or removed only in the active one. The right-click is the moment the
+'   other windows can be corrected (#14)
 '
 ' INPUTS
 '   None
@@ -193,10 +207,10 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '   the free lease through the silent admission path. A lease held by anyone
 '   else, or unreadable, is never taken, and a project without a token never
 '   claims one here
-'   Does nothing unless this project then owns the runtime lease and the
-'   right-click setting is enabled
-'   Otherwise delegates to M_ContextMenu_Add, which adds an entry only to bars
-'   that do not already carry one
+'   Does nothing unless this project then owns the runtime lease
+'   Otherwise delegates to M_ContextMenu_Update: with the setting enabled each
+'   bar ends with this copy's entry and no leftover, with the setting disabled
+'   no entry remains
 '
 ' ERROR POLICY
 '   Best-effort. Never raises: it runs from an Excel event, before the menu is
@@ -205,13 +219,10 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 ' DEPENDENCIES
 '   M_Lease_IsOwner
 '   M_Lease_TryReclaimVanished
-'   M_Settings_EnsureLoaded
-'   M_ContextMenu_Add
-'   gDP_ShowRightClick
+'   M_ContextMenu_Update
 '
 ' NOTES
-'   Only adds. Removing entries when the setting is disabled stays with
-'   M_ContextMenu_Update, so this path can never change the user's setting
+'   Applies the setting and never changes it
 '
 '   A copy that does not own the runtime never touches the shared menus, which
 '   keeps the one-provider rule intact. Reclaiming a vanished lease is the same
@@ -219,13 +230,13 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '   that last held it
 '
 ' Author: Daniele Penza
-' Updated: 2026-10-03
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_ContextMenu_EnsureForRightClick"
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_EnsureForRightClick"    'Current procedure name
 
     Dim ErrorNumber             As Long          'Captured error number
     Dim ErrorDescription        As String        'Captured error description
@@ -237,23 +248,19 @@ Public Sub M_ContextMenu_EnsureForRightClick()
         On Error GoTo ErrorHandler
 
 '-------------------------------------------------------------------------------
-' CHECK OWNERSHIP AND SETTING
+' CHECK OWNERSHIP
 '-------------------------------------------------------------------------------
     'Only the copy that owns the runtime may touch the shared right-click menus
         If Not M_Lease_IsOwner() Then
             'Only a copy that held the lease may reclaim it, and only while it is free
             If Not M_Lease_TryReclaimVanished(PROC_NAME) Then Exit Sub
         End If
-    'Ensure settings are loaded before reading the right-click feature flag
-        M_Settings_EnsureLoaded
-    'Leave a disabled entry alone; removal belongs to M_ContextMenu_Update
-        If Not gDP_ShowRightClick Then Exit Sub
 
 '-------------------------------------------------------------------------------
-' RESTORE MISSING ENTRIES
+' APPLY THE SETTING TO THE ACTIVE WINDOW
 '-------------------------------------------------------------------------------
-    'Add the entry to every supported bar that lost it; existing entries stay
-        M_ContextMenu_Add
+    'Restore a lost entry and clear leftovers, or clear a disabled entry
+        M_ContextMenu_Update
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -300,10 +307,12 @@ Private Sub M_ContextMenu_Add()
 '   Nothing
 '
 ' BEHAVIOR
+'   Exits when this project does not own the runtime lease
 '   Adds the DatePicker right-click entry to every standard cell context menu
 '   Adds the DatePicker right-click entry to every table / list range context
 '   menu
-'   Delegates duplicate-control prevention to M_ContextMenu_AddToCommandBar
+'   Delegates leftover removal and duplicate-control prevention to
+'   M_ContextMenu_AddToCommandBar
 '   Delegates command-bar resolution to M_ContextMenu_GetCommandBars
 '
 ' ERROR POLICY
@@ -311,14 +320,18 @@ Private Sub M_ContextMenu_Add()
 '   Preserves the original error number and description
 '
 ' DEPENDENCIES
+'   M_Lease_IsOwner
 '   M_ContextMenu_GetCommandBars
 '   M_ContextMenu_AddToCommandBar
 '   Application.CommandBars
 '
 ' NOTES
+'   Ownership is checked here as well as by the callers. An entry carries the
+'   token of the lease, so a copy without the lease has no identity to write
+'
 '   Duplicate-control prevention should remain inside
 '   M_ContextMenu_AddToCommandBar because that routine owns command-bar mutation
-'   logic and stable-tag checks
+'   logic and entry identity checks
 '
 '   This routine owns only the list of supported right-click command bars
 '
@@ -331,15 +344,15 @@ Private Sub M_ContextMenu_Add()
 '   extra coverage can never make a start fail that used to succeed
 '
 ' Author: Daniele Penza
-' Updated: 2026-10-01
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME                    As String = "M_ContextMenu_Add"  'Current procedure name
-    Const CELL_COMMAND_BAR_NAME        As String = "Cell"               'Standard cell context menu
-    Const LIST_RANGE_COMMAND_BAR_NAME  As String = "List Range Popup"   'Table / list range context menu
+    Const PROC_NAME                    As String = "M_DP_ContextMenu.M_ContextMenu_Add" 'Current procedure name
+    Const CELL_COMMAND_BAR_NAME        As String = "Cell"                               'Standard cell context menu
+    Const LIST_RANGE_COMMAND_BAR_NAME  As String = "List Range Popup"                   'Table / list range context menu
 
     Dim HandlerStep                    As String                        'Current handler step for diagnostics
     Dim ErrorNumber                    As Long                          'Captured error number
@@ -354,6 +367,18 @@ Private Sub M_ContextMenu_Add()
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
+
+'-------------------------------------------------------------------------------
+' VERIFY OWNERSHIP
+'-------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Verify provider ownership"
+    'Only the copy that owns the runtime has a token to put on an entry
+        If Not M_Lease_IsOwner() Then
+            Debug.Print PROC_NAME & _
+                " | Skipped | This copy does not own the runtime"
+            Exit Sub
+        End If
 
 '-------------------------------------------------------------------------------
 ' ADD STANDARD CELL CONTEXT MENU ENTRIES
@@ -419,7 +444,8 @@ Public Sub M_ContextMenu_Remove()
 '                            REMOVE RIGHT-CLICK MENU
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Removes DatePicker entries from the supported Excel right-click menus
+'   Removes this copy's DatePicker entries, and leftovers that belong to no
+'   running copy, from the supported Excel right-click menus
 '
 ' WHY THIS EXISTS
 '   DatePicker right-click integration targets more than one Excel context menu.
@@ -434,9 +460,11 @@ Public Sub M_ContextMenu_Remove()
 '   Nothing
 '
 ' BEHAVIOR
-'   Removes the DatePicker right-click entry from:
+'   Visits:
 '     - every standard cell context menu
 '     - every table / list range context menu
+'   On each one removes the entries M_ContextMenu_MayRemove allows. The entry
+'   of another copy that is running stays
 '
 ' ERROR POLICY
 '   Delegates best-effort removal to M_ContextMenu_RemoveFromCommandBar
@@ -448,33 +476,37 @@ Public Sub M_ContextMenu_Remove()
 '   Application.CommandBars
 '
 ' NOTES
-'   Stable-tag based deletion should remain inside
-'   M_ContextMenu_RemoveFromCommandBar because that routine owns the command-bar
-'   mutation logic and DatePicker control identification policy
+'   Deletion should remain inside M_ContextMenu_RemoveFromCommandBar because
+'   that routine owns the command-bar mutation logic
 '
 '   This routine owns only the list of supported right-click command bars
 '
 '   Every bar sharing a supported name is cleaned, including the Page Layout
 '   "Cell" bar, so an entry added there cannot outlive teardown (#114)
 '
+'   Copies of the entry in other windows stay until the owner serves a
+'   right-click there, because only the menus of the active window are reachable
+'
 ' Author: Daniele Penza
-' Updated: 2026-10-01
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const CELL_COMMAND_BAR_NAME         As String = "Cell"
-    Const LIST_RANGE_COMMAND_BAR_NAME   As String = "List Range Popup"
+    Const PROC_NAME As String = "M_DP_ContextMenu.M_ContextMenu_Remove"    'Current procedure name
 
-    Dim TargetBar                       As Variant      'Current command bar
+    Const CELL_COMMAND_BAR_NAME         As String = "Cell"              'Standard cell context menu
+    Const LIST_RANGE_COMMAND_BAR_NAME   As String = "List Range Popup"  'Table / list range context menu
+
+    Dim TargetBar                       As Variant                      'Current command bar
 
 '-------------------------------------------------------------------------------
 ' REMOVE STANDARD CELL CONTEXT MENU ENTRIES
 '-------------------------------------------------------------------------------
     'Remove from every standard cell context menu
         For Each TargetBar In M_ContextMenu_GetCommandBars(CELL_COMMAND_BAR_NAME)
-            M_ContextMenu_RemoveFromCommandBar TargetBar
+            M_ContextMenu_RemoveFromCommandBar TargetBar, False
         Next TargetBar
 
 '-------------------------------------------------------------------------------
@@ -482,7 +514,7 @@ Public Sub M_ContextMenu_Remove()
 '-------------------------------------------------------------------------------
     'Remove from every table / list range context menu
         For Each TargetBar In M_ContextMenu_GetCommandBars(LIST_RANGE_COMMAND_BAR_NAME)
-            M_ContextMenu_RemoveFromCommandBar TargetBar
+            M_ContextMenu_RemoveFromCommandBar TargetBar, False
         Next TargetBar
 
 '-------------------------------------------------------------------------------
@@ -791,9 +823,9 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '
 ' WHY THIS EXISTS
 '   DatePicker right-click integration can target multiple Excel context menus.
-'   The actual command-bar mutation must remain centralized so duplicate
-'   detection, stable tagging, button placement, and button configuration stay
-'   consistent across all supported menus
+'   The actual command-bar mutation must remain centralized so leftover removal,
+'   duplicate detection, tagging, ownership, button placement and button
+'   configuration stay consistent across all supported menus
 '
 ' INPUTS
 '   TargetCommandBar
@@ -803,16 +835,19 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '   Nothing
 '
 ' BEHAVIOR
-'   Exits when no command bar is supplied, exits when the DatePicker control is
-'   already present, otherwise adds a temporary command-bar button and configures
-'   its action, icon, caption, tag, and grouping
+'   Exits when no command bar is supplied. Removes entries that belong to no
+'   running copy, then exits when this copy's own entry is already present.
+'   Otherwise adds a temporary command-bar button and configures its action,
+'   icon, caption, tag, owner token and grouping
 '
 ' ERROR POLICY
 '   Raises unexpected command-bar mutation failures back to the caller with this
 '   procedure name as the error source
 '
 ' DEPENDENCIES
-'   M_ContextMenu_ContainsDatePicker
+'   M_ContextMenu_RemoveFromCommandBar
+'   M_ContextMenu_ContainsOwnEntry
+'   M_Lease_LocalOwnerId
 '   M_GetQualifiedMacroName
 '   CommandBar.Controls.Add
 '   CommandBarButton
@@ -824,21 +859,25 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '   DP_Click
 '
 ' NOTES
-'   Duplicate prevention is based on M_ContextMenu_ContainsDatePicker
+'   The caller has verified that this project owns the runtime lease
+'
+'   A leftover is removed rather than reused: its action names the workbook
+'   that added it, which can be closed or can no longer own the runtime
 '
 '   The control is added as Temporary so Excel does not persist it permanently
 '   into the command-bar customization layer
 '
-'   The stable tag is the authoritative identifier used later for cleanup
+'   The tag identifies the product and Parameter carries the owner token.
+'   Together they are the identifier used later for cleanup
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-06
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_ContextMenu_AddToCommandBar"
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_AddToCommandBar"    'Current procedure name
 
     Dim ButtonControl           As CommandBarButton     'Created command-bar button
     Dim ErrorNumber             As Long                 'Captured error number
@@ -857,10 +896,12 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
         If TargetCommandBar Is Nothing Then Exit Sub
 
 '-------------------------------------------------------------------------------
-' AVOID DUPLICATE CONTROL
+' RECLAIM LEFTOVERS AND AVOID A DUPLICATE
 '-------------------------------------------------------------------------------
-    'Exit when the DatePicker control is already present
-        If M_ContextMenu_ContainsDatePicker(TargetCommandBar) Then Exit Sub
+    'Remove entries of copies that are no longer running, keeping this copy's own
+        M_ContextMenu_RemoveFromCommandBar TargetCommandBar, True
+    'Exit when this copy's own entry is already present
+        If M_ContextMenu_ContainsOwnEntry(TargetCommandBar) Then Exit Sub
 
 '-------------------------------------------------------------------------------
 ' ADD BUTTON
@@ -880,6 +921,7 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
             .FaceId = DP_CONTEXT_MENU_FACEID
             .Caption = DP_CONTEXT_MENU_CAPTION
             .Tag = DP_CONTEXT_MENU_TAG
+            .Parameter = M_Lease_LocalOwnerId()
             .BeginGroup = True
         End With
 
@@ -906,23 +948,28 @@ ErrorHandler:
 
 End Sub
 
-Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As CommandBar)
-
+Private Sub M_ContextMenu_RemoveFromCommandBar( _
+    ByVal TargetCommandBar As CommandBar, _
+    ByVal KeepOwnEntry As Boolean)
 '
 '-------------------------------------------------------------------------------
 '                            REMOVE FROM COMMAND BAR
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Removes DatePicker controls from one Excel command bar
+'   Removes DatePicker entries from one Excel command bar
 '
 ' WHY THIS EXISTS
 '   DatePicker right-click menu entries are transient Excel UI controls. They
-'   must be removable by stable tag so menu cleanup remains reliable after
-'   settings changes, workbook close, add-in unload, or runtime repair
+'   must be removable by tag and owner token, so cleanup stays reliable after
+'   settings changes, workbook close, add-in unload or runtime repair, and
+'   never takes the entry of another copy that is running (#14)
 '
 ' INPUTS
 '   TargetCommandBar
 '     CommandBar object to clean
+'
+'   KeepOwnEntry
+'     True to remove leftovers only and keep the entry of this copy
 '
 ' RETURNS
 '   Nothing
@@ -932,23 +979,23 @@ Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As Command
 '   Reads the command-bar control count defensively
 '   Exits safely when command-bar controls cannot be inspected
 '   Scans the command-bar controls backwards
-'   Deletes every control whose Tag matches DP_CONTEXT_MENU_TAG
+'   Deletes every DatePicker entry that M_ContextMenu_MayRemove allows, except
+'   this copy's own entry when KeepOwnEntry is True
 '
 ' ERROR POLICY
 '   Best-effort cleanup
 '
-'   Missing, protected, stale, or otherwise non-readable command-bar controls
-'   are skipped and logged to the Immediate Window
-'
-'   Missing, protected, stale, or otherwise non-removable command-bar controls
-'   are skipped and logged to the Immediate Window
+'   Missing, protected, stale, or otherwise non-readable or non-removable
+'   command-bar controls are skipped and logged to the Immediate Window
 '
 '   Does not raise outward
 '
 ' DEPENDENCIES
 '   CommandBar
 '   CommandBarControl
-'   DP_CONTEXT_MENU_TAG
+'   M_ContextMenu_TryReadEntry
+'   M_ContextMenu_IsOwnToken
+'   M_ContextMenu_MayRemove
 '
 ' NOTES
 '   The backward scan is intentional because controls are deleted while the
@@ -958,23 +1005,23 @@ Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As Command
 '   change with localization or UI wording
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-06
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_ContextMenu_RemoveFromCommandBar" 'Current procedure name
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_RemoveFromCommandBar"   'Current procedure name
 
-    Dim Index                   As Long       'CommandBar control index
-    Dim ControlCount            As Long       'CommandBar control count
-    Dim ControlTag              As String     'Current control tag
-    Dim CountErrNumber          As Long       'Captured controls-count error number
-    Dim CountErrDescription     As String     'Captured controls-count error description
-    Dim DeleteErrNumber         As Long       'Captured delete error number
-    Dim DeleteErrDescription    As String     'Captured delete error description
-    Dim ReadErrNumber           As Long       'Captured tag-read error number
-    Dim ReadErrDescription      As String     'Captured tag-read error description
+    Dim ControlItem             As CommandBarControl    'Control being inspected
+    Dim Index                   As Long                 'CommandBar control index
+    Dim ControlCount            As Long                 'CommandBar control count
+    Dim EntryToken              As String               'Owner token of the current entry
+    Dim RemoveEntry             As Boolean              'True when the current entry is to be deleted
+    Dim CountErrNumber          As Long                 'Captured controls-count error number
+    Dim CountErrDescription     As String               'Captured controls-count error description
+    Dim DeleteErrNumber         As Long                 'Captured delete error number
+    Dim DeleteErrDescription    As String               'Captured delete error description
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1011,44 +1058,27 @@ Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As Command
         End If
 
 '-------------------------------------------------------------------------------
-' REMOVE DATEPICKER CONTROLS
+' REMOVE DATEPICKER ENTRIES
 '-------------------------------------------------------------------------------
     'Loop backward through controls so deletion does not disturb pending indexes
         For Index = ControlCount To 1 Step -1
-            'Reset the current control tag
-            ControlTag = vbNullString
-            'Reset tag-read diagnostics
-            ReadErrNumber = 0
-            'Reset tag-read diagnostic description
-            ReadErrDescription = vbNullString
-            'Clear any pending error before reading the tag
-            Err.Clear
-            'Read the current control tag
-            ControlTag = VBA.CStr(TargetCommandBar.Controls(Index).Tag)
-            'Capture tag-read error number
-            ReadErrNumber = Err.Number
-            'Capture tag-read error description
-            ReadErrDescription = Err.Description
-            'Clear any suppressed tag-read error
-            Err.Clear
-            'Write diagnostics only when tag read failed
-            If ReadErrNumber <> 0 Then
-                Debug.Print PROC_NAME & _
-                    " | Step=ReadTag" & _
-                    " | Index=" & VBA.CStr(Index) & _
-                    " | Error=" & VBA.CStr(ReadErrNumber) & _
-                    " | " & ReadErrDescription
+            'Resolve the control, leaving Nothing when it cannot be reached
+            Set ControlItem = Nothing
+            Set ControlItem = TargetCommandBar.Controls(Index)
+            'Decide whether this control is an entry this call may delete
+            RemoveEntry = False
+            If M_ContextMenu_TryReadEntry(ControlItem, EntryToken) Then
+                RemoveEntry = M_ContextMenu_MayRemove(EntryToken)
+                If KeepOwnEntry Then
+                    If M_ContextMenu_IsOwnToken(EntryToken) Then RemoveEntry = False
+                End If
             End If
-            'Delete DatePicker controls by stable tag
-            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                'Reset delete diagnostics
-                DeleteErrNumber = 0
-                'Reset delete diagnostic description
-                DeleteErrDescription = vbNullString
+            'Delete the entry
+            If RemoveEntry Then
                 'Clear any pending error before deleting the control
                 Err.Clear
                 'Delete the matching DatePicker control
-                TargetCommandBar.Controls(Index).Delete
+                ControlItem.Delete
                 'Capture delete error number
                 DeleteErrNumber = Err.Number
                 'Capture delete error description
@@ -1070,6 +1100,8 @@ Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As Command
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
 ExitProcedure:
+    'Release object reference
+        Set ControlItem = Nothing
     'Clear any suppressed cleanup error
         Err.Clear
     'Restore normal error handling
@@ -1077,32 +1109,33 @@ ExitProcedure:
 
 End Sub
 
-Private Function M_ContextMenu_ContainsDatePicker(ByVal TargetCommandBar As CommandBar) As Boolean
+Private Function M_ContextMenu_ContainsOwnEntry(ByVal TargetCommandBar As CommandBar) As Boolean
 
 '
 '-------------------------------------------------------------------------------
-'                          CONTAINS DATEPICKER CONTROL
+'                        CONTAINS THIS COPY'S OWN ENTRY
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns whether one Excel command bar already contains a DatePicker control
+'   Returns whether one Excel command bar already contains the DatePicker entry
+'   that this copy added
 '
 ' WHY THIS EXISTS
 '   DatePicker right-click menu integration must avoid duplicate controls when
 '   menus are refreshed, settings are reapplied, workbooks are activated, or the
-'   runtime is repaired
+'   runtime is repaired. The entry of another copy does not count: its action
+'   opens that copy, not this one (#14)
 '
 ' INPUTS
 '   TargetCommandBar
 '     CommandBar object to inspect
 '
 ' RETURNS
-'   True when a control tagged with DP_CONTEXT_MENU_TAG is found
+'   True when a DatePicker entry with this copy's owner token is found
 '   False when no matching control is found or the command bar cannot be scanned
 '
 ' BEHAVIOR
-'   Exits safely when no command bar is supplied, scans each command-bar control,
-'   reads the control Tag defensively, and returns True as soon as the stable
-'   DatePicker tag is found
+'   Exits safely when no command bar is supplied, then scans the controls and
+'   returns True at the first entry that carries this copy's token
 '
 ' ERROR POLICY
 '   Safe-default predicate
@@ -1113,35 +1146,31 @@ Private Function M_ContextMenu_ContainsDatePicker(ByVal TargetCommandBar As Comm
 ' DEPENDENCIES
 '   CommandBar
 '   CommandBarControl
-'   DP_CONTEXT_MENU_TAG
+'   M_ContextMenu_TryReadEntry
+'   M_ContextMenu_IsOwnToken
 '
 ' NOTES
-'   Matching by Tag is preferred over matching by Caption because captions may
-'   change with localization or UI wording
-'
 '   This function does not mutate the command bar
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-06
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_ContextMenu_ContainsDatePicker"
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_ContainsOwnEntry"   'Current procedure name
 
-    Dim ControlItem             As CommandBarControl     'CommandBar control being inspected
-    Dim ControlTag              As String                'Current control tag
-    Dim ReadErrNumber           As Long                  'Captured tag-read error number
-    Dim ReadErrDescription      As String                'Captured tag-read error description
-    Dim ErrorNumber             As Long                  'Captured runtime error number
-    Dim ErrorDescription        As String                'Captured runtime error description
+    Dim ControlItem             As CommandBarControl    'CommandBar control being inspected
+    Dim EntryToken              As String               'Owner token of the current entry
+    Dim ErrorNumber             As Long                 'Captured runtime error number
+    Dim ErrorDescription        As String               'Captured runtime error description
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
 '-------------------------------------------------------------------------------
     'Set safe default
-        M_ContextMenu_ContainsDatePicker = False
+        M_ContextMenu_ContainsOwnEntry = False
     'Enable safe-default error handling
         On Error GoTo ErrorHandler
 
@@ -1154,37 +1183,13 @@ Private Function M_ContextMenu_ContainsDatePicker(ByVal TargetCommandBar As Comm
 '-------------------------------------------------------------------------------
 ' SCAN COMMAND-BAR CONTROLS
 '-------------------------------------------------------------------------------
-    'Loop through command-bar controls
+    'Stop at the first entry that carries this copy's token
         For Each ControlItem In TargetCommandBar.Controls
-            'Reset current control tag
-            ControlTag = vbNullString
-            'Reset tag-read diagnostics
-            ReadErrNumber = 0
-            'Reset tag-read diagnostic description
-            ReadErrDescription = vbNullString
-            'Suppress tag-read errors for unusual command-bar controls
-            On Error Resume Next
-            'Read the current control tag
-            ControlTag = VBA.CStr(ControlItem.Tag)
-            'Capture tag-read error number
-            ReadErrNumber = Err.Number
-            'Capture tag-read error description
-            ReadErrDescription = Err.Description
-            'Clear any suppressed tag-read error
-            Err.Clear
-            'Restore safe-default error handling
-            On Error GoTo ErrorHandler
-            'Write diagnostics only when tag read failed
-            If ReadErrNumber <> 0 Then
-                Debug.Print PROC_NAME & _
-                    " | Step=ReadTag" & _
-                    " | Error=" & VBA.CStr(ReadErrNumber) & _
-                    " | " & ReadErrDescription
-            End If
-            'Return True when the DatePicker stable tag is found
-            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                M_ContextMenu_ContainsDatePicker = True
-                Exit Function
+            If M_ContextMenu_TryReadEntry(ControlItem, EntryToken) Then
+                If M_ContextMenu_IsOwnToken(EntryToken) Then
+                    M_ContextMenu_ContainsOwnEntry = True
+                    Exit For
+                End If
             End If
         Next ControlItem
 
@@ -1207,13 +1212,236 @@ ErrorHandler:
     'Release object reference
         Set ControlItem = Nothing
     'Return the safe default
-        M_ContextMenu_ContainsDatePicker = False
+        M_ContextMenu_ContainsOwnEntry = False
     'Write diagnostics without interrupting context-menu synchronization
         Debug.Print PROC_NAME & _
             " | Error=" & VBA.CStr(ErrorNumber) & _
             " | " & ErrorDescription
     'Clear the suppressed predicate error
         Err.Clear
+
+End Function
+
+'
+'-------------------------------------------------------------------------------
+'
+'                                ENTRY OWNERSHIP
+'
+'-------------------------------------------------------------------------------
+'
+
+Private Function M_ContextMenu_TryReadEntry( _
+    ByVal ControlItem As CommandBarControl, _
+    ByRef EntryToken As String) As Boolean
+'
+'-------------------------------------------------------------------------------
+'                           READ ONE DATEPICKER ENTRY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Reports whether one command-bar control is a DatePicker entry, and returns
+'   its owner token
+'
+' WHY THIS EXISTS
+'   Adding and removing need the same identity check. Reading the tag and the
+'   token in one place keeps an unreadable control from being taken for an entry
+'
+' INPUTS
+'   ControlItem
+'     Command-bar control to inspect
+'
+'   EntryToken
+'     Receives the owner token of the entry. Empty for an entry added by a
+'     release without tokens, and when the function returns False
+'
+' RETURNS
+'   True when the control carries DP_CONTEXT_MENU_TAG and its token was read
+'   False otherwise
+'
+' BEHAVIOR
+'   Reads Tag, compares it with the DatePicker tag, then reads Parameter
+'
+' ERROR POLICY
+'   Never raises outward. A control whose tag or token cannot be read is not
+'   reported as an entry, so it is never deleted, and is logged to the Immediate
+'   Window
+'
+' DEPENDENCIES
+'   CommandBarControl
+'   DP_CONTEXT_MENU_TAG
+'
+' NOTES
+'   M_ContextMenu_BarIsClean reads the controls itself, because there an
+'   unreadable control has to fail the verification
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_TryReadEntry"   'Current procedure name
+
+    Dim ControlTag              As String   'Tag of the control
+    Dim ReadErrNumber           As Long     'Captured read error number
+    Dim ReadErrDescription      As String   'Captured read error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Set safe default results
+        M_ContextMenu_TryReadEntry = False
+        EntryToken = VBA.vbNullString
+    'Suppress read errors for unusual command-bar controls
+        On Error Resume Next
+        Err.Clear
+
+'-------------------------------------------------------------------------------
+' READ THE TAG AND THE TOKEN
+'-------------------------------------------------------------------------------
+    'Read the tag, and the token only when the tag is the DatePicker one
+        ControlTag = VBA.CStr(ControlItem.Tag)
+        If Err.Number = 0 Then
+            If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
+                EntryToken = VBA.CStr(ControlItem.Parameter)
+                M_ContextMenu_TryReadEntry = (Err.Number = 0)
+            End If
+        End If
+    'Capture the read error number
+        ReadErrNumber = Err.Number
+    'Capture the read error description
+        ReadErrDescription = Err.Description
+    'Clear any suppressed read error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+'-------------------------------------------------------------------------------
+' DIAGNOSTICS
+'-------------------------------------------------------------------------------
+    'Write diagnostics only when the control could not be read
+        If ReadErrNumber <> 0 Then
+            Debug.Print PROC_NAME & _
+                " | Error=" & VBA.CStr(ReadErrNumber) & _
+                " | " & ReadErrDescription
+        End If
+
+End Function
+
+Private Function M_ContextMenu_IsOwnToken(ByVal EntryToken As String) As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                           IS THIS COPY'S OWN TOKEN
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether an entry token is the owner token this copy holds
+'
+' WHY THIS EXISTS
+'   A project that holds no token owns no entry. Comparing two empty strings
+'   would make every entry without a token look like its own
+'
+' INPUTS
+'   EntryToken
+'     Owner token read from an entry
+'
+' RETURNS
+'   True when this copy holds a token and the entry carries the same one
+'
+' BEHAVIOR
+'   Compares the entry token with the local owner token
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   M_Lease_LocalOwnerId
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim LocalToken              As String   'Owner token this copy holds
+
+'-------------------------------------------------------------------------------
+' COMPARE
+'-------------------------------------------------------------------------------
+    'Read the token of this copy; without one no entry is its own
+        LocalToken = M_Lease_LocalOwnerId()
+        If VBA.LenB(LocalToken) = 0 Then Exit Function
+    'Compare the entry token with it
+        M_ContextMenu_IsOwnToken = _
+            (VBA.StrComp(EntryToken, LocalToken, vbBinaryCompare) = 0)
+
+End Function
+
+Private Function M_ContextMenu_MayRemove(ByVal EntryToken As String) As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                        MAY THIS COPY REMOVE THE ENTRY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether this copy may remove an entry with the given owner token
+'
+' WHY THIS EXISTS
+'   The tag names the product, not the copy. Removing by tag alone deletes the
+'   entry of whichever copy is running, so the token decides (#14)
+'
+' INPUTS
+'   EntryToken
+'     Owner token read from the entry. Empty for an entry added by a release
+'     without tokens
+'
+' RETURNS
+'   True when the entry is this copy's own, or when no other copy holds the
+'   runtime lease
+'   False when another copy holds the lease, or the lease cannot be read
+'
+' BEHAVIOR
+'   Allows this copy's own entry at any time. Allows any other entry when this
+'   copy owns the lease or no lease exists
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   M_ContextMenu_IsOwnToken
+'   M_Lease_IsOwner
+'   M_Lease_ReadOwner
+'
+' NOTES
+'   Only one copy at a time is admitted to the runtime. While this copy holds
+'   the lease, or nobody does, an entry with another token or with none was left
+'   by a copy that no longer runs, so it is a leftover
+'
+'   Under the lease of another copy everything that is not this copy's own stays,
+'   including an entry without a token: the lease holder can be an earlier
+'   release, whose live entry has none
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECIDE
+'-------------------------------------------------------------------------------
+    'The entry of this copy can always be removed
+        If M_ContextMenu_IsOwnToken(EntryToken) Then
+            M_ContextMenu_MayRemove = True
+    'The runtime owner may remove what earlier copies left
+        ElseIf M_Lease_IsOwner() Then
+            M_ContextMenu_MayRemove = True
+    'Without the lease, a leftover is free only when nobody holds it
+        Else
+            M_ContextMenu_MayRemove = (VBA.LenB(M_Lease_ReadOwner()) = 0)
+        End If
 
 End Function
 
@@ -1231,11 +1459,11 @@ Private Function M_ContextMenu_BarIsClean( _
     ByRef ErrorDescription As String) As Boolean
 '
 '-------------------------------------------------------------------------------
-'          ARE ALL SAME-NAMED COMMAND BARS FREE OF DATEPICKER CONTROLS
+'           ARE ALL SAME-NAMED COMMAND BARS FREE OF REMOVABLE ENTRIES
 '-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reports whether any command bar with the given name still carries a
-'   DatePicker control
+'   DatePicker entry this copy should have removed
 '
 ' WHY THIS EXISTS
 '   M_ContextMenu_Remove suppresses its own errors, so calling it proves nothing.
@@ -1247,20 +1475,23 @@ Private Function M_ContextMenu_BarIsClean( _
 '     Name of the bars to inspect
 '
 '   ErrorNumber, ErrorDescription
-'     Receive the failure when no bar resolves or a control remains
+'     Receive the failure when no bar resolves or an entry remains
 '
 ' RETURNS
-'   True when at least one bar resolves and none carries a tagged control
+'   True when at least one bar resolves and none carries an entry that
+'   M_ContextMenu_MayRemove allows this copy to remove
 '
 ' BEHAVIOR
 '   Resolves every bar with the name and scans each one's controls for the
-'   DatePicker tag
+'   DatePicker tag. An entry that belongs to another running copy is not a
+'   leftover of this one and does not fail the check
 '
 ' ERROR POLICY
 '   Never raises outward. An unresolvable bar is a failure, not a clean result
 '
 ' DEPENDENCIES
 '   M_ContextMenu_GetCommandBars
+'   M_ContextMenu_MayRemove
 '   DP_CONTEXT_MENU_TAG
 '
 ' NOTES
@@ -1272,12 +1503,14 @@ Private Function M_ContextMenu_BarIsClean( _
 '   integration's state also verifies its teardown
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_ContextMenu.M_ContextMenu_BarIsClean"    'Current procedure name
+
     Dim TargetBars          As Collection           'Command bars carrying the name
     Dim TargetCommandBar    As Variant              'Current command bar
     Dim ControlItem         As CommandBarControl    'Current control on the bar
@@ -1306,20 +1539,22 @@ Private Function M_ContextMenu_BarIsClean( _
         End If
 
 '-------------------------------------------------------------------------------
-' SCAN FOR DATEPICKER CONTROLS
+' SCAN FOR REMOVABLE ENTRIES
 '-------------------------------------------------------------------------------
-    'Report the first DatePicker control left on any of the bars
+    'Report the first removable DatePicker entry left on any of the bars
         For Each TargetCommandBar In TargetBars
             For Each ControlItem In TargetCommandBar.Controls
                 ControlTag = VBA.CStr(ControlItem.Tag)
                 If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                    ErrorNumber = vbObjectError + 2716
-                    ErrorDescription = "DatePicker control remained on command bar: " & _
-                        CommandBarName & " (index " & VBA.CStr(TargetCommandBar.Index) & ")"
-                    Set ControlItem = Nothing
-                    Set TargetCommandBar = Nothing
-                    Set TargetBars = Nothing
-                    Exit Function
+                    If M_ContextMenu_MayRemove(VBA.CStr(ControlItem.Parameter)) Then
+                        ErrorNumber = vbObjectError + 2716
+                        ErrorDescription = "DatePicker control remained on command bar: " & _
+                            CommandBarName & " (index " & VBA.CStr(TargetCommandBar.Index) & ")"
+                        Set ControlItem = Nothing
+                        Set TargetCommandBar = Nothing
+                        Set TargetBars = Nothing
+                        Exit Function
+                    End If
                 End If
             Next ControlItem
         Next TargetCommandBar
@@ -1365,7 +1600,8 @@ Public Function M_ContextMenu_TryRemove( _
 '                REMOVE THE CONTEXT MENU, VERIFIED ON BOTH BARS
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Removes the DatePicker context-menu entries and verifies both bars
+'   Removes the DatePicker context-menu entries this copy may remove and
+'   verifies both bars
 '
 ' WHY THIS EXISTS
 '   The component registers on the cell bar and the table bar. Verifying only one
@@ -1397,15 +1633,19 @@ Public Function M_ContextMenu_TryRemove( _
 '   M_Lifecycle_TryRemoveContextMenu, so the module that owns this
 '   integration's state also verifies its teardown
 '
+'   The entry of another copy that is running is neither removed nor reported
+'
 '   Public only so the lifecycle cleanup in M_DP_Runtime can call it
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_ContextMenu.M_ContextMenu_TryRemove"    'Current procedure name
+
     Dim LocalErrNumber      As Long         'Failure number from one bar check
     Dim LocalErrDescription As String       'Failure description from one bar check
     Dim CellClean           As Boolean      'True when the Cell bars are clean
@@ -1423,7 +1663,7 @@ Public Function M_ContextMenu_TryRemove( _
 '-------------------------------------------------------------------------------
 ' REMOVE MENU ENTRIES
 '-------------------------------------------------------------------------------
-    'Remove the DatePicker entries from every context menu
+    'Remove this copy's entries and the leftovers from every context menu
         M_ContextMenu_Remove
 
 '-------------------------------------------------------------------------------

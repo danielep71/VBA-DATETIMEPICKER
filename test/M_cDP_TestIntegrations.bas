@@ -50,7 +50,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-08
+'   2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1341,7 +1341,8 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates M_ContextMenu_EnsureForRightClick, which restores a missing
-'   right-click entry before Excel shows a cell context menu (#113)
+'   right-click entry before Excel shows a cell context menu (#113), and which
+'   entries a copy may remove (#14)
 '
 ' WHY THIS EXISTS
 '   Loaded at Excel startup, the add-in started and owned the runtime, yet its
@@ -1363,8 +1364,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '   second call adds none. With the setting disabled, asserts nothing is added.
 '   With the lease bar deleted but the token kept, asserts the lease is
 '   reclaimed and the entry restored. Under a planted foreign lease, and with no
-'   token and no lease, asserts nothing is added and no lease is taken. Restores
-'   the lease, the setting and its registration afterwards
+'   token and no lease, asserts nothing is added and no lease is taken. Then
+'   runs the ownership checks. Restores the lease, the setting and its
+'   registration afterwards
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues. Always restores state
@@ -1377,6 +1379,7 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '   M_Lease_TryAcquire
 '   M_Lease_Test_ClearOwnerToken
 '   M_Lease_Test_SilenceRefusalReport
+'   TST_DP_ContextMenu_CheckOwnership
 '   TST_DP_ForceClearLeaseForTest
 '   TST_DP_ReadLeaseOwnerForTest
 '   TST_DP_ContextMenuControlCount
@@ -1392,7 +1395,7 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '   The lease is left owned by this project on exit, as RuntimeAdmission does
 '
 ' Author: Daniele Penza
-' Updated: 2026-10-03
+' Updated: 2026-12-29
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1516,6 +1519,12 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
             0, TST_DP_ContextMenuControlCount()
 
 '-------------------------------------------------------------------------------
+' TWO COPIES: EACH ENTRY BELONGS TO ONE
+'-------------------------------------------------------------------------------
+    'Check whose entries a copy adds, replaces and removes
+        TST_DP_ContextMenu_CheckOwnership
+
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
 SuiteExit:
@@ -1542,6 +1551,183 @@ SuiteFail:
         Err.Clear
     'Restore state regardless
         Resume SuiteExit
+
+End Sub
+
+Private Sub TST_DP_ContextMenu_CheckOwnership()
+
+'
+'-------------------------------------------------------------------------------
+'                         CHECK CONTEXT MENU OWNERSHIP
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Validates that the right-click entry carries the owner token of the copy that
+'   added it, and that a copy removes only its own entry and leftovers
+'
+' WHY THIS EXISTS
+'   Two copies of the DatePicker tag their entries alike. Removal by tag deleted
+'   the entry of whichever copy was running, and a leftover of a closed copy
+'   stopped the running one from adding its own (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   As the owner: asserts one entry with the lease token per supported bar; that
+'   a right-click replaces an entry with a dead token, and one without a token,
+'   by the owner's own; that a verified removal clears its own entries and the
+'   leftovers; and that a right-click clears an entry left in the menu after the
+'   setting was turned off
+'
+'   Under the lease of another copy: asserts that removal takes this copy's own
+'   entries and keeps the other copy's and those without a token, that the
+'   verified removal then reports clean, and that an update adds nothing
+'
+' ERROR POLICY
+'   Has no handler: an error propagates to the ContextMenuResync suite, which
+'   records it and restores state
+'
+' DEPENDENCIES
+'   M_ContextMenu_Update
+'   M_ContextMenu_EnsureForRightClick
+'   M_ContextMenu_TryRemove
+'   M_Settings_SetShowRightClick
+'   M_Lease_TryAcquire
+'   TST_DP_CountMenuTokenForTest
+'   TST_DP_PlantMenuEntriesForTest
+'   TST_DP_DeleteMenuEntriesForTest
+'   TST_DP_SetLeaseOwnerForTest
+'   TST_DP_ForceClearLeaseForTest
+'   TST_DP_ReadLeaseOwnerForTest
+'   TST_DP_ContextMenuControlCount
+'
+' NOTES
+'   One project cannot be two copies. The other copy is represented by its
+'   lease token and its entries, which is all the menu code can see of it
+'
+'   Called only by TST_DP_RunSuite_ContextMenuResync, which silences the refusal
+'   report first and afterwards restores the lease, the setting and the entries.
+'   On exit the lease names the other copy and planted entries remain
+'
+' Author: Daniele Penza
+' Updated: 2026-12-29
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_cDP_TestIntegrations.TST_DP_ContextMenu_CheckOwnership"  'Current procedure name
+
+    Const OTHER_TOKEN       As String = "other-copy-token"      'Owner token of the other copy
+
+    Dim OwnToken            As String       'Lease token of this project
+    Dim BarCount            As Long         'Bars carrying a supported name
+    Dim Removed             As Boolean      'Outcome of the verified removal
+    Dim RemoveErrNumber     As Long         'Failure number of the verified removal
+    Dim RemoveErrText       As String       'Failure description of the verified removal
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Begin as the runtime owner with no entry on any bar
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Ownership setup acquires a free lease", _
+            M_Lease_TryAcquire()
+        OwnToken = TST_DP_ReadLeaseOwnerForTest()
+        TST_DP_DeleteMenuEntriesForTest
+        TST_DP_AssertEqualsLong "Ownership setup leaves no entry on any bar", _
+            0, TST_DP_ContextMenuControlCount()
+        M_Settings_SetShowRightClick True
+
+'-------------------------------------------------------------------------------
+' OWNER: THE ENTRY CARRIES THE LEASE TOKEN
+'-------------------------------------------------------------------------------
+    'Count the supported bars with planted entries, then clear them
+        TST_DP_DeleteMenuEntriesForTest
+        BarCount = TST_DP_PlantMenuEntriesForTest(OTHER_TOKEN)
+        TST_DP_DeleteMenuEntriesForTest
+        TST_DP_AssertTrue "At least one supported context menu exists", _
+            (BarCount >= 1)
+    'Register and read the token back
+        M_ContextMenu_Update
+        TST_DP_AssertEqualsLong "Every entry carries the token of the lease", _
+            BarCount, TST_DP_CountMenuTokenForTest(OwnToken)
+
+'-------------------------------------------------------------------------------
+' OWNER: A LEFTOVER IS REPLACED AT RIGHT-CLICK
+'-------------------------------------------------------------------------------
+    'An entry with a dead token, alone on the bars
+        TST_DP_DeleteMenuEntriesForTest
+        TST_DP_PlantMenuEntriesForTest OTHER_TOKEN
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "Right-click removes the entry of a dead copy", _
+            0, TST_DP_CountMenuTokenForTest(OTHER_TOKEN)
+        TST_DP_AssertEqualsLong "Right-click adds the owner's entry in its place", _
+            BarCount, TST_DP_CountMenuTokenForTest(OwnToken)
+    'An entry without a token, beside the owner's own
+        TST_DP_PlantMenuEntriesForTest VBA.vbNullString
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "Right-click removes an entry without a token", _
+            0, TST_DP_CountMenuTokenForTest(VBA.vbNullString)
+        TST_DP_AssertEqualsLong "Right-click leaves one entry per bar", _
+            BarCount, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
+' OWNER: VERIFIED REMOVAL CLEARS LEFTOVERS TOO
+'-------------------------------------------------------------------------------
+    'Add leftovers beside the owner's entries, then remove as shutdown does
+        TST_DP_PlantMenuEntriesForTest OTHER_TOKEN
+        TST_DP_PlantMenuEntriesForTest VBA.vbNullString
+        Removed = M_ContextMenu_TryRemove(RemoveErrNumber, RemoveErrText)
+        TST_DP_AssertTrue "The owner's removal verifies clean", Removed
+        TST_DP_AssertEqualsLong "The owner's removal leaves no entry", _
+            0, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
+' OWNER: A DISABLED ENTRY IS CLEARED AT RIGHT-CLICK
+'-------------------------------------------------------------------------------
+    'Another window can still hold the entry after the setting was turned off.
+    'Planting it after the setting stands in for activating that window
+        M_Settings_SetShowRightClick False
+        TST_DP_PlantMenuEntriesForTest OwnToken
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "Right-click clears an entry the setting disabled", _
+            0, TST_DP_ContextMenuControlCount()
+        TST_DP_AssertFalse "Right-click leaves the disabled setting unchanged", _
+            M_Settings_GetShowRightClick()
+        M_Settings_SetShowRightClick True
+
+'-------------------------------------------------------------------------------
+' OTHER COPY'S LEASE: ONLY THE OWN ENTRY IS REMOVED
+'-------------------------------------------------------------------------------
+    'Hand the lease over, keeping this project's token and entries
+        TST_DP_DeleteMenuEntriesForTest
+        M_ContextMenu_Update
+        TST_DP_SetLeaseOwnerForTest OTHER_TOKEN
+        TST_DP_AssertFalse "This project no longer owns the lease", _
+            M_Lease_IsOwner()
+        TST_DP_PlantMenuEntriesForTest OTHER_TOKEN
+        TST_DP_PlantMenuEntriesForTest VBA.vbNullString
+    'Remove as this copy
+        Removed = M_ContextMenu_TryRemove(RemoveErrNumber, RemoveErrText)
+        TST_DP_AssertEqualsLong "Removal takes this copy's own entries", _
+            0, TST_DP_CountMenuTokenForTest(OwnToken)
+        TST_DP_AssertEqualsLong "Removal keeps the entries of the running copy", _
+            BarCount, TST_DP_CountMenuTokenForTest(OTHER_TOKEN)
+        TST_DP_AssertEqualsLong "Removal keeps entries without a token", _
+            BarCount, TST_DP_CountMenuTokenForTest(VBA.vbNullString)
+        TST_DP_AssertTrue "Another copy's entry does not fail the verification", _
+            Removed
+    'Update and right-click as this copy
+        M_ContextMenu_Update
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "A copy without the lease adds no entry", _
+            0, TST_DP_CountMenuTokenForTest(OwnToken)
+        TST_DP_AssertEqualsLong "A copy without the lease removes no other entry", _
+            2 * BarCount, TST_DP_ContextMenuControlCount()
 
 End Sub
 
