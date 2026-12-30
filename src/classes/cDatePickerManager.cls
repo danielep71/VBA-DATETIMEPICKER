@@ -49,8 +49,8 @@ Option Explicit
 '     - open-form refresh when close-after-selection is disabled
 '     - keyboard shortcut synchronization and teardown
 '     - right-click entry re-ensure before a cell context menu opens
-'     - this copy's workbook name in the registry of copies, after a save, on
-'       activation and on a selection change
+'     - reconciliation with the other running copies, on workbook activation,
+'       after a save of this copy's workbook and on a selection change
 '     - safe reset of transient DatePicker UI
 '
 ' ERROR POLICY
@@ -75,6 +75,8 @@ Option Explicit
 '   M_KeyboardShortcut_Remove
 '   M_ContextMenu_EnsureForRightClick
 '   M_Lease_RefreshHostName
+'   M_Lease_ServesWorkbook
+'   M_Lifecycle_Reconcile
 '   M_GridIcon_ShowOrMove
 '   M_GridIcon_Hide
 '   M_GridIcon_Remove
@@ -122,7 +124,7 @@ Option Explicit
 '   by an external module-level or global object reference
 '
 ' UPDATED
-'   2026-12-31
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1368,6 +1370,10 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 '   that same resolved target cell, and either moves / shows or hides the
 '   in-grid icon
 '
+'   Shows the icon only when this copy serves the workbook of the target cell.
+'   The open picker belongs to this copy alone, so it is refreshed or closed in
+'   any workbook (#14)
+'
 '   Only a visible picker is closed. A form kept loaded and hidden by
 '   DP_Preload or DP_Hide stays loaded across selection changes, and only its
 '   live-clock timer is stopped (#243)
@@ -1386,6 +1392,7 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 '   DP_Close
 '   M_FormBridge_RefreshFromCell
 '   Should_ShowGridIcon_ForCell
+'   M_Lease_ServesWorkbook
 '   M_GridIcon_ShowOrMove
 '   M_GridIcon_Hide
 '   Clear_AllDatePickerUI
@@ -1409,7 +1416,7 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 '   the next DP_Show rebuilds the form instead of reusing uncertain state
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-27
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1483,6 +1490,10 @@ Private Sub Refresh_CurrentUI(Optional ByVal vTarget As Variant)
 '-------------------------------------------------------------------------------
     'Evaluate whether the resolved target should show the in-grid icon
         ShowGridIcon = Should_ShowGridIcon_ForCell(TargetCell)
+    'Leave the worksheet to another copy when that one serves the workbook
+        If ShowGridIcon Then
+            ShowGridIcon = M_Lease_ServesWorkbook(TargetCell.Worksheet.Parent.Name)
+        End If
 
 '-------------------------------------------------------------------------------
 ' UPDATE PICKER FORM LIFECYCLE
@@ -3383,13 +3394,14 @@ Private Sub mExcelApp_SheetSelectionChange( _
 ' BEHAVIOR
 '   Delegates to Handle_SelectionChange using the real Excel event Target
 '
-'   First brings this copy's registered workbook name up to date (#14)
+'   First brings this copy in line with the other running copies, when
+'   anything changed (#14)
 '
 ' ERROR POLICY
 '   Best-effort. Does not raise into Excel event flow
 '
 ' DEPENDENCIES
-'   M_Lease_RefreshHostName
+'   M_Lifecycle_Reconcile
 '   Handle_SelectionChange
 '
 ' NOTES
@@ -3401,7 +3413,7 @@ Private Sub mExcelApp_SheetSelectionChange( _
 '   delegates the target-resolution policy to Handle_SelectionChange
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3435,11 +3447,10 @@ Private Sub mExcelApp_SheetSelectionChange( _
         On Error GoTo ErrorHandler
 
 '-------------------------------------------------------------------------------
-' KEEP THE REGISTERED NAME
+' RECONCILE WITH THE OTHER COPIES
 '-------------------------------------------------------------------------------
-    'A rename can raise no save event; without this another copy could take this
-    'one for closed
-        M_Lease_RefreshHostName
+    'A copy can start or stop while the same workbook stays active
+        M_Lifecycle_Reconcile OnlyIfChanged:=True
 
 '-------------------------------------------------------------------------------
 ' DELEGATE
@@ -4012,7 +4023,8 @@ Private Sub mExcelApp_WorkbookAfterSave( _
 ' WHY THIS EXISTS
 '   Save As can rename the workbook that contains this copy. Another copy looks
 '   for the registered name among the open workbooks, so an old name would make
-'   this copy look closed while it still runs (#14)
+'   this copy look closed while it still runs. The shortcut key is bound to a
+'   macro name that contains the workbook name as well (#14)
 '
 ' INPUTS
 '   Wb
@@ -4025,24 +4037,23 @@ Private Sub mExcelApp_WorkbookAfterSave( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Refreshes the registered name when the saved workbook is the one of this
-'   project
+'   Runs a reconciliation when the saved workbook is the one of this project
 '
 ' ERROR POLICY
 '   Best-effort. Does not raise into Excel event flow
 '
 ' DEPENDENCIES
-'   M_Lease_RefreshHostName
+'   M_Lifecycle_Reconcile
 '
 ' NOTES
-'   A plain save changes no name, and the refresh then writes nothing
+'   A plain save changes no name, and the reconciliation then writes nothing
 '
 '   This event only fires when Application.EnableEvents is True. The activation
 '   and selection events refresh the name as well, for a rename that raised no
 '   save event
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4063,7 +4074,7 @@ Private Sub mExcelApp_WorkbookAfterSave( _
 ' REFRESH THE REGISTERED NAME
 '-------------------------------------------------------------------------------
     'Only the workbook of this project can change this copy's entry
-        If Success And Wb Is ThisWorkbook Then M_Lease_RefreshHostName
+        If Success And Wb Is ThisWorkbook Then M_Lifecycle_Reconcile
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -4667,13 +4678,14 @@ Private Sub mExcelApp_WorkbookActivate(ByVal Wb As Excel.Workbook)
 ' BEHAVIOR
 '   Delegates to Handle_WorkbookContextChange
 '
-'   First brings this copy's registered workbook name up to date (#14)
+'   First brings this copy in line with the other running copies for the
+'   workbook that is now active (#14)
 '
 ' ERROR POLICY
 '   Best-effort. Does not raise into Excel event flow
 '
 ' DEPENDENCIES
-'   M_Lease_RefreshHostName
+'   M_Lifecycle_Reconcile
 '   Handle_WorkbookContextChange
 '
 ' NOTES
@@ -4685,7 +4697,7 @@ Private Sub mExcelApp_WorkbookActivate(ByVal Wb As Excel.Workbook)
 '   This event only fires when Application.EnableEvents is True
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4720,11 +4732,10 @@ Private Sub mExcelApp_WorkbookActivate(ByVal Wb As Excel.Workbook)
         On Error GoTo ErrorHandler
 
 '-------------------------------------------------------------------------------
-' KEEP THE REGISTERED NAME
+' RECONCILE WITH THE OTHER COPIES
 '-------------------------------------------------------------------------------
-    'A rename can raise no save event; without this another copy could take this
-    'one for closed
-        M_Lease_RefreshHostName
+    'Another workbook can be served by another copy
+        M_Lifecycle_Reconcile
 
 '-------------------------------------------------------------------------------
 ' REFRESH ACTIVE CONTEXT

@@ -60,7 +60,7 @@ Option Explicit
 '   and no implementation logic
 '
 ' UPDATED
-'   2026-12-31
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -428,11 +428,11 @@ Public Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As 
 '   Applies the requested keyboard shortcut setting unchanged, whatever the
 '   right-click menu and in-grid icon settings are
 '   Persists the updated settings when needed
-'   Synchronizes Application.OnKey with the final setting when this copy owns
-'   the provider lease
-'   Otherwise leaves Application.OnKey untouched: reports the refusal when
-'   another copy holds the lease, or writes one Immediate Window line when no
-'   copy holds it yet
+'   Synchronizes Application.OnKey with the final setting when this copy is
+'   running and serves the active workbook
+'   Otherwise leaves the binding of the serving copy untouched. A copy that is
+'   not running writes one Immediate Window line, or reports the refusal when
+'   it cannot run in this session
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if settings cannot be loaded, settings
@@ -462,11 +462,12 @@ Public Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As 
 '   used to rebind it without consulting the provider lease, so a copy that did
 '   not own the runtime could take Ctrl + Shift + D from the owner or release
 '   it under the owner (#194). The value is still validated, stored and saved
-'   in every copy, because it is a user preference; only the owning copy
-'   applies it, here or when DP_Start reads it
+'   in every copy, because it is a user preference. A running copy applies it
+'   here or when a workbook it serves becomes active, and any other copy when
+'   DP_Start reads it (#14)
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-06
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -946,11 +947,11 @@ Public Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)
 ' BEHAVIOR
 '   Ensures current settings are loaded, applies the requested right-click menu
 '   setting, persists the updated settings when needed, and synchronizes the
-'   Excel right-click menu when this copy owns the provider lease. Otherwise the
-'   menus are left untouched: the refusal is reported when another copy holds
-'   the lease, or one Immediate Window line is written when no copy holds it
-'   yet. The keyboard shortcut setting is carried forward unchanged: disabling
-'   both visual entry points does not re-enable it
+'   Excel right-click menu when this copy is running. A copy that is not running
+'   leaves the menus untouched and writes one Immediate Window line, or reports
+'   the refusal when it cannot run in this session. The keyboard shortcut setting
+'   is carried forward unchanged: disabling both visual entry points does not
+'   re-enable it
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if settings cannot be loaded, settings
@@ -981,10 +982,11 @@ Public Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)
 '   Excel session. This setter used to add or remove it without consulting the
 '   provider lease, so a copy that did not own the runtime could remove the
 '   owner's entry (#194). The value is still validated, stored and saved in
-'   every copy; only the owning copy applies it, here or when DP_Start reads it
+'   every copy. A running copy adds its entry only where it serves the active
+'   workbook, and never removes the entry of another running copy (#14)
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-06
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1020,11 +1022,11 @@ Public Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)
 ' BEHAVIOR
 '   Ensures current settings are loaded, applies the requested in-grid icon
 '   setting, persists the updated settings when needed, and removes any stale
-'   in-grid icon when the feature is disabled and this copy owns the provider
-'   lease. Otherwise no icon is touched: the refusal is reported when another
-'   copy holds the lease, or one Immediate Window line is written when no copy
-'   holds it yet. The keyboard shortcut setting is carried forward unchanged:
-'   disabling both visual entry points does not re-enable it
+'   in-grid icon when the feature is disabled and this copy is running. A copy
+'   that is not running touches no icon and writes one Immediate Window line, or
+'   reports the refusal when it cannot run in this session. The keyboard shortcut
+'   setting is carried forward unchanged: disabling both visual entry points does
+'   not re-enable it
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if settings cannot be loaded, settings
@@ -1054,14 +1056,14 @@ Public Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)
 '   Enabling the in-grid icon is persisted immediately. Actual icon display is
 '   expected to occur through the manager selection / context refresh path
 '
-'   The grid icons belong to the copy that owns the runtime. This setter used
-'   to remove them without consulting the provider lease, so a copy that did
-'   not own the runtime could delete the owner's icon (#194). The value is
-'   still validated, stored and saved in every copy; only the owning copy
-'   applies it, here or when DP_Start reads it
+'   Each grid icon belongs to the copy that created it. This setter used to
+'   remove icons without consulting the provider lease, so a copy that did not
+'   own the runtime could delete the owner's icon (#194). The value is still
+'   validated, stored and saved in every copy. A running copy applies it to its
+'   own icon and to leftovers (#14)
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-06
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1780,7 +1782,7 @@ Public Sub DP_ForceReleaseProviderLease()
 '                         FORCE RELEASE PROVIDER LEASE
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Removes the one-provider lease regardless of who owns it, so an operator can
+'   Removes the list of running copies whatever it contains, so an operator can
 '   recover a session the automatic policy has locked out
 '
 ' WHY THIS EXISTS
@@ -1815,15 +1817,16 @@ Public Sub DP_ForceReleaseProviderLease()
 '   because it is an explicit operator action, never called automatically and
 '   never called by DP_Start, DP_Stop or DP_RepairRuntime
 '
-'   Call it only when no other copy of the DatePicker is running. Calling it
-'   while a live provider owns the lease will let a second provider acquire one,
-'   which is exactly the unsupported configuration #37 exists to prevent
+'   Call it only when no other copy of the DatePicker is running. Another copy of
+'   this release registers again at its next event. Until then the copies do not
+'   know of each other, and one can remove the menu entry or icon of the other. An
+'   earlier release does not register again, and its lease is gone
 '
 '   Restarting Excel achieves the same thing without the risk, because the
 '   registry ends with the Excel process. Prefer that when in doubt
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1861,6 +1864,10 @@ Public Sub DP_Start()
 '   shortcut and the hidden grid icon, and refreshes the selection context.
 '   Restores the caller's event state on every path
 '
+'   Starts beside any other running copy of release 1.4.0 or later. The menu
+'   entry, the shortcut and the icon appear where this copy serves the active
+'   workbook
+'
 ' ERROR POLICY
 '   Preserves the primary startup failure and re-raises it with the step that
 '   produced it. A fresh-start failure rolls back every DatePicker-owned resource
@@ -1878,14 +1885,14 @@ Public Sub DP_Start()
 '   that was already serving the user
 '
 '   Refused admission exits through CleanExit rather than the error handler. A
-'   refusal is not a failure of this call; it is another provider owning the
-'   session, and the refusal is reported by the admission boundary
+'   refusal is not a failure of this call; it is a session this copy cannot
+'   join, and the refusal is reported by the admission boundary
 '
 '   Every step is followed by a fault seam, so the regression matrix can fail
 '   startup at each boundary and assert what rollback did
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2091,8 +2098,11 @@ Public Sub DP_RepairRuntime()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs the cleanup transaction without releasing the lease, and rebuilds only
-'   when critical cleanup succeeded
+'   Removes from the list of running copies those whose workbook closed, runs the
+'   cleanup transaction without releasing the lease, and rebuilds only when
+'   critical cleanup succeeded
+'
+'   Leaves everything that belongs to another running copy as it is
 '
 ' ERROR POLICY
 '   Never releases the provider lease. Incomplete cleanup blocks the rebuild. A
@@ -2112,7 +2122,7 @@ Public Sub DP_RepairRuntime()
 '   unannounced shutdown
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2259,9 +2269,12 @@ Public Sub DP_Stop()
 '   M_DP_Runtime.DP_Stop_Impl, which holds the implementation
 '
 ' NOTES
-'   Ownership is checked before anything is touched. A refused copy must not be
-'   able to dismantle the owner's registrations, which is the defect #37 closed
-'   for the open paths and this closes for teardown
+'   Ownership is checked before anything is touched. A copy that is not running
+'   must not be able to dismantle the registrations of one that is, which is the
+'   defect #37 closed for the open paths and this closes for teardown
+'
+'   Other running copies go on working. They take over the menu entry, the
+'   shortcut and the icon at their next event
 '
 '   Retaining ownership when cleanup is incomplete is the point of the issue. A
 '   lease released over surviving shared state is worse than a lease held too
@@ -2273,15 +2286,15 @@ Public Sub DP_Stop()
 '   no other copy existed (#115). After a startup-folder launch the lease could
 '   also be lost or replaced while Excel ran, so the message still appeared at
 '   exit (#113). A stop runs at shutdown, where the operator can do nothing
-'   with it, so a non-owner stop is silent in every case. Genuine provider
-'   conflicts are still reported by the start and open paths
+'   with it, so a non-owner stop is silent in every case. Genuine conflicts are
+'   still reported by the start and open paths
 '
-'   A copy that holds its token but whose entry vanished first reclaims the
-'   free lease and then stops as the owner. A lease held by another provider or
-'   unreadable is left untouched
+'   A copy that holds its token but whose entry vanished first registers again
+'   and then stops as the owner. A registry that cannot be interpreted is left
+'   untouched
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2886,10 +2899,10 @@ Public Sub Ribbon_Reset(ByVal control As IRibbonControl)
 '   Nothing
 '
 ' BEHAVIOR
-'   Starts the runtime with DP_Start when no provider holds the lease, so Reset
-'   also recovers a copy that never started. Otherwise delegates to
-'   DP_RepairRuntime. Displays a confirmation only when the recorded lifecycle
-'   outcome of that exact operation is a success
+'   Starts the runtime with DP_Start when this copy is not running and nothing
+'   keeps it out, so Reset also recovers a copy that never started. Otherwise
+'   delegates to DP_RepairRuntime. Displays a confirmation only when the recorded
+'   lifecycle outcome of that exact operation is a success
 '
 ' ERROR POLICY
 '   Catches runtime errors and reports them through Ribbon_ReportError
@@ -2908,13 +2921,12 @@ Public Sub Ribbon_Reset(ByVal control As IRibbonControl)
 '   returns normally when it refuses, and this callback used to follow the
 '   refusal message with "repair completed successfully" (#89)
 '
-'   Starting instead of repairing applies only to a free lease, which is the
-'   same condition under which DP_Start itself admits a provider. It never
-'   takes over a lease another provider holds. This gives a copy whose
+'   Starting instead of repairing applies only where DP_Start would admit this
+'   copy. It takes nothing from another running copy. This gives a copy whose
 '   runtime never started a one-click recovery
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------

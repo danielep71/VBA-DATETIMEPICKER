@@ -47,7 +47,7 @@ the release notes before installation.
 
 ## 🎯 Deployment model
 
-The normal supported model permits one participating current-version provider per Excel process. A settings namespace distinguishes persistent configuration; it does not replace the provider lease.
+From `v1.4.0` several copies can run in one Excel process: the add-in beside a workbook with the modules embedded, or two such workbooks. One copy serves each workbook; see [Several copies in one Excel process](README.md#-several-copies-in-one-excel-process). A copy at `v1.3.0` or earlier must run alone. A settings namespace distinguishes persistent configuration; it does not decide which copy runs.
 
 Choose one supported model and keep its source identity explicit:
 
@@ -83,7 +83,7 @@ or copied workbooks.
 | 14 | `src/modules/M_DP_SettingsApply.bas` | `M_DP_SettingsApply` | Private: setting setters that store, persist and refresh the integrations |
 | 15 | `src/modules/M_DP_WriteBack.bas` | `M_DP_WriteBack` | Private: write-back engine |
 | 16 | `src/modules/M_DP_Registry.bas` | `M_DP_Registry` | Private: the list of copies running in the Excel process, and the marker that earlier releases read |
-| 17 | `src/modules/M_DP_Lease.bas` | `M_DP_Lease` | Private: single-provider runtime lease and entry-point admission |
+| 17 | `src/modules/M_DP_Lease.bas` | `M_DP_Lease` | Private: runtime lease, entry-point admission and which copy serves a workbook |
 | 18 | `src/modules/M_DP_Runtime.bas` | `M_DP_Runtime` | Private: runtime manager, start, stop, repair and the lifecycle cleanup |
 | 19 | `src/modules/M_DP_Picker.bas` | `M_DP_Picker` | Private: picker entry points, selection and the Today and Now commands |
 | 20 | `src/modules/M_DP_FormBridge.bas` | `M_DP_FormBridge` | Private: initial and selected-date state, refresh and unload |
@@ -236,9 +236,9 @@ Each release from `v1.2.3` also publishes the user manual as
 2. Select a date-formatted cell and confirm the entry path you expect —
    grid icon, context menu, keyboard shortcut or Ribbon — opens the picker.
 3. Write a date back and confirm the target cell receives it.
-4. Confirm no second provider is already active: a refusal message saying that
-   another copy of the Date / Time Picker is already active, or that its ownership could
-   not be verified, means another copy owns the Excel process.
+4. Confirm no message appears saying that this copy cannot run together with
+   another one. It means that a copy at `v1.3.0` or earlier is active in the
+   same Excel process.
 
 Do not assume anything about what a published `.xlam` contains. Package contents
 are release-specific and are determined by that release's build and
@@ -269,7 +269,7 @@ A successful import is not sufficient evidence that the installation is correct.
 - Run `TST_DP_RunAll` when the regression harness is installed.
 - For UI changes or package certification, run `TST_DP_RunAll_WithUISmoke`, then show and close the form manually.
 - Verify ordinary single-cell write-back, explicit table-column fill, formula preservation, protected/array-formula behavior, and structured results.
-- Verify provider-lease refusal when another participating provider owns the Excel process.
+- With a second copy from `v1.4.0` on open, verify that each workbook shows one icon and one right-click entry, and that closing one copy leaves the other working.
 - Exercise the enabled keyboard, context-menu, grid-icon, and Ribbon entry paths.
 
 ### Minimum installation evidence
@@ -306,7 +306,7 @@ Before upgrading:
 - Stop the old provider before replacing source or an add-in.
 - Replace the complete module/class/form package from one version; keep the `.frm` and `.frx` synchronized.
 - Review write-back, settings, access-path, provider-lease, and formula-preservation changes in the changelog.
-- Do not run an embedded copy and an add-in copy concurrently as independent providers.
+- Do not run a copy at `v1.3.0` or earlier together with a newer one.
 
 After replacement, compile and repeat the full installation validation. Do not
 claim an upgrade is non-breaking solely because VBA signatures compile.
@@ -341,7 +341,7 @@ Report suspected vulnerabilities privately under [SECURITY.md](SECURITY.md).
 
 ## 🗑️ Removal
 
-1. Call `DP_Stop` from the owning provider and close the form.
+1. Call `DP_Stop` in the copy you remove and close the form.
 2. Remove DatePicker callbacks, Ribbon/custom UI, shortcuts, context-menu entries, timers, grid icons, and lifecycle hooks as applicable.
 3. Remove the production components, compile, save, and reopen Excel to confirm no runtime registration remains.
 

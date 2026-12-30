@@ -27,6 +27,8 @@ Option Private Module
 '   Provides:
 '     - M_Picker_EnsureManager, which creates the application-event manager
 '     - DP_Start_Impl, DP_Stop_Impl and DP_RepairRuntime_Impl
+'     - M_Lifecycle_Reconcile, which keeps this copy in line with the other
+'       running copies when the active workbook or the list of copies changes
 '     - M_Lifecycle_Cleanup, the ordered cleanup transaction, which calls the
 '       verified teardown of each integration module
 '     - M_Lifecycle_GetLastOutcome for the Ribbon reset callback
@@ -40,7 +42,9 @@ Option Private Module
 '   cDatePickerManager
 '   M_DP_Lease (M_Lease_EnsureAdmitted, M_Lease_IsOwner, M_Lease_ReportRefusal,
 '     M_Lease_TryAcquire, M_Lease_TryReclaimVanished, M_Lease_TryRelease,
-'     M_Lease_LocalOwnerId)
+'     M_Lease_LocalOwnerId, M_Lease_RefreshHostName,
+'     M_Lease_RemoveDeadEntries, M_Lease_ServesActiveWorkbook)
+'   M_DP_Registry (M_Registry_ReadText)
 '   M_DP_FormBridge (DP_FORM_NAME, M_FormBridge_GetLoadedForm,
 '     M_FormBridge_SetInitialDate)
 '   M_DP_Settings (M_Settings_EnsureLoaded)
@@ -54,7 +58,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-04
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -65,6 +69,9 @@ Option Private Module
 '-------------------------------------------------------------------------------
 ' PRIVATE STATE
 '-------------------------------------------------------------------------------
+    'Issue #14 reconciliation state
+    Private mDP_ReconciledRegistry                  As String   'Registry text this copy was last brought in line with
+
     'Issue #50 lifecycle transaction / deterministic fault state
     Private mDP_LifecycleFaultStep                  As String   'One-shot lifecycle fault step, blank when disarmed
     Private mDP_LifecycleFaultNumber                As Long     'One-shot lifecycle fault number
@@ -154,7 +161,7 @@ Public Sub M_Picker_EnsureManager()
 '   DP_RepairRuntime is the only entry point that force-enables Excel events
 '
 ' Author: Daniele Penza
-' Updated: 2026-09-03
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -182,8 +189,8 @@ Public Sub M_Picker_EnsureManager()
     'guard was bypassed rather than a user action being refused
         If Not M_Lease_TryAcquire() Then
             Err.Raise vbObjectError + 515, PROC_NAME, _
-                "DatePicker manager admission refused: another provider owns " & _
-                "this Excel session, or ownership could not be verified"
+                "DatePicker manager admission refused: this copy cannot join the " & _
+                "copies running in this Excel session"
         End If
 
 '-------------------------------------------------------------------------------
@@ -248,6 +255,134 @@ ErrorHandler:
     'Raise a descriptive error
         Err.Raise ErrorNumber, PROC_NAME, _
             "DatePicker manager initialization failed: " & ErrorDescription
+
+End Sub
+
+Public Sub M_Lifecycle_Reconcile(Optional ByVal OnlyIfChanged As Boolean = False)
+
+'
+'-------------------------------------------------------------------------------
+'                        RECONCILE WITH THE OTHER COPIES
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Brings this copy in line with the list of running copies and the active
+'   workbook
+'
+' WHY THIS EXISTS
+'   Several copies can run, and one of them serves each workbook. Which one it
+'   is changes when another workbook comes to the front and when a copy starts,
+'   stops or closes. No copy can tell the others, so each one looks (#14)
+'
+' INPUTS
+'   OnlyIfChanged
+'     True to stop when the registry is the same as at the last reconciliation.
+'     For frequent events, which do not change the active workbook
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Always brings the registered name of this copy's workbook up to date and
+'   removes the entries of copies whose workbook closed
+'
+'   Then, unless nothing changed:
+'     - registers this copy again when its entry vanished, and stops when this
+'       copy is not running
+'     - takes the shortcut key over, or gives it back, for the active workbook
+'     - removes this copy's grid icon when another copy serves that workbook
+'
+' ERROR POLICY
+'   Best-effort. A failure is written to the Immediate Window, because the
+'   caller is an Excel event
+'
+' DEPENDENCIES
+'   M_Lease_RefreshHostName
+'   M_Registry_ReadText
+'   M_Lease_IsOwner
+'   M_Lease_TryReclaimVanished
+'   M_Lease_RemoveDeadEntries
+'   M_KeyboardShortcut_Reconcile
+'   M_Lease_ServesActiveWorkbook
+'   M_GridIcon_Remove
+'
+' NOTES
+'   A hidden icon of this copy still holds the icon name on its sheet, and the
+'   copy that serves the workbook could not show its own. That is why the icon
+'   is removed rather than hidden
+'
+'   The right-click entry is not handled here. Excel keeps one set of menus for
+'   each window, so it is brought in line at the right-click itself
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_DP_Runtime.M_Lifecycle_Reconcile"    'Current procedure name
+
+    Dim ErrorNumber         As Long             'Captured error number
+    Dim ErrorDescription    As String           'Captured error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Protect the calling Excel event
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' KEEP THE REGISTERED NAME
+'-------------------------------------------------------------------------------
+    'A rename can raise no save event; without this another copy could take this
+    'one for closed
+        M_Lease_RefreshHostName
+
+'-------------------------------------------------------------------------------
+' DROP THE CLOSED COPIES
+'-------------------------------------------------------------------------------
+    'A copy that closed without DP_Stop leaves the list as it was. Its entry goes
+    'before the comparison, so that its shortcut is taken over as well
+        M_Lease_RemoveDeadEntries
+    'Stop when no copy started, stopped or took the shortcut since the last time
+        If OnlyIfChanged Then
+            If VBA.StrComp(M_Registry_ReadText(), mDP_ReconciledRegistry, vbBinaryCompare) = 0 Then
+                Exit Sub
+            End If
+        End If
+
+'-------------------------------------------------------------------------------
+' RECONCILE
+'-------------------------------------------------------------------------------
+    'Only a running copy takes part; one whose entry vanished registers again
+        If Not M_Lease_IsOwner() Then
+            If Not M_Lease_TryReclaimVanished(PROC_NAME) Then Exit Sub
+            M_Lease_RemoveDeadEntries
+        End If
+    'Let the shortcut follow the active workbook
+        M_KeyboardShortcut_Reconcile
+    'Leave the worksheet to the copy that serves it
+        If Not M_Lease_ServesActiveWorkbook() Then M_GridIcon_Remove
+    'Remember the list, with the changes made here
+        mDP_ReconciledRegistry = M_Registry_ReadText()
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Write the diagnostic without interrupting the event
+        Err.Clear
+        Debug.Print PROC_NAME & " | Error=" & VBA.CStr(ErrorNumber) & " | " & ErrorDescription
 
 End Sub
 
@@ -2241,6 +2376,7 @@ Public Sub DP_RepairRuntime_Impl()
 '   error source a caller sees is unchanged
 '
 ' DEPENDENCIES
+'   M_Lease_RemoveDeadEntries
 '   M_Lifecycle_Cleanup
 '   M_Picker_EnsureManager
 '
@@ -2248,7 +2384,7 @@ Public Sub DP_RepairRuntime_Impl()
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2288,6 +2424,10 @@ Public Sub DP_RepairRuntime_Impl()
     'Re-enable Excel events
         HandlerStep = "Re-enable Excel events"
         Excel.Application.EnableEvents = True
+    'Drop the copies whose workbook closed, so that the cleanup can take what
+    'they left. Other running copies stay as they are
+        HandlerStep = "Remove closed copies"
+        M_Lease_RemoveDeadEntries
     'Refuse to rebuild over an incomplete cleanup
         HandlerStep = "Clean existing runtime"
         If Not M_Lifecycle_Cleanup(False, PROC_NAME & ".Prepare") Then

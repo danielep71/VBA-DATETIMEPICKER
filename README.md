@@ -4,7 +4,7 @@
 
 ### A modern, source-first Date / Time Picker for Excel VBA
 
-**Modeless UX · Safe worksheet write-back · Right-click and in-grid access · Optional Ribbon · Settings namespaces · Single-provider protection · Structured diagnostics · Regression harness**
+**Modeless UX · Safe worksheet write-back · Right-click and in-grid access · Optional Ribbon · Settings namespaces · Provider coexistence · Structured diagnostics · Regression harness**
 
 <br>
 
@@ -89,7 +89,7 @@ It is designed for real workbook workflows rather than an isolated UserForm demo
 - optional compact layout, live clock and weekend highlighting;
 - optional Windows title-bar styling and mouse-positioning support;
 - registry-backed settings with **optional deployment namespaces**;
-- a **single-provider lease** — introduced in `v1.2.0`, enforced on every entry path since `v1.2.1` and on the shortcut, right-click and grid-icon setters from `v1.2.3` — that refuses a second current-version provider before it can overwrite shared Excel registrations;
+- a **provider lease** — introduced in `v1.2.0`, enforced on every entry path since `v1.2.1` and on the shortcut, right-click and grid-icon setters from `v1.2.3` — that keeps copies of the DatePicker from overwriting each other's Excel registrations; from `v1.4.0` several copies can run together;
 - structured write-back and native-window outcomes for operations that can partially succeed;
 - a regression harness that distinguishes assertion failure, cleanup failure, dirty start and incomplete execution.
 
@@ -139,7 +139,7 @@ It is especially useful when:
 | Keyboard | `Ctrl + Shift + D` | On by default; turn off with `M_Settings_SetEnableKeyboardShortcut False` |
 | Ribbon | RibbonX callbacks | Optional `customUI.xml` integration |
 | Settings | Registry-backed | Legacy global scope or explicit deployment namespace |
-| Runtime ownership | One current-version provider | Second current-version provider is refused on every entry path, before shared registration; its integration setters save but do not apply |
+| Runtime ownership | Several copies from `v1.4.0` on | One copy serves each workbook; a copy never changes what belongs to another running one. A copy at `v1.3.0` or earlier must run alone |
 | WinAPI | Optional styling and positioning | 32-/64-bit aware; styling transaction is observable and recoverable |
 | Testing | Regression harness | Clean-start, completion and cleanup-aware run states |
 
@@ -751,7 +751,7 @@ The persisted namespace is a **configuration scope**. It is not the runtime-prov
 
 ---
 
-## 🔒 One provider per Excel process
+## 🔒 Several copies in one Excel process
 
 Many DatePicker surfaces are application-wide or use fixed shared identifiers:
 
@@ -763,7 +763,41 @@ Application.OnTime timer
 grid-icon naming
 ```
 
-Two current-version copies must therefore not silently register over one another.
+Copies of the DatePicker must therefore not silently register over one another.
+Through `v1.3.0` a second copy was refused. From `v1.4.0` copies run together
+([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)): each one
+records what belongs to it, and one copy serves each workbook.
+
+### Which copy serves a workbook
+
+```text
+the workbook contains a running copy
+    → that copy
+
+otherwise
+    → the add-in that started first
+    → without an add-in, the copy that started first
+```
+
+The rule covers what appears or reacts by itself:
+
+| Surface | Behavior |
+|---|---|
+| In-grid icon | Shown by the copy that serves the workbook |
+| Right-click entry | One entry, from the copy that serves the active workbook |
+| `Ctrl + Shift + D` | Opens the picker of the copy that serves the active workbook. If the shortcut is off in that copy, no copy holds the key |
+
+A call always runs in the copy that was called: `DP_Show`, a Ribbon button or a
+macro. A copy that serves no workbook at the moment stays usable that way.
+
+When a copy stops or closes, the others take over at their next event: activating
+a workbook, selecting a cell or right-clicking. A copy that starts can likewise
+need one more selection before its icon replaces the one already on the sheet.
+
+Copies that use the same [settings namespace](#namespace-contract) share their
+saved settings, and each one reads them when it starts.
+
+On the Mac a second copy is still refused.
 
 ### Provider lease
 
@@ -803,9 +837,12 @@ lease free
     → first current-version provider acquires
     → shared registrations may start
 
-lease already owned by a copy whose workbook is open
-    → second current-version provider refused
-    → owner remains untouched
+lease already owned by another copy from v1.4.0 on
+    → second copy acquires a lease of its own
+    → registrations of the first copy remain untouched
+
+lease owned by a copy at v1.3.0 or earlier
+    → second copy refused, owner remains untouched
 
 lease left by a copy whose workbook is no longer open
     → entry removed, provider acquires
@@ -817,41 +854,42 @@ any later entry path
 
 shortcut, right-click or grid-icon setter
     → value saved in every copy
-    → applied only by the copy that owns the lease
+    → applied only by a copy that is running
 ```
 
 Acquisition occurs **before** shared registration. A provider that registered first and checked ownership afterwards would already have caused the collision the lease is meant to prevent.
 
 Since `v1.2.1` this admission check runs on **every** runtime entry path. Through `v1.2.0` only `DP_Start` consulted the lease, so a refused copy could still reach the manager by another route and register shared state it later removed ([#37](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/37)).
 
-From `v1.2.3` the settings setters that drive shared Excel state check ownership too. Through `v1.2.2`, `M_Settings_SetEnableKeyboardShortcut`, `M_Settings_SetShowRightClick` and `M_Settings_SetShowGridIcon` applied their value at once in any copy, so a copy that did not own the runtime could rebind `Ctrl + Shift + D` or add and remove the owner's right-click entry and grid icons. They now save the value in every copy but apply it only in the owning copy. Under another copy's lease they report the same refusal as the entry points; while no copy holds the lease they show nothing, and `DP_Start` applies the saved value ([#194](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/194)).
+From `v1.2.3` the settings setters that drive shared Excel state check ownership too. Through `v1.2.2`, `M_Settings_SetEnableKeyboardShortcut`, `M_Settings_SetShowRightClick` and `M_Settings_SetShowGridIcon` applied their value at once in any copy, so a copy that did not own the runtime could rebind `Ctrl + Shift + D` or add and remove the owner's right-click entry and grid icons. They now save the value in every copy but apply it only in a copy that is running. A copy that is not running shows nothing, and `DP_Start` applies the saved value; if it cannot run in this session, it reports the same refusal as the entry points ([#194](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/194)).
 
 ### Teardown and repair are guarded too
 
-A refused provider cannot call:
+A copy that is not running cannot call:
 
 ```text
 DP_Stop
 DP_RepairRuntime
 ```
 
-and dismantle the current owner's runtime.
+and dismantle the runtime of one that is. A running copy stops or repairs only
+itself: the entries, icons and shortcut of other running copies stay. A repair
+also removes what copies that closed left behind.
 
 Ownership is checked before destructive lifecycle operations.
 
 A non-owner `DP_Stop` touches nothing and never shows a message: it runs at
 Excel exit, where the operator cannot act on it. It writes one line to the
 Immediate Window instead. A copy that still holds its token but whose entry
-has vanished reclaims the free lease and stops as the owner
+has vanished registers again and stops as the owner
 ([#113](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/113), [#115](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/115)).
-Provider conflicts are still reported when a copy starts or opens the picker.
+A copy that cannot run is still reported when it starts or opens the picker.
 
 The Ribbon **Reset** command reports success only from the recorded outcome of
 the operation it ran, never from the fact that the call returned
-([#89](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/89)). When no provider holds the lease, Reset starts the runtime with
+([#89](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/89)). In a copy that is not running, Reset starts the runtime with
 `DP_Start` instead of refusing a repair, so it also recovers a copy whose
-`Workbook_Open` did not start it. It never takes over a lease another provider
-holds.
+`Workbook_Open` did not start it. It takes nothing from another running copy.
 
 Through `v1.2.0` this guard was reachable around: a refused copy could not call `DP_Stop` or `DP_RepairRuntime`, but it could register shared state through an unguarded entry path and remove the owner's during its own teardown.
 
@@ -866,10 +904,11 @@ VBA project reset
     → same token, so its right-click entry and grid icon are its own again
 
 workbook closed without DP_Stop
-    → its entry is removed by the next copy that starts
+    → its entry is removed by any copy that runs, at its next event,
+      or by the next one that starts
 ```
 
-Another copy stays refused while the workbook of the reset copy is open. A
+What belongs to the reset copy stays untouched while its workbook is open. A
 workbook saved under another name right after a reset, before the DatePicker is
 used again, is no longer recognized: its entry counts as left by a closed copy,
 and the DatePicker starts there as a new one.
@@ -899,7 +938,7 @@ DP_ForceReleaseProviderLease
 
 ```text
 v1.4.0 + v1.4.0
-    → second provider refused on every entry path, from every window
+    → both run; one serves each workbook
 
 v1.4.0 + v1.2.1 to v1.3.0
     → each side reads the other's lease command bar
@@ -972,9 +1011,9 @@ lists below are checked against it.
 
 Each persisted setting has a setter and getter pair. A setter saves the value
 and applies it at once. The setters that change the shortcut, right-click entry
-or grid icons apply it only in the copy that owns the provider lease; any other
-copy saves the value and leaves those shared registrations alone, reporting a
-refusal if another copy holds the lease
+or grid icons apply it only in a copy that is running; any other copy saves the
+value and leaves those shared registrations alone, reporting a refusal if it
+cannot run in the session
 ([#194](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/194)).
 
 | Setting | Setter | Getter |
@@ -1272,7 +1311,7 @@ flowchart TD
     HOOKS[cDatePickerLabelHook<br/>runtime label events]
     SETTINGS[Registry-backed settings<br/>optional namespace]
     SURFACES[Excel shared surfaces<br/>OnKey · CommandBars · Shapes · OnTime]
-    LEASE[Provider list of the Excel process<br/>one current-version owner]
+    LEASE[Provider list of the Excel process<br/>one entry for each running copy]
     WINAPI[Optional Windows UI layer]
 
     EXCEL --> MANAGER
@@ -1326,7 +1365,7 @@ flowchart TD
 | `M_DP_SettingsApply.bas` | Private: the setting setters: validate, store, persist, then refresh the form and the integrations |
 | `M_DP_WriteBack.bas` | Private: write-back engine: target resolution, table-column fill, range population and outcome accounting |
 | `M_DP_Registry.bas` | Private: the list of copies running in the Excel process, and the marker that earlier releases read |
-| `M_DP_Lease.bas` | Private: the single-provider runtime lease, entry-point admission and refusal reports |
+| `M_DP_Lease.bas` | Private: the runtime lease, entry-point admission, which copy serves a workbook, and refusal reports |
 | `M_DP_Runtime.bas` | Private: the runtime manager, start, stop, repair and the verified lifecycle cleanup |
 | `M_DP_Picker.bas` | Private: preload, show, close and hide, calendar selection, Today and Now |
 | `M_DP_FormBridge.bas` | Private: initial and selected-date state, form refresh and unload, label action registry |
@@ -1772,8 +1811,8 @@ too: if a foreign shape holds the canonical name, no icon is created over it
 ([#53](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/53)).
 
 From `v1.4.0` the token also says which copy the icon belongs to. A copy may
-always delete its own icon; it deletes another DatePicker icon only while no
-other copy holds the runtime
+always delete its own icon; it deletes another DatePicker icon only when no
+running copy has that token
 ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
 
 ### Live-clock registration
@@ -1858,19 +1897,19 @@ policy recorded under
 
 ## ⚠️ Known limitations and boundaries
 
-### One current-version provider at a time
+### Several copies in one session
 
-The current source deliberately supports:
+Copies from `v1.4.0` on run together
+([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)); see
+[Several copies in one Excel process](#-several-copies-in-one-excel-process).
+Three limits remain:
 
-```text
-one active DatePicker provider per Excel process
-```
-
-and refuses a second current-version provider on every runtime entry path. Its
-shortcut, right-click and grid-icon setters still save their value; only the
-owning copy applies it.
-
-True multi-provider coexistence and arbitration remain a separate architectural problem.
+- a copy can remove its right-click entry only from the active window. In another
+  window the entry stays until you right-click a cell there, or until Excel
+  closes;
+- after a VBA reset a copy knows its icon and entry again only when its code
+  runs, so two entries can be visible until then;
+- if other code replaces the `Ctrl + Shift + D` binding, no copy notices it.
 
 ### Mixed-version sessions are not protected
 
@@ -1927,7 +1966,8 @@ starts it.
 
 From `v1.4.0` each entry records which copy of the DatePicker added it. The
 running copy removes entries left by a copy that was closed or reset, and
-`M_ContextMenu_Update` adds an entry only from the copy that owns the runtime.
+`M_ContextMenu_Update` adds an entry only in the copy that serves the active
+workbook.
 Excel keeps one set of right-click menus per window and only the active window
 can be changed, so an entry in another window is corrected when you right-click
 a cell there. After the last copy closes, an entry can stay in another window
@@ -1956,7 +1996,7 @@ No CI runs the regression pack — the workflows run static checks, CodeQL, Ribb
 | Refused after a VBA reset or after another copy closed | From `v1.4.0` both recover by themselves. If the refusal stays, restart Excel; or `DP_ForceReleaseProviderLease` only when no other provider is alive |
 | Grid icon remains | `M_GridIcon_PurgeAll` |
 | Right-click entry missing | Check settings, then `M_ContextMenu_Update`; if the runtime never started, Ribbon **Reset** or `DP_Start` |
-| Keyboard shortcut missing | Check setting, then `M_KeyboardShortcut_Update` |
+| Keyboard shortcut missing | Check the setting in the copy that serves the workbook, then `M_KeyboardShortcut_Update` there |
 | Formula was expected to change but stayed intact | Formula protection is default; use an explicit overwrite-enabled advanced call only when intended |
 | Whole Table column expected but one cell changed | Use `DP_FillTableColumn` |
 | Test run refuses dirty start | Remove/resolve the predecessor's leftover state; do not treat the refusal as a test failure in current source |

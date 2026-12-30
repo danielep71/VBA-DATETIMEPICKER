@@ -8,8 +8,9 @@ Option Private Module
 ' MODULE: M_cDP_TestRuntime
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Holds the manager, lifecycle, provider-lease, ownership, runtime-admission,
-'   repair, lifecycle-transaction, timer and pre-create regression suites
+'   Holds the manager, lifecycle, provider-lease, provider-coexistence,
+'   ownership, runtime-admission, repair, lifecycle-transaction, timer and
+'   pre-create regression suites
 '
 ' WHY THIS EXISTS
 '   Splits the regression harness by domain (#61), so each module stays
@@ -52,7 +53,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-31
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 
@@ -469,14 +470,13 @@ Public Sub TST_DP_RunSuite_ProviderLease()
 '                             SUITE: PROVIDER LEASE
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Proves the one-provider lease acquires, refuses, releases, and cannot be
-'   released by a provider that does not own it
+'   Proves that a copy acquires and releases its lease, beside another copy that
+'   holds its own, and cannot release the lease of that copy
 '
 ' WHY THIS EXISTS
-'   Two DatePicker copies in one Excel process register the same application-wide
-'   resources under the same fixed identifiers, and either one's teardown removes
-'   the other's. Teardown is the more dangerous half: refusing a second provider
-'   at startup protects nothing while its DP_Stop still dismantles the owner
+'   Copies in one Excel process share application-wide resources, and the entry
+'   in the registry tells them apart. A copy that released the entry of another
+'   one would let the others take that copy's resources for leftovers (#14)
 '
 ' INPUTS
 '   None
@@ -507,8 +507,7 @@ Public Sub TST_DP_RunSuite_ProviderLease()
 ' NOTES
 '   A second VBA project cannot be loaded from inside a run, so the second
 '   provider is this project without its token and under another workbook name.
-'   Its own entry then belongs to an open workbook it does not recognize, which
-'   is what the refusal has to detect
+'   Its own entry then belongs to an open workbook it does not recognize
 '
 '   The suite therefore proves the DatePicker side of the contract. Two genuinely
 '   separate providers in one Excel session remain a manual validation case
@@ -517,7 +516,7 @@ Public Sub TST_DP_RunSuite_ProviderLease()
 '   Nothing here persists past the session even if the suite fails
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -529,9 +528,9 @@ Public Sub TST_DP_RunSuite_ProviderLease()
     Dim AcquiredAgain   As Boolean      'Result of re-acquiring while owning
     Dim OwnedAfter      As Boolean      'Ownership after acquisition
     Dim OwnedAfterFree  As Boolean      'Ownership after release
-    Dim RefusedSecond   As Boolean      'Second provider refused acquisition
-    Dim OwnedAsSecond   As Boolean      'Second provider claimed ownership
-    Dim LeaseSurvived   As Boolean      'Lease still present after a refused release
+    Dim FirstText       As String       'Registry while only the first copy runs
+    Dim FirstToken      As String       'Token of the first copy
+    Dim OwnedAsSecond   As Boolean      'Second copy claimed the first one's lease
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -561,27 +560,35 @@ Public Sub TST_DP_RunSuite_ProviderLease()
         TST_DP_AssertTrue "Re-acquiring an owned lease succeeds", AcquiredAgain
 
 '-------------------------------------------------------------------------------
-' A SECOND PROVIDER IS REFUSED
+' A SECOND COPY IS ADMITTED BESIDE THE FIRST
 '-------------------------------------------------------------------------------
-    'Simulate the state a second provider sees: the lease exists, and nothing
-    'leads this project to it
+    'Simulate the state a second copy sees: an entry exists, and nothing leads
+    'this project to it
+        FirstText = TST_DP_ReadRegistryTextForTest()
+        FirstToken = M_Lease_LocalOwnerId()
         TST_DP_ActAsOtherCopyForTest
-    'Acquisition is refused
-        RefusedSecond = Not M_Lease_TryAcquire()
-        TST_DP_AssertTrue "A second provider is refused the lease", RefusedSecond
-    'And it must not report ownership
         OwnedAsSecond = M_Lease_IsOwner()
-        TST_DP_AssertFalse "A second provider does not own the lease", OwnedAsSecond
+        TST_DP_AssertFalse "A second copy does not own the first one's lease", OwnedAsSecond
+    'It acquires a lease of its own
+        TST_DP_AssertTrue "A second copy is admitted", M_Lease_TryAcquire()
+        TST_DP_AssertTrue "A second copy owns its own lease", M_Lease_IsOwner()
+        TST_DP_AssertEqualsLong "The registry then holds two entries", _
+            2, UBound(VBA.Split(TST_DP_ReadRegistryTextForTest(), "/"))
+        TST_DP_AssertEqualsString "The first copy stays the first entry", _
+            FirstToken, TST_DP_ReadLeaseOwnerForTest()
 
 '-------------------------------------------------------------------------------
-' A SECOND PROVIDER CANNOT RELEASE THE OWNER'S LEASE
+' A SECOND COPY RELEASES ONLY ITS OWN LEASE
 '-------------------------------------------------------------------------------
-    'This is the half that matters. A refused provider calling release must leave
-    'the owner's lease intact
+    'This is the half that matters. The first copy still runs
         M_Lease_Release
-        LeaseSurvived = (VBA.LenB(TST_DP_ReadLeaseOwnerForTest()) > 0)
-        TST_DP_AssertTrue "A refused provider cannot release the owner's lease", _
-            LeaseSurvived
+        TST_DP_AssertFalse "The second copy no longer owns a lease", M_Lease_IsOwner()
+        TST_DP_AssertEqualsString "The first copy's entry stays as it was", _
+            VBA.Split(FirstText, "/")(1), VBA.Split(TST_DP_ReadRegistryTextForTest(), "/")(1)
+        TST_DP_AssertEqualsLong "No other entry is left", _
+            1, UBound(VBA.Split(TST_DP_ReadRegistryTextForTest(), "/"))
+        TST_DP_AssertTrue "The marker for earlier releases stays", _
+            TST_DP_LeaseBarExistsForTest()
 
 '-------------------------------------------------------------------------------
 ' THE OWNER RELEASES ITS OWN LEASE
@@ -674,7 +681,7 @@ Private Sub TST_DP_ProviderLease_CheckRecovery()
 '   run must not save the test workbook under another name
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -737,9 +744,9 @@ Private Sub TST_DP_ProviderLease_CheckRecovery()
         TST_DP_AssertTrue "The entry of a closed workbook does not refuse", M_Lease_TryAcquire()
         TextBefore = TST_DP_ReadRegistryTextForTest()
         TST_DP_AssertEqualsLong "The entry of a closed workbook is removed", _
-            0, VBA.InStr(1, TextBefore, DEAD_TOKEN, vbBinaryCompare)
-        TST_DP_AssertTrue "A write increments the generation", _
-            (VBA.InStr(1, TextBefore, "v2|8|/", vbBinaryCompare) = 1)
+            0, VBA.InStr(1, TextBefore, "/" & DEAD_TOKEN & "|", vbBinaryCompare)
+        TST_DP_AssertTrue "The generation grows and the shortcut holder stays", _
+            (VBA.InStr(1, TextBefore, "v2|8|" & DEAD_TOKEN & "/", vbBinaryCompare) = 1)
 
 '-------------------------------------------------------------------------------
 ' RENAMED WORKBOOK
@@ -770,7 +777,7 @@ Private Sub TST_DP_ProviderLease_CheckRecovery()
         TST_DP_AssertTrue "A renamed owner is still admitted", M_Lease_TryAcquire()
         TextBefore = TST_DP_ReadRegistryTextForTest()
         TST_DP_AssertTrue "A rename replaces a leftover with the same name", _
-            (VBA.InStr(1, TextBefore, DEAD_TOKEN, vbBinaryCompare) = 0) And _
+            (VBA.InStr(1, TextBefore, "/" & DEAD_TOKEN & "|", vbBinaryCompare) = 0) And _
             (VBA.InStr(1, TextBefore, CLOSED_HOST, vbBinaryCompare) = 0) And _
             (UBound(VBA.Split(TextBefore, "/")) = 1)
 
@@ -911,6 +918,683 @@ Private Sub TST_DP_ProviderLease_CheckRefusal()
 
 End Sub
 
+Public Sub TST_DP_RunSuite_ProviderCoexistence()
+
+'
+'-------------------------------------------------------------------------------
+'                          PROVIDER COEXISTENCE SUITE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the rules that let several copies run in one Excel session
+'
+' WHY THIS EXISTS
+'   Every copy receives the events of every workbook. Exactly one may react, the
+'   shortcut has to follow it, and no copy may take what belongs to another
+'   (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs four groups of checks with a second workbook open:
+'     - which copy serves a workbook
+'     - which copy holds the shortcut key
+'     - what a copy adds to a menu or sheet that another one serves
+'     - what a reconciliation and a stop change
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. On every path closes the second
+'   workbook, restores the settings and leaves the run owning the lease
+'
+' DEPENDENCIES
+'   TST_DP_Coexistence_CheckServing
+'   TST_DP_Coexistence_CheckShortcut
+'   TST_DP_Coexistence_CheckUI
+'   TST_DP_Coexistence_CheckLifecycle
+'   M_Picker_EnsureManager
+'
+' NOTES
+'   The other copy is represented by its entry, whose workbook is the second
+'   one, and by planted resources. Two real copies are not loaded here
+'
+'   The runtime manager is released during the suite, so that only the calls
+'   made here reconcile
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestRuntime.TST_DP_RunSuite_ProviderCoexistence" 'Current procedure name
+
+    Dim ProbeBook           As Excel.Workbook   'Workbook of the other copy
+    Dim ManagerBefore       As Boolean          'True when a runtime manager existed on entry
+    Dim SavedKeyboard       As Boolean          'Shortcut setting before the suite
+    Dim SavedRightClick     As Boolean          'Right-click setting before the suite
+    Dim SavedGridIcon       As Boolean          'Grid-icon setting before the suite
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Route failures to the suite handler and name the suite
+        On Error GoTo SuiteFail
+        gTST_DP_CurrentSuite = "ProviderCoexistence"
+    'Remember the state to restore
+        ManagerBefore = Not (gDP_Manager Is Nothing)
+        SavedKeyboard = gDP_EnableKeyboardShortcut
+        SavedRightClick = gDP_ShowRightClick
+        SavedGridIcon = gDP_ShowGridIcon
+    'Count a refusal instead of showing it
+        M_Lease_Test_SilenceRefusalReport True
+
+'-------------------------------------------------------------------------------
+' SET UP TWO WORKBOOKS
+'-------------------------------------------------------------------------------
+    'Release the manager and everything it registered
+        Set gDP_Manager = Nothing
+        TST_DP_ForceClearLeaseForTest
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_DeleteMenuEntriesForTest
+        M_GridIcon_PurgeAll
+    'Open the workbook of the other copy
+        Set ProbeBook = Excel.Application.Workbooks.Add
+
+'-------------------------------------------------------------------------------
+' CHECK THE RULES
+'-------------------------------------------------------------------------------
+    'Each group starts from its own registry
+        TST_DP_Coexistence_CheckServing ProbeBook
+        TST_DP_Coexistence_CheckShortcut ProbeBook
+        TST_DP_Coexistence_CheckUI ProbeBook
+        TST_DP_Coexistence_CheckLifecycle ProbeBook
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+SuiteExit:
+    'Never let restoration raise back into the suite handler
+        On Error Resume Next
+    'Remove what this suite left on the menus of the second window, then close it
+        TST_DP_DeleteMenuEntriesForTest
+        If Not ProbeBook Is Nothing Then ProbeBook.Close SaveChanges:=False
+        Set ProbeBook = Nothing
+        ThisWorkbook.Activate
+        TST_DP_DeleteMenuEntriesForTest
+        M_GridIcon_PurgeAll
+    'Leave the run owning the lease, as it did before this suite
+        TST_DP_ForceClearLeaseForTest
+        M_Lease_Test_ClearOwnerToken
+        M_Lease_TryAcquire
+    'Restore the settings and what they register
+        gDP_EnableKeyboardShortcut = SavedKeyboard
+        gDP_ShowRightClick = SavedRightClick
+        gDP_ShowGridIcon = SavedGridIcon
+        M_KeyboardShortcut_Update
+        M_ContextMenu_Update
+        If ManagerBefore Then M_Picker_EnsureManager
+    'Restore reporting so a genuine conflict is never hidden from the operator
+        M_Lease_Test_SilenceRefusalReport False
+    'Clear any suppressed restoration error
+        Err.Clear
+        On Error GoTo 0
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+SuiteFail:
+    'Record the failure and clear the error
+        TST_DP_RecordFail "Provider coexistence suite", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Restore the workbooks, settings and lease regardless
+        Resume SuiteExit
+
+End Sub
+
+Private Sub TST_DP_Coexistence_CheckServing(ByVal ProbeBook As Excel.Workbook)
+
+'
+'-------------------------------------------------------------------------------
+'                      CHECK WHICH COPY SERVES A WORKBOOK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the rule that names one copy for each workbook
+'
+' WHY THIS EXISTS
+'   Two icons or two menu entries would appear if two copies answered yes (#14)
+'
+' INPUTS
+'   ProbeBook
+'     Open workbook that stands for the other copy
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stores registries with different orders and kinds, and asks for this
+'   workbook, the other one, one without a copy and none
+'
+' ERROR POLICY
+'   Has no handler: an error reaches the ProviderCoexistence suite, which
+'   records it
+'
+' DEPENDENCIES
+'   M_Lease_ServesWorkbook
+'   M_Lease_ServesActiveWorkbook
+'   TST_DP_AddRegistryEntryForTest
+'
+' NOTES
+'   The workbook without a copy is only a name. It does not have to be open
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_Coexistence_CheckServing" 'Current procedure name
+
+    Const OTHER_TOKEN   As String = "TST-OTHER-TOKEN"                   'Token of the other copy
+    Const PLAIN_BOOK    As String = "DatePicker_No_Copy.xlsx"           'Workbook that contains no copy
+    Const CLOSED_HOST   As String = "DatePicker_Closed_Copy.xlsm"       'Workbook that is not open
+
+    Dim OwnRecord       As String       'Registry record of this project
+
+'-------------------------------------------------------------------------------
+' ONE COPY
+'-------------------------------------------------------------------------------
+    'A copy that runs alone serves every workbook
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Serving setup acquires a lease", M_Lease_TryAcquire()
+        OwnRecord = M_Lease_LocalOwnerId() & "|workbook|" & ThisWorkbook.Name
+        TST_DP_AssertTrue "A single copy serves its own workbook", _
+            M_Lease_ServesWorkbook(ThisWorkbook.Name)
+        TST_DP_AssertTrue "A single copy serves a workbook without a copy", _
+            M_Lease_ServesWorkbook(PLAIN_BOOK)
+        TST_DP_AssertTrue "A single copy serves when no workbook is active", _
+            M_Lease_ServesWorkbook(VBA.vbNullString)
+
+'-------------------------------------------------------------------------------
+' TWO WORKBOOK COPIES
+'-------------------------------------------------------------------------------
+    'This copy started first
+        TST_DP_WriteRegistryTextForTest "v2|1|/" & OwnRecord
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
+        TST_DP_AssertTrue "Each copy serves the workbook that contains it", _
+            M_Lease_ServesWorkbook(ThisWorkbook.Name)
+        TST_DP_AssertFalse "No copy serves the workbook of another copy", _
+            M_Lease_ServesWorkbook(ProbeBook.Name)
+        TST_DP_AssertTrue "The first copy serves a workbook without a copy", _
+            M_Lease_ServesWorkbook(PLAIN_BOOK)
+    'The active workbook decides for the shortcut and the menus
+        ProbeBook.Activate
+        TST_DP_AssertFalse "Another copy's workbook in front is not served", _
+            M_Lease_ServesActiveWorkbook()
+        ThisWorkbook.Activate
+        TST_DP_AssertTrue "This copy's workbook in front is served", _
+            M_Lease_ServesActiveWorkbook()
+    'The other copy started first
+        TST_DP_WriteRegistryTextForTest VBA.vbNullString
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
+        TST_DP_WriteRegistryTextForTest TST_DP_ReadRegistryTextForTest() & "/" & OwnRecord
+        TST_DP_AssertFalse "A later copy does not serve a workbook without a copy", _
+            M_Lease_ServesWorkbook(PLAIN_BOOK)
+        TST_DP_AssertTrue "A later copy still serves its own workbook", _
+            M_Lease_ServesWorkbook(ThisWorkbook.Name)
+
+'-------------------------------------------------------------------------------
+' AN ADD-IN COPY
+'-------------------------------------------------------------------------------
+    'An add-in comes before a workbook copy that started earlier
+        TST_DP_WriteRegistryTextForTest "v2|1|/" & OwnRecord
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "addin", ProbeBook.Name
+        TST_DP_AssertFalse "An add-in serves a workbook without a copy", _
+            M_Lease_ServesWorkbook(PLAIN_BOOK)
+        TST_DP_AssertFalse "An add-in serves when no workbook is active", _
+            M_Lease_ServesWorkbook(VBA.vbNullString)
+        TST_DP_AssertTrue "An add-in leaves a workbook with a copy to that copy", _
+            M_Lease_ServesWorkbook(ThisWorkbook.Name)
+    'One that is no longer open serves nothing
+        TST_DP_WriteRegistryTextForTest "v2|1|/" & OwnRecord
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "addin", CLOSED_HOST
+        TST_DP_AssertTrue "A closed add-in no longer serves", _
+            M_Lease_ServesWorkbook(PLAIN_BOOK)
+
+'-------------------------------------------------------------------------------
+' A COPY THAT IS NOT RUNNING
+'-------------------------------------------------------------------------------
+    'Without an entry of its own, or with a registry nobody can read
+        TST_DP_WriteRegistryTextForTest VBA.vbNullString
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
+        TST_DP_AssertFalse "A copy without an entry serves nothing", _
+            M_Lease_ServesWorkbook(ThisWorkbook.Name)
+        TST_DP_WriteRegistryTextForTest "?"
+        TST_DP_AssertFalse "No copy serves under a malformed registry", _
+            M_Lease_ServesWorkbook(ThisWorkbook.Name)
+
+End Sub
+
+Private Sub TST_DP_Coexistence_CheckShortcut(ByVal ProbeBook As Excel.Workbook)
+
+'
+'-------------------------------------------------------------------------------
+'                      CHECK WHICH COPY HOLDS THE SHORTCUT
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks when a copy takes the shortcut key over, leaves it or gives it back
+'
+' WHY THIS EXISTS
+'   The key has one binding for all copies. Clearing it at the wrong moment
+'   takes it from a copy that is running (#14)
+'
+' INPUTS
+'   ProbeBook
+'     Open workbook that stands for the other copy
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Switches between the two workbooks and the two values of the setting, and
+'   checks the recorded holder after each step
+'
+' ERROR POLICY
+'   Has no handler: an error reaches the ProviderCoexistence suite, which
+'   records it
+'
+' DEPENDENCIES
+'   M_KeyboardShortcut_Update
+'   M_KeyboardShortcut_Reconcile
+'   M_KeyboardShortcut_TryRemove
+'   TST_DP_ReadShortcutHolderForTest
+'   TST_DP_WriteShortcutHolderForTest
+'
+' NOTES
+'   Application.OnKey has no getter, so what is checked is the record and not
+'   the key
+'
+'   Changes gDP_EnableKeyboardShortcut in memory only. The caller restores it
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_Coexistence_CheckShortcut"    'Current procedure name
+
+    Const OTHER_TOKEN   As String = "TST-OTHER-TOKEN"                   'Token of the other copy
+
+    Dim OwnToken        As String       'Token of this project
+    Dim ErrorNumber     As Long         'Removal error number
+    Dim ErrorText       As String       'Removal error description
+
+'-------------------------------------------------------------------------------
+' THE SERVING COPY BINDS THE KEY
+'-------------------------------------------------------------------------------
+    'Start alone, with the shortcut enabled
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Shortcut setup acquires a lease", M_Lease_TryAcquire()
+        OwnToken = M_Lease_LocalOwnerId()
+        ThisWorkbook.Activate
+        gDP_EnableKeyboardShortcut = True
+        M_KeyboardShortcut_Update
+        TST_DP_AssertEqualsString "The serving copy holds the shortcut", _
+            OwnToken, TST_DP_ReadShortcutHolderForTest()
+
+'-------------------------------------------------------------------------------
+' ANOTHER COPY COMES TO THE FRONT
+'-------------------------------------------------------------------------------
+    'This copy waits for the other one to take the key
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
+        ProbeBook.Activate
+        M_KeyboardShortcut_Reconcile
+        TST_DP_AssertEqualsString "The holder waits to be replaced", _
+            OwnToken, TST_DP_ReadShortcutHolderForTest()
+    'After that it leaves the key alone, whatever its own setting says
+        TST_DP_WriteShortcutHolderForTest OTHER_TOKEN
+        M_KeyboardShortcut_Update
+        M_KeyboardShortcut_Reconcile
+        TST_DP_AssertEqualsString "Another copy's shortcut is not taken over", _
+            OTHER_TOKEN, TST_DP_ReadShortcutHolderForTest()
+        gDP_EnableKeyboardShortcut = False
+        M_KeyboardShortcut_Update
+        TST_DP_AssertEqualsString "Disabling the shortcut keeps another copy's", _
+            OTHER_TOKEN, TST_DP_ReadShortcutHolderForTest()
+        TST_DP_AssertTrue "A shutdown has no shortcut of its own to release", _
+            M_KeyboardShortcut_TryRemove(ErrorNumber, ErrorText)
+        TST_DP_AssertEqualsString "A shutdown keeps another copy's shortcut", _
+            OTHER_TOKEN, TST_DP_ReadShortcutHolderForTest()
+
+'-------------------------------------------------------------------------------
+' THIS COPY COMES BACK TO THE FRONT
+'-------------------------------------------------------------------------------
+    'Its setting decides again, first disabled and then enabled
+        ThisWorkbook.Activate
+        M_KeyboardShortcut_Reconcile
+        TST_DP_AssertEqualsString "A serving copy without a shortcut clears the key", _
+            VBA.vbNullString, TST_DP_ReadShortcutHolderForTest()
+        TST_DP_WriteShortcutHolderForTest OTHER_TOKEN
+        gDP_EnableKeyboardShortcut = True
+        M_KeyboardShortcut_Reconcile
+        TST_DP_AssertEqualsString "The serving copy takes the shortcut over", _
+            OwnToken, TST_DP_ReadShortcutHolderForTest()
+
+'-------------------------------------------------------------------------------
+' RELEASE
+'-------------------------------------------------------------------------------
+    'A shutdown releases this copy's binding, and that of a copy that is gone
+        TST_DP_AssertTrue "The holder releases the shortcut", _
+            M_KeyboardShortcut_TryRemove(ErrorNumber, ErrorText)
+        TST_DP_AssertEqualsString "A released shortcut has no holder", _
+            VBA.vbNullString, TST_DP_ReadShortcutHolderForTest()
+        TST_DP_WriteShortcutHolderForTest "TST-DEAD-TOKEN"
+        TST_DP_AssertTrue "The shortcut of a closed copy can be released", _
+            M_KeyboardShortcut_TryRemove(ErrorNumber, ErrorText)
+        TST_DP_AssertEqualsString "The shortcut of a closed copy is released", _
+            VBA.vbNullString, TST_DP_ReadShortcutHolderForTest()
+
+End Sub
+
+Private Sub TST_DP_Coexistence_CheckUI(ByVal ProbeBook As Excel.Workbook)
+
+'
+'-------------------------------------------------------------------------------
+'                      CHECK MENUS AND ICONS OF TWO COPIES
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that only the serving copy adds a menu entry or an icon
+'
+' WHY THIS EXISTS
+'   One entry and one icon have to appear, whichever copies receive the event
+'   (#14)
+'
+' INPUTS
+'   ProbeBook
+'     Open workbook that stands for the other copy
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In the other copy's workbook, asks this copy for an entry and an icon and
+'   expects none, with the other copy's entries left in place. Then removes the
+'   other copy and expects both from this one
+'
+' ERROR POLICY
+'   Has no handler: an error reaches the ProviderCoexistence suite, which
+'   records it
+'
+' DEPENDENCIES
+'   M_ContextMenu_EnsureForRightClick
+'   M_Picker_EnsureManager
+'   cDatePickerManager.Handle_SelectionChange
+'   M_Lifecycle_Reconcile
+'   TST_DP_PlantMenuEntriesForTest
+'   TST_DP_CountMenuTokenForTest
+'
+' NOTES
+'   Leaves no entry in the menus of the second window, and releases the manager
+'
+'   Changes the two settings in memory only. The caller restores them
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_Coexistence_CheckUI"  'Current procedure name
+
+    Const OTHER_TOKEN   As String = "TST-OTHER-TOKEN"                   'Token of the other copy
+
+    Dim OwnToken        As String           'Token of this project
+    Dim OwnRecord       As String           'Registry with only this project
+    Dim DateCell        As Excel.Range      'Date cell in the other copy's workbook
+    Dim BarCount        As Long             'Menus that received an entry
+
+'-------------------------------------------------------------------------------
+' SET UP
+'-------------------------------------------------------------------------------
+    'Both features are on, and an icon of this copy is on its own sheet
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Coexistence setup acquires a lease", M_Lease_TryAcquire()
+        OwnToken = M_Lease_LocalOwnerId()
+        OwnRecord = TST_DP_ReadRegistryTextForTest()
+        gDP_ShowRightClick = True
+        gDP_ShowGridIcon = True
+        ThisWorkbook.Activate
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        TST_DP_AssertEqualsLong "Coexistence setup shows this copy's icon", _
+            1, TST_DP_CountNamedShapes(ThisWorkbook, DP_GRID_ICON_NAME)
+    'The other copy runs in the second workbook, which holds a date cell
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
+        ProbeBook.Activate
+        Set DateCell = ProbeBook.Worksheets(1).Range("B2")
+        DateCell.NumberFormat = "yyyy-mm-dd"
+
+'-------------------------------------------------------------------------------
+' WHERE THE OTHER COPY SERVES
+'-------------------------------------------------------------------------------
+    'A right-click keeps its entries and adds none
+        BarCount = TST_DP_PlantMenuEntriesForTest(OTHER_TOKEN)
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "A right-click keeps the serving copy's entries", _
+            BarCount, TST_DP_CountMenuTokenForTest(OTHER_TOKEN)
+        TST_DP_AssertEqualsLong "A right-click adds no second entry", _
+            0, TST_DP_CountMenuTokenForTest(OwnToken)
+    'Selecting a date cell shows no icon of this copy. A new manager loads the
+    'saved settings, so both features are turned on again
+        M_Picker_EnsureManager
+        gDP_ShowRightClick = True
+        gDP_ShowGridIcon = True
+        gDP_Manager.Handle_SelectionChange DateCell
+        TST_DP_AssertEqualsLong "A selection adds no second icon", _
+            0, TST_DP_CountNamedShapes(ProbeBook, DP_GRID_ICON_NAME)
+        M_GridIcon_ShowOrMove DateCell
+        TST_DP_AssertEqualsLong "A direct request adds no second icon either", _
+            0, TST_DP_CountNamedShapes(ProbeBook, DP_GRID_ICON_NAME)
+
+'-------------------------------------------------------------------------------
+' AFTER THE OTHER COPY STOPPED
+'-------------------------------------------------------------------------------
+    'This copy serves the workbook now, and the entries became leftovers
+        TST_DP_WriteRegistryTextForTest OwnRecord
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "A right-click removes the stopped copy's entries", _
+            0, TST_DP_CountMenuTokenForTest(OTHER_TOKEN)
+        TST_DP_AssertEqualsLong "A right-click adds this copy's entries instead", _
+            BarCount, TST_DP_CountMenuTokenForTest(OwnToken)
+        gDP_Manager.Handle_SelectionChange DateCell
+        TST_DP_AssertEqualsLong "A selection shows this copy's icon", _
+            1, TST_DP_CountNamedShapes(ProbeBook, DP_GRID_ICON_NAME)
+
+'-------------------------------------------------------------------------------
+' WHEN THE OTHER COPY STARTS AGAIN
+'-------------------------------------------------------------------------------
+    'A reconciliation leaves the sheet to it, and a right-click leaves the menu
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
+        M_Lifecycle_Reconcile
+        TST_DP_AssertEqualsLong "A reconciliation removes this copy's icon", _
+            0, TST_DP_CountNamedShapes(ProbeBook, DP_GRID_ICON_NAME)
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "A right-click removes this copy's entries", _
+            0, TST_DP_CountMenuTokenForTest(OwnToken)
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Release the manager and the cell
+        Set gDP_Manager = Nothing
+        Set DateCell = Nothing
+        ThisWorkbook.Activate
+
+End Sub
+
+Private Sub TST_DP_Coexistence_CheckLifecycle(ByVal ProbeBook As Excel.Workbook)
+
+'
+'-------------------------------------------------------------------------------
+'                         CHECK RECONCILIATION AND STOP
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks what a reconciliation and a stop change in the list of copies
+'
+' WHY THIS EXISTS
+'   A copy that closed without DP_Stop, and one whose entry was deleted, are
+'   repaired only by the copies that still run (#14)
+'
+' INPUTS
+'   ProbeBook
+'     Open workbook that stands for the other copy
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - A reconciliation removes the entry of a closed copy and takes its
+'       shortcut
+'     - A second one that finds nothing new writes nothing
+'     - The short form also finds a copy that closed and left the list as it was
+'     - A copy whose entry vanished registers again beside the others
+'     - A copy that never started registers nothing
+'     - A stop keeps the other copy's entry and the marker
+'
+' ERROR POLICY
+'   Has no handler: an error reaches the ProviderCoexistence suite, which
+'   records it
+'
+' DEPENDENCIES
+'   M_Lifecycle_Reconcile
+'   DP_Stop
+'   TST_DP_AddRegistryEntryForTest
+'   TST_DP_LeaseBarExistsForTest
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_Coexistence_CheckLifecycle"   'Current procedure name
+
+    Const OTHER_TOKEN   As String = "TST-OTHER-TOKEN"                   'Token of the other copy
+    Const DEAD_TOKEN    As String = "TST-DEAD-TOKEN"                    'Token of a copy that is gone
+    Const CLOSED_HOST   As String = "DatePicker_Closed_Copy.xlsm"       'Workbook that is not open
+
+    Dim ClosingBook     As Excel.Workbook   'Workbook of a copy that closes without DP_Stop
+    Dim OwnToken        As String           'Token of this project
+    Dim TextBefore      As String           'Stored registry before a step
+
+'-------------------------------------------------------------------------------
+' A COPY THAT CLOSED
+'-------------------------------------------------------------------------------
+    'Its entry goes, and the serving copy takes the shortcut it left bound
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Reconciliation setup acquires a lease", M_Lease_TryAcquire()
+        OwnToken = M_Lease_LocalOwnerId()
+        ThisWorkbook.Activate
+        gDP_EnableKeyboardShortcut = True
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
+        TST_DP_AddRegistryEntryForTest DEAD_TOKEN, "workbook", CLOSED_HOST
+        TST_DP_WriteShortcutHolderForTest DEAD_TOKEN
+        M_Lifecycle_Reconcile
+        TextBefore = TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertEqualsLong "A reconciliation removes a closed copy", _
+            0, VBA.InStr(1, TextBefore, "/" & DEAD_TOKEN & "|", vbBinaryCompare)
+        TST_DP_AssertTrue "A reconciliation keeps the copy that runs", _
+            (VBA.InStr(1, TextBefore, "/" & OTHER_TOKEN & "|", vbBinaryCompare) > 0)
+        TST_DP_AssertEqualsString "The serving copy takes a closed copy's shortcut", _
+            OwnToken, TST_DP_ReadShortcutHolderForTest()
+
+'-------------------------------------------------------------------------------
+' NOTHING NEW
+'-------------------------------------------------------------------------------
+    'Neither form of the call writes when nothing changed
+        M_Lifecycle_Reconcile
+        M_Lifecycle_Reconcile OnlyIfChanged:=True
+        TST_DP_AssertEqualsString "A reconciliation without changes writes nothing", _
+            TextBefore, TST_DP_ReadRegistryTextForTest()
+    'The short form acts as soon as the list is another one
+        TST_DP_AddRegistryEntryForTest DEAD_TOKEN, "workbook", CLOSED_HOST
+        M_Lifecycle_Reconcile OnlyIfChanged:=True
+        TST_DP_AssertEqualsLong "A changed list is reconciled", _
+            0, VBA.InStr(1, TST_DP_ReadRegistryTextForTest(), _
+            "/" & DEAD_TOKEN & "|", vbBinaryCompare)
+
+'-------------------------------------------------------------------------------
+' A COPY THAT CLOSES WITHOUT A STOP
+'-------------------------------------------------------------------------------
+    'It serves its own workbook and holds the shortcut, and this copy saw that
+        Set ClosingBook = Excel.Application.Workbooks.Add
+        TST_DP_AddRegistryEntryForTest DEAD_TOKEN, "workbook", ClosingBook.Name
+        TST_DP_WriteShortcutHolderForTest DEAD_TOKEN
+        M_Lifecycle_Reconcile
+        TST_DP_AssertEqualsString "A copy that runs keeps its shortcut", _
+            DEAD_TOKEN, TST_DP_ReadShortcutHolderForTest()
+    'Its workbook closes and nothing writes the list; the next selection notices
+        ClosingBook.Close SaveChanges:=False
+        Set ClosingBook = Nothing
+        ThisWorkbook.Activate
+        M_Lifecycle_Reconcile OnlyIfChanged:=True
+        TST_DP_AssertEqualsLong "The short form removes a copy that closed", _
+            0, VBA.InStr(1, TST_DP_ReadRegistryTextForTest(), _
+            "/" & DEAD_TOKEN & "|", vbBinaryCompare)
+        TST_DP_AssertEqualsString "The short form takes its shortcut over", _
+            OwnToken, TST_DP_ReadShortcutHolderForTest()
+
+'-------------------------------------------------------------------------------
+' A VANISHED ENTRY
+'-------------------------------------------------------------------------------
+    'The copy that lost it registers again, after the one that is there
+        TST_DP_WriteRegistryTextForTest VBA.vbNullString
+        TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
+        M_Lifecycle_Reconcile
+        TST_DP_AssertTrue "A vanished entry comes back", M_Lease_IsOwner()
+        TST_DP_AssertEqualsString "It comes back with the same token", _
+            OwnToken, M_Lease_LocalOwnerId()
+        TST_DP_AssertEqualsString "The other copy is now the first", _
+            OTHER_TOKEN, TST_DP_ReadLeaseOwnerForTest()
+
+'-------------------------------------------------------------------------------
+' STOP
+'-------------------------------------------------------------------------------
+    'Only this copy's entry goes
+        DP_Stop
+        TST_DP_AssertTrue "A stop beside another copy succeeds", _
+            M_Lifecycle_Test_LastSucceeded()
+        TextBefore = TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertEqualsLong "A stop leaves one entry", _
+            1, UBound(VBA.Split(TextBefore, "/"))
+        TST_DP_AssertEqualsString "A stop leaves the other copy's entry", _
+            OTHER_TOKEN, TST_DP_ReadLeaseOwnerForTest()
+        TST_DP_AssertTrue "A stop leaves the marker for earlier releases", _
+            TST_DP_LeaseBarExistsForTest()
+
+'-------------------------------------------------------------------------------
+' A COPY THAT IS NOT RUNNING
+'-------------------------------------------------------------------------------
+    'After its stop this copy takes no part any more
+        M_Lifecycle_Reconcile
+        TST_DP_AssertEqualsString "A stopped copy does not register again", _
+            TextBefore, TST_DP_ReadRegistryTextForTest()
+
+End Sub
+
 Public Sub TST_DP_RunSuite_StopWithoutOwnership()
 
 '
@@ -957,12 +1641,11 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
 '
 ' NOTES
 '   The unreadable lease is a lease bar with no marker control and no registry,
-'   which M_Lease_ReadOwner takes for the lease of an earlier release and
-'   classifies as ambiguous. The kept token is what would let the stop claim a
+'   which M_Lease_IsBlocked takes for the lease of an earlier release. The kept token is what would let the stop claim a
 '   lease that it mistook for a free one
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1301,8 +1984,8 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '-------------------------------------------------------------------------------
 ' PURPOSE
 '   Proves every supported and callback-driven entry path refuses to act while
-'   another provider holds the lease, and succeeds idempotently while this
-'   project owns it
+'   an earlier release holds the lease, and succeeds idempotently while this
+'   project owns one
 '
 ' WHY THIS EXISTS
 '   The ProviderLease suite covers the lease primitive. It never drives a real
@@ -1319,8 +2002,8 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '   Nothing
 '
 ' BEHAVIOR
-'   Plants the state a second provider sees - the lease exists, this project
-'   cannot prove it owns it - then drives each entry path and asserts that no
+'   Plants the lease of a release before v1.4.0, which must run alone, then
+'   drives each entry path and asserts that no
 '   manager, form or shared registration appeared, and that the path refused
 '
 '   Drives the keyboard shortcut, right-click and grid-icon setters the same
@@ -1340,12 +2023,13 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '
 ' DEPENDENCIES
 '   DP_Show, DP_Preload, DP_Start, DP_Stop, DP_RepairRuntime
-'   M_Lease_TryAcquire, M_Lease_IsOwner
+'   M_Lease_TryAcquire, M_Lease_IsOwner, M_Lease_IsBlocked
 '   M_Lease_Test_SilenceRefusalReport
 '   M_Settings_* integration getters and setters
 '   M_Picker_EnsureManager
 '   M_ContextMenu_Update, M_ContextMenu_Remove
 '   TST_DP_ReadLeaseOwnerForTest, TST_DP_ForceClearLeaseForTest
+'   TST_DP_PlantLeaseBarForTest, TST_DP_ReadLeaseMarkerForTest
 '   TST_DP_PlantMenuEntriesForTest, TST_DP_DeleteMenuEntriesForTest
 '
 ' NOTES
@@ -1364,13 +2048,15 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '   owner, in both exit paths
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestRuntime.TST_DP_RunSuite_RuntimeAdmission"    'Current procedure name
+
+    Const EARLIER_TOKEN     As String = "TST-LEGACY-TOKEN"  'Token an earlier release writes
 
     Dim EventsBefore        As Boolean      'Application.EnableEvents on entry
     Dim OwnerToken          As String       'Lease token planted as the foreign owner
@@ -1413,14 +2099,13 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '-------------------------------------------------------------------------------
 ' PLANT A FOREIGN LEASE
 '-------------------------------------------------------------------------------
-    'Take the lease, then stand in for a second copy. The lease survives, and
-    'nothing leads this project back to it
-        TST_DP_AssertTrue "Admission setup acquires a free lease", _
-            M_Lease_TryAcquire()
-        OwnerToken = TST_DP_ReadLeaseOwnerForTest()
-        TST_DP_AssertTrue "Admission setup planted a lease token", _
-            (VBA.LenB(OwnerToken) > 0)
-        TST_DP_ActAsOtherCopyForTest
+    'An earlier release must run alone, so its lease keeps this copy out
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_PlantLeaseBarForTest EARLIER_TOKEN
+        OwnerToken = TST_DP_ReadLeaseMarkerForTest()
+        TST_DP_AssertEqualsString "Admission setup planted a lease token", _
+            EARLIER_TOKEN, OwnerToken
+        TST_DP_AssertTrue "The planted lease keeps this project out", M_Lease_IsBlocked()
         TST_DP_AssertFalse "This project does not own the planted lease", _
             M_Lease_IsOwner()
 
@@ -1439,7 +2124,7 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         FormAfter = TST_DP_IsPickerFormLoadedForTest()
         TST_DP_AssertFalse "DP_Show loads no form under a foreign lease", FormAfter
         TST_DP_AssertEqualsString "DP_Show does not disturb the owner's lease", _
-            OwnerToken, TST_DP_ReadLeaseOwnerForTest()
+            OwnerToken, TST_DP_ReadLeaseMarkerForTest()
 
 '-------------------------------------------------------------------------------
 ' FOREIGN LEASE + DP_PRELOAD
@@ -1452,7 +2137,7 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         TST_DP_AssertFalse "DP_Preload loads no hidden form under a foreign lease", _
             TST_DP_IsPickerFormLoadedForTest()
         TST_DP_AssertEqualsString "DP_Preload does not disturb the owner's lease", _
-            OwnerToken, TST_DP_ReadLeaseOwnerForTest()
+            OwnerToken, TST_DP_ReadLeaseMarkerForTest()
 
 '-------------------------------------------------------------------------------
 ' FOREIGN LEASE + DP_CLICK
@@ -1651,7 +2336,7 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
             M_Settings_GetEnableKeyboardShortcut()
     'No setter may take, rewrite or release the owner's lease
         TST_DP_AssertEqualsString "Refused setters do not disturb the owner's lease", _
-            OwnerToken, TST_DP_ReadLeaseOwnerForTest()
+            OwnerToken, TST_DP_ReadLeaseMarkerForTest()
 
 '-------------------------------------------------------------------------------
 ' A REFUSED COPY CANNOT TEAR DOWN THE OWNER
@@ -1659,13 +2344,13 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
     'DP_Stop and DP_RepairRuntime already gate on ownership. This proves the
     'admission work did not weaken that
         DP_Stop
-        OwnerSurvived = (VBA.StrComp(TST_DP_ReadLeaseOwnerForTest(), OwnerToken, _
+        OwnerSurvived = (VBA.StrComp(TST_DP_ReadLeaseMarkerForTest(), OwnerToken, _
             vbBinaryCompare) = 0)
         TST_DP_AssertTrue "A refused copy cannot stop the owner's runtime", _
             OwnerSurvived
         DP_RepairRuntime
         TST_DP_AssertEqualsString "A refused copy cannot repair the owner", _
-            OwnerToken, TST_DP_ReadLeaseOwnerForTest()
+            OwnerToken, TST_DP_ReadLeaseMarkerForTest()
 
 '-------------------------------------------------------------------------------
 ' CALLER EXCEL EVENT STATE IS PRESERVED

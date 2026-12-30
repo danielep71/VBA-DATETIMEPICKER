@@ -83,9 +83,9 @@ group and the right-click entry are gone. See
 [Remove](../INSTALLATION.md#remove).
 
 > [!IMPORTANT]
-> Run only **one** copy of the picker in Excel at a time. Do not keep the add-in
-> loaded while you open a workbook that has the picker built in. See
-> [Another copy is already active](#another-copy).
+> The add-in and workbooks that have the picker built in can be open at the same
+> time only if all of them are version 1.4.0 or later. An older version must run
+> alone. See [More than one copy of the picker](#another-copy).
 
 ### Does my workbook already contain the picker?
 
@@ -462,39 +462,40 @@ not.
 
 <a id="another-copy"></a>
 
-### "Another copy of the Date / Time Picker is already active"
+### More than one copy of the picker
 
-The full message reads:
+From version 1.4.0 the add-in and workbooks with the picker built in can be open
+together. In each workbook you see one icon and one right-click entry:
+
+- a workbook with the picker built in uses its own copy;
+- any other workbook uses the add-in or, without it, the copy that was opened
+  first.
+
+`Ctrl + Shift + D` follows the same rule.
+
+An older version cannot run beside another copy. You then see this message:
 
 ```text
-Another copy of the Date / Time Picker is already active in this Excel session,
-or its ownership could not be verified.
+This copy of the Date / Time Picker cannot run together with another copy that
+is active in this Excel session, or the list of running copies could not be read.
 ```
-
-Only one copy of the picker may run in one Excel session. Two copies would fight
-over the same shortcut, right-click entry and icons. The second copy therefore
-refuses to start. The first copy keeps working.
-
-Common causes:
-
-- the add-in is loaded **and** you opened a workbook with the picker built in;
-- two workbooks with the picker built in are open;
-- the VBA project of the running copy was reset, so it lost track of its
-  ownership.
 
 What to do:
 
-1. Close the other copy: close the second workbook, or clear the add-in's
-   checkbox in the Add-ins dialog.
-2. Save your work and restart Excel. This always clears the conflict.
-3. Then click **Reset** in the copy you want to use, if it does not start by
-   itself.
-
-**Reset never takes over from another running copy.** If another copy owns the
-session, Reset shows the same message.
+1. Close the older copy: close its workbook, or clear the add-in's checkbox in
+   the Add-ins dialog.
+2. Click **Reset** in the copy you want to use, if it does not start by itself.
+3. If the message stays, save your work and restart Excel. This always clears
+   it.
 
 The message also names a recovery command for when you are sure no other copy
 is running. Restarting Excel is the safer choice.
+
+An older copy shows its own message, "Another copy of the Date / Time Picker is
+already active". The same steps apply.
+
+If the message says only that this copy is not running, click **Reset** or run
+the macro `DP_Start`.
 
 ### The icon does not appear
 

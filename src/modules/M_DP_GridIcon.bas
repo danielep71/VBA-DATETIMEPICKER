@@ -43,7 +43,7 @@ Option Private Module
 '   M_DP_Settings (gDP_ShowGridIcon, M_Settings_EnsureLoaded)
 '   M_DP_Shared (DP_THEME_COLOR_HEADER)
 '   M_DP_Lease (M_Lease_LocalOwnerId, M_Lease_IsOwnToken,
-'   M_Lease_IsHeldByOther, M_Lease_MayRemove)
+'   M_Lease_ServesWorkbook, M_Lease_MayRemove)
 '
 ' NOTES
 '   The icon runs the facade callback DP_Click. The image bytes live in
@@ -57,7 +57,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-30
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -782,13 +782,14 @@ Private Function M_GridIcon_MayRemove(ByVal TargetShape As Excel.Shape) As Boole
 '     Shape to inspect
 '
 ' RETURNS
-'   True for this copy's own icon, and for a leftover while no other copy runs
+'   True for this copy's own icon, and for a leftover of no running copy
 '   False for any shape that is not a DatePicker icon, and for the icon of
-'   another copy while that copy, or any other, holds the runtime lease
+'   another running copy
 '
 ' BEHAVIOR
 '   Requires M_GridIcon_IsOwnedShape, then applies M_Lease_MayRemove to the
 '   token of the marker. A legacy v0 icon has no token, so it is a leftover
+'   unless an earlier release shows its lease
 '
 ' ERROR POLICY
 '   Does not raise. An unreadable shape or lease reports False
@@ -802,7 +803,7 @@ Private Function M_GridIcon_MayRemove(ByVal TargetShape As Excel.Shape) As Boole
 '   path pays nothing for the rule
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1125,11 +1126,12 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 '   The icon is still brought to front on each move because other worksheet
 '   shapes may have changed z-order since the last selection event
 '
-'   The admission gate reads only the local token, so this path does not read
-'   the lease. M_GridIcon_Create checks the lease before it adds a shape
+'   The manager calls this routine only in the copy that serves the workbook, so
+'   the gate here reads only the local token. M_GridIcon_Create checks the
+'   workbook again before it adds a shape
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1576,9 +1578,10 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
 '
 ' BEHAVIOR
 '   Ensures settings are loaded
-'   Hides the current icon and exits when the grid-icon feature is disabled,
-'   when this copy holds no owner token, or when another copy holds the runtime
+'   Hides the current icon and exits when the grid-icon feature is disabled
 '   Resolves and normalizes the anchor cell
+'   Hides the current icon and exits when this copy does not serve the workbook
+'   of the target sheet
 '   Calculates the icon position
 '   Resolves the embedded PNG file as the primary icon source
 '   Creates a hidden temporary worksheet shape
@@ -1603,8 +1606,7 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
 '   M_GridIcon_EnsureEmbeddedIconFile
 '   M_GridIcon_MayRemove
 '   M_GridIcon_ResolveRemovable
-'   M_Lease_LocalOwnerId
-'   M_Lease_IsHeldByOther
+'   M_Lease_ServesWorkbook
 '   M_GetQualifiedMacroName
 '   DP_GRID_ICON_NAME
 '   DP_GRID_ICON_FONT_NAME
@@ -1634,7 +1636,7 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
 '   This routine is the cold creation / recreation path
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1698,18 +1700,6 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
         End If
 
 '-------------------------------------------------------------------------------
-' ADMISSION GATE
-'-------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Check runtime admission"
-    'Create nothing without a token to mark the icon with, or while another copy
-    'holds the runtime
-        If VBA.LenB(M_Lease_LocalOwnerId()) = 0 Or M_Lease_IsHeldByOther() Then
-            M_GridIcon_Hide
-            GoTo CleanExit
-        End If
-
-'-------------------------------------------------------------------------------
 ' RESOLVE ANCHOR CELL
 '-------------------------------------------------------------------------------
     'Track the current handler step
@@ -1762,6 +1752,18 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
         Set TargetSheet = AnchorCell.Worksheet
     'Hide any reusable icon and exit when no worksheet is available
         If TargetSheet Is Nothing Then
+            M_GridIcon_Hide
+            GoTo CleanExit
+        End If
+
+'-------------------------------------------------------------------------------
+' CHECK THE SERVED WORKBOOK
+'-------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Check the served workbook"
+    'Create nothing where another copy shows its icon. A copy that serves the
+    'workbook is registered, so it has a token to mark the icon with
+        If Not M_Lease_ServesWorkbook(TargetSheet.Parent.Name) Then
             M_GridIcon_Hide
             GoTo CleanExit
         End If

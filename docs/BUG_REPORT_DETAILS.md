@@ -154,8 +154,8 @@ Did the problem survive a complete Excel restart?
 Yes / No / Not tested
 ```
 
-A settings namespace isolates **persisted preferences**. It does not enable two
-DatePicker providers to run concurrently.
+A settings namespace isolates **persisted preferences**. It does not decide which
+copy of the DatePicker runs or serves a workbook.
 
 </details>
 
@@ -186,10 +186,12 @@ Excel fully restarted after:   yes / no
 
 Check what you observed:
 
-- [ ] Second lease-participating provider was correctly refused
-- [ ] Second lease-participating provider was not refused
-- [ ] Refused provider altered owner state
-- [ ] Refused provider removed owner state during teardown
+- [ ] A copy from `v1.4.0` on was refused beside another copy from `v1.4.0` on
+- [ ] A copy at `v1.3.0` or earlier was not refused beside another copy
+- [ ] Two icons or two right-click entries appeared in one workbook
+- [ ] No icon, right-click entry or shortcut worked in a workbook
+- [ ] The wrong copy answered in a workbook
+- [ ] One copy removed what belonged to another running copy
 - [ ] Lease remained after **full Excel process restart**
 - [ ] `v1.2.1`+ provider + `v1.2.0` provider interference (`v1.2.0` checked the lease only in `DP_Start`)
 - [ ] Lease-participating provider + pre-`v1.2.0` provider interference
@@ -199,9 +201,10 @@ The temporary lease should disappear when the Excel process actually exits.
 
 From `v1.4.0` a copy finds its lease again after a VBA project reset, and the
 lease of a workbook that was closed is replaced, so a refusal in either case is
-worth reporting. Through `v1.3.0` every entry point refuses after a reset; that
+worth reporting. Copies from `v1.4.0` on run together; one copy serves each
+workbook. Through `v1.3.0` every entry point refuses after a reset; that
 is the documented behaviour, not a defect. Restart Excel, or run
-`DP_ForceReleaseProviderLease` only when no other copy owns the session.
+`DP_ForceReleaseProviderLease` only when no other copy is running.
 
 If Excel still had a background process alive, note that.
 

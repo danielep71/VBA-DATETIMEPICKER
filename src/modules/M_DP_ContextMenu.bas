@@ -40,7 +40,8 @@ Option Private Module
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ShowRightClick, M_Settings_EnsureLoaded)
 '   M_DP_Lease (M_Lease_IsOwner, M_Lease_IsOwnToken, M_Lease_LocalOwnerId,
-'   M_Lease_MayRemove, M_Lease_TryReclaimVanished)
+'   M_Lease_MayRemove, M_Lease_ServesActiveWorkbook,
+'   M_Lease_TryReclaimVanished)
 '
 ' NOTES
 '   The entry runs the facade callback DP_Click. Its tag keeps the legacy
@@ -55,7 +56,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-30
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -97,10 +98,11 @@ Public Sub M_ContextMenu_Update()
 '
 ' BEHAVIOR
 '   Ensures settings are loaded, then adds DatePicker right-click entries when
-'   gDP_ShowRightClick is True and removes them when gDP_ShowRightClick is False
+'   gDP_ShowRightClick is True and this copy serves the active workbook, and
+'   removes them otherwise
 '
-'   Only the copy that owns the runtime adds an entry. A copy that does not own
-'   it adds nothing and removes nothing that belongs to the running copy
+'   The removal takes this copy's own entries and leftovers. The entry of
+'   another running copy stays
 '
 ' ERROR POLICY
 '   Raises unexpected failures back to the caller with this procedure name as
@@ -110,6 +112,7 @@ Public Sub M_ContextMenu_Update()
 '   M_Settings_EnsureLoaded
 '   M_ContextMenu_Add
 '   M_ContextMenu_Remove
+'   M_Lease_ServesActiveWorkbook
 '   gDP_ShowRightClick
 '   Application.CommandBars
 '
@@ -119,8 +122,12 @@ Public Sub M_ContextMenu_Update()
 '   The detailed add / remove mechanics remain delegated to M_ContextMenu_Add
 '   and M_ContextMenu_Remove
 '
+'   At a right-click every running copy comes here before Excel shows the menu.
+'   One of them serves the workbook and adds its entry, and the others remove
+'   theirs, so one entry is shown (#14)
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -146,8 +153,9 @@ Public Sub M_ContextMenu_Update()
 '-------------------------------------------------------------------------------
 ' APPLY CONTEXT-MENU POLICY
 '-------------------------------------------------------------------------------
-    'Add right-click entries when the feature is enabled
-        If gDP_ShowRightClick Then
+    'Add right-click entries when the feature is enabled and this workbook is
+    'this copy's to serve
+        If gDP_ShowRightClick And M_Lease_ServesActiveWorkbook() Then
             M_ContextMenu_Add
     'Otherwise remove DatePicker right-click entries
         Else
@@ -203,14 +211,13 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '   Nothing
 '
 ' BEHAVIOR
-'   When this project holds its owner token but the lease has vanished, reclaims
-'   the free lease through the silent admission path. A lease held by anyone
-'   else, or unreadable, is never taken, and a project without a token never
-'   claims one here
-'   Does nothing unless this project then owns the runtime lease
-'   Otherwise delegates to M_ContextMenu_Update: with the setting enabled each
-'   bar ends with this copy's entry and no leftover, with the setting disabled
-'   no entry remains
+'   When this project holds its owner token but its entry in the registry has
+'   vanished, registers again through the silent admission path. A project
+'   without a token never does that here
+'   Does nothing unless this project is then registered
+'   Otherwise delegates to M_ContextMenu_Update. In the copy that serves the
+'   workbook, with the setting enabled, each bar ends with its entry and no
+'   leftover. Any other copy only removes its own entry and leftovers
 '
 ' ERROR POLICY
 '   Best-effort. Never raises: it runs from an Excel event, before the menu is
@@ -224,13 +231,10 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 ' NOTES
 '   Applies the setting and never changes it
 '
-'   A copy that does not own the runtime never touches the shared menus, which
-'   keeps the one-provider rule intact. Reclaiming a vanished lease is the same
-'   acquisition any copy may make of a free lease, restricted here to the copy
-'   that last held it
+'   A copy that is not running never touches the shared menus
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -250,7 +254,7 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '-------------------------------------------------------------------------------
 ' CHECK OWNERSHIP
 '-------------------------------------------------------------------------------
-    'Only the copy that owns the runtime may touch the shared right-click menus
+    'Only a running copy may touch the shared right-click menus
         If Not M_Lease_IsOwner() Then
             'Only a copy that held the lease may reclaim it, and only while it is free
             If Not M_Lease_TryReclaimVanished(PROC_NAME) Then Exit Sub
@@ -307,7 +311,6 @@ Private Sub M_ContextMenu_Add()
 '   Nothing
 '
 ' BEHAVIOR
-'   Exits when this project does not own the runtime lease
 '   Adds the DatePicker right-click entry to every standard cell context menu
 '   Adds the DatePicker right-click entry to every table / list range context
 '   menu
@@ -320,14 +323,13 @@ Private Sub M_ContextMenu_Add()
 '   Preserves the original error number and description
 '
 ' DEPENDENCIES
-'   M_Lease_IsOwner
 '   M_ContextMenu_GetCommandBars
 '   M_ContextMenu_AddToCommandBar
 '   Application.CommandBars
 '
 ' NOTES
-'   Ownership is checked here as well as by the callers. An entry carries the
-'   token of the lease, so a copy without the lease has no identity to write
+'   M_ContextMenu_Update has checked that this copy serves the active workbook,
+'   so it is registered and has a token to put on the entry
 '
 '   Duplicate-control prevention should remain inside
 '   M_ContextMenu_AddToCommandBar because that routine owns command-bar mutation
@@ -344,7 +346,7 @@ Private Sub M_ContextMenu_Add()
 '   extra coverage can never make a start fail that used to succeed
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -367,18 +369,6 @@ Private Sub M_ContextMenu_Add()
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
-
-'-------------------------------------------------------------------------------
-' VERIFY OWNERSHIP
-'-------------------------------------------------------------------------------
-    'Track the current handler step
-        HandlerStep = "Verify provider ownership"
-    'Only the copy that owns the runtime has a token to put on an entry
-        If Not M_Lease_IsOwner() Then
-            Debug.Print PROC_NAME & _
-                " | Skipped | This copy does not own the runtime"
-            Exit Sub
-        End If
 
 '-------------------------------------------------------------------------------
 ' ADD STANDARD CELL CONTEXT MENU ENTRIES
@@ -836,7 +826,8 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '
 ' BEHAVIOR
 '   Exits when no command bar is supplied. Removes entries that belong to no
-'   running copy, then exits when this copy's own entry is already present.
+'   running copy, then exits when this copy's own entry is already present,
+'   after pointing it at the current workbook name.
 '   Otherwise adds a temporary command-bar button and configures its action,
 '   icon, caption, tag, owner token and grouping
 '
@@ -846,7 +837,7 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '
 ' DEPENDENCIES
 '   M_ContextMenu_RemoveFromCommandBar
-'   M_ContextMenu_ContainsOwnEntry
+'   M_ContextMenu_KeepOwnEntry
 '   M_Lease_LocalOwnerId
 '   M_GetQualifiedMacroName
 '   CommandBar.Controls.Add
@@ -871,7 +862,7 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '   Together they are the identifier used later for cleanup
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -900,8 +891,8 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '-------------------------------------------------------------------------------
     'Remove entries of copies that are no longer running, keeping this copy's own
         M_ContextMenu_RemoveFromCommandBar TargetCommandBar, True
-    'Exit when this copy's own entry is already present
-        If M_ContextMenu_ContainsOwnEntry(TargetCommandBar) Then Exit Sub
+    'Exit when this copy's own entry is already present, with its action updated
+        If M_ContextMenu_KeepOwnEntry(TargetCommandBar) Then Exit Sub
 
 '-------------------------------------------------------------------------------
 ' ADD BUTTON
@@ -1109,21 +1100,24 @@ ExitProcedure:
 
 End Sub
 
-Private Function M_ContextMenu_ContainsOwnEntry(ByVal TargetCommandBar As CommandBar) As Boolean
+Private Function M_ContextMenu_KeepOwnEntry(ByVal TargetCommandBar As CommandBar) As Boolean
 
 '
 '-------------------------------------------------------------------------------
-'                        CONTAINS THIS COPY'S OWN ENTRY
+'                          KEEP THIS COPY'S OWN ENTRY
 '-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns whether one Excel command bar already contains the DatePicker entry
-'   that this copy added
+'   that this copy added, and points that entry at this copy's workbook
 '
 ' WHY THIS EXISTS
 '   DatePicker right-click menu integration must avoid duplicate controls when
 '   menus are refreshed, settings are reapplied, workbooks are activated, or the
 '   runtime is repaired. The entry of another copy does not count: its action
 '   opens that copy, not this one (#14)
+'
+'   The action holds the workbook name. After a Save As under another name the
+'   old action would make Excel open the old file, and start a second copy in it
 '
 ' INPUTS
 '   TargetCommandBar
@@ -1135,34 +1129,39 @@ Private Function M_ContextMenu_ContainsOwnEntry(ByVal TargetCommandBar As Comman
 '
 ' BEHAVIOR
 '   Exits safely when no command bar is supplied, then scans the controls and
-'   returns True at the first entry that carries this copy's token
+'   returns True at the first entry that carries this copy's token. Writes its
+'   action only when it is another one
 '
 ' ERROR POLICY
 '   Safe-default predicate
 '
-'   Unexpected command-bar or control-inspection errors return False and are
-'   written to the Immediate Window for diagnostics
+'   An unexpected error is written to the Immediate Window. The result stays
+'   True when the entry was found and only its action could not be written, so
+'   no second entry is added beside it
 '
 ' DEPENDENCIES
 '   CommandBar
 '   CommandBarControl
 '   M_ContextMenu_TryReadEntry
 '   M_Lease_IsOwnToken
+'   M_GetQualifiedMacroName
+'   DP_Click
 '
 ' NOTES
-'   This function does not mutate the command bar
+'   The caller has already removed leftovers
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_ContainsOwnEntry"   'Current procedure name
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_KeepOwnEntry"   'Current procedure name
 
     Dim ControlItem             As CommandBarControl    'CommandBar control being inspected
     Dim EntryToken              As String               'Owner token of the current entry
+    Dim ActionName              As String               'Action that opens this copy
     Dim ErrorNumber             As Long                 'Captured runtime error number
     Dim ErrorDescription        As String               'Captured runtime error description
 
@@ -1170,7 +1169,7 @@ Private Function M_ContextMenu_ContainsOwnEntry(ByVal TargetCommandBar As Comman
 ' INITIALIZE
 '-------------------------------------------------------------------------------
     'Set safe default
-        M_ContextMenu_ContainsOwnEntry = False
+        M_ContextMenu_KeepOwnEntry = False
     'Enable safe-default error handling
         On Error GoTo ErrorHandler
 
@@ -1183,11 +1182,14 @@ Private Function M_ContextMenu_ContainsOwnEntry(ByVal TargetCommandBar As Comman
 '-------------------------------------------------------------------------------
 ' SCAN COMMAND-BAR CONTROLS
 '-------------------------------------------------------------------------------
+    'Name the action with the current workbook name
+        ActionName = M_GetQualifiedMacroName("DP_Click")
     'Stop at the first entry that carries this copy's token
         For Each ControlItem In TargetCommandBar.Controls
             If M_ContextMenu_TryReadEntry(ControlItem, EntryToken) Then
                 If M_Lease_IsOwnToken(EntryToken) Then
-                    M_ContextMenu_ContainsOwnEntry = True
+                    M_ContextMenu_KeepOwnEntry = True
+                    If ControlItem.OnAction <> ActionName Then ControlItem.OnAction = ActionName
                     Exit For
                 End If
             End If
@@ -1211,8 +1213,6 @@ ErrorHandler:
         ErrorDescription = Err.Description
     'Release object reference
         Set ControlItem = Nothing
-    'Return the safe default
-        M_ContextMenu_ContainsOwnEntry = False
     'Write diagnostics without interrupting context-menu synchronization
         Debug.Print PROC_NAME & _
             " | Error=" & VBA.CStr(ErrorNumber) & _

@@ -50,7 +50,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-31
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -618,7 +618,7 @@ Private Sub TST_DP_GridIcon_CheckOwnership()
 '   is marked with the new token once the lease is acquired again
 '
 '   Under the lease of another copy: asserts that a purge takes this copy's own
-'   icon, keeps the other copy's canonical and pending icons and a legacy one,
+'   icon and a legacy one, keeps the other copy's canonical and pending icons,
 '   and still reports success; and that the show, pre-create and remove paths
 '   neither add an icon nor touch those, with and without a token
 '
@@ -653,7 +653,7 @@ Private Sub TST_DP_GridIcon_CheckOwnership()
 '   and no DatePicker icon remains
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -791,8 +791,8 @@ Private Sub TST_DP_GridIcon_CheckOwnership()
             0, TST_DP_CountIconsByMarkerForTest(OwnMarker)
         TST_DP_AssertEqualsLong "Purge keeps both icons of the running copy", _
             2, TST_DP_CountIconsByMarkerForTest(OtherMarker)
-        TST_DP_AssertEqualsLong "Purge keeps an icon without a token", _
-            1, TST_DP_CountIconsByMarkerForTest(LEGACY_MARKER)
+        TST_DP_AssertEqualsLong "Purge takes an icon that no running copy has", _
+            0, TST_DP_CountIconsByMarkerForTest(LEGACY_MARKER)
         TST_DP_AssertTrue "Another copy's icon does not fail the purge", Purged
 
 '-------------------------------------------------------------------------------
@@ -816,8 +816,8 @@ Private Sub TST_DP_GridIcon_CheckOwnership()
         M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
         M_GridIcon_Remove
         Purged = M_GridIcon_TryPurgeAll(PurgeErrNumber, PurgeErrText)
-        TST_DP_AssertEqualsLong "A copy without a token keeps every icon", _
-            2, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "A copy without a token keeps the running copy's icon", _
+            1, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
         TST_DP_AssertEqualsLong "A copy without a token keeps the pending icon", _
             2, TST_DP_CountIconsByMarkerForTest(OtherMarker)
 
@@ -828,7 +828,7 @@ Private Sub TST_DP_GridIcon_CheckOwnership()
         TST_DP_ForceClearLeaseForTest
         M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
         TST_DP_AssertEqualsLong "A copy without a token adds no icon", _
-            2, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+            1, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
         Purged = M_GridIcon_TryPurgeAll(PurgeErrNumber, PurgeErrText)
         TST_DP_AssertTrue "The purge without a lease verifies clean", Purged
         TST_DP_AssertEqualsLong "Without a lease a purge takes the leftovers", _
@@ -1856,12 +1856,12 @@ Private Sub TST_DP_ContextMenu_CheckOwnership()
 ' BEHAVIOR
 '   As the owner: asserts one entry with the lease token per supported bar; that
 '   a right-click replaces an entry with a dead token, and one without a token,
-'   by the owner's own; that a verified removal clears its own entries and the
-'   leftovers; and that a right-click clears an entry left in the menu after the
-'   setting was turned off
+'   by the owner's own; that it corrects the action of an own entry; that a
+'   verified removal clears its own entries and the leftovers; and that a
+'   right-click clears an entry left in the menu after the setting was turned off
 '
 '   Under the lease of another copy: asserts that removal takes this copy's own
-'   entries and keeps the other copy's and those without a token, that the
+'   entries and those without a token and keeps the other copy's, that the
 '   verified removal then reports clean, and that an update adds nothing
 '
 ' ERROR POLICY
@@ -1891,7 +1891,7 @@ Private Sub TST_DP_ContextMenu_CheckOwnership()
 '   On exit the lease names the other copy and planted entries remain
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1954,6 +1954,18 @@ Private Sub TST_DP_ContextMenu_CheckOwnership()
             BarCount, TST_DP_ContextMenuControlCount()
 
 '-------------------------------------------------------------------------------
+' OWNER: AN OLD ACTION IS CORRECTED AT RIGHT-CLICK
+'-------------------------------------------------------------------------------
+    'An own entry with another action, as after a Save As under another name
+        TST_DP_DeleteMenuEntriesForTest
+        TST_DP_PlantMenuEntriesForTest OwnToken
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "Right-click points the own entry at this workbook", _
+            BarCount, TST_DP_CountMenuTokenForTest(OwnToken, "DP_Click")
+        TST_DP_AssertEqualsLong "Right-click adds no entry beside the corrected one", _
+            BarCount, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
 ' OWNER: VERIFIED REMOVAL CLEARS LEFTOVERS TOO
 '-------------------------------------------------------------------------------
     'Add leftovers beside the owner's entries, then remove as shutdown does
@@ -1995,17 +2007,18 @@ Private Sub TST_DP_ContextMenu_CheckOwnership()
             0, TST_DP_CountMenuTokenForTest(OwnToken)
         TST_DP_AssertEqualsLong "Removal keeps the entries of the running copy", _
             BarCount, TST_DP_CountMenuTokenForTest(OTHER_TOKEN)
-        TST_DP_AssertEqualsLong "Removal keeps entries without a token", _
-            BarCount, TST_DP_CountMenuTokenForTest(VBA.vbNullString)
+        TST_DP_AssertEqualsLong "Removal takes entries that no running copy has", _
+            0, TST_DP_CountMenuTokenForTest(VBA.vbNullString)
         TST_DP_AssertTrue "Another copy's entry does not fail the verification", _
             Removed
-    'Update and right-click as this copy
+    'Update and right-click as this copy. It registers again at the right-click,
+    'but the other copy serves this workbook
         M_ContextMenu_Update
         M_ContextMenu_EnsureForRightClick
-        TST_DP_AssertEqualsLong "A copy without the lease adds no entry", _
+        TST_DP_AssertEqualsLong "A copy that does not serve the workbook adds no entry", _
             0, TST_DP_CountMenuTokenForTest(OwnToken)
-        TST_DP_AssertEqualsLong "A copy without the lease removes no other entry", _
-            2 * BarCount, TST_DP_ContextMenuControlCount()
+        TST_DP_AssertEqualsLong "The entries of the running copy stay", _
+            BarCount, TST_DP_ContextMenuControlCount()
 
 End Sub
 
@@ -2241,7 +2254,7 @@ Public Sub TST_DP_RunSuite_RibbonReset()
 '   with them. Verifying the rendered messages belongs to manual validation
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2249,7 +2262,6 @@ Public Sub TST_DP_RunSuite_RibbonReset()
 '-------------------------------------------------------------------------------
     Const PROC_NAME         As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_RibbonReset"    'Current procedure name
 
-    Dim OwnerToken          As String       'Lease token planted as the foreign owner
     Dim EventsBefore        As Boolean      'Excel event state before the suite
 
 '-------------------------------------------------------------------------------
@@ -2265,12 +2277,12 @@ Public Sub TST_DP_RunSuite_RibbonReset()
 '-------------------------------------------------------------------------------
 ' START OR REPAIR
 '-------------------------------------------------------------------------------
-    'Only a free lease that this project does not own is started
-        TST_DP_AssertTrue "Reset starts when no provider holds the lease", _
+    'Only a copy that is not running, and may run, is started
+        TST_DP_AssertTrue "Reset starts a copy that nothing keeps out", _
             M_Ribbon_ResetShouldStart(False, True)
         TST_DP_AssertFalse "Reset repairs when this project owns the lease", _
             M_Ribbon_ResetShouldStart(True, False)
-        TST_DP_AssertFalse "Reset never starts over another provider's lease", _
+        TST_DP_AssertFalse "Reset never starts a copy that must stay out", _
             M_Ribbon_ResetShouldStart(False, False)
         TST_DP_AssertFalse "Reset repairs in the owned-and-free edge state", _
             M_Ribbon_ResetShouldStart(True, True)
@@ -2290,21 +2302,18 @@ Public Sub TST_DP_RunSuite_RibbonReset()
 '-------------------------------------------------------------------------------
 ' A REFUSED REPAIR IS NOT A SUCCESS
 '-------------------------------------------------------------------------------
-    'Plant a foreign lease: the state in which repair refuses without raising
+    'Plant a registry nobody can read: repair then refuses without raising
         TST_DP_ForceClearLeaseForTest
-        TST_DP_AssertTrue "Refusal setup acquires a free lease", _
-            M_Lease_TryAcquire()
-        OwnerToken = TST_DP_ReadLeaseOwnerForTest()
-        TST_DP_ActAsOtherCopyForTest
-        TST_DP_AssertFalse "Reset under a foreign lease repairs rather than starts", _
-            M_Ribbon_ResetShouldStart(M_Lease_IsOwner(), _
-                (VBA.LenB(TST_DP_ReadLeaseOwnerForTest()) = 0))
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_WriteRegistryTextForTest "?"
+        TST_DP_AssertFalse "Reset under an unreadable registry repairs, not starts", _
+            M_Ribbon_ResetShouldStart(M_Lease_IsOwner(), Not M_Lease_IsBlocked())
         DP_RepairRuntime
         TST_DP_AssertFalse "A refused repair is not reported as a success", _
             M_Ribbon_LifecycleSucceeded("DP_RepairRuntime", _
                 M_Lifecycle_Test_LastOperation(), M_Lifecycle_Test_LastSucceeded())
-        TST_DP_AssertEqualsString "A refused repair leaves the owner's lease", _
-            OwnerToken, TST_DP_ReadLeaseOwnerForTest()
+        TST_DP_AssertEqualsString "A refused repair leaves the registry", _
+            "?", TST_DP_ReadRegistryTextForTest()
 
 '-------------------------------------------------------------------------------
 ' A COMPLETED REPAIR IS A SUCCESS
@@ -2415,7 +2424,7 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
 '   do, which an unattended run cannot dismiss; those paths are checked by hand
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2426,7 +2435,6 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
     Const DEMO_SHEET_NAME   As String = "DATE PICKER DEMO"  'Matches M_DP_Core
 
     Dim EventsBefore        As Boolean          'Application.EnableEvents on entry
-    Dim OwnerToken          As String           'Lease token planted as the foreign owner
     Dim RefusalsBefore      As Long             'Refusal count before a callback runs
     Dim RunError            As String           'Application.Run failure, empty on success
     Dim CallbackNames       As Variant          'Entry callbacks driven under the foreign lease
@@ -2480,12 +2488,12 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
 '-------------------------------------------------------------------------------
 ' PLANT A FOREIGN LEASE
 '-------------------------------------------------------------------------------
-    'Take the lease, then stand in for a second copy
-        TST_DP_ForceClearLeaseForTest
+    'A registry nobody can read keeps every copy out
         Set gDP_Manager = Nothing
-        TST_DP_AssertTrue "Callback setup acquires a free lease", M_Lease_TryAcquire()
-        OwnerToken = TST_DP_ReadLeaseOwnerForTest()
-        TST_DP_ActAsOtherCopyForTest
+        TST_DP_ForceClearLeaseForTest
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_WriteRegistryTextForTest "?"
+        TST_DP_AssertTrue "Callback setup keeps this project out", M_Lease_IsBlocked()
         TST_DP_AssertFalse "Callback setup leaves this project without the lease", _
             M_Lease_IsOwner()
 
@@ -2522,8 +2530,8 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
             "DP_RepairRuntime", M_Lifecycle_Test_LastOperation()
         TST_DP_AssertTrue "Ribbon_Reset repair refuses under a foreign lease", _
             (M_Lease_Test_RefusalReportCount() > RefusalsBefore)
-        TST_DP_AssertEqualsString "Ribbon_Reset leaves the owner's lease", _
-            OwnerToken, TST_DP_ReadLeaseOwnerForTest()
+        TST_DP_AssertEqualsString "Ribbon_Reset leaves the registry", _
+            "?", TST_DP_ReadRegistryTextForTest()
 
 '-------------------------------------------------------------------------------
 ' RECLAIM THE LEASE
