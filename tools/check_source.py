@@ -37,6 +37,7 @@ REQUIRED = {
     "test/M_cDP_TestSettings.bas", "test/M_cDP_TestUI.bas",
     "test/M_cDP_TestWriteBack.bas", "test/M_cDP_TestRuntime.bas",
     "test/M_cDP_TestIntegrations.bas", "test/M_cDP_TestWindow.bas",
+    "test/M_cDP_TestCoexistence.bas",
     "demo/M_DEMO_BUILDER.bas", "demo/M_DEMO_FASTMODE.bas", "demo/M_DEMO_FORMAT.bas",
     "demo/M_DEMO_TABLE.bas", "demo/M_DEMO_BUTTONS.bas", "demo/M_DP_DEMO.bas",
     "demo/test/M_DEMO_TEST.bas",

@@ -45,7 +45,8 @@ Option Private Module
 '   M_cDP_Test
 '     entry points, and the callbacks TST_DP_QualifiedMacroName names
 '   The suite modules M_cDP_TestSettings, M_cDP_TestUI, M_cDP_TestWriteBack,
-'   M_cDP_TestRuntime, M_cDP_TestIntegrations and M_cDP_TestWindow
+'   M_cDP_TestRuntime, M_cDP_TestIntegrations, M_cDP_TestWindow and
+'   M_cDP_TestCoexistence
 '   demo/test/M_DEMO_TEST.bas, by name through Application.Run only
 '   M_DatePicker
 '   M_DP_Core
@@ -78,7 +79,7 @@ Option Private Module
 '   cells TST_DP_WriteSummary writes. Keep both in this module
 '
 ' UPDATED
-'   2027-01-01
+'   2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1236,7 +1237,7 @@ Private Function TST_DP_SuiteRegistry() As Collection
 '   are skipped and the run records why
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1308,6 +1309,8 @@ Private Function TST_DP_SuiteRegistry() As Collection
         TST_DP_RegisterSuite Registry, "RuntimeAdmission", TST_DP_SUITE_CORE
     'Register the rules several running copies follow
         TST_DP_RegisterSuite Registry, "ProviderCoexistence", TST_DP_SUITE_CORE
+    'Register the checks with real copies side by side
+        TST_DP_RegisterSuite Registry, "TwoProviders", TST_DP_SUITE_CORE
     'Register right-click entry re-ensure checks for owned and foreign leases
         TST_DP_RegisterSuite Registry, "ContextMenuResync", TST_DP_SUITE_CORE
     'Register DP_RepairRuntime behavior checks
@@ -1738,7 +1741,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '   through the same boundary, so an error escaping them is recorded here
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1835,6 +1838,10 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "PROVIDERCOEXISTENCE"
                 TST_DP_RunSuite_ProviderCoexistence
+
+            Case "TWOPROVIDERS"
+                TST_DP_RunSuite_TwoProviders
+
             Case "LIFECYCLEPAIR"
                 TST_DP_RunSuite_LifecyclePair
 
@@ -4130,7 +4137,8 @@ Public Sub TST_DP_RecordResult( _
 '
 ' BEHAVIOR
 '   Updates assertion counters, writes a formatted line to the Immediate Window,
-'   and writes a result row to the result worksheet when it is available
+'   and writes a result row to the result worksheet when it is available. The row
+'   is written with Application events off
 '
 ' ERROR POLICY
 '   Best-effort. Worksheet-write failures are reported to the Immediate Window
@@ -4144,8 +4152,11 @@ Public Sub TST_DP_RecordResult( _
 ' NOTES
 '   This routine does not record its own failures recursively
 '
+'   A change of the result worksheet is an event for every copy that runs. With
+'   events on, the timestamp would draw the grid icon to that sheet
+'
 ' Author: Daniele Penza
-' Updated: 2026-05-14
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4155,6 +4166,7 @@ Public Sub TST_DP_RecordResult( _
 
     Dim ResultLine              As String   'Immediate Window result line
     Dim RecordErrorNumber       As Long     'Captured worksheet-write error number
+    Dim SavedEvents             As Boolean      'EnableEvents before the row is written
     Dim RecordErrorDescription  As String   'Captured worksheet-write error description
 
 '-------------------------------------------------------------------------------
@@ -4190,8 +4202,10 @@ Public Sub TST_DP_RecordResult( _
     'Exit when no result sheet is available
         If mTST_DP_ResultSheet Is Nothing Then Exit Sub
 
-    'Attempt to write the result row
+    'Attempt to write the result row, unseen by the copies that are under test
+        SavedEvents = Excel.Application.EnableEvents
         On Error GoTo ResultSheetFail
+        Excel.Application.EnableEvents = False
 
     'Write the sequence number
         mTST_DP_ResultSheet.Cells(mTST_DP_NextResultRow, TST_DP_COL_SEQ).Value = _
@@ -4210,7 +4224,8 @@ Public Sub TST_DP_RecordResult( _
     'Advance the result row pointer
         mTST_DP_NextResultRow = mTST_DP_NextResultRow + 1
 
-    'Restore normal error handling
+    'Restore the event state and normal error handling
+        Excel.Application.EnableEvents = SavedEvents
         On Error GoTo 0
 
 '-------------------------------------------------------------------------------
@@ -4235,7 +4250,8 @@ ResultSheetFail:
         Set mTST_DP_ResultSheet = Nothing
     'Clear the suppressed error
         Err.Clear
-    'Restore normal error handling
+    'Restore the event state and normal error handling
+        Excel.Application.EnableEvents = SavedEvents
         On Error GoTo 0
 
 End Sub

@@ -116,5 +116,21 @@ class PackageRunTests(unittest.TestCase):
         self.assertIn("-WithUISmoke applies to a source run", self.code)
 
 
+class SourceRunTests(unittest.TestCase):
+    def test_workbook_is_saved_before_the_harness_runs(self) -> None:
+        # The TwoProviders suite copies the workbook that holds the harness, and
+        # an unsaved workbook cannot be copied with its macros.
+        code = "\n".join(code_lines(SCRIPT.read_text(encoding="ascii")))
+        source_branch = code[code.index("    else {\n        $excel = Start-Excel"):]
+        steps = [source_branch.index(step) for step in (
+            "Invoke-Compile -Excel $excel",
+            "$workbook.SaveAs($workbookPath, $xlOpenXMLWorkbookMacroEnabled)",
+            "$qualified = Get-WorkbookQualifier -Workbook $workbook",
+            "Invoke-Harness -Excel $excel",
+            "$workbook.Save()",
+        )]
+        self.assertEqual(steps, sorted(steps))
+
+
 if __name__ == "__main__":
     unittest.main()
