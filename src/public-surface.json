@@ -1036,7 +1036,7 @@
       "signatures": [
         "Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As Boolean)"
       ],
-      "docs_contract": "2026-12-06"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "M_Settings_SetEnableKeyboardShortcut_Impl",
@@ -1252,7 +1252,7 @@
       "signatures": [
         "Sub M_Settings_SetShowRightClick(ByVal ShowRightClick As Boolean)"
       ],
-      "docs_contract": "2026-12-06"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "M_Settings_SetShowRightClick_Impl",
@@ -1279,7 +1279,7 @@
       "signatures": [
         "Sub M_Settings_SetShowGridIcon(ByVal ShowGridIcon As Boolean)"
       ],
-      "docs_contract": "2026-12-06"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "M_Settings_SetShowGridIcon_Impl",
@@ -1684,7 +1684,7 @@
         "Sub M_Picker_EnsureManager()"
       ],
       "note": "Advanced maintenance helper, not supported API (v1.2.2 CHANGELOG). Parameterless since v1.2.2; the optional EventsDisabledByCaller argument was removed with a documented source break. It still preserves the caller's EnableEvents state.",
-      "docs_contract": "2026-09-03"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "DP_Preload",
@@ -1728,7 +1728,7 @@
       "signatures": [
         "Sub DP_ForceReleaseProviderLease()"
       ],
-      "docs_contract": "2026-12-31"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "DP_ForceReleaseProviderLease_Impl",
@@ -1843,18 +1843,6 @@
       ]
     },
     {
-      "name": "M_Lease_IsHeldByOther",
-      "module": "M_DP_Lease",
-      "kind": "Function",
-      "classification": "internal",
-      "channels": [
-        "project-internal"
-      ],
-      "signatures": [
-        "Function M_Lease_IsHeldByOther() As Boolean"
-      ]
-    },
-    {
       "name": "M_Lease_MayRemove",
       "module": "M_DP_Lease",
       "kind": "Function",
@@ -1865,7 +1853,83 @@
       "signatures": [
         "Function M_Lease_MayRemove(ByVal OwnerToken As String) As Boolean"
       ],
-      "docs_contract": "2026-12-30"
+      "docs_contract": "2027-01-01"
+    },
+    {
+      "name": "M_Lease_IsBlocked",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_Lease_IsBlocked() As Boolean"
+      ]
+    },
+    {
+      "name": "M_Lease_ServesWorkbook",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_Lease_ServesWorkbook(ByVal WorkbookName As String) As Boolean"
+      ],
+      "docs_contract": "2027-01-01"
+    },
+    {
+      "name": "M_Lease_ServesActiveWorkbook",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_Lease_ServesActiveWorkbook() As Boolean"
+      ]
+    },
+    {
+      "name": "M_Lease_ShortcutHolder",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Lease_ShortcutHolder() As String"
+      ]
+    },
+    {
+      "name": "M_Lease_TrySetShortcutHolder",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Lease_TrySetShortcutHolder(ByVal HolderToken As String) As Boolean"
+      ]
+    },
+    {
+      "name": "M_Lease_RemoveDeadEntries",
+      "module": "M_DP_Lease",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Lease_RemoveDeadEntries()"
+      ]
     },
     {
       "name": "M_Lease_TryAcquire",
@@ -1916,6 +1980,20 @@
       "signatures": [
         "Sub M_Lifecycle_GetLastOutcome(ByRef Operation As String, ByRef Succeeded As Boolean)"
       ]
+    },
+    {
+      "name": "M_Lifecycle_Reconcile",
+      "module": "M_DP_Runtime",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_Lifecycle_Reconcile(Optional ByVal OnlyIfChanged As Boolean = False)"
+      ],
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "M_Lifecycle_Test_Reset",
@@ -2114,19 +2192,7 @@
       "signatures": [
         "Function M_Lease_EnsureAdmitted(ByVal EntryPoint As String, Optional ByVal ReportToUser As Boolean = True) As Boolean"
       ],
-      "docs_contract": "2026-08-25"
-    },
-    {
-      "name": "M_Lease_ReadOwner",
-      "module": "M_DP_Lease",
-      "kind": "Function",
-      "classification": "internal",
-      "channels": [
-        "project-internal"
-      ],
-      "signatures": [
-        "Function M_Lease_ReadOwner() As String"
-      ]
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "M_Lease_ReportRefusal",
@@ -2154,7 +2220,7 @@
       "signatures": [
         "Sub DP_Start()"
       ],
-      "docs_contract": "2026-11-21"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "DP_Start_Impl",
@@ -2267,7 +2333,7 @@
       "signatures": [
         "Sub DP_RepairRuntime()"
       ],
-      "docs_contract": "2026-11-21"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "DP_RepairRuntime_Impl",
@@ -2353,7 +2419,7 @@
       "signatures": [
         "Sub DP_Stop()"
       ],
-      "docs_contract": "2026-11-21"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "DP_Stop_Impl",
@@ -2961,7 +3027,7 @@
         "Sub M_ContextMenu_Update()"
       ],
       "note": "Documented recovery step in the README recovery guide.",
-      "docs_contract": "2026-12-29"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "M_ContextMenu_EnsureForRightClick",
@@ -3015,7 +3081,20 @@
         "Sub M_KeyboardShortcut_Update()"
       ],
       "note": "Documented recovery step in the README recovery guide.",
-      "docs_contract": "2026-05-06"
+      "docs_contract": "2027-01-01"
+    },
+    {
+      "name": "M_KeyboardShortcut_Reconcile",
+      "module": "M_DP_Keyboard",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_KeyboardShortcut_Reconcile()"
+      ]
     },
     {
       "name": "M_KeyboardShortcut_Remove",
@@ -3036,7 +3115,8 @@
       "kind": "Function",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Function M_KeyboardShortcut_TryRemove(ByRef ErrorNumber As Long, ByRef ErrorDescription As String) As Boolean"
@@ -3829,7 +3909,7 @@
       "signatures": [
         "Sub Ribbon_Reset(ByVal control As IRibbonControl)"
       ],
-      "docs_contract": "2026-12-04"
+      "docs_contract": "2027-01-01"
     },
     {
       "name": "Ribbon_Reset_Impl",
@@ -3853,7 +3933,7 @@
         "test-harness"
       ],
       "signatures": [
-        "Function M_Ribbon_ResetShouldStart(ByVal IsLeaseOwner As Boolean, ByVal LeaseIsFree As Boolean) As Boolean"
+        "Function M_Ribbon_ResetShouldStart(ByVal IsLeaseOwner As Boolean, ByVal MayStart As Boolean) As Boolean"
       ]
     },
     {
@@ -4030,6 +4110,31 @@
       ]
     },
     {
+      "name": "M_Registry_ReadText",
+      "module": "M_DP_Registry",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Registry_ReadText() As String"
+      ]
+    },
+    {
+      "name": "M_Registry_IndexOfServing",
+      "module": "M_DP_Registry",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Registry_IndexOfServing(ByRef State As DP_RegistryState, ByVal WorkbookName As String) As Long"
+      ],
+      "docs_contract": "2027-01-01"
+    },
+    {
       "name": "M_Registry_AddEntry",
       "module": "M_DP_Registry",
       "kind": "Sub",
@@ -4062,7 +4167,7 @@
         "project-internal"
       ],
       "signatures": [
-        "Sub M_Registry_RemoveDeadEntries(ByRef State As DP_RegistryState)"
+        "Sub M_Registry_RemoveDeadEntries(ByRef State As DP_RegistryState, ByVal OwnToken As String)"
       ]
     },
     {

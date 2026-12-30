@@ -154,7 +154,7 @@ never recast a failed test as NOT RUN. Accepted gaps yield `pass_with_limitation
 
 | Name | Scenarios / evidence to describe | status | detail | accepted_by |
 | --- | --- | --- | --- | --- |
-| `provider-ownership` | second-provider refusal, owner teardown, clean-session DP_Show/DP_Close | <!-- --> | <!-- --> | <!-- --> |
+| `provider-ownership` | second copy beside the first, refusal beside an earlier release, owner teardown, clean-session DP_Show/DP_Close | <!-- --> | <!-- --> | <!-- --> |
 | `clock-lifecycle` | real OnTime delivery, rename/requalification, close and restart | <!-- --> | <!-- --> | <!-- --> |
 | `grid-ownership` | grid creation/removal, caller shapes preserved | <!-- --> | <!-- --> | <!-- --> |
 | `application-state` | events/settings restored; write-back, tables, formulas, protection/array refusal | <!-- --> | <!-- --> | <!-- --> |

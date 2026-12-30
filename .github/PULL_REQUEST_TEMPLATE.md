@@ -288,8 +288,8 @@ Keep when target resolution or cell writes can change.
 Keep when runtime ownership or shared Excel registrations can change.
 
 - [ ] Settings namespace is configured before settings load and retains its compatibility semantics.
-- [ ] Every entry path enforces the single-provider lease before shared registration.
-- [ ] A refused provider cannot remove the active provider's state.
+- [ ] Every entry path acquires the provider lease before shared registration.
+- [ ] One copy serves each workbook, and no copy changes or removes the state of another running copy.
 - [ ] Manager startup, workbook lifecycle, VBA reset, repair, and teardown are covered.
 - [ ] `Application.OnTime` cancellation uses the exact registered identity.
 - [ ] Keyboard, CommandBar, event, and shape cleanup removes only owned resources.

@@ -97,8 +97,37 @@ Use only the categories needed by a release.
 
 ## [Unreleased]
 
+### Added
+
+- Several copies of the DatePicker can run in one Excel session: the add-in and
+  workbooks with the picker built in, or several such workbooks
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)). Before, the second copy
+  was refused. One copy serves each workbook: the one inside it, otherwise the
+  add-in that started first, otherwise the copy that started first. That copy
+  shows the in-grid icon and the right-click entry and holds
+  `Ctrl + Shift + D` while its workbook is active; if the shortcut is off in it,
+  no copy holds the key. `DP_Show`, the Ribbon and macros run in the copy that is
+  called, as before. A copy never changes or removes what belongs to another
+  running copy, and stopping or closing one leaves the others working. This is
+  step 5b of the [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). Two
+  limits: a copy at `v1.3.0` or earlier must still run alone, and on the Mac a
+  second copy is still refused. The new `ProviderCoexistence` suite checks the
+  rule, the hand-over of the shortcut, the menus and icons, and what stays after a
+  stop; the other copy is represented by its entry, not by a second VBA project.
+
 ### Changed
 
+- The provider lease no longer locks a second copy out, so its message changed
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)). An entry point that
+  cannot run now says why: a copy from an earlier release is active, or the list
+  of running copies cannot be read, or this copy is not running and `DP_Start`
+  starts it. `DP_RepairRuntime` repairs only the copy that is called and removes
+  what closed copies left. The Ribbon **Reset** command starts a copy that is not
+  running also when another one is.
+- With the shortcut turned off, `DP_Start` clears `Ctrl + Shift + D` only when a
+  copy of the DatePicker had bound it
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)). Before, it cleared the
+  key every time, also when another tool had assigned it.
 - The picker form resolves its own native window, not the first window that
   carries its caption
   ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
@@ -109,8 +138,8 @@ Use only the categories needed by a release.
   the mouse are skipped for that call, as they already are when no window is
   found. Before, the search covered every window of the desktop and took the
   first match, which could be the form of another copy of the DatePicker or of
-  another Excel process. One picker in one Excel process behaves as before,
-  and a second copy is still refused: this is step 2 of the
+  another Excel process. One picker in one Excel process behaves as before.
+  This is step 2 of the
   [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). The new
   `WindowIdentity` suite loads two instances of the picker form with the same
   caption and checks that each resolves to its own window, that the caption
@@ -119,30 +148,29 @@ Use only the categories needed by a release.
   ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)). The tag
   `VBA_DATETIMEPICKER` stays, and the entry now also carries the owner token of
   the provider lease. A copy may always remove its own entry; it removes any
-  other only while no other copy holds the lease. Before, removal deleted every
+  other only when no running copy has that token. Before, removal deleted every
   tagged entry, and an entry left by a closed or reset copy kept the running
   copy from adding its own, so a click still called the copy that had left it.
   Such a leftover is now replaced at start and at right-click. A right-click also
   clears the entry when the setting is off, which corrects windows that were
   not active when it was turned off: Excel keeps one set of menus per window
   and only the active one can be changed. `M_ContextMenu_Update` adds nothing
-  from a copy that does not own the runtime. A second copy is still refused:
-  this is step 3 of the
+  in a copy that does not serve the active workbook. This is step 3 of the
   [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). The
   `ContextMenuResync` suite covers both sides of the rule.
 - A copy of the DatePicker deletes only its own in-grid icons, and those of
   copies that no longer run
   ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)). An icon
   now carries the owner token of the provider lease, and the rule is the one of
-  the right-click entry: any other DatePicker icon goes only while no other copy
-  holds the lease. Before, saving, printing, closing or leaving a workbook
+  the right-click entry: any other DatePicker icon goes only when no running copy
+  has its token. Before, saving, printing, closing or leaving a workbook
   deleted every DatePicker icon, and showing the icon took over one that another
   copy had put on the sheet. A leftover icon on the sheet is now replaced, not
   taken over. A copy that is not running creates no icon; after
   `DP_ForceReleaseProviderLease` the released copy hides its icon until it starts
   again. Shapes that are not DatePicker icons stay untouched, as before
-  ([#53](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/53)). A second
-  copy is still refused: this is step 4 of the
+  ([#53](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/53)). This is
+  step 4 of the
   [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). The `GridIcon`
   suite covers both sides of the rule.
 - The provider lease is kept in one environment variable of the Excel process,
@@ -156,7 +184,7 @@ Use only the categories needed by a release.
   still added, for copies before `v1.4.0`, which read it as a lease held by
   another copy; running such a copy together with a current one stays
   unsupported. The code is in the new private module `M_DP_Registry`, to be
-  imported with the others. A second copy is still refused: this is step 5a of
+  imported with the others. This is step 5a of
   the [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md).
 
 ### Fixed
@@ -168,10 +196,14 @@ Use only the categories needed by a release.
   the same owner token, so its right-click entry and in-grid icon are its own
   again and `DP_Stop` and `DP_RepairRuntime` work. A lease whose workbook is no
   longer open is replaced by the next copy that starts.
-  `DP_ForceReleaseProviderLease` stays as the last resort, and the refusal message
-  now asks only to close the other copy, not to restart Excel. The
+  `DP_ForceReleaseProviderLease` stays as the last resort. The
   `ProviderLease` suite checks both recoveries, the rename, twelve values that
   nobody can interpret, and the lease of an earlier release.
+- The right-click entry follows the name of its workbook
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)). An entry
+  already in the menu was kept as it was, so after **Save As** under another name
+  it still named the old file. The next right-click now corrects it. The
+  `ContextMenuResync` suite covers it with an entry that has another action.
 - A copy that finds its provider lease gone and claims it again keeps its owner
   token ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
   Before, it took a new one. Excel keeps the lease per window, so after a

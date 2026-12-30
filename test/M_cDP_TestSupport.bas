@@ -78,7 +78,7 @@ Option Private Module
 '   cells TST_DP_WriteSummary writes. Keep both in this module
 '
 ' UPDATED
-'   2026-12-31
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1236,7 +1236,7 @@ Private Function TST_DP_SuiteRegistry() As Collection
 '   are skipped and the run records why
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1299,13 +1299,15 @@ Private Function TST_DP_SuiteRegistry() As Collection
         TST_DP_RegisterSuite Registry, "ContextMenuCoverage", TST_DP_SUITE_CORE
     'Register DP_Start and DP_Stop lifecycle round-trip checks
         TST_DP_RegisterSuite Registry, "LifecyclePair", TST_DP_SUITE_CORE
-    'Register the one-provider lease suite
+    'Register the provider lease suite
         TST_DP_RegisterSuite Registry, "ProviderLease", TST_DP_SUITE_CORE
     'Register DP_Stop checks for a copy that cannot prove ownership: silent, no
     'side effects, and a vanished lease reclaimed
         TST_DP_RegisterSuite Registry, "StopWithoutOwnership", TST_DP_SUITE_CORE
     'Register entry-path admission checks under owned and foreign leases
         TST_DP_RegisterSuite Registry, "RuntimeAdmission", TST_DP_SUITE_CORE
+    'Register the rules several running copies follow
+        TST_DP_RegisterSuite Registry, "ProviderCoexistence", TST_DP_SUITE_CORE
     'Register right-click entry re-ensure checks for owned and foreign leases
         TST_DP_RegisterSuite Registry, "ContextMenuResync", TST_DP_SUITE_CORE
     'Register DP_RepairRuntime behavior checks
@@ -1736,7 +1738,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '   through the same boundary, so an error escaping them is recorded here
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1830,6 +1832,9 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "STOPWITHOUTOWNERSHIP"
                 TST_DP_RunSuite_StopWithoutOwnership
+
+            Case "PROVIDERCOEXISTENCE"
+                TST_DP_RunSuite_ProviderCoexistence
             Case "LIFECYCLEPAIR"
                 TST_DP_RunSuite_LifecyclePair
 
@@ -3171,10 +3176,10 @@ Public Function TST_DP_ReadLeaseOwnerForTest() As String
 '   TST_DP_ReadRegistryTextForTest
 '
 ' NOTES
-'   Admission is exclusive, so the first record is the only one
+'   Names this project only where no other copy is registered before it
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3269,7 +3274,7 @@ Public Sub TST_DP_ActAsOtherCopyForTest()
 '                              ACT AS ANOTHER COPY
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Turns this project into a copy that sees the lease held by somebody else
+'   Turns this project into a copy that is not registered while another one is
 '
 ' WHY THIS EXISTS
 '   Clearing the token alone is a VBA reset, after which this project finds its
@@ -3297,7 +3302,7 @@ Public Sub TST_DP_ActAsOtherCopyForTest()
 '   name
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6751,8 +6756,9 @@ Public Function TST_DP_CountMenuTagOnBarForTest( _
 
 End Function
 
-Public Function TST_DP_CountMenuTokenForTest(ByVal OwnerToken As String) As Long
-
+Public Function TST_DP_CountMenuTokenForTest( _
+    ByVal OwnerToken As String, _
+    Optional ByVal MacroName As String = vbNullString) As Long
 '
 '-------------------------------------------------------------------------------
 '                        COUNT MENU ENTRIES OF ONE OWNER
@@ -6769,13 +6775,17 @@ Public Function TST_DP_CountMenuTokenForTest(ByVal OwnerToken As String) As Long
 '   OwnerToken
 '     Token to count. An empty string counts the entries without a token
 '
+'   MacroName
+'     When given, only entries whose action contains this macro name count
+'
 ' RETURNS
 '   The number of entries with that token on every Cell and List Range Popup
 '   command bar; 0 when none can be read
 '
 ' BEHAVIOR
 '   Walks every command bar the DatePicker registers on, counts the controls
-'   that carry the DatePicker tag and whose Parameter equals the token
+'   that carry the DatePicker tag, whose Parameter equals the token and whose
+'   action contains MacroName. An empty MacroName accepts every action
 '
 ' ERROR POLICY
 '   Never raises. Read errors are suppressed and cleared
@@ -6787,7 +6797,7 @@ Public Function TST_DP_CountMenuTokenForTest(ByVal OwnerToken As String) As Long
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6801,6 +6811,7 @@ Public Function TST_DP_CountMenuTokenForTest(ByVal OwnerToken As String) As Long
     Dim Ctl                 As Object       'Current command bar control
     Dim CtlTag              As String       'Tag read from the control
     Dim CtlToken            As String       'Owner token read from the control
+    Dim CtlAction           As String       'Action read from the control
     Dim FoundCount          As Long         'Entries found with the token
 
 '-------------------------------------------------------------------------------
@@ -6816,15 +6827,20 @@ Public Function TST_DP_CountMenuTokenForTest(ByVal OwnerToken As String) As Long
         For Each Bar In Excel.Application.CommandBars
             If TST_DP_IsContextMenuBarForTest(Bar) Then
                 For Each Ctl In Bar.Controls
-                    'Read the tag and the token, leaving a marker when unreadable
+                    'Read the tag, the token and the action; an unreadable token is marked
                     CtlTag = VBA.vbNullString
                     CtlTag = VBA.CStr(Ctl.Tag)
                     CtlToken = "(unreadable)"
                     CtlToken = VBA.CStr(Ctl.Parameter)
-                    'Count a match on both
+                    CtlAction = VBA.vbNullString
+                    CtlAction = VBA.CStr(Ctl.OnAction)
+                    'Count a match on all of them
                     If VBA.StrComp(CtlTag, MENU_TAG, vbBinaryCompare) = 0 Then
                         If VBA.StrComp(CtlToken, OwnerToken, vbBinaryCompare) = 0 Then
-                            FoundCount = FoundCount + 1
+                            If VBA.LenB(MacroName) = 0 Or _
+                                VBA.InStr(1, CtlAction, MacroName, vbBinaryCompare) > 0 Then
+                                FoundCount = FoundCount + 1
+                            End If
                         End If
                     End If
                 Next Ctl
@@ -7010,8 +7026,8 @@ Public Sub TST_DP_SetLeaseOwnerForTest(ByVal OwnerToken As String)
 '   Hands the lease to another copy while this project keeps its own token
 '
 ' WHY THIS EXISTS
-'   It is the state of a copy whose lease was force-released and taken over
-'   (#14)
+'   It is the state of a copy whose entry was deleted by a forced release while
+'   another copy runs (#14)
 '
 ' INPUTS
 '   OwnerToken
@@ -7039,7 +7055,7 @@ Public Sub TST_DP_SetLeaseOwnerForTest(ByVal OwnerToken As String)
 '   TST_DP_ForceClearLeaseForTest returns to the real workbook name
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -7056,6 +7072,180 @@ Public Sub TST_DP_SetLeaseOwnerForTest(ByVal OwnerToken As String)
             1, -1, vbBinaryCompare)
     'Stop recognizing that entry by the workbook name
         M_Lease_Test_SetHostName TST_DP_OTHER_HOST
+
+End Sub
+
+Public Sub TST_DP_AddRegistryEntryForTest( _
+    ByVal OwnerToken As String, _
+    ByVal HostKind As String, _
+    ByVal HostName As String)
+'
+'-------------------------------------------------------------------------------
+'                             REGISTER ANOTHER COPY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Adds the entry of another copy after those already stored
+'
+' WHY THIS EXISTS
+'   A second VBA project cannot be loaded from inside a run. Its entry is all
+'   that this project can see of it (#14)
+'
+' INPUTS
+'   OwnerToken
+'     Token of the other copy
+'
+'   HostKind
+'     addin or workbook
+'
+'   HostName
+'     Name of its workbook. The copy runs while a workbook with that name is
+'     open
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Appends one record to the stored text, or starts a registry with it when
+'   nothing is stored
+'
+' ERROR POLICY
+'   Has no handler: an error raises to the calling suite
+'
+' DEPENDENCIES
+'   TST_DP_ReadRegistryTextForTest
+'   TST_DP_WriteRegistryTextForTest
+'
+' NOTES
+'   Harness-only
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_AddRegistryEntryForTest"  'Current procedure name
+
+    Dim RegistryText    As String       'Stored text
+
+'-------------------------------------------------------------------------------
+' ADD
+'-------------------------------------------------------------------------------
+    'Start a registry when there is none
+        RegistryText = TST_DP_ReadRegistryTextForTest()
+        If VBA.LenB(RegistryText) = 0 Then RegistryText = "v2|1|"
+    'Append the record
+        TST_DP_WriteRegistryTextForTest _
+            RegistryText & "/" & OwnerToken & "|" & HostKind & "|" & HostName
+
+End Sub
+
+Public Function TST_DP_ReadShortcutHolderForTest() As String
+
+'
+'-------------------------------------------------------------------------------
+'                           READ THE SHORTCUT HOLDER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the recorded holder of the shortcut key directly
+'
+' WHY THIS EXISTS
+'   Application.OnKey has no getter, so the record is the only state a suite can
+'   check (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The recorded token, or an empty string
+'
+' BEHAVIOR
+'   Returns the third field of the stored header
+'
+' ERROR POLICY
+'   Has no handler: an unexpected error raises to the calling suite
+'
+' DEPENDENCIES
+'   TST_DP_ReadRegistryTextForTest
+'
+' NOTES
+'   Harness-only
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_ReadShortcutHolderForTest"    'Current procedure name
+
+    Dim HeaderFields()  As String       'Version, generation and holder
+
+'-------------------------------------------------------------------------------
+' READ
+'-------------------------------------------------------------------------------
+    'Return the holder of a stored header
+        HeaderFields = VBA.Split(VBA.Split( _
+            TST_DP_ReadRegistryTextForTest() & "/", "/")(0), "|")
+        If UBound(HeaderFields) >= 2 Then TST_DP_ReadShortcutHolderForTest = HeaderFields(2)
+
+End Function
+
+Public Sub TST_DP_WriteShortcutHolderForTest(ByVal HolderToken As String)
+
+'
+'-------------------------------------------------------------------------------
+'                           WRITE THE SHORTCUT HOLDER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Records another copy as the holder of the shortcut key
+'
+' WHY THIS EXISTS
+'   It stands in for the moment another copy binds the key (#14)
+'
+' INPUTS
+'   HolderToken
+'     Token to record. Empty records no holder
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Replaces the third field of the stored header and keeps every record
+'
+' ERROR POLICY
+'   Has no handler: an error raises to the calling suite
+'
+' DEPENDENCIES
+'   TST_DP_ReadRegistryTextForTest
+'   TST_DP_WriteRegistryTextForTest
+'
+' NOTES
+'   Harness-only. The registry must hold at least one record. The key itself is
+'   not bound
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_WriteShortcutHolderForTest"   'Current procedure name
+
+    Dim RegistryText    As String       'Stored text
+    Dim HeaderFields()  As String       'Version, generation and holder
+
+'-------------------------------------------------------------------------------
+' WRITE
+'-------------------------------------------------------------------------------
+    'Rebuild the header in front of the first record
+        RegistryText = TST_DP_ReadRegistryTextForTest()
+        HeaderFields = VBA.Split(VBA.Split(RegistryText, "/")(0), "|")
+        TST_DP_WriteRegistryTextForTest HeaderFields(0) & "|" & HeaderFields(1) & "|" & _
+            HolderToken & VBA.Mid$(RegistryText, VBA.InStr(1, RegistryText, "/", vbBinaryCompare))
 
 End Sub
 

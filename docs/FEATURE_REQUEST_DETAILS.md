@@ -215,21 +215,22 @@ for them at all.
 Current model:
 
 ```text
-one participating current-version provider per Excel process
+from v1.4.0: several copies per Excel process, one serves each workbook
+through v1.3.0: one copy per Excel process
 ```
 
-Lease:
+List of running copies, an environment variable of the Excel process:
 
 ```text
-__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__
+VBA_DATETIMEPICKER_RUNTIME_REGISTRY
 ```
 
 What should change?
 
 - [ ] No ownership change
-- [ ] Better duplicate-provider diagnostics
+- [ ] Better diagnostics about the running copies
 - [ ] Stale-owner recovery improvement
-- [ ] Multiple providers should coexist
+- [ ] Another copy should serve a workbook
 - [ ] Ownership should move between providers
 - [ ] Resource ownership should become per workbook
 - [ ] Other

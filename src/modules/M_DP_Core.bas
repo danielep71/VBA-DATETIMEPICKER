@@ -43,7 +43,7 @@ Option Private Module
 ' DEPENDENCIES
 '   Excel object model
 '   M_DP_Captions (DP_MSGBOX_TITLE)
-'   M_DP_Lease (M_Lease_IsOwner, M_Lease_ReadOwner)
+'   M_DP_Lease (M_Lease_IsOwner, M_Lease_IsBlocked)
 '   M_DP_Runtime (DP_Start_Impl, DP_RepairRuntime_Impl, the last lifecycle
 '     outcome)
 '   M_DP_Picker (DP_Show_Impl, DP_Today_Impl, DP_Now_Impl)
@@ -68,7 +68,7 @@ Option Private Module
 '   cannot also hold their constants without a dependency cycle (#24)
 '
 ' UPDATED
-'   2026-12-19
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -333,7 +333,7 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 ' DEPENDENCIES
 '   IRibbonControl
 '   M_Lease_IsOwner
-'   M_Lease_ReadOwner
+'   M_Lease_IsBlocked
 '   DP_Start_Impl
 '   DP_RepairRuntime_Impl
 '   M_Lifecycle_GetLastOutcome
@@ -346,7 +346,7 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-04
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -368,9 +368,9 @@ Public Sub Ribbon_Reset_Impl(ByVal control As IRibbonControl)
 '-------------------------------------------------------------------------------
 ' START OR REPAIR RUNTIME
 '-------------------------------------------------------------------------------
-    'Start when no provider holds the lease; repair otherwise
+    'Start a copy that is not running and may run; repair otherwise
         StartInstead = M_Ribbon_ResetShouldStart( _
-            M_Lease_IsOwner(), (VBA.LenB(M_Lease_ReadOwner()) = 0))
+            M_Lease_IsOwner(), Not M_Lease_IsBlocked())
         If StartInstead Then
             OperationName = "DP_Start"
             DP_Start_Impl
@@ -419,7 +419,7 @@ End Sub
 
 Public Function M_Ribbon_ResetShouldStart( _
     ByVal IsLeaseOwner As Boolean, _
-    ByVal LeaseIsFree As Boolean) As Boolean
+    ByVal MayStart As Boolean) As Boolean
 '
 '-------------------------------------------------------------------------------
 '                 DECIDE WHETHER RIBBON RESET STARTS OR REPAIRS
@@ -429,22 +429,22 @@ Public Function M_Ribbon_ResetShouldStart( _
 '
 ' WHY THIS EXISTS
 '   DP_RepairRuntime refuses unless this project owns the lease, so Reset could
-'   not recover a copy that had never started. When no provider holds the lease,
-'   starting is exactly what DP_Start would admit anyway (#113)
+'   not recover a copy that had never started. When nothing keeps this copy out
+'   of the session, starting is exactly what DP_Start would admit anyway (#113)
 '
 ' INPUTS
 '   IsLeaseOwner
 '     True when this project owns the provider lease
 '
-'   LeaseIsFree
-'     True when no provider lease exists
+'   MayStart
+'     True when nothing keeps this project from starting
 '
 ' RETURNS
 '   True to start with DP_Start, False to repair with DP_RepairRuntime
 '
 ' BEHAVIOR
-'   Starts only when this project is not the owner and the lease is free. An
-'   owner repairs. A lease held by anyone else goes to repair, which refuses it
+'   Starts only when this project does not own a lease and may have one. An owner
+'   repairs. A project that must stay out goes to repair, which refuses it
 '
 ' ERROR POLICY
 '   Cannot raise. Boolean logic only
@@ -458,14 +458,14 @@ Public Function M_Ribbon_ResetShouldStart( _
 '   appear in the macro dialog, and it is internal rather than supported API
 '
 ' Author: Daniele Penza
-' Updated: 2026-10-01
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECIDE
 '-------------------------------------------------------------------------------
-    'Start only a session that no provider holds
-        M_Ribbon_ResetShouldStart = (Not IsLeaseOwner) And LeaseIsFree
+    'Start only a copy that is not running and may run
+        M_Ribbon_ResetShouldStart = (Not IsLeaseOwner) And MayStart
 
 End Function
 

@@ -27,10 +27,12 @@ Option Private Module
 ' BEHAVIOR
 '   Provides:
 '     - M_Registry_Read, M_Registry_TryWrite and M_Registry_Delete, the only
-'       access to the stored value
-'     - M_Registry_IndexOfToken, M_Registry_IndexOfHost, M_Registry_AddEntry,
-'       M_Registry_RemoveEntry and M_Registry_RemoveDeadEntries, which work on
-'       a state that was read and store nothing
+'       access to the stored value, and M_Registry_ReadText, which returns it
+'       as it is
+'     - M_Registry_IndexOfToken, M_Registry_IndexOfHost,
+'       M_Registry_IndexOfServing, M_Registry_AddEntry, M_Registry_RemoveEntry
+'       and M_Registry_RemoveDeadEntries, which work on a state that was read
+'       and store nothing
 '     - M_Registry_EnsureMarker, M_Registry_DeleteMarker and
 '       M_Registry_IsLegacyLeaseVisible, the boundary with earlier releases
 '
@@ -44,8 +46,9 @@ Option Private Module
 '   Excel.Application.Workbooks
 '
 ' NOTES
-'   This module knows the format, not the policy. Who is admitted, whose entry
-'   may be adopted or removed, and what a refusal shows belong to M_DP_Lease
+'   This module knows the format, and which entry of a list serves a workbook.
+'   Who is admitted, whose entry may be adopted or removed, and what a refusal
+'   shows belong to M_DP_Lease
 '
 '   The stored value is a header and one record for each copy, in the order in
 '   which the copies registered. Neither separator can appear in a workbook
@@ -67,7 +70,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-31
+'   2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -598,7 +601,7 @@ Private Function M_Registry_ComposeText(ByRef State As DP_RegistryState) As Stri
 
 End Function
 
-Private Function M_Registry_ReadText() As String
+Public Function M_Registry_ReadText() As String
 
 '
 '-------------------------------------------------------------------------------
@@ -634,8 +637,11 @@ Private Function M_Registry_ReadText() As String
 '
 '   VBA.Environ$ does not return a variable set after Excel started
 '
+'   Every write increments the generation in this text, so a copy that compares
+'   it with the text it saw last knows whether anything changed
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -874,6 +880,81 @@ Public Function M_Registry_IndexOfHost( _
 
 End Function
 
+Public Function M_Registry_IndexOfServing( _
+    ByRef State As DP_RegistryState, _
+    ByVal WorkbookName As String) As Long
+'
+'-------------------------------------------------------------------------------
+'                     FIND THE COPY THAT SERVES A WORKBOOK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the position of the one copy that serves a workbook
+'
+' WHY THIS EXISTS
+'   Every running copy receives the events of every workbook. Each one works out
+'   the same answer from the same list, so exactly one of them reacts and they
+'   need no messages (#14)
+'
+' INPUTS
+'   State
+'     State to search, without entries of closed workbooks
+'
+'   WorkbookName
+'     Name of the workbook, or an empty string when none is active
+'
+' RETURNS
+'   The position of the entry, from 1, or 0 when the list is empty
+'
+' BEHAVIOR
+'   Chooses, in this order:
+'     - the copy in the workbook itself
+'     - the add-in that registered first
+'     - the copy that registered first
+'
+' ERROR POLICY
+'   Has no handler: an error reaches the caller
+'
+' DEPENDENCIES
+'   M_Registry_IndexOfHost
+'   DP_REGISTRY_KIND_ADDIN
+'
+' NOTES
+'   The caller removes the entries of closed workbooks first. This function does
+'   not look at the open workbooks
+'
+' Author: Daniele Penza
+' Updated: 2027-01-01
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Registry.M_Registry_IndexOfServing"   'Current procedure name
+
+    Dim EntryIndex      As Long             'Position being checked
+
+'-------------------------------------------------------------------------------
+' CHOOSE
+'-------------------------------------------------------------------------------
+    'A copy serves the workbook that contains it
+        EntryIndex = M_Registry_IndexOfHost(State, WorkbookName)
+        If EntryIndex > 0 Then
+            M_Registry_IndexOfServing = EntryIndex
+            Exit Function
+        End If
+    'Any other workbook goes to the first add-in
+        For EntryIndex = 1 To State.EntryCount
+            If VBA.StrComp( _
+                State.Kinds(EntryIndex), DP_REGISTRY_KIND_ADDIN, vbBinaryCompare) = 0 Then
+                M_Registry_IndexOfServing = EntryIndex
+                Exit Function
+            End If
+        Next EntryIndex
+    'Without an add-in it goes to the first copy
+        If State.EntryCount > 0 Then M_Registry_IndexOfServing = 1
+
+End Function
+
 Public Sub M_Registry_AddEntry( _
     ByRef State As DP_RegistryState, _
     ByVal OwnerToken As String, _
@@ -960,8 +1041,7 @@ Public Sub M_Registry_RemoveEntry( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Moves the following entries up by one and lowers the count. Clears the
-'   shortcut holder when it names the removed copy. Stores nothing
+'   Moves the following entries up by one and lowers the count. Stores nothing
 '
 ' ERROR POLICY
 '   Has no handler: an error reaches the caller
@@ -973,8 +1053,12 @@ Public Sub M_Registry_RemoveEntry( _
 '   The arrays keep their size. Only EntryCount says how many positions are in
 '   use
 '
+'   The shortcut holder stays, also when it names the removed copy. The key can
+'   still be bound to a copy that closed, and the name tells the next copy to
+'   take it over or clear it (#14)
+'
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -989,10 +1073,6 @@ Public Sub M_Registry_RemoveEntry( _
 '-------------------------------------------------------------------------------
     'Ignore a position that is not in use
         If EntryIndex < 1 Or EntryIndex > State.EntryCount Then Exit Sub
-    'A copy that is gone holds no shortcut
-        If VBA.StrComp(State.ShortcutHolder, State.Tokens(EntryIndex), vbBinaryCompare) = 0 Then
-            State.ShortcutHolder = VBA.vbNullString
-        End If
     'Move the following entries up and keep their order
         For MoveIndex = EntryIndex To State.EntryCount - 1
             State.Tokens(MoveIndex) = State.Tokens(MoveIndex + 1)
@@ -1003,8 +1083,9 @@ Public Sub M_Registry_RemoveEntry( _
 
 End Sub
 
-Public Sub M_Registry_RemoveDeadEntries(ByRef State As DP_RegistryState)
-
+Public Sub M_Registry_RemoveDeadEntries( _
+    ByRef State As DP_RegistryState, _
+    ByVal OwnToken As String)
 '
 '-------------------------------------------------------------------------------
 '                              REMOVE DEAD ENTRIES
@@ -1020,11 +1101,15 @@ Public Sub M_Registry_RemoveDeadEntries(ByRef State As DP_RegistryState)
 '   State
 '     State to clean
 '
+'   OwnToken
+'     Token of the calling copy, whose entry always stays. Empty when it has
+'     none
+'
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Removes every entry whose host workbook is not open. Stores nothing
+'   Removes every other entry whose host workbook is not open. Stores nothing
 '
 ' ERROR POLICY
 '   Does not raise. A workbook that cannot be checked counts as open
@@ -1034,11 +1119,14 @@ Public Sub M_Registry_RemoveDeadEntries(ByRef State As DP_RegistryState)
 '   M_Registry_RemoveEntry
 '
 ' NOTES
+'   The caller is running, so its entry is not dead even when its workbook was
+'   renamed a moment ago and the entry has the earlier name
+'
 '   A copy whose VBA project was reset looks the same as a running one, and both
 '   stay: the workbook is open, so the copy can still come back to its entry
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-01
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1046,15 +1134,20 @@ Public Sub M_Registry_RemoveDeadEntries(ByRef State As DP_RegistryState)
 '-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Registry.M_Registry_RemoveDeadEntries"    'Current procedure name
 
-    Dim EntryIndex      As Long         'Index of the current entry
+    Dim EntryIndex      As Long             'Position being checked
+    Dim OwnIndex        As Long             'Position of the calling copy, or 0
 
 '-------------------------------------------------------------------------------
 ' REMOVE
 '-------------------------------------------------------------------------------
+    'Find the entry that always stays
+        OwnIndex = M_Registry_IndexOfToken(State, OwnToken)
     'Go backwards, because a removal moves the following entries
         For EntryIndex = State.EntryCount To 1 Step -1
-            If Not M_Registry_IsHostOpen(State.Hosts(EntryIndex)) Then
-                M_Registry_RemoveEntry State, EntryIndex
+            If EntryIndex <> OwnIndex Then
+                If Not M_Registry_IsHostOpen(State.Hosts(EntryIndex)) Then
+                    M_Registry_RemoveEntry State, EntryIndex
+                End If
             End If
         Next EntryIndex
 
