@@ -59,6 +59,7 @@
         "test/M_cDP_TestRuntime.bas",
         "test/M_cDP_TestIntegrations.bas",
         "test/M_cDP_TestWindow.bas",
+        "test/M_cDP_TestCoexistence.bas",
         "demo/test/M_DEMO_TEST.bas"
       ],
       "document_modules": [
@@ -110,7 +111,8 @@
         "test/M_cDP_TestWriteBack.bas",
         "test/M_cDP_TestRuntime.bas",
         "test/M_cDP_TestIntegrations.bas",
-        "test/M_cDP_TestWindow.bas"
+        "test/M_cDP_TestWindow.bas",
+        "test/M_cDP_TestCoexistence.bas"
       ]
     },
     "embedded-minimum": {

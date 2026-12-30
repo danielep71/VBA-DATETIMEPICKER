@@ -2,8 +2,7 @@
 
 **Status:** design for
 [#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14), target
-`v1.4.0`. Steps 1 to 5b of the delivery plan (section 6) are written; step 6, the
-regression with two real providers, is open.
+`v1.4.0`. All steps of the delivery plan (section 6) are written.
 
 **Decided by the maintainer on 2026-12-28:** the active host owns the keyboard
 shortcut.
@@ -19,8 +18,9 @@ stated per window (D7).
 
 This document fixed the ownership and arbitration model before any code was
 written, as #14 requires. Each decision names the source it replaces and the
-measured fact it rests on, and says how it was delivered. Until step 6 is done,
-coexistence is checked with one project and a simulated second provider only.
+measured fact it rests on, and says how it was delivered. The
+`ProviderCoexistence` suite checks the rules with one project and a simulated
+second provider; the `TwoProviders` suite runs real copies (section 6).
 
 ## 1. Terms
 
@@ -44,7 +44,7 @@ coexistence is checked with one project and a simulated second provider only.
 | Shortcut | `M_DP_Keyboard` binds `^+d` for the provider that serves the active workbook, and records it as the holder (D5, delivered with step 5b). | Before step 5b it cleared the key by key alone, whoever held it. |
 | Context menu | `M_DP_ContextMenu` tags its entry `VBA_DATETIMEPICKER` and writes its owner token in `Parameter` (D7, delivered with step 3). | It no longer does. Before step 3 removal deleted every tagged entry of the active window, including another provider's. |
 | Grid icons | `M_DP_GridIcon` stamps the owner token of the lease in the marker (`dp-owner-v1=`), and the token decides which icons a copy may delete (D8, delivered with step 4). | It no longer does. Before step 4 cleanup purged every DatePicker icon in every open workbook, and the show path took over another provider's icon. |
-| Timers | `M_DP_Timer` registers `Application.OnTime` with a workbook-qualified callback (#27, #56). | Already provider-specific; only untested with two providers. |
+| Timers | `M_DP_Timer` registers `Application.OnTime` with a workbook-qualified callback (#27, #56). | It never did. Step 6 added the regression with two running clocks (D9). |
 | Native window | `M_Window_GetUserFormHwnd` asks the form object for its own window. A caption search is the fallback and accepts one match in this process (D11, delivered with step 2). | It no longer does. Before step 2 the lookup took the first window with the caption, and two picker forms have the same caption. |
 | Repair | `DP_RepairRuntime` cleans and rebuilds the registrations of the calling provider (D10, delivered with step 5b); `DP_ForceReleaseProviderLease` deletes the registry whoever is in it. | Before step 5b both were process-wide. |
 
@@ -286,8 +286,14 @@ takes over the shortcut without waiting for a workbook activation.
 
 Delivered with step 5b in `M_Lifecycle_Reconcile`. A selection reads the
 environment variable a few times, at 4.6 µs for one read (P7), and looks up the
-hosts of the other providers. The selection path as a whole has not been timed
-again against the #243 baseline; that is open for step 6.
+hosts of the other providers.
+
+The `TwoProviders` suite times the selection path as a whole: 50 real selections
+between two date cells and 50 between two blank cells, with no provider, one and
+two. Each average is in the details of its result row, so every certified run
+keeps the numbers of its machine. A row fails above 250 ms, which only catches a
+delay a user would notice. The #243 baseline measured the opening of the picker,
+not a selection, so it is no reference here; the run without a provider is.
 
 ### D7. Context menu
 
@@ -376,7 +382,13 @@ token and its icons.
 
 The mechanism does not change: every registration already names this
 provider's qualified callback, and the bookkeeping is module state of one
-project. The work is a regression that runs two clocks and stops one.
+project. The work was a regression that runs two clocks and stops one.
+
+Delivered with step 6. Two real copies each start a clock; one runs `DP_Stop`;
+then the other cancels its own registration. Excel refuses to cancel a
+registration that does not exist, so the confirmed cancellation proves that the
+stop of the first copy left it alone. Both copies also have the picker form
+loaded, and only the form of the copy that stops is unloaded.
 
 A survivor never cancels another provider's `OnTime` registration: it cannot
 know the exact time and procedure. A registration left by a host that closed
@@ -511,9 +523,27 @@ VBA reset, and it is easier to verify while one copy runs.
 | 5b | Serving rule, reconciliation and shortcut holder (D4 to D6); repair scope (D10). Admission opens to several providers. | Yes |
 | 6 | Two-provider regression (add-in with embedded copy, two embedded workbooks, stop, close and reset of either one), timer isolation (D9), timing of the selection path (D6), documentation and Wiki notes. | Yes |
 
-Step 6 needs a second and a third test host in one Excel instance. The build
-tooling produces one add-in and one demo workbook today, so the step includes
-that tooling; its cost in release time is tracked with #349.
+Step 6 needs a second and a third test host in one Excel instance. No build
+tooling was added for them: the `TwoProviders` suite saves three copies of the
+workbook it runs in, opens them beside it and calls them by name. The project
+under test steps aside and only watches, so the copies are the only providers.
+The suite is part of the standard pack, so it also runs inside both release
+packages; in the add-in package the add-in copy is a real `.xlam`. In a source
+run it is an `.xlsm` copy whose `IsAddin` property is set. Its cost in release
+time is tracked with #349.
+
+It runs these two sessions, with real selections and workbook activations:
+
+- two workbooks with a copy; the second one stops and starts again; the first
+  one closes without `DP_Stop` while it shows its icon and holds the shortcut;
+- an add-in and a workbook with a copy; each is repaired beside the other; the
+  add-in stops and starts again; the workbook stops and closes; the add-in stops
+  last.
+
+Outside the suite, and checked by hand: a VBA reset, because it stops the code
+of every project including the harness; a real key press; two visible pickers
+with running clocks; **Save As** of a workbook with a copy. The right-click is
+called as its event handler calls it, since no macro can raise the event.
 
 ## 7. Acceptance criteria of #14, by decision
 

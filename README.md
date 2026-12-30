@@ -1377,7 +1377,7 @@ flowchart TD
 | `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels; checks click bindings at initialization |
 | `customUI.xml` | Optional RibbonX layout, with its relationship part and images |
-| `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and six suite modules; needs the production source only |
+| `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and seven suite modules; needs the production source only |
 | `M_DP_DEMO.bas` | Source-built demo workbook/worksheet: composes the demo from the builder modules |
 | `M_DEMO_*.bas` | Private demo builder: sheet template (`M_DEMO_BUILDER`), fast-mode transaction (`M_DEMO_FASTMODE`), formatting (`M_DEMO_FORMAT`), tables (`M_DEMO_TABLE`), buttons (`M_DEMO_BUTTONS`) |
 | `M_DEMO_TEST.bas` | Demo-builder regression suites, run by the harness when imported |
@@ -1477,7 +1477,7 @@ UserInterfaceOnly:=True
 
 # ✅ Regression testing
 
-Optional regression modules, all eight imported together:
+Optional regression modules, all nine imported together:
 
 ```text
 test/M_cDP_Test.bas              runner: the macros and the Application.Run callbacks
@@ -1488,6 +1488,7 @@ test/M_cDP_TestWriteBack.bas     write-back suites
 test/M_cDP_TestRuntime.bas       manager, lifecycle, lease, timer and pre-create suites
 test/M_cDP_TestIntegrations.bas  grid icon, context menu, Ribbon and callback suites
 test/M_cDP_TestWindow.bas        Application state and window suites
+test/M_cDP_TestCoexistence.bas   real copies of the DatePicker, side by side
 ```
 
 They need the production source only. Every module except `M_cDP_Test` is
@@ -1522,6 +1523,10 @@ The suite names, their order and their kind (core, demo, UI smoke) are the
 registrations in `TST_DP_SuiteRegistry` of `M_cDP_TestSupport`. An unknown or
 empty selection is recorded as a failure. A selective run is a diagnostic,
 not release evidence.
+
+Save the workbook with its macros before a run. The `TwoProviders` suite opens
+three copies of it in the same Excel session, selects cells in them and closes
+them again; in a workbook that was never saved it records a failure.
 
 Environment probe:
 

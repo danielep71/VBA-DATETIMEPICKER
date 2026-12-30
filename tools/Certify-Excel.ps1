@@ -767,7 +767,6 @@ try {
         $excel = Start-Excel
         Assert-VbaProjectAccess
         $workbook = $excel.Workbooks.Add()
-        $qualified = Get-WorkbookQualifier -Workbook $workbook
         $project = $workbook.VBProject
         $imported = @()
         foreach ($component in $components) {
@@ -787,14 +786,19 @@ try {
         if ($summary.compile.status -ne "PASS") {
             throw "The project does not compile; see the VBE."
         }
+        # The TwoProviders suite opens copies of this workbook, and only a saved
+        # workbook can be copied with its macros. The name changes here, so the
+        # qualifier is read after the save.
+        $workbook.SaveAs($workbookPath, $xlOpenXMLWorkbookMacroEnabled)
+        $qualified = Get-WorkbookQualifier -Workbook $workbook
         Invoke-Harness -Excel $excel -Qualified $qualified -EntryPoint $entryPoint -Record $summary.harness
         Read-Harness -Excel $excel -Record $summary.harness -ResultsFile (Join-Path $BundleDir "results.tsv")
 
         # --------------------------------------------------------------------
-        # Keep the workbook for inspection
+        # Keep the workbook, with its results, for inspection
         # --------------------------------------------------------------------
         try {
-            $workbook.SaveAs($workbookPath, $xlOpenXMLWorkbookMacroEnabled)
+            $workbook.Save()
             $summary.workbook = [System.IO.Path]::GetFileName($workbookPath)
             Write-Session "Workbook saved as $workbookPath"
         }

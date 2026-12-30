@@ -53,7 +53,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2027-01-01
+'   2027-01-02
 '-------------------------------------------------------------------------------
 
 
@@ -958,13 +958,13 @@ Public Sub TST_DP_RunSuite_ProviderCoexistence()
 '
 ' NOTES
 '   The other copy is represented by its entry, whose workbook is the second
-'   one, and by planted resources. Two real copies are not loaded here
+'   one, and by planted resources. The TwoProviders suite loads real copies
 '
 '   The runtime manager is released during the suite, so that only the calls
 '   made here reconcile
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1023,7 +1023,7 @@ SuiteExit:
         TST_DP_DeleteMenuEntriesForTest
         If Not ProbeBook Is Nothing Then ProbeBook.Close SaveChanges:=False
         Set ProbeBook = Nothing
-        ThisWorkbook.Activate
+        gTST_DP_HostWorkbook.Activate
         TST_DP_DeleteMenuEntriesForTest
         M_GridIcon_PurgeAll
     'Leave the run owning the lease, as it did before this suite
@@ -1093,7 +1093,7 @@ Private Sub TST_DP_Coexistence_CheckServing(ByVal ProbeBook As Excel.Workbook)
 '   The workbook without a copy is only a name. It does not have to be open
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1137,7 +1137,7 @@ Private Sub TST_DP_Coexistence_CheckServing(ByVal ProbeBook As Excel.Workbook)
         ProbeBook.Activate
         TST_DP_AssertFalse "Another copy's workbook in front is not served", _
             M_Lease_ServesActiveWorkbook()
-        ThisWorkbook.Activate
+        gTST_DP_HostWorkbook.Activate
         TST_DP_AssertTrue "This copy's workbook in front is served", _
             M_Lease_ServesActiveWorkbook()
     'The other copy started first
@@ -1223,7 +1223,7 @@ Private Sub TST_DP_Coexistence_CheckShortcut(ByVal ProbeBook As Excel.Workbook)
 '   Changes gDP_EnableKeyboardShortcut in memory only. The caller restores it
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1244,7 +1244,7 @@ Private Sub TST_DP_Coexistence_CheckShortcut(ByVal ProbeBook As Excel.Workbook)
         TST_DP_ForceClearLeaseForTest
         TST_DP_AssertTrue "Shortcut setup acquires a lease", M_Lease_TryAcquire()
         OwnToken = M_Lease_LocalOwnerId()
-        ThisWorkbook.Activate
+        gTST_DP_HostWorkbook.Activate
         gDP_EnableKeyboardShortcut = True
         M_KeyboardShortcut_Update
         TST_DP_AssertEqualsString "The serving copy holds the shortcut", _
@@ -1278,7 +1278,7 @@ Private Sub TST_DP_Coexistence_CheckShortcut(ByVal ProbeBook As Excel.Workbook)
 ' THIS COPY COMES BACK TO THE FRONT
 '-------------------------------------------------------------------------------
     'Its setting decides again, first disabled and then enabled
-        ThisWorkbook.Activate
+        gTST_DP_HostWorkbook.Activate
         M_KeyboardShortcut_Reconcile
         TST_DP_AssertEqualsString "A serving copy without a shortcut clears the key", _
             VBA.vbNullString, TST_DP_ReadShortcutHolderForTest()
@@ -1347,7 +1347,7 @@ Private Sub TST_DP_Coexistence_CheckUI(ByVal ProbeBook As Excel.Workbook)
 '   Changes the two settings in memory only. The caller restores them
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1372,10 +1372,10 @@ Private Sub TST_DP_Coexistence_CheckUI(ByVal ProbeBook As Excel.Workbook)
         OwnRecord = TST_DP_ReadRegistryTextForTest()
         gDP_ShowRightClick = True
         gDP_ShowGridIcon = True
-        ThisWorkbook.Activate
+        gTST_DP_HostWorkbook.Activate
         M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
         TST_DP_AssertEqualsLong "Coexistence setup shows this copy's icon", _
-            1, TST_DP_CountNamedShapes(ThisWorkbook, DP_GRID_ICON_NAME)
+            1, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
     'The other copy runs in the second workbook, which holds a date cell
         TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
         ProbeBook.Activate
@@ -1436,7 +1436,7 @@ Private Sub TST_DP_Coexistence_CheckUI(ByVal ProbeBook As Excel.Workbook)
     'Release the manager and the cell
         Set gDP_Manager = Nothing
         Set DateCell = Nothing
-        ThisWorkbook.Activate
+        gTST_DP_HostWorkbook.Activate
 
 End Sub
 
@@ -1484,7 +1484,7 @@ Private Sub TST_DP_Coexistence_CheckLifecycle(ByVal ProbeBook As Excel.Workbook)
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1507,7 +1507,7 @@ Private Sub TST_DP_Coexistence_CheckLifecycle(ByVal ProbeBook As Excel.Workbook)
         TST_DP_ForceClearLeaseForTest
         TST_DP_AssertTrue "Reconciliation setup acquires a lease", M_Lease_TryAcquire()
         OwnToken = M_Lease_LocalOwnerId()
-        ThisWorkbook.Activate
+        gTST_DP_HostWorkbook.Activate
         gDP_EnableKeyboardShortcut = True
         TST_DP_AddRegistryEntryForTest OTHER_TOKEN, "workbook", ProbeBook.Name
         TST_DP_AddRegistryEntryForTest DEAD_TOKEN, "workbook", CLOSED_HOST
@@ -1549,7 +1549,7 @@ Private Sub TST_DP_Coexistence_CheckLifecycle(ByVal ProbeBook As Excel.Workbook)
     'Its workbook closes and nothing writes the list; the next selection notices
         ClosingBook.Close SaveChanges:=False
         Set ClosingBook = Nothing
-        ThisWorkbook.Activate
+        gTST_DP_HostWorkbook.Activate
         M_Lifecycle_Reconcile OnlyIfChanged:=True
         TST_DP_AssertEqualsLong "The short form removes a copy that closed", _
             0, VBA.InStr(1, TST_DP_ReadRegistryTextForTest(), _

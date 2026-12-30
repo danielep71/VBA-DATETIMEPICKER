@@ -13,7 +13,8 @@
       "kind": "Const",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Const DP_FORM_NAME As String = \"UF_DatePicker\""
@@ -2440,7 +2441,8 @@
       "kind": "Function",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Function M_FormBridge_GetLoadedForm(ByVal UserFormName As String) As Object"
@@ -2480,7 +2482,8 @@
       "classification": "supported",
       "channels": [
         "macro-dialog",
-        "direct-vba"
+        "direct-vba",
+        "test-harness"
       ],
       "signatures": [
         "Sub DP_Today()"
@@ -2877,7 +2880,8 @@
       "kind": "Function",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Function M_Timer_TryStop(ByRef ErrorNumber As Long, ByRef ErrorDescription As String) As Boolean"

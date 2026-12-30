@@ -114,6 +114,19 @@ Use only the categories needed by a release.
   second copy is still refused. The new `ProviderCoexistence` suite checks the
   rule, the hand-over of the shortcut, the menus and icons, and what stays after a
   stop; the other copy is represented by its entry, not by a second VBA project.
+- A `TwoProviders` regression suite runs real copies of the DatePicker side by
+  side in one Excel session
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)): two workbooks with a
+  copy, then an add-in and a workbook. It stops, repairs and closes either one,
+  also without its teardown, and checks that the other keeps its icon,
+  right-click entry, shortcut, clock and form. It also records the time one
+  selection takes with no copy, one and two. The suite saves copies of the
+  workbook it runs in, so **save the workbook with its macros before
+  `TST_DP_RunAll`**; in a workbook that was never saved the suite records a
+  failure. `tools/Certify-Excel.ps1` now saves the workbook before the run. The
+  suite is in the new module `test/M_cDP_TestCoexistence.bas`, which is imported
+  with the other test modules. This is step 6 of the
+  [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md).
 
 ### Changed
 

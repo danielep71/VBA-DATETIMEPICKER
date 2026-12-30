@@ -186,7 +186,7 @@ catch broken calls while the large modules are split (#24).
 
 **What is analyzed.** `tools/vba-projects.json` declares each real VBA project
 separately, never merged: `packaged-hosts` (both release packages),
-`core-harness` (production source and the eight `test/M_cDP_Test*.bas` modules, without `demo/`;
+`core-harness` (production source and the nine `test/M_cDP_Test*.bas` modules, without `demo/`;
 `tools/Certify-Excel.cmd -Configuration core-harness` runs it to prove the #35
 boundary in Excel), `embedded-minimum` (production source alone, the smallest compilable import in
 INSTALLATION.md), `embedded-with-demo` (production and demo source, without
@@ -343,9 +343,10 @@ The run:
    instead of opening a modal **Run-time error** window;
 4. compiles with **Debug → Compile VBAProject**; if the VBE does not show the
    result, it asks you to compile and answer Y or N;
-5. runs `TST_DP_RunAll` (`-WithUISmoke` runs `TST_DP_RunAll_WithUISmoke`);
+5. saves the workbook, so that the `TwoProviders` suite can open copies of it,
+   and runs `TST_DP_RunAll` (`-WithUISmoke` runs `TST_DP_RunAll_WithUISmoke`);
 6. reads the summary, the suites dispatched and completed (`K9:K10`) and every
-   row of `TST_DP_RESULTS`, saves the workbook, closes Excel and opens the
+   row of `TST_DP_RESULTS`, saves the workbook again, closes Excel and opens the
    evidence folder.
 
 The evidence folder, `DATETIMEPICKER-excel-<sha12>-<yyyyMMdd-HHmmss>` next to

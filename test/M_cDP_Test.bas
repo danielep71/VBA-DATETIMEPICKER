@@ -61,6 +61,8 @@ Option Explicit
 '     grid icon, context menu, Ribbon and callback-resolution suites
 '   M_cDP_TestWindow
 '     Application state and window suites
+'   M_cDP_TestCoexistence
+'     suite with real copies of the DatePicker, side by side
 '   M_DatePicker
 '   M_DP_Core
 '   M_DP_Lease
@@ -88,10 +90,10 @@ Option Explicit
 '   teardown. It takes an argument, so it is run from the Immediate window
 '
 '   TST_DP_HolidayCallback, TST_DP_HolidayCallbackNonBoolean,
-'   TST_DP_HolidayCallbackError and TST_DP_DemoProbeAnswersFalse must remain
-'   Public in this module, which is not Option Private Module, so Application.Run
-'   can resolve them. TST_DP_QualifiedMacroName qualifies them with this module
-'   name
+'   TST_DP_HolidayCallbackError, TST_DP_DemoProbeAnswersFalse and TST_DP_PeerCall
+'   must remain Public in this module, which is not Option Private Module, so
+'   Application.Run can resolve them. TST_DP_QualifiedMacroName qualifies the
+'   first four with this module name
 '
 '   On Error state belongs to the procedure in which the statement executes. A
 '   called routine cannot arm, disarm or replace the handler of the procedure
@@ -115,7 +117,7 @@ Option Explicit
 '   reason
 '
 ' UPDATED
-'   2026-12-08
+'   2027-01-02
 '===============================================================================
 
 
@@ -514,5 +516,52 @@ Public Function TST_DP_DemoProbeAnswersFalse() As Boolean
 '-------------------------------------------------------------------------------
     'Deny that the demo package is installed
         TST_DP_DemoProbeAnswersFalse = False
+
+End Function
+
+Public Function TST_DP_PeerCall(ByVal ActionName As String) As String
+
+'
+'-------------------------------------------------------------------------------
+'                      ANSWER ANOTHER COPY OF THIS PROJECT
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Runs one test action in this copy and answers with text
+'
+' WHY THIS EXISTS
+'   The TwoProviders suite runs in one VBA project and drives another. Excel
+'   reaches a procedure of another project only by name, and only in this module
+'   is the harness open to other projects
+'
+' INPUTS
+'   ActionName
+'     Action of TST_DP_Coexistence_RunPeerAction
+'
+' RETURNS
+'   The answer of the action. A failed action answers with a text that starts
+'   with ERROR
+'
+' BEHAVIOR
+'   Passes the call on and does nothing else
+'
+' ERROR POLICY
+'   None. The called procedure never raises
+'
+' DEPENDENCIES
+'   M_cDP_TestCoexistence.TST_DP_Coexistence_RunPeerAction
+'
+' NOTES
+'   Must remain Public so Application.Run can resolve it. It takes an argument,
+'   so the Alt+F8 macro list does not show it
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the answer of the action
+        TST_DP_PeerCall = TST_DP_Coexistence_RunPeerAction(ActionName)
 
 End Function
