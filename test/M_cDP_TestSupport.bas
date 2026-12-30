@@ -6206,12 +6206,12 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
 '   single-provider environment, and a genuine two-provider session is a manual
 '   validation case that this pack cannot construct anyway.
 '
-'   The menu entries go after the lease. An entry carries the token of the lease
-'   it was added under, and M_ContextMenu_Remove leaves the entry of a lease
-'   another project holds, which is how a stranded lease looks (#14).
+'   The menu entries and the grid icons go after the lease. Each carries the
+'   token of the lease it was created under, and removal leaves what belongs to
+'   a lease another project holds, which is how a stranded lease looks (#14).
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6225,8 +6225,6 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
         DP_Close
     'Remove the keyboard shortcut
         M_KeyboardShortcut_Remove
-    'Purge all in-grid DatePicker icons
-        M_GridIcon_PurgeAll
     'Take the provider lease for this run. The lease outlives the VBA project that
     'created it, so re-importing a module leaves a lease no project can prove it
     'owns, and every guarded entry point then refuses. The harness is a
@@ -6236,6 +6234,8 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
         M_Lease_TryAcquire
     'Remove the right-click menu entries, including those of a stranded lease
         M_ContextMenu_Remove
+    'Purge all in-grid DatePicker icons, including those of a stranded lease
+        M_GridIcon_PurgeAll
     'Disarm any window-style fault injection left by an aborted run
         M_Window_Test_SetFaultInjection 0, 0
     'Clear any suppressed error
@@ -7156,6 +7156,67 @@ Public Function TST_DP_CountNamedShapes( _
     'Release object references
         Set TargetShape = Nothing
         Set TargetSheet = Nothing
+
+End Function
+
+Public Function TST_DP_CountIconsByMarkerForTest(ByVal MarkerText As String) As Long
+
+'
+'-------------------------------------------------------------------------------
+'                             COUNT ICONS BY MARKER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Counts the shapes of the scratch sheet that carry a given ownership marker
+'
+' WHY THIS EXISTS
+'   Icons of different copies share one name, so a count by name cannot tell
+'   whose icon a purge removed (#14)
+'
+' INPUTS
+'   MarkerText
+'     Alternative text to count, compared exactly
+'
+' RETURNS
+'   The number of shapes whose alternative text equals MarkerText
+'
+' BEHAVIOR
+'   Walks the scratch sheet's shapes by index
+'
+' ERROR POLICY
+'   Has no handler: a failure to read a shape raises to the calling suite
+'
+' DEPENDENCIES
+'   gTST_DP_ScratchSheet
+'
+' NOTES
+'   Harness-only
+'
+' Author: Daniele Penza
+' Updated: 2026-12-30
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_CountIconsByMarkerForTest"    'Current procedure name
+
+    Dim ShapeIndex      As Long         'Index of the shape being inspected
+    Dim ShapeCount      As Long         'Running count of matching shapes
+
+'-------------------------------------------------------------------------------
+' COUNT SHAPES
+'-------------------------------------------------------------------------------
+    'Compare the alternative text of every shape
+        For ShapeIndex = 1 To gTST_DP_ScratchSheet.Shapes.Count
+            If VBA.StrComp( _
+                gTST_DP_ScratchSheet.Shapes(ShapeIndex).AlternativeText, _
+                MarkerText, _
+                vbBinaryCompare) = 0 Then
+                ShapeCount = ShapeCount + 1
+            End If
+        Next ShapeIndex
+    'Return the total count
+        TST_DP_CountIconsByMarkerForTest = ShapeCount
 
 End Function
 

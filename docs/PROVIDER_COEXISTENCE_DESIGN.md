@@ -38,7 +38,7 @@ works.
 | Events | `cDatePickerManager` handles `Application` events for every workbook and never looks at its host. | Two managers would both react to the same cell. |
 | Shortcut | `M_DP_Keyboard` binds `^+d` with `Application.OnKey` and clears it by key alone. | Clearing the key removes whoever holds it. |
 | Context menu | `M_DP_ContextMenu` tags its entry `VBA_DATETIMEPICKER` and writes its owner token in `Parameter` (D7, delivered with step 3). | It no longer does. Before step 3 removal deleted every tagged entry of the active window, including another provider's. |
-| Grid icons | `M_DP_GridIcon` stamps an owner token in the marker (`dp-owner-v1=`), but ownership is decided at product level (#53). | Cleanup purges every DatePicker icon in every open workbook. |
+| Grid icons | `M_DP_GridIcon` stamps the owner token of the lease in the marker (`dp-owner-v1=`), and the token decides which icons a copy may delete (D8, delivered with step 4). | It no longer does. Before step 4 cleanup purged every DatePicker icon in every open workbook, and the show path took over another provider's icon. |
 | Timers | `M_DP_Timer` registers `Application.OnTime` with a workbook-qualified callback (#27, #56). | Already provider-specific; only untested with two providers. |
 | Native window | `M_Window_GetUserFormHwnd` asks the form object for its own window. A caption search is the fallback and accepts one match in this process (D11, delivered with step 2). | It no longer does. Before step 2 the lookup took the first window with the caption, and two picker forms have the same caption. |
 | Repair | `DP_RepairRuntime` cleans and rebuilds every registration; `DP_ForceReleaseProviderLease` deletes the lease whoever owns it. | Both are process-wide. |
@@ -159,8 +159,10 @@ Its icons and its context-menu entry are then its own again, with no orphan
 left behind. This replaces today's policy of refusing until Excel is restarted.
 
 **Vanished registry.** The path added for #113 stays: a provider that holds a
-token and finds no registry re-registers silently. With the registry in the
-process this happens only after the operator's last resort (D10).
+token and finds no registry re-registers silently. Since step 4 it does so with
+the token it holds, so its context-menu entry and its icons stay its own. With
+the registry in the process this happens only after the operator's last resort
+(D10).
 
 ### D4. One serving provider per workbook
 
@@ -287,8 +289,8 @@ suite represents the other copy by its token and its entries.
 The carrier does not change (`dp-owner-v1=<token>` in the alternative text).
 
 - Icons are stamped with the registry token only. No icon is created before
-  admission, so the separate session token of `M_GridIcon_SessionOwnerToken`
-  goes away.
+  admission, so the separate session token that icons had before step 4 is
+  gone.
 - *Mine* means the marker token equals this provider's token. Show, move, hide
   and delete act on *mine* only.
 - *Reclaimable* means a product-owned icon (#53 predicate, unchanged) whose
@@ -298,6 +300,31 @@ The carrier does not change (`dp-owner-v1=<token>` in the alternative text).
 - A shape named `DP_GridIcon` with no valid marker stays foreign and untouched.
 - When the serving provider of a workbook changes, the previous one purges its
   own icons from that workbook at its next reconciliation.
+
+Delivered with step 4, under the exclusive admission that lasts until step 5.
+The rule is the one of the context menu (D7), now in one place for both,
+`M_Lease_MayRemove`:
+
+- a provider may always delete its own icons;
+- it may delete any other DatePicker icon only while it owns the lease or
+  nobody does. Under the lease of another copy it leaves the rest alone,
+  including icons without a token, and does not report them as a failed cleanup;
+- it creates an icon only while it holds a token and no other copy holds the
+  lease;
+- it reuses only its own icon. A leftover on the target sheet is deleted and
+  replaced;
+- a vanished lease is claimed again with the token the provider still holds. The
+  lease bar is one copy per window (F1), so a new token there would have made
+  the provider's own icons look like another copy's.
+
+**Known limit until step 5: a VBA reset.** A provider that loses its token keeps
+its lease, which it can no longer prove. Its icon is then an icon under
+another's lease, so neither saving nor printing removes it until
+`DP_ForceReleaseProviderLease` runs or Excel restarts; the next provider that
+owns the lease deletes it. Self re-adoption (D3) removes this limit.
+
+Step 5 replaces the lease with the registry in these rules. The `GridIcon` suite
+represents the other copy by its token and its icons.
 
 ### D9. Timers
 

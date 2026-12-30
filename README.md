@@ -1724,11 +1724,15 @@ that is, a 14-digit timestamp, an 8-digit fractional component and 1 to 8
 uppercase hexadecimal characters, separated by hyphens. A blank marker, a token
 that does not match that grammar, an unknown schema, or
 an unreadable shape all fail closed: the shape is never moved, resized, rebound,
-re-marked or deleted. Ownership is product-level for this release, so an icon
-left behind by a crashed provider — legacy `v0`, or `v1` carrying another
-provider's token — is reclaimable. Creation fails closed too: if a foreign shape
-holds the canonical name, no icon is created over it
+re-marked or deleted. An icon left behind by a crashed provider — legacy `v0`, or
+`v1` carrying another provider's token — is reclaimable. Creation fails closed
+too: if a foreign shape holds the canonical name, no icon is created over it
 ([#53](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/53)).
+
+From `v1.4.0` the token also says which copy the icon belongs to. A copy may
+always delete its own icon; it deletes another DatePicker icon only while no
+other copy holds the runtime
+([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
 
 ### Live-clock registration
 

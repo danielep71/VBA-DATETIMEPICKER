@@ -1792,19 +1792,6 @@
       ]
     },
     {
-      "name": "M_Lease_NewOwnerId",
-      "module": "M_DP_Lease",
-      "kind": "Function",
-      "classification": "internal",
-      "channels": [
-        "project-internal"
-      ],
-      "signatures": [
-        "Function M_Lease_NewOwnerId() As String"
-      ],
-      "docs_contract": "2026-11-21"
-    },
-    {
       "name": "M_Lease_LocalOwnerId",
       "module": "M_DP_Lease",
       "kind": "Function",
@@ -1822,7 +1809,8 @@
       "kind": "Function",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Function M_Lease_TryReclaimVanished(ByVal EntryPoint As String) As Boolean"
@@ -1840,6 +1828,43 @@
       "signatures": [
         "Function M_Lease_IsOwner() As Boolean"
       ]
+    },
+    {
+      "name": "M_Lease_IsOwnToken",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Lease_IsOwnToken(ByVal OwnerToken As String) As Boolean"
+      ]
+    },
+    {
+      "name": "M_Lease_IsHeldByOther",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Lease_IsHeldByOther() As Boolean"
+      ]
+    },
+    {
+      "name": "M_Lease_MayRemove",
+      "module": "M_DP_Lease",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Lease_MayRemove(ByVal OwnerToken As String) As Boolean"
+      ],
+      "docs_contract": "2026-12-30"
     },
     {
       "name": "M_Lease_TryAcquire",
@@ -3115,7 +3140,8 @@
       "kind": "Function",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Function M_GridIcon_TryPurgeAll(ByRef ErrorNumber As Long, ByRef ErrorDescription As String) As Boolean"

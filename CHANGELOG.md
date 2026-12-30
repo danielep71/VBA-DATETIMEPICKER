@@ -130,9 +130,32 @@ Use only the categories needed by a release.
   this is step 3 of the
   [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). The
   `ContextMenuResync` suite covers both sides of the rule.
+- A copy of the DatePicker deletes only its own in-grid icons, and those of
+  copies that no longer run
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)). An icon
+  now carries the owner token of the provider lease, and the rule is the one of
+  the right-click entry: any other DatePicker icon goes only while no other copy
+  holds the lease. Before, saving, printing, closing or leaving a workbook
+  deleted every DatePicker icon, and showing the icon took over one that another
+  copy had put on the sheet. A leftover icon on the sheet is now replaced, not
+  taken over. A copy that is not running creates no icon; after
+  `DP_ForceReleaseProviderLease` the released copy hides its icon until it starts
+  again. Shapes that are not DatePicker icons stay untouched, as before
+  ([#53](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/53)). A second
+  copy is still refused: this is step 4 of the
+  [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). Known limit until
+  step 5: after a VBA reset the copy can no longer prove that the icon is its
+  own, so the icon stays on the sheet, also when the workbook is saved or
+  printed, until `DP_ForceReleaseProviderLease` runs or Excel restarts. The
+  `GridIcon` suite covers both sides of the rule.
 
 ### Fixed
 
+- A copy that finds its provider lease gone and claims it again keeps its owner
+  token ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
+  Before, it took a new one. Excel keeps the lease per window, so after a
+  right-click in a window opened before the DatePicker started, the copy no
+  longer recognized its own lease in the first window.
 - A picker form kept loaded and hidden by `DP_Preload` or `DP_Hide` now stays
   loaded when the selection changes
   ([#243](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/243)).
