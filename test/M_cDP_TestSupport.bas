@@ -45,8 +45,8 @@ Option Private Module
 '   M_cDP_Test
 '     entry points, and the callbacks TST_DP_QualifiedMacroName names
 '   The suite modules M_cDP_TestSettings, M_cDP_TestUI, M_cDP_TestWriteBack,
-'   M_cDP_TestRuntime, M_cDP_TestIntegrations, M_cDP_TestWindow and
-'   M_cDP_TestCoexistence
+'   M_cDP_TestRuntime, M_cDP_TestIntegrations, M_cDP_TestWindow,
+'   M_cDP_TestCoexistence and M_cDP_TestModalPick
 '   demo/test/M_DEMO_TEST.bas, by name through Application.Run only
 '   M_DatePicker
 '   M_DP_Core
@@ -79,7 +79,7 @@ Option Private Module
 '   cells TST_DP_WriteSummary writes. Keep both in this module
 '
 ' UPDATED
-'   2027-01-02
+'   2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1237,7 +1237,7 @@ Private Function TST_DP_SuiteRegistry() As Collection
 '   are skipped and the run records why
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-02
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1300,6 +1300,8 @@ Private Function TST_DP_SuiteRegistry() As Collection
         TST_DP_RegisterSuite Registry, "ContextMenuCoverage", TST_DP_SUITE_CORE
     'Register DP_Start and DP_Stop lifecycle round-trip checks
         TST_DP_RegisterSuite Registry, "LifecyclePair", TST_DP_SUITE_CORE
+    'Register the checks of the modal picker that returns a date
+        TST_DP_RegisterSuite Registry, "ModalPick", TST_DP_SUITE_CORE
     'Register the provider lease suite
         TST_DP_RegisterSuite Registry, "ProviderLease", TST_DP_SUITE_CORE
     'Register DP_Stop checks for a copy that cannot prove ownership: silent, no
@@ -1741,7 +1743,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '   through the same boundary, so an error escaping them is recorded here
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-02
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1844,6 +1846,9 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "LIFECYCLEPAIR"
                 TST_DP_RunSuite_LifecyclePair
+
+            Case "MODALPICK"
+                TST_DP_RunSuite_ModalPick
 
             Case "CONTEXTMENUCOVERAGE"
                 TST_DP_RunSuite_ContextMenuCoverage

@@ -1,0 +1,796 @@
+Attribute VB_Name = "M_DP_ModalPick"
+
+Option Explicit
+Option Private Module
+
+'
+'-------------------------------------------------------------------------------
+' MODULE: M_DP_ModalPick
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Shows the picker as a modal window and returns the chosen date to the
+'   calling code
+'
+' WHY THIS EXISTS
+'   A UserForm or a macro often needs a date for itself and not for a cell. The
+'   modeless picker only writes to the worksheet (#328)
+'
+' INPUTS
+'   None at module level
+'
+' RETURNS
+'   Nothing at module level
+'
+' BEHAVIOR
+'   DP_TryPickDate_Impl opens a second instance of UF_DatePicker, waits until it
+'   closes and returns the choice. While it is open, the picker commands of
+'   M_DP_Picker hand the choice to this module instead of the write engine
+'
+' ERROR POLICY
+'   Each procedure documents its own policy
+'
+' DEPENDENCIES
+'   M_DP_FormBridge
+'     M_FormBridge_SetInitialDate, M_FormBridge_SetSelectedDate and the state
+'     they store
+'   M_DP_Timer (M_Timer_EnsureHealthy)
+'   UF_DatePicker
+'
+' NOTES
+'   The call needs no running DatePicker. It takes no lease and registers no
+'   shortcut, menu entry, event or timer
+'
+'   A picker that is already open stays open. Excel disables it while the modal
+'   window is shown, and its form instance is never touched
+'
+'   Option Private Module keeps every procedure out of other VBA projects and out
+'   of the macro dialog
+'
+' UPDATED
+'   2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' PRIVATE STATE
+'-------------------------------------------------------------------------------
+    Private mDP_ModalForm           As Object       'Form instance of the open pick
+    Private mDP_ModalIsActive       As Boolean      'True from the start of a call to its end
+    Private mDP_ModalIncludeTime    As Boolean      'True when the caller wants the time too
+    Private mDP_ModalHasTime        As Boolean      'True when the initial value has a time
+    Private mDP_ModalTimeOfDay      As Date         'Time of the initial value
+    Private mDP_ModalHasChoice      As Boolean      'True when the user chose a date
+    Private mDP_ModalChoice         As Date         'Chosen date, with the time when wanted
+    Private mDP_ModalTestProbe      As String       'Test-only: macro to run once the form is shown
+
+
+Public Function DP_TryPickDate_Impl( _
+    ByRef SelectedDate As Date, _
+    ByRef InitialDate As Variant, _
+    ByVal IncludeTime As Boolean) As Boolean
+'
+'-------------------------------------------------------------------------------
+'                          PICK A DATE FOR THE CALLER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Implements the supported entry point M_DatePicker.DP_TryPickDate
+'
+' WHY THIS EXISTS
+'   The facade keeps the supported name and signature; the implementation lives
+'   in this private module so internal code never calls the facade
+'
+' INPUTS
+'   As documented on M_DatePicker.DP_TryPickDate
+'
+' RETURNS
+'   As documented on M_DatePicker.DP_TryPickDate
+'
+' BEHAVIOR
+'   Keeps the date state of the picker that may be open, opens a new form
+'   instance on the initial date and shows it modally. When the form closes,
+'   returns the choice, unloads the instance and puts the date state back
+'
+' ERROR POLICY
+'   Never raises. An error is written to the Immediate window, and the call
+'   returns False with SelectedDate unchanged
+'
+' DEPENDENCIES
+'   M_ModalPick_TryReadDate
+'   M_ModalPick_IsLoaded
+'   M_FormBridge_SetInitialDate
+'   M_FormBridge_SetSelectedDate
+'   M_Timer_EnsureHealthy
+'   UF_DatePicker
+'
+' NOTES
+'   Only one call can be open at a time. A second one, for example from a
+'   holiday callback, returns False at once
+'
+'   The form is a new instance and never the default one, which belongs to the
+'   modeless picker
+'
+'   Excel may drop a tick of the live clock of the open picker while the modal
+'   window is shown. The health check starts that clock again and does nothing
+'   when no clock was running
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "DP_TryPickDate"
+
+    Dim StartDate           As Date         'Date the calendar opens on
+    Dim OldInitialDate      As Date         'Pending initial date on entry
+    Dim OldHasInitialDate   As Boolean      'Pending initial-date flag on entry
+    Dim OldSelectedDate     As Date         'Selected date on entry
+    Dim OldHasSelectedDate  As Boolean      'Selected-date flag on entry
+
+'-------------------------------------------------------------------------------
+' VALIDATE THE CALL
+'-------------------------------------------------------------------------------
+    'Return False unless the user chooses a date
+        DP_TryPickDate_Impl = False
+    'Refuse a call from inside an open one
+        If mDP_ModalIsActive Then
+            Debug.Print PROC_NAME & " | Refused | A modal pick is already open"
+            Exit Function
+        End If
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Keep the date state of the picker that may be open
+        OldInitialDate = gDP_InitialDate
+        OldHasInitialDate = gDP_HasInitialDate
+        OldSelectedDate = gDP_SelectedDate
+        OldHasSelectedDate = gDP_HasSelectedDate
+    'Start a pick without a choice
+        mDP_ModalIsActive = True
+        mDP_ModalIncludeTime = IncludeTime
+        mDP_ModalHasChoice = False
+    'Route failures to the error handler
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' PREPARE THE INITIAL DATE
+'-------------------------------------------------------------------------------
+    'Open on the initial date and highlight it, or open on today
+        If M_ModalPick_TryReadDate(InitialDate, StartDate) Then
+            M_FormBridge_SetInitialDate StartDate, True
+            M_FormBridge_SetSelectedDate StartDate, True
+        Else
+            M_FormBridge_SetInitialDate VBA.Date, True
+            M_FormBridge_SetSelectedDate 0, False
+        End If
+
+'-------------------------------------------------------------------------------
+' SHOW THE FORM AND WAIT
+'-------------------------------------------------------------------------------
+    'Open a separate instance, so an open picker keeps its own
+        Set mDP_ModalForm = New UF_DatePicker
+        mDP_ModalForm.UF_DP_BeginModalPick
+        mDP_ModalForm.Show vbModal
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the choice, or leave the caller's variable as it is
+        If mDP_ModalHasChoice Then
+            SelectedDate = mDP_ModalChoice
+            DP_TryPickDate_Impl = True
+        End If
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+CleanExit:
+    'Never let the cleanup raise into the caller
+        On Error Resume Next
+    'Unload the instance unless its close button already did
+        If M_ModalPick_IsLoaded() Then Unload mDP_ModalForm
+        Set mDP_ModalForm = Nothing
+    'Forget this pick
+        mDP_ModalIsActive = False
+        mDP_ModalIncludeTime = False
+        mDP_ModalHasChoice = False
+        mDP_ModalTestProbe = VBA.vbNullString
+    'Put the date state back
+        M_FormBridge_SetInitialDate OldInitialDate, OldHasInitialDate
+        M_FormBridge_SetSelectedDate OldSelectedDate, OldHasSelectedDate
+    'Repair a live clock whose tick Excel dropped meanwhile
+        M_Timer_EnsureHealthy PROC_NAME
+    'Clear any suppressed cleanup error
+        Err.Clear
+        On Error GoTo 0
+        Exit Function
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Report the failure and return False
+        Debug.Print PROC_NAME & _
+            " | Error=" & VBA.CStr(Err.Number) & _
+            " | Source=" & Err.Source & _
+            " | " & Err.Description
+        DP_TryPickDate_Impl = False
+    'Unload the form and put the state back
+        Resume CleanExit
+
+End Function
+
+Private Function M_ModalPick_TryReadDate( _
+    ByRef InitialDate As Variant, _
+    ByRef StartDate As Date) As Boolean
+'
+'-------------------------------------------------------------------------------
+'                             READ THE INITIAL DATE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the date and the time of the caller's initial value
+'
+' WHY THIS EXISTS
+'   The value often comes from a text box, so it may be missing, empty or no
+'   date at all
+'
+' INPUTS
+'   InitialDate
+'     Value the caller passed, missing when there is none
+'
+'   StartDate
+'     Receives the date without its time. Unchanged when the value is not a date
+'
+' RETURNS
+'   True when the value is a date
+'
+' BEHAVIOR
+'   Accepts what VBA.IsDate accepts and splits it into a date and a time. The
+'   time is kept only when the value has one, that is when it is not midnight
+'
+' ERROR POLICY
+'   Never raises. A value that cannot be read is not a date
+'
+' DEPENDENCIES
+'   VBA.IsDate
+'
+' NOTES
+'   A time without a date is not a valid initial value
+'
+'   A text is read with the regional settings of Windows, as VBA always does
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim Candidate       As Variant      'Value of the argument, not an object
+    Dim CandidateDate   As Date         'Argument as a date with its time
+    Dim CandidateDay    As Date         'Its date alone
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Assume there is no usable value
+        M_ModalPick_TryReadDate = False
+        mDP_ModalHasTime = False
+        mDP_ModalTimeOfDay = 0
+    'Treat a value that cannot be read as no date
+        On Error GoTo NotADate
+
+'-------------------------------------------------------------------------------
+' READ THE VALUE
+'-------------------------------------------------------------------------------
+    'Leave when there is no date. A missing argument is not a date either
+        Candidate = InitialDate
+        If Not VBA.IsDate(Candidate) Then Exit Function
+        CandidateDate = VBA.CDate(Candidate)
+    'Split off the date without a detour through a text, whose year may be short
+        CandidateDay = VBA.DateSerial( _
+            VBA.Year(CandidateDate), _
+            VBA.Month(CandidateDate), _
+            VBA.Day(CandidateDate))
+    'Leave when the value is only a time
+        If CandidateDay = 0 Then Exit Function
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the date and keep its time for a day the user chooses
+        StartDate = CandidateDay
+        mDP_ModalTimeOfDay = VBA.TimeSerial( _
+            VBA.Hour(CandidateDate), _
+            VBA.Minute(CandidateDate), _
+            VBA.Second(CandidateDate))
+        mDP_ModalHasTime = (mDP_ModalTimeOfDay <> 0)
+        M_ModalPick_TryReadDate = True
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+NotADate:
+    'Clear the error; the calendar opens on today
+        Err.Clear
+
+End Function
+
+Private Function M_ModalPick_IsLoaded() As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                           IS THE FORM STILL LOADED
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Tells whether the form instance of this pick is still loaded
+'
+' WHY THIS EXISTS
+'   The native close button unloads the form, and a call to an unloaded form
+'   loads it again
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when the instance is in the list of loaded forms
+'
+' BEHAVIOR
+'   Looks for the instance itself, not for its name, because an open picker has
+'   the same name
+'
+' ERROR POLICY
+'   Lets errors reach the caller
+'
+' DEPENDENCIES
+'   VBA.UserForms
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim LoadedForm      As Object       'Loaded form under inspection
+
+'-------------------------------------------------------------------------------
+' SEARCH THE LOADED FORMS
+'-------------------------------------------------------------------------------
+    'Assume the instance is gone
+        M_ModalPick_IsLoaded = False
+        If mDP_ModalForm Is Nothing Then Exit Function
+    'Compare references only, which loads nothing
+        For Each LoadedForm In VBA.UserForms
+            If LoadedForm Is mDP_ModalForm Then
+                M_ModalPick_IsLoaded = True
+                Exit For
+            End If
+        Next LoadedForm
+
+End Function
+
+Public Function M_ModalPick_IsActive() As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                             IS A MODAL PICK OPEN
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Tells whether a modal pick is open
+'
+' WHY THIS EXISTS
+'   The picker commands return the date to the caller during a pick and write it
+'   to the worksheet otherwise
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True from the start of DP_TryPickDate to its end
+'
+' BEHAVIOR
+'   Returns the state of this module
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the state
+        M_ModalPick_IsActive = mDP_ModalIsActive
+
+End Function
+
+Public Sub M_ModalPick_Choose(ByVal ChosenDate As Date)
+
+'
+'-------------------------------------------------------------------------------
+'                                 CHOOSE A DATE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Stores the day the user chose and ends the pick
+'
+' WHY THIS EXISTS
+'   A day click, the Enter key and the Today button all end a modal pick in the
+'   same way
+'
+' INPUTS
+'   ChosenDate
+'     Day the user chose. A time in it is ignored
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Keeps the day alone, or adds a time when the caller asked for one: the time
+'   of the initial value when it had one, otherwise the current time. Then
+'   closes the form
+'
+' ERROR POLICY
+'   Lets errors reach the form, which ends the pick without a choice
+'
+' DEPENDENCIES
+'   M_ModalPick_Close
+'
+' NOTES
+'   Before 1900 the time of a date counts away from zero, so there the time is
+'   subtracted
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim TimeOfDay       As Date         'Time to add to the day
+
+'-------------------------------------------------------------------------------
+' BUILD THE RESULT
+'-------------------------------------------------------------------------------
+    'Start with the day alone
+        mDP_ModalChoice = VBA.DateSerial( _
+            VBA.Year(ChosenDate), _
+            VBA.Month(ChosenDate), _
+            VBA.Day(ChosenDate))
+    'Add the time when the caller asked for it
+        If mDP_ModalIncludeTime Then
+            TimeOfDay = VBA.IIf(mDP_ModalHasTime, mDP_ModalTimeOfDay, VBA.Time)
+            If mDP_ModalChoice < 0 Then
+                mDP_ModalChoice = mDP_ModalChoice - TimeOfDay
+            Else
+                mDP_ModalChoice = mDP_ModalChoice + TimeOfDay
+            End If
+        End If
+
+'-------------------------------------------------------------------------------
+' END THE PICK
+'-------------------------------------------------------------------------------
+    'Mark the choice and close the form
+        mDP_ModalHasChoice = True
+        M_ModalPick_Close
+
+End Sub
+
+Public Sub M_ModalPick_ChooseNow()
+
+'
+'-------------------------------------------------------------------------------
+'                           CHOOSE THE CURRENT MOMENT
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Stores the current date, with the current time when wanted, and ends the
+'   pick
+'
+' WHY THIS EXISTS
+'   The Now button means this moment, whatever time the initial value had
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Keeps the current date and time, or the date alone when the caller did not
+'   ask for the time. Then closes the form
+'
+' ERROR POLICY
+'   Lets errors reach the form, which ends the pick without a choice
+'
+' DEPENDENCIES
+'   M_ModalPick_Close
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' END THE PICK
+'-------------------------------------------------------------------------------
+    'Keep the date and time, or the date alone
+        If mDP_ModalIncludeTime Then
+            mDP_ModalChoice = VBA.Now
+        Else
+            mDP_ModalChoice = VBA.Date
+        End If
+    'Mark the choice and close the form
+        mDP_ModalHasChoice = True
+        M_ModalPick_Close
+
+End Sub
+
+Public Sub M_ModalPick_Close()
+
+'
+'-------------------------------------------------------------------------------
+'                             CLOSE THE MODAL FORM
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Closes the form of the open pick
+'
+' WHY THIS EXISTS
+'   Code that waits for a modal form goes on when the form is hidden
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Hides the form. Without a choice before it, the call returns False
+'
+' ERROR POLICY
+'   Never raises
+'
+' DEPENDENCIES
+'   UF_DatePicker
+'
+' NOTES
+'   The form is hidden and not unloaded, because one of its own events is still
+'   running. DP_TryPickDate_Impl unloads it
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'A form that is already gone needs no closing
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' HIDE THE FORM
+'-------------------------------------------------------------------------------
+    'Hide the instance of this pick
+        If Not mDP_ModalForm Is Nothing Then mDP_ModalForm.Hide
+    'Clear any suppressed error
+        Err.Clear
+        On Error GoTo 0
+
+End Sub
+
+Public Sub M_ModalPick_Fail( _
+    ByVal ErrorSource As String, _
+    ByVal ErrorNumber As Long, _
+    ByVal ErrorDescription As String)
+'
+'-------------------------------------------------------------------------------
+'                          END THE PICK AFTER AN ERROR
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Ends the pick without a choice after an error in the form
+'
+' WHY THIS EXISTS
+'   An error in an event of the form has no caller to reach. Without this step
+'   it would stop the user's code with a run-time error box
+'
+' INPUTS
+'   ErrorSource
+'     Procedure and step that failed
+'
+'   ErrorNumber
+'     Number of the error
+'
+'   ErrorDescription
+'     Text of the error
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes the error to the Immediate window, drops a choice and closes the form
+'
+' ERROR POLICY
+'   Never raises
+'
+' DEPENDENCIES
+'   M_ModalPick_Close
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' REPORT THE ERROR
+'-------------------------------------------------------------------------------
+    'Write the diagnostic
+        Debug.Print "DP_TryPickDate | Error=" & VBA.CStr(ErrorNumber) & _
+            " | Source=" & ErrorSource & _
+            " | " & ErrorDescription
+
+'-------------------------------------------------------------------------------
+' END THE PICK
+'-------------------------------------------------------------------------------
+    'Return False to the caller
+        mDP_ModalHasChoice = False
+        M_ModalPick_Close
+
+End Sub
+
+Public Sub M_ModalPick_Test_SetProbe(ByVal MacroName As String)
+
+'
+'-------------------------------------------------------------------------------
+'                              SET THE TEST PROBE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Names the macro that runs once when the next modal form is shown
+'
+' WHY THIS EXISTS
+'   The code that calls a modal form waits for it, so a test needs another way
+'   to act on the form
+'
+' INPUTS
+'   MacroName
+'     Workbook-qualified macro without arguments, or an empty text for none
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stores the name for the next pick only
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Test-only. Production code never sets a probe
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' STORE THE PROBE
+'-------------------------------------------------------------------------------
+    'Keep the name for the next pick
+        mDP_ModalTestProbe = MacroName
+
+End Sub
+
+Public Sub M_ModalPick_RunTestProbe()
+
+'
+'-------------------------------------------------------------------------------
+'                              RUN THE TEST PROBE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Runs the macro a test set for this pick
+'
+' WHY THIS EXISTS
+'   It is called when the form is on screen, the only moment a test can act on
+'   it
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing without a probe. Forgets the name first, so the macro runs once
+'
+' ERROR POLICY
+'   Lets the error of the macro reach the form, which ends the pick without a
+'   choice
+'
+' DEPENDENCIES
+'   Excel.Application.Run
+'
+' NOTES
+'   UserForm_Activate of the modal instance calls it as its last step
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim MacroName       As String       'Macro of this pick
+
+'-------------------------------------------------------------------------------
+' RUN THE PROBE
+'-------------------------------------------------------------------------------
+    'Take the name and run the macro when there is one
+        MacroName = mDP_ModalTestProbe
+        mDP_ModalTestProbe = VBA.vbNullString
+        If VBA.LenB(MacroName) > 0 Then Excel.Application.Run MacroName
+
+End Sub
+
+Public Function M_ModalPick_Test_Form() As Object
+
+'
+'-------------------------------------------------------------------------------
+'                              GET THE MODAL FORM
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the form instance of the open pick
+'
+' WHY THIS EXISTS
+'   A test has to act on this instance, and an open picker has the same name
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The form instance, or Nothing when no pick is open
+'
+' BEHAVIOR
+'   Returns the reference of this module
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Test-only
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the instance
+        Set M_ModalPick_Test_Form = mDP_ModalForm
+
+End Function

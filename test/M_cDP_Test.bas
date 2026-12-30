@@ -63,6 +63,8 @@ Option Explicit
 '     Application state and window suites
 '   M_cDP_TestCoexistence
 '     suite with real copies of the DatePicker, side by side
+'   M_cDP_TestModalPick
+'     suite of the modal picker that returns a date
 '   M_DatePicker
 '   M_DP_Core
 '   M_DP_Lease
@@ -90,10 +92,10 @@ Option Explicit
 '   teardown. It takes an argument, so it is run from the Immediate window
 '
 '   TST_DP_HolidayCallback, TST_DP_HolidayCallbackNonBoolean,
-'   TST_DP_HolidayCallbackError, TST_DP_DemoProbeAnswersFalse and TST_DP_PeerCall
-'   must remain Public in this module, which is not Option Private Module, so
-'   Application.Run can resolve them. TST_DP_QualifiedMacroName qualifies the
-'   first four with this module name
+'   TST_DP_HolidayCallbackError, TST_DP_DemoProbeAnswersFalse, TST_DP_PeerCall,
+'   TST_DP_ModalProbe and TST_DP_ModalCall must remain Public in this module,
+'   which is not Option Private Module, so Application.Run can resolve them.
+'   TST_DP_QualifiedMacroName qualifies the first four with this module name
 '
 '   On Error state belongs to the procedure in which the statement executes. A
 '   called routine cannot arm, disarm or replace the handler of the procedure
@@ -117,7 +119,7 @@ Option Explicit
 '   reason
 '
 ' UPDATED
-'   2027-01-02
+'   2027-01-03
 '===============================================================================
 
 
@@ -563,5 +565,94 @@ Public Function TST_DP_PeerCall(ByVal ActionName As String) As String
 '-------------------------------------------------------------------------------
     'Return the answer of the action
         TST_DP_PeerCall = TST_DP_Coexistence_RunPeerAction(ActionName)
+
+End Function
+
+Public Function TST_DP_ModalProbe() As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                            ANSWER THE MODAL PICKER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Acts on the modal picker for the ModalPick suite
+'
+' WHY THIS EXISTS
+'   The form runs the probe by name, and only in this module can Application.Run
+'   find a procedure of the harness
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Always True
+'
+' BEHAVIOR
+'   Passes the call on and does nothing else
+'
+' ERROR POLICY
+'   None. The called procedure never raises
+'
+' DEPENDENCIES
+'   M_cDP_TestModalPick.TST_DP_ModalPick_RunProbe
+'
+' NOTES
+'   Must remain Public so Application.Run can resolve it. It is a function, so
+'   the Alt+F8 macro list does not show it
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RUN THE PROCEDURE
+'-------------------------------------------------------------------------------
+    'Pass the call on
+        TST_DP_ModalPick_RunProbe
+        TST_DP_ModalProbe = True
+
+End Function
+
+Public Function TST_DP_ModalCall() As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                       ASK FOR A DATE FROM A MODAL FORM
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Calls the modal picker for the form of the ModalPick suite
+'
+' WHY THIS EXISTS
+'   That form is in another VBA project and reaches this one only by name
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Always True
+'
+' BEHAVIOR
+'   Passes the call on and does nothing else
+'
+' ERROR POLICY
+'   None. The called procedure never raises
+'
+' DEPENDENCIES
+'   M_cDP_TestModalPick.TST_DP_ModalPick_RunFromForm
+'
+' NOTES
+'   Must remain Public so Application.Run can resolve it. It is a function, so
+'   the Alt+F8 macro list does not show it
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RUN THE PROCEDURE
+'-------------------------------------------------------------------------------
+    'Pass the call on
+        TST_DP_ModalPick_RunFromForm
+        TST_DP_ModalCall = True
 
 End Function

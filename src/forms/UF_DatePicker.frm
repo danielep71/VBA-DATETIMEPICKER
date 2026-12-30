@@ -108,6 +108,9 @@ Attribute VB_Exposed = False
 '   DP_Now
 '   DP_Close
 '
+'   M_ModalPick_RunTestProbe
+'   M_ModalPick_Fail
+'
 '   gDP_FirstDayOfWeek
 '   gDP_UseLocalNames
 '   gDP_ClockMode
@@ -153,10 +156,13 @@ Attribute VB_Exposed = False
 '   captions (M_DP_Captions) and the settings save (M_DP_SettingsPanel). The
 '   form reads its controls, runs the command and owns every control (#60)
 '
+'   DP_TryPickDate shows a second instance of this form as a modal window.
+'   UF_DP_BeginModalPick marks that instance (#328)
+'
 '   This is UserForm code-behind. Paste it into UF_DatePicker
 '
 ' UPDATED
-'   2026-12-05
+'   2027-01-03
 '-------------------------------------------------------------------------------
 
 Option Explicit
@@ -494,6 +500,7 @@ Option Explicit
 
     '-----------------------------LIFECYCLE STATE------------------------------
     Private mHasActivated                               As Boolean                      'True after one-time activation logic has run
+    Private mIsModalPick                                As Boolean                      'True in the instance DP_TryPickDate shows
 
     '-----------------------------KEYBOARD STATE-------------------------------
     Private mKeyboardDate                               As Date                         'Current keyboard navigation date
@@ -694,8 +701,11 @@ Private Sub UserForm_Activate()
 '   configured static/live clock mode, and marks post-show initialization as
 '   complete
 '
+'   The modal instance of DP_TryPickDate shows the time once and touches no clock
+'
 ' ERROR POLICY
-'   Raises a descriptive runtime error if post-show initialization fails
+'   Raises a descriptive runtime error if post-show initialization fails. In a
+'   modal pick, ends the pick without a choice instead
 '
 ' DEPENDENCIES
 '   M_Platform_ShouldUseWinAPI
@@ -703,6 +713,9 @@ Private Sub UserForm_Activate()
 '   M_Window_MoveFormToMouse
 '   M_Timer_ApplyClockMode
 '   M_Timer_EnsureHealthy
+'   UF_DP_UpdateLiveClock
+'   M_ModalPick_RunTestProbe
+'   M_ModalPick_Fail
 '
 ' NOTES
 '   UserForm_Activate can fire more than once during a form lifetime. The
@@ -723,7 +736,7 @@ Private Sub UserForm_Activate()
 '   are otherwise available
 '
 ' Author: Daniele Penza
-' Updated: 2026-09-01
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -798,14 +811,25 @@ Private Sub UserForm_Activate()
 '-------------------------------------------------------------------------------
 ' APPLY CLOCK MODE
 '-------------------------------------------------------------------------------
-    'Apply the configured static or live clock mode
-        M_Timer_ApplyClockMode
+    'Apply the configured static or live clock mode. A modal pick shows the time
+    'it was opened at, because it may neither start nor stop a clock
+        If mIsModalPick Then
+            UF_DP_UpdateLiveClock
+        Else
+            M_Timer_ApplyClockMode
+        End If
 
 '-------------------------------------------------------------------------------
 ' FINALIZE ACTIVATION
 '-------------------------------------------------------------------------------
     'Mark one-time post-show initialization as complete
         mHasActivated = True
+
+'-------------------------------------------------------------------------------
+' RUN THE TEST PROBE
+'-------------------------------------------------------------------------------
+    'Let a regression test act on the modal form, which nothing else can reach
+        If mIsModalPick Then M_ModalPick_RunTestProbe
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -817,6 +841,11 @@ Private Sub UserForm_Activate()
 ' ERROR HANDLER
 '-------------------------------------------------------------------------------
 ErrorHandler:
+    'End a modal pick, because an error in an event has no caller to reach
+        If mIsModalPick Then
+            M_ModalPick_Fail PROC_NAME, Err.Number, Err.Description
+            Exit Sub
+        End If
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, Err.Description
 
@@ -855,7 +884,8 @@ Private Sub UserForm_KeyDown( _
 '   closing the full DatePicker form
 '
 ' ERROR POLICY
-'   Raises a descriptive runtime error if keyboard routing fails
+'   Raises a descriptive runtime error if keyboard routing fails. In a modal
+'   pick, ends the pick without a choice instead
 '
 ' DEPENDENCIES
 '   M_FormKeys_Resolve
@@ -869,6 +899,7 @@ Private Sub UserForm_KeyDown( _
 '   DP_Close_Impl
 '   UF_PickerPanel_ShowMonths
 '   UF_PickerPanel_ShowYears
+'   M_ModalPick_Fail
 '
 ' NOTES
 '   The keyboard map, including which modifiers block which keys, lives in
@@ -876,7 +907,7 @@ Private Sub UserForm_KeyDown( _
 '   command
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -977,6 +1008,11 @@ Private Sub UserForm_KeyDown( _
 ' ERROR HANDLER
 '-------------------------------------------------------------------------------
 ErrorHandler:
+    'End a modal pick, because an error in an event has no caller to reach
+        If mIsModalPick Then
+            M_ModalPick_Fail PROC_NAME, Err.Number, Err.Description
+            Exit Sub
+        End If
     'Raise a descriptive keyboard routing error
         Err.Raise Err.Number, PROC_NAME, Err.Description
 
@@ -1129,9 +1165,9 @@ Private Sub UserForm_Terminate()
 '   Nothing
 '
 ' BEHAVIOR
-'   Stops the live clock timer, releases runtime event-hook collections, clears
-'   cached control references, releases cached font objects, and resets transient
-'   form state
+'   Stops the live clock timer unless this is a modal pick, releases runtime
+'   event-hook collections, clears cached control references, releases cached
+'   font objects, and resets transient form state
 '
 ' ERROR POLICY
 '   Best-effort teardown. Suppresses cleanup errors because the UserForm is
@@ -1149,7 +1185,7 @@ Private Sub UserForm_Terminate()
 '   This routine should not call DP_Close or unload the form again
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1161,8 +1197,9 @@ Private Sub UserForm_Terminate()
 '-------------------------------------------------------------------------------
 ' STOP TIMER
 '-------------------------------------------------------------------------------
-    'Stop the live clock timer before releasing form-level references
-        M_Timer_Stop
+    'Stop the live clock timer before releasing form-level references. The clock
+    'never belongs to a modal pick, but it may belong to a picker that is open
+        If Not mIsModalPick Then M_Timer_Stop
 
 '-------------------------------------------------------------------------------
 ' RELEASE EVENT HOOKS
@@ -2199,7 +2236,8 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if ActionName is blank, unsupported, or
-'   contains an invalid day-label / picker-item index
+'   contains an invalid day-label / picker-item index. In a modal pick, ends the
+'   pick without a choice instead
 '
 ' DEPENDENCIES
 '   UF_Header_MoveMonth
@@ -2217,6 +2255,7 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 '   UF_SettingsPanel_Hide
 '   UF_SettingsPanel_Save
 '   UF_SettingsPanel_SelectPage
+'   M_ModalPick_Fail
 '
 ' NOTES
 '   This routine is the central action router for runtime-created DatePicker
@@ -2227,7 +2266,7 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 '   UF_LabelAction_Handle would be clearer
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2619,6 +2658,14 @@ Public Sub UF_PickerPanel_HandleAction(ByVal ActionName As String)
 ' ERROR HANDLER
 '-------------------------------------------------------------------------------
 ErrorHandler:
+    'End a modal pick, because an error in an event has no caller to reach
+        If mIsModalPick Then
+            M_ModalPick_Fail _
+                PROC_NAME & " | Action=" & RoutedAction & " | Step=" & HandlerStep, _
+                Err.Number, _
+                Err.Description
+            Exit Sub
+        End If
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, _
             PROC_NAME & " | Action=" & RoutedAction & " | Step=" & HandlerStep, _
@@ -12249,6 +12296,60 @@ End Function
 '
 '-------------------------------------------------------------------------------
 '
+
+Public Sub UF_DP_BeginModalPick()
+
+'
+'-------------------------------------------------------------------------------
+'                              BEGIN A MODAL PICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Turns this form instance into the one DP_TryPickDate shows
+'
+' WHY THIS EXISTS
+'   The modal instance lives next to a picker that may be open. It must not
+'   touch the clock of that picker, and a change of the settings could rebuild
+'   or unload either form
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Marks the instance and hides the settings icons of the footer and the header
+'
+' ERROR POLICY
+'   Lets errors reach DP_TryPickDate_Impl
+'
+' DEPENDENCIES
+'   Lbl_SettingsSeparator
+'   Lbl_SettingsIcon
+'   Lbl_HeaderSettings
+'
+' NOTES
+'   M_DP_ModalPick calls it after the form is built and before it is shown
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' MARK THE INSTANCE
+'-------------------------------------------------------------------------------
+    'Remember that this instance belongs to a modal pick
+        mIsModalPick = True
+
+'-------------------------------------------------------------------------------
+' HIDE THE SETTINGS
+'-------------------------------------------------------------------------------
+    'Leave no way into the settings panel
+        Me.Controls("Lbl_SettingsSeparator").Visible = False
+        Me.Controls("Lbl_SettingsIcon").Visible = False
+        Me.Controls("Lbl_HeaderSettings").Visible = False
+
+End Sub
 
 Public Sub UF_DP_AfterSuccessfulSelection(ByVal SelectedDate As Date)
 

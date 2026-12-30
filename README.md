@@ -129,6 +129,7 @@ It is especially useful when:
 | Area | Capability | Current behavior |
 |---|---|---|
 | Picker UX | Modeless Date / Time Picker | Excel remains interactive while the form is open |
+| For your own code | `DP_TryPickDate` | Modal picker that returns the chosen date to a macro or a UserForm and writes nothing |
 | Calendar | Fixed 6 × 7 grid | Month/year navigation, outside-month dates and keyboard focus |
 | Write-back | Calendar, Today, Time | Safe default: the current selection only |
 | Excel Tables | Explicit whole-column fill | `DP_FillTableColumn` with scope confirmation |
@@ -182,6 +183,7 @@ src/modules/M_DP_Lease.bas
 src/modules/M_DP_Runtime.bas
 src/modules/M_DP_Picker.bas
 src/modules/M_DP_FormBridge.bas
+src/modules/M_DP_ModalPick.bas
 src/modules/M_DP_DateGrid.bas
 src/modules/M_DP_FormKeys.bas
 src/modules/M_DP_FormLayout.bas
@@ -287,6 +289,9 @@ DP_Now
 DP_Close
 DP_Stop
 ```
+
+These commands write to the worksheet. To get a date for a text box or a
+variable, see [Return a date to your own code](#return-a-date-to-your-own-code).
 
 ## 4. Fill one Excel Table data column deliberately
 
@@ -1000,12 +1005,65 @@ lists below are checked against it.
 | `DP_Hide` | `Sub` | Hide while keeping the form loaded |
 | `DP_Today` | `Sub` | Write today's date to the current target |
 | `DP_Now` | `Sub` | Write today's date plus current time |
+| `DP_TryPickDate` | `Function → Boolean` | Show the picker as a modal window and return the chosen date to the caller; writes nothing (see [below](#return-a-date-to-your-own-code)) |
 | `DP_FillTableColumn` | `Function → DP_WriteResult` | Explicitly fill the selected Excel Table data column; formula-safe by default |
 | `DP_RepairRuntime` | `Sub` | Explicit runtime repair path; may re-enable events |
 | `DP_ForceReleaseProviderLease` | `Sub` | Operator-only recovery for a stranded provider lease |
 | `M_GridIcon_PurgeAll` | `Sub` | Remove every in-grid icon; the host template calls it before save and print |
 | `M_Settings_SetNamespace` | `Sub` | Select an isolated persisted settings namespace before first settings load |
 | `M_Settings_GetNamespace` | `Function → String` | Return configured namespace; empty means the legacy scope |
+
+## Return a date to your own code
+
+`DP_TryPickDate` asks the user for a date and gives it to your macro or
+UserForm. It works in 32-bit and 64-bit VBA without an ActiveX control
+([#328](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/328)):
+
+```vb
+Private Sub cmdCalendar_Click()
+
+    Dim SelectedDate As Date
+
+    If DP_TryPickDate(SelectedDate, Me.txtDate.Value) Then
+        Me.txtDate.Value = SelectedDate
+    End If
+
+End Sub
+```
+
+```text
+DP_TryPickDate(ByRef SelectedDate As Date,
+               Optional ByVal InitialDate As Variant,
+               Optional ByVal IncludeTime As Boolean = False) As Boolean
+```
+
+- The picker opens as a **modal** window: your code waits until it closes.
+- `True` means the user chose a date. `False` means the user pressed `Esc` or
+  closed the picker, or an error occurred; `SelectedDate` then keeps its value.
+  The function never raises: an error is written to the Immediate window.
+- The calendar opens on `InitialDate`. When it is missing, empty or not a date,
+  the calendar opens on today. A text is read with the regional settings of
+  Windows, like every date text in VBA.
+- It writes to no worksheet and does not change the selection.
+- It works with and without `DP_Start`, and registers no shortcut, right-click
+  entry, event or timer. A picker that is already open stays open and unchanged.
+- The first day of the week, the language, the weekends, the holidays and the
+  other display settings apply. The settings panel is not available, and the
+  footer shows the time at which the picker was opened.
+- Only one call can be open at a time; a second one returns `False`.
+- Your project must hold the DatePicker source, or have a reference to the
+  project that does (**Tools → References**). `Application.Run` is not a way to
+  call it from outside: it passes arguments by value, so the date never comes
+  back.
+
+With `IncludeTime:=True` the result has a time too:
+
+| The user chooses | Result |
+|---|---|
+| a day, by mouse or keyboard, or **Today** | that day with the time of `InitialDate`; with the current time when `InitialDate` has no time or is midnight |
+| **Time** | the current date and time |
+
+Without `IncludeTime` the result is always a date alone.
 
 ## Settings setters and getters
 
@@ -1178,6 +1236,7 @@ M_WriteBack_Test_SetFaultInjection
 M_Window_Test_SetFaultInjection
 M_Window_Test_SkipDirectLookup
 M_SettingsPanel_Test_ArmSaveFault
+M_ModalPick_Test_*    SetProbe, Form
 ```
 
 They may change or disappear without notice. Do not call them from host code.
@@ -1236,6 +1295,10 @@ refreshes the integrations. `M_DP_Settings` owns the settings state and is the
 only module that writes it, through `M_Settings_Store*`; it calls no
 integration. `M_DP_Core` keeps the Ribbon callbacks and the demo-sheet
 operations.
+[#328](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/328) added
+`M_DP_ModalPick` for `DP_TryPickDate`. It shows a second instance of the form,
+so a picker that is open keeps its own, and the picker commands hand the choice
+to it instead of the write engine.
 
 ### Module dependency rules
 
@@ -1301,7 +1364,7 @@ flowchart TD
     FACADE[M_DatePicker<br/>stable facade: supported API and callbacks]
     CORE[M_DP_Core<br/>Ribbon callbacks and demo sheet]
     RUNTIME[M_DP_Runtime · M_DP_Lease · M_DP_Registry<br/>runtime lifecycle and provider lease]
-    PICKER[M_DP_Picker · M_DP_FormBridge<br/>picker commands and form bridge]
+    PICKER[M_DP_Picker · M_DP_FormBridge · M_DP_ModalPick<br/>picker commands, form bridge and modal pick]
     STATE[M_DP_Settings · M_DP_SettingsApply · M_DP_WriteBack<br/>settings, setters and write engine]
     SHARED[M_DP_Shared<br/>shared constants and lookups]
     SERVICES[M_DP_Captions · M_DP_DatePolicy<br/>M_DP_MacroNames · M_DP_Window]
@@ -1369,15 +1432,16 @@ flowchart TD
 | `M_DP_Runtime.bas` | Private: the runtime manager, start, stop, repair and the verified lifecycle cleanup |
 | `M_DP_Picker.bas` | Private: preload, show, close and hide, calendar selection, Today and Now |
 | `M_DP_FormBridge.bas` | Private: initial and selected-date state, form refresh and unload, label action registry |
+| `M_DP_ModalPick.bas` | Private: the modal picker of `DP_TryPickDate`: initial value, second form instance, choice and time |
 | `M_DP_DateGrid.bas` | Private: display-month range and shifts, first visible date, highlighted date and day-cell state |
 | `M_DP_FormKeys.bas` | Private: maps a key, its modifiers and the open panels to one form command |
 | `M_DP_FormLayout.bas` | Private: calendar-grid constants, grid width and bottom, and the grid-constant check |
 | `M_DP_SettingsPanel.bas` | Private: settings-panel save: first-day choice, commit with rollback, integration refresh |
 | `cDatePickerManager.cls` | Application-level Excel events, selection refresh, workbook/worksheet lifecycle orchestration |
-| `UF_DatePicker.frm/.frx` | Modeless picker UI, calendar rendering, settings overlay, keyboard interaction, footer actions |
+| `UF_DatePicker.frm/.frx` | Picker UI, modeless on the worksheet and modal for `DP_TryPickDate`: calendar rendering, settings overlay, keyboard interaction, footer actions |
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels; checks click bindings at initialization |
 | `customUI.xml` | Optional RibbonX layout, with its relationship part and images |
-| `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and seven suite modules; needs the production source only |
+| `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and eight suite modules; needs the production source only |
 | `M_DP_DEMO.bas` | Source-built demo workbook/worksheet: composes the demo from the builder modules |
 | `M_DEMO_*.bas` | Private demo builder: sheet template (`M_DEMO_BUILDER`), fast-mode transaction (`M_DEMO_FASTMODE`), formatting (`M_DEMO_FORMAT`), tables (`M_DEMO_TABLE`), buttons (`M_DEMO_BUTTONS`) |
 | `M_DEMO_TEST.bas` | Demo-builder regression suites, run by the harness when imported |
@@ -1477,7 +1541,7 @@ UserInterfaceOnly:=True
 
 # ✅ Regression testing
 
-Optional regression modules, all nine imported together:
+Optional regression modules, all ten imported together:
 
 ```text
 test/M_cDP_Test.bas              runner: the macros and the Application.Run callbacks
@@ -1489,6 +1553,7 @@ test/M_cDP_TestRuntime.bas       manager, lifecycle, lease, timer and pre-create
 test/M_cDP_TestIntegrations.bas  grid icon, context menu, Ribbon and callback suites
 test/M_cDP_TestWindow.bas        Application state and window suites
 test/M_cDP_TestCoexistence.bas   real copies of the DatePicker, side by side
+test/M_cDP_TestModalPick.bas     the modal picker that returns a date
 ```
 
 They need the production source only. Every module except `M_cDP_Test` is
@@ -1527,6 +1592,11 @@ not release evidence.
 Save the workbook with its macros before a run. The `TwoProviders` suite opens
 three copies of it in the same Excel session, selects cells in them and closes
 them again; in a workbook that was never saved it records a failure.
+
+The `ModalPick` suite opens the modal picker about twenty times and answers it
+by itself. One check uses a form in a temporary workbook, for which Excel must
+trust access to the VBA project object model; without it the suite records that
+this check did not run.
 
 Environment probe:
 
@@ -1729,6 +1799,7 @@ VBA-DATETIMEPICKER/
 │  │  ├─ M_DP_Runtime.bas   (private: runtime lifecycle)
 │  │  ├─ M_DP_Picker.bas    (private: picker commands)
 │  │  ├─ M_DP_FormBridge.bas (private: form bridge)
+│  │  ├─ M_DP_ModalPick.bas (private: modal pick for DP_TryPickDate)
 │  │  ├─ M_DP_DateGrid.bas  (private: calendar-grid dates)
 │  │  ├─ M_DP_FormKeys.bas  (private: form key commands)
 │  │  ├─ M_DP_FormLayout.bas (private: calendar-grid geometry)

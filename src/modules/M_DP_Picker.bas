@@ -28,7 +28,7 @@ Option Private Module
 '       DP_OpenForActiveCell_Impl, which pass M_Lease_EnsureAdmitted first
 '     - DP_Close_Impl and DP_Hide_Impl
 '     - M_Picker_SelectDate, DP_Today_Impl and DP_Now_Impl, which write through
-'       M_DP_WriteBack
+'       M_DP_WriteBack, or return the date to an open DP_TryPickDate
 '
 ' ERROR POLICY
 '   Each procedure documents its own policy
@@ -41,6 +41,8 @@ Option Private Module
 '   M_DP_FormBridge (DP_FORM_NAME, the loaded-form helpers,
 '     M_FormBridge_SetInitialDate, M_FormBridge_SetSelectedDate and the
 '     selected-date state it reads)
+'   M_DP_ModalPick (M_ModalPick_IsActive, M_ModalPick_Choose,
+'     M_ModalPick_ChooseNow, M_ModalPick_Close)
 '   M_DP_Settings (M_Settings_EnsureLoaded, gDP_CloseAfterSelection)
 '   M_DP_WriteBack (M_WriteBack_Apply, M_WriteBack_ReportShortfall)
 '   M_DP_Timer (M_Timer_ApplyClockMode, M_Timer_Stop)
@@ -55,7 +57,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-04
+'   2027-01-03
 '-------------------------------------------------------------------------------
 
 
@@ -628,13 +630,16 @@ Public Sub DP_Close_Impl()
 '   Nothing
 '
 ' BEHAVIOR
-'   As documented on M_DatePicker.DP_Close
+'   As documented on M_DatePicker.DP_Close. While DP_TryPickDate waits for a date,
+'   closes its form only
 '
 ' ERROR POLICY
 '   As documented on M_DatePicker.DP_Close. PROC_NAME keeps the supported name, so the
 '   error source a caller sees is unchanged
 '
 ' DEPENDENCIES
+'   M_ModalPick_IsActive
+'   M_ModalPick_Close
 '   M_Timer_Stop
 '   M_FormBridge_GetLoadedForm
 '   DP_FORM_NAME
@@ -643,7 +648,7 @@ Public Sub DP_Close_Impl()
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-04
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -658,6 +663,16 @@ Public Sub DP_Close_Impl()
 '-------------------------------------------------------------------------------
     'Suppress cleanup errors
         On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' CLOSE A MODAL PICK
+'-------------------------------------------------------------------------------
+    'While DP_TryPickDate waits, close its form only; an open picker and its
+    'clock stay as they are
+        If M_ModalPick_IsActive() Then
+            M_ModalPick_Close
+            Exit Sub
+        End If
 
 '-------------------------------------------------------------------------------
 ' STOP TIMER
@@ -720,13 +735,16 @@ Public Sub DP_Hide_Impl()
 '   Nothing
 '
 ' BEHAVIOR
-'   As documented on M_DatePicker.DP_Hide
+'   As documented on M_DatePicker.DP_Hide. While DP_TryPickDate waits for a date,
+'   closes its form only
 '
 ' ERROR POLICY
 '   As documented on M_DatePicker.DP_Hide. PROC_NAME keeps the supported name, so the
 '   error source a caller sees is unchanged
 '
 ' DEPENDENCIES
+'   M_ModalPick_IsActive
+'   M_ModalPick_Close
 '   M_Timer_Stop
 '   M_FormBridge_GetLoadedForm
 '   DP_FORM_NAME
@@ -735,7 +753,7 @@ Public Sub DP_Hide_Impl()
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -750,6 +768,16 @@ Public Sub DP_Hide_Impl()
 '-------------------------------------------------------------------------------
     'Suppress hide errors
         On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' CLOSE A MODAL PICK
+'-------------------------------------------------------------------------------
+    'While DP_TryPickDate waits, close its form only; an open picker and its
+    'clock stay as they are
+        If M_ModalPick_IsActive() Then
+            M_ModalPick_Close
+            Exit Sub
+        End If
 
 '-------------------------------------------------------------------------------
 ' STOP TIMER
@@ -812,11 +840,14 @@ Public Sub M_Picker_SelectDate( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Ensures settings are loaded, captures the previous transient selection state,
-'   normalizes the selected date to a date-only value, writes it to the
-'   current Excel target by passing it to M_WriteBack_Apply, stores the selected-date state
-'   only after successful write-back, and then closes or refreshes the picker
-'   according to gDP_CloseAfterSelection
+'   While DP_TryPickDate waits for a date, returns the day to it and does nothing
+'   else
+'
+'   Otherwise ensures settings are loaded, captures the previous transient
+'   selection state, normalizes the selected date to a date-only value, writes it
+'   to the current Excel target by passing it to M_WriteBack_Apply, stores the
+'   selected-date state only after successful write-back, and then closes or
+'   refreshes the picker according to gDP_CloseAfterSelection
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if the selected date is invalid, if
@@ -833,6 +864,8 @@ Public Sub M_Picker_SelectDate( _
 '   M_WriteBack_Apply
 '   M_WriteBack_ReportShortfall
 '   DP_Close
+'   M_ModalPick_IsActive
+'   M_ModalPick_Choose
 '   M_FormBridge_AfterSuccessfulSelection
 '
 ' NOTES
@@ -845,7 +878,7 @@ Public Sub M_Picker_SelectDate( _
 '   the whole operation. The write engine collects the facts and displays nothing
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-04
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -866,6 +899,15 @@ Public Sub M_Picker_SelectDate( _
 '-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' RETURN THE DATE TO A MODAL PICK
+'-------------------------------------------------------------------------------
+    'While DP_TryPickDate waits, hand it the day and leave the worksheet alone
+        If M_ModalPick_IsActive() Then
+            M_ModalPick_Choose SelectedDate
+            Exit Sub
+        End If
 
 '-------------------------------------------------------------------------------
 ' LOAD SETTINGS
@@ -1065,7 +1107,8 @@ Public Sub DP_Now_Impl()
 '   Nothing
 '
 ' BEHAVIOR
-'   As documented on M_DatePicker.DP_Now
+'   As documented on M_DatePicker.DP_Now. While DP_TryPickDate waits for a date,
+'   returns this moment to it and writes nothing
 '
 ' ERROR POLICY
 '   As documented on M_DatePicker.DP_Now. PROC_NAME keeps the supported name, so the
@@ -1076,13 +1119,15 @@ Public Sub DP_Now_Impl()
 '   M_WriteBack_Apply
 '   M_WriteBack_ReportShortfall
 '   DP_Close
+'   M_ModalPick_IsActive
+'   M_ModalPick_ChooseNow
 '   M_FormBridge_AfterSuccessfulSelection
 '
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-04
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1104,6 +1149,15 @@ Public Sub DP_Now_Impl()
 '-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' RETURN THE DATE TO A MODAL PICK
+'-------------------------------------------------------------------------------
+    'While DP_TryPickDate waits, hand it this moment and leave the worksheet alone
+        If M_ModalPick_IsActive() Then
+            M_ModalPick_ChooseNow
+            Exit Sub
+        End If
 
 '-------------------------------------------------------------------------------
 ' LOAD SETTINGS
