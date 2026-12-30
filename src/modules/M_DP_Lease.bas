@@ -8,14 +8,14 @@ Option Private Module
 ' MODULE: M_DP_Lease
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Owns the single-provider runtime lease: the application-wide marker bar,
-'   this project's owner token, entry-point admission and refusal reports
+'   Owns the single-provider runtime lease: this project's owner token, its
+'   entry in the registry of copies, entry-point admission and refusal reports
 '
 ' WHY THIS EXISTS
 '   Two DatePicker providers in one Excel session would share the keyboard
 '   shortcut, the right-click entry and the grid icons, and either one's
 '   shutdown would remove the other's. The lease was one responsibility of
-'   M_DP_Core; one module now owns the token and the bar (#59)
+'   M_DP_Core; one module now owns the token and every rule on it (#59)
 '
 ' INPUTS
 '   None at module level
@@ -31,6 +31,8 @@ Option Private Module
 '       M_Lease_TryReclaimVanished
 '     - M_Lease_IsOwnToken, M_Lease_IsHeldByOther and M_Lease_MayRemove, the
 '       one rule on whose right-click entry or grid icon this copy may remove
+'     - M_Lease_RefreshHostName, which keeps the entry valid after the workbook
+'       is saved under another name
 '     - M_Lease_TryRelease, the verified release, with M_Lease_Release and
 '       DP_ForceReleaseProviderLease_Impl
 '     - the refusal and setting-not-applied reports
@@ -40,27 +42,31 @@ Option Private Module
 '   Each procedure documents its own policy
 '
 ' DEPENDENCIES
-'   Office CommandBars object model
+'   M_DP_Registry, which stores the entries of all copies
 '   M_DP_Captions (DP_MSGBOX_TITLE)
 '
 ' NOTES
-'   The lease bar name and marker tag are stable identifiers shared with
-'   earlier releases; the regression harness duplicates them to read the bar
+'   The lease is held by the copy that has an entry in the registry. Admission
+'   is still exclusive: a copy is refused while another one has an entry and its
+'   workbook is open (#14)
+'
+'   An entry names the workbook that contains the copy. Two open workbooks
+'   cannot have the same name, so the entry with this workbook's name is this
+'   copy's own, even after a VBA reset cleared the token. That is how a copy
+'   finds its lease again
 '
 '   Option Private Module keeps every procedure out of other VBA projects
 '   and out of the macro dialog. Procedures are Public only where another
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-30
+'   2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '-------------------------------------------------------------------------------
-    Private Const DP_LEASE_BAR_NAME     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Application-wide provider lease
-    Private Const DP_LEASE_MARKER_TAG   As String = "VBA_DATETIMEPICKER_RUNTIME_LEASE_OWNER"        'Identifies the lease marker control
-    Private Const DP_LEASE_AMBIGUOUS    As String = "?"                                             'Sentinel for a lease that cannot be read
+    Private Const DP_LEASE_AMBIGUOUS    As String = "?"         'Sentinel for a lease that cannot be read
 
 '-------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -68,6 +74,7 @@ Option Private Module
     Private mDP_RuntimeOwnerId          As String               'Ephemeral lease token, non-empty only while this project owns the lease
     Private mDP_LeaseRefusalSilenced    As Boolean              'Test-only: suppress the modal refusal report so entry paths stay drivable
     Private mDP_LeaseRefusalCount       As Long                 'Test-only: refusal reports raised while silenced
+    Private mDP_LeaseTestHostName       As String               'Test-only: workbook name this project identifies itself by, empty for the real one
 
 
 '
@@ -105,13 +112,13 @@ Public Sub DP_ForceReleaseProviderLease_Impl()
 '   error source a caller sees is unchanged
 '
 ' DEPENDENCIES
-'   M_Lease_GetBar
+'   M_Registry_Delete
 '
 ' NOTES
 '   Internal code calls this procedure, never the facade wrapper
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -119,25 +126,19 @@ Public Sub DP_ForceReleaseProviderLease_Impl()
 '-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "DP_ForceReleaseProviderLease"
 
-    Dim LeaseBar        As Object       'Lease command bar
-
 '-------------------------------------------------------------------------------
 ' FORCE RELEASE
 '-------------------------------------------------------------------------------
     'Never let a recovery action raise
         On Error Resume Next
-    'Delete the lease whoever owns it
-        Set LeaseBar = M_Lease_GetBar()
-        If Not LeaseBar Is Nothing Then
-            LeaseBar.Delete
+    'Delete every entry whoever owns it, and the marker
+        If M_Registry_Delete() Then
             Debug.Print PROC_NAME & " | Provider lease released by operator request"
         Else
             Debug.Print PROC_NAME & " | No provider lease was present"
         End If
     'Drop this project's claim as well
         mDP_RuntimeOwnerId = VBA.vbNullString
-    'Release object references
-        Set LeaseBar = Nothing
     'Clear any suppressed release error
         Err.Clear
 
@@ -153,9 +154,8 @@ Public Sub M_Lease_Test_ClearOwnerToken()
 '   Drops this project's lease token without touching the lease itself
 '
 ' WHY THIS EXISTS
-'   A regression suite cannot load a second VBA project. This reproduces
-'   exactly the state a second provider sees, and the state a VBA project reset
-'   leaves behind: the lease survives, the local token does not
+'   A regression suite cannot reset its own VBA project. This reproduces the
+'   state a reset leaves behind: the lease survives, the local token does not
 '
 ' INPUTS
 '   None
@@ -176,9 +176,9 @@ Public Sub M_Lease_Test_ClearOwnerToken()
 '   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API
 '   and is classified internal in src/public-surface.json
 '
-'   It never deletes, creates or rewrites a lease. Clearing a token can only
-'   ever make this project less privileged, so a stray call cannot seize
-'   ownership or destroy another provider's registrations
+'   It never deletes, creates or rewrites a lease. A project with an entry of
+'   its own finds the token again there, as it does after a real reset. To stand
+'   in for a second copy, combine it with M_Lease_Test_SetHostName
 '
 ' Author: Daniele Penza
 ' Updated: 2026-09-18
@@ -189,6 +189,56 @@ Public Sub M_Lease_Test_ClearOwnerToken()
 '-------------------------------------------------------------------------------
     'Drop this project's claim, leaving the lease untouched
         mDP_RuntimeOwnerId = VBA.vbNullString
+
+End Sub
+
+Public Sub M_Lease_Test_SetHostName(ByVal HostName As String)
+
+'
+'-------------------------------------------------------------------------------
+'                           SET THE HOST NAME (TEST)
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Makes this project identify itself by another workbook name
+'
+' WHY THIS EXISTS
+'   A regression suite cannot load a second VBA project. With another name, and
+'   without its token, this project is refused exactly as a second copy is: the
+'   entry it registered before belongs to a workbook that is open and is not its
+'   own
+'
+' INPUTS
+'   HostName
+'     Workbook name to use. Empty returns to the name of this workbook
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stores the name M_Lease_HostName returns
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   mDP_LeaseTestHostName
+'
+' NOTES
+'   THIS IS INTERNAL TEST INFRASTRUCTURE. It is not supported DatePicker API and
+'   is classified internal in src/public-surface.json
+'
+'   It writes nothing to the registry. A name set and forgotten lasts until the
+'   VBA project is reset
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' APPLY
+'-------------------------------------------------------------------------------
+    'Use the given name, or return to the real one
+        mDP_LeaseTestHostName = HostName
 
 End Sub
 
@@ -334,7 +384,7 @@ Public Sub M_Lease_ReportRefusal(ByVal EntryPoint As String)
 '   M_Lease_Test_SilenceRefusalReport
 '
 ' Author: Daniele Penza
-' Updated: 2026-09-18
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -360,9 +410,10 @@ Public Sub M_Lease_ReportRefusal(ByVal EntryPoint As String)
             "Running two copies at once is not supported: they share the same " & _
             "keyboard shortcut, right-click entry and grid icons, and either " & _
             "one's shutdown would remove the other's." & VBA.vbCrLf & VBA.vbCrLf & _
-            "Close the other copy and restart Excel." & VBA.vbCrLf & VBA.vbCrLf & _
-            "If you are certain no other copy is running - for example after " & _
-            "resetting the VBA project - run:" & VBA.vbCrLf & VBA.vbCrLf & _
+            "Close the workbook or add-in that contains the other copy, then try " & _
+            "again." & VBA.vbCrLf & VBA.vbCrLf & _
+            "If you are certain no other copy is running, restart Excel or run:" & _
+            VBA.vbCrLf & VBA.vbCrLf & _
             "    DP_ForceReleaseProviderLease", _
             vbExclamation Or vbOKOnly, _
             DP_MSGBOX_TITLE
@@ -396,7 +447,7 @@ Public Sub M_Lease_ReportSettingNotApplied(ByVal EntryPoint As String)
 '   Nothing
 '
 ' BEHAVIOR
-'   Reads the lease. When a lease exists - held by another copy, or unreadable -
+'   Reads the lease. When one is held by another copy, or cannot be read,
 '   reports through M_Lease_ReportRefusal, exactly as a refused entry point
 '   does. When no lease exists, writes one line to the Immediate Window and
 '   shows nothing
@@ -418,7 +469,7 @@ Public Sub M_Lease_ReportSettingNotApplied(ByVal EntryPoint As String)
 '   runtime. That is not a conflict, so it shows no message box. DP_Start reads
 '   the saved value and applies it
 '
-'   A copy whose lease bar vanished while it held its token (#113) also sees no
+'   A copy whose entry was deleted while it held its token (#113) also sees no
 '   lease here. The setter does not reclaim it; the right-click re-ensure and
 '   DP_Stop do
 '
@@ -438,7 +489,7 @@ Public Sub M_Lease_ReportSettingNotApplied(ByVal EntryPoint As String)
 '-------------------------------------------------------------------------------
     'Never let reporting raise into a setter that has already saved its value
         On Error Resume Next
-    'Read the lease. No bar is the only free answer; an unreadable lease is held
+    'Read the lease. No entry is the only free answer; an unreadable one is held
         LeaseOwner = M_Lease_ReadOwner()
 
 '-------------------------------------------------------------------------------
@@ -504,9 +555,10 @@ Public Function M_Lease_EnsureAdmitted( _
 '   M_Lease_ReportRefusal
 '
 ' NOTES
-'   Refusal performs no shared-state mutation. M_Lease_TryAcquire only creates
-'   the lease bar on the free-lease path, so a refused copy leaves the owner's
-'   registrations and the caller's Application.EnableEvents state untouched
+'   Refusal performs no shared-state mutation. M_Lease_TryAcquire only writes
+'   the registry when it admits this project, so a refused copy leaves the
+'   owner's registrations and the caller's Application.EnableEvents state
+'   untouched
 '
 '   Delegating entry points must not call this a second time. DP_Click and
 '   Ribbon_ShowPicker reach DP_Show, which is the shared boundary, so a single
@@ -654,55 +706,189 @@ Public Function M_Lease_LocalOwnerId() As String
 
 End Function
 
-Private Function M_Lease_GetBar() As Object
+Private Function M_Lease_HostName() As String
 
 '
 '-------------------------------------------------------------------------------
-'                                 GET LEASE BAR
+'                              HOST WORKBOOK NAME
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the lease command bar, or Nothing when no bar of that name exists
+'   Returns the workbook name this project identifies itself by
 '
 ' WHY THIS EXISTS
-'   Every lease read and release starts from the bar, and resolving it by name
-'   raises when it does not exist
+'   The name decides which entry of the registry is this project's own
 '
 ' INPUTS
 '   None
 '
 ' RETURNS
-'   The lease command bar
-'
-'   Nothing when no bar named DP_LEASE_BAR_NAME exists
+'   ThisWorkbook.Name, or the name a regression suite has set
 '
 ' BEHAVIOR
-'   Resolves the bar by name and suppresses the lookup error
+'   Returns the test name when there is one
 '
 ' ERROR POLICY
-'   Does not raise
+'   Has no handler. Reading the name does not raise
 '
 ' DEPENDENCIES
-'   Excel.Application.CommandBars
-'   DP_LEASE_BAR_NAME
+'   mDP_LeaseTestHostName
+'   ThisWorkbook
 '
 ' NOTES
-'   Resolving by name never creates anything: absence is an ordinary answer
+'   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-09-18
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
-' RESOLVE
+' RETURN VALUE
 '-------------------------------------------------------------------------------
-    'Suppress the error raised when the bar does not exist
-        On Error Resume Next
-    'Set safe default result
-        Set M_Lease_GetBar = Nothing
-    'Attempt to resolve the lease bar
-        Set M_Lease_GetBar = Excel.Application.CommandBars(DP_LEASE_BAR_NAME)
-    'Clear any suppressed lookup error
-        Err.Clear
+    'Prefer the name a regression suite has set
+        If VBA.LenB(mDP_LeaseTestHostName) > 0 Then
+            M_Lease_HostName = mDP_LeaseTestHostName
+        Else
+            M_Lease_HostName = ThisWorkbook.Name
+        End If
+
+End Function
+
+Private Function M_Lease_HostKind() As String
+
+'
+'-------------------------------------------------------------------------------
+'                              HOST WORKBOOK KIND
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether this project lives in an add-in or in a workbook
+'
+' WHY THIS EXISTS
+'   The registry keeps the kind of every copy, so that a later rule can prefer
+'   the add-in
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   DP_REGISTRY_KIND_ADDIN or DP_REGISTRY_KIND_WORKBOOK
+'
+' BEHAVIOR
+'   Reads the IsAddin property of the host workbook
+'
+' ERROR POLICY
+'   Has no handler. Reading the property does not raise
+'
+' DEPENDENCIES
+'   ThisWorkbook
+'   M_DP_Registry (DP_REGISTRY_KIND_ADDIN, DP_REGISTRY_KIND_WORKBOOK)
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'An add-in serves workbooks other than its own
+        If ThisWorkbook.IsAddin Then
+            M_Lease_HostKind = DP_REGISTRY_KIND_ADDIN
+        Else
+            M_Lease_HostKind = DP_REGISTRY_KIND_WORKBOOK
+        End If
+
+End Function
+
+Private Function M_Lease_FindOwnEntry(ByRef State As DP_RegistryState) As Long
+
+'
+'-------------------------------------------------------------------------------
+'                          FIND THIS COPY'S OWN ENTRY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the position of this project's entry in the registry
+'
+' WHY THIS EXISTS
+'   A VBA reset clears the token while the entry stays. Without a way back, the
+'   project that wrote the entry was refused by it until Excel was restarted,
+'   and its grid icon stayed on the sheet (#14)
+'
+' INPUTS
+'   State
+'     Registry state that was read. Read again when the entry was rewritten
+'
+' RETURNS
+'   The position, from 1, or 0 when this project has no entry
+'
+' BEHAVIOR
+'   Looks for the token this project holds, and brings the entry up to date when
+'   the workbook has another name by now. Failing that, looks for the entry with
+'   this workbook's name and takes its token over
+'
+' ERROR POLICY
+'   Has no handler: an error reaches the caller
+'
+' DEPENDENCIES
+'   mDP_RuntimeOwnerId
+'   M_Lease_HostName
+'   M_Lease_RefreshHostName
+'   M_Registry_Read
+'   M_Registry_IndexOfToken
+'   M_Registry_IndexOfHost
+'
+' NOTES
+'   Two open workbooks cannot have the same name. An entry with this workbook's
+'   name was therefore written by this project before a reset, or by an earlier
+'   session of the same workbook that closed without DP_Stop. Both are this
+'   project's to continue
+'
+'   With the token come the right-click entry and the grid icons that carry it
+'
+'   A state that is not verified has no entries, so it is never adopted
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_FindOwnEntry"   'Current procedure name
+
+    Dim EntryIndex      As Long         'Position of this project's entry
+
+'-------------------------------------------------------------------------------
+' FIND
+'-------------------------------------------------------------------------------
+    'The token identifies the entry while this project remembers it
+        If VBA.LenB(mDP_RuntimeOwnerId) > 0 Then
+            EntryIndex = M_Registry_IndexOfToken(State, mDP_RuntimeOwnerId)
+        End If
+    'A rename that raised no save event is caught here (#14)
+        If EntryIndex > 0 Then
+            If VBA.StrComp( _
+                State.Hosts(EntryIndex), M_Lease_HostName(), vbBinaryCompare) <> 0 Then
+                M_Lease_RefreshHostName
+                M_Registry_Read State
+                EntryIndex = M_Registry_IndexOfToken(State, mDP_RuntimeOwnerId)
+            End If
+        End If
+    'The workbook name identifies it after a reset; the token comes back with it
+        If EntryIndex = 0 Then
+            EntryIndex = M_Registry_IndexOfHost(State, M_Lease_HostName())
+            If EntryIndex > 0 Then
+                mDP_RuntimeOwnerId = State.Tokens(EntryIndex)
+                Debug.Print PROC_NAME & " | This copy found its own lease again"
+            End If
+        End If
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the position, or 0
+        M_Lease_FindOwnEntry = EntryIndex
 
 End Function
 
@@ -724,82 +910,76 @@ Public Function M_Lease_ReadOwner() As String
 '   None
 '
 ' RETURNS
-'   An empty string when no lease exists
+'   An empty string when the lease is free
 '
-'   The owner token when exactly one well-formed marker is present
+'   The owner token of this copy when it has an entry, otherwise the token of
+'   the first other copy whose workbook is open
 '
-'   DP_LEASE_AMBIGUOUS when a bar exists whose marker is missing, malformed or
-'   duplicated
+'   DP_LEASE_AMBIGUOUS when the registry cannot be interpreted, or when a copy
+'   of a release before v1.4.0 shows its lease in the active window
 '
 ' BEHAVIOR
-'   Scans the lease bar for controls carrying the marker tag and reports what it
-'   finds
+'   Reads the registry and looks for this copy's own entry first. Entries of
+'   workbooks that are no longer open do not count
 '
 ' ERROR POLICY
 '   Does not raise. An unreadable lease is reported as ambiguous, never as free
 '
 ' DEPENDENCIES
-'   M_Lease_GetBar
+'   M_Lease_FindOwnEntry
+'   M_Registry_Read
+'   M_Registry_RemoveDeadEntries
+'   M_Registry_IsLegacyLeaseVisible
 '
 ' NOTES
 '   Ambiguous is not the same as free, and the difference is the whole safety
-'   property. A bar this component cannot interpret belongs to something, and
+'   property. A value this component cannot interpret belongs to something, and
 '   treating it as garbage to clear would be exactly the destruction #37 exists
 '   to prevent
 '
-'   Two markers mean two writers, which is unverifiable rather than resolvable
+'   Reading changes no entry but this copy's own, whose workbook name it brings
+'   up to date. It can restore this copy's token after a VBA reset; see
+'   M_Lease_FindOwnEntry
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-23
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_ReadOwner"
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_ReadOwner"  'Current procedure name
 
-    Dim LeaseBar        As Object       'Resolved lease command bar
-    Dim Ctl             As Object       'Current control while scanning
-    Dim FoundToken      As String       'Token read from the marker
-    Dim FoundCount      As Long         'Markers found
+    Dim State           As DP_RegistryState     'Registry as it is stored now
+    Dim EntryIndex      As Long                 'Position of this copy's own entry
 
 '-------------------------------------------------------------------------------
 ' READ
 '-------------------------------------------------------------------------------
-    'Never let a lease read raise into a caller
-        On Error Resume Next
-    'Set safe default result
-        M_Lease_ReadOwner = VBA.vbNullString
-    'Resolve the lease bar
-        Set LeaseBar = M_Lease_GetBar()
-    'No bar means no lease, which is the only "free" answer
-        If LeaseBar Is Nothing Then
-            Err.Clear
+    'Report a registry that cannot be interpreted as held by an unknown owner
+        M_Registry_Read State
+        If Not State.IsVerified Then
+            M_Lease_ReadOwner = DP_LEASE_AMBIGUOUS
             Exit Function
         End If
-    'Count the marker controls and capture the token
-        For Each Ctl In LeaseBar.Controls
-            If VBA.StrComp(Ctl.Tag, DP_LEASE_MARKER_TAG, vbBinaryCompare) = 0 Then
-                FoundCount = FoundCount + 1
-                FoundToken = Ctl.Parameter
-            End If
-        Next Ctl
-        Set Ctl = Nothing
-    'A bar exists, so something owns it. Anything but one readable marker is
-    'unverifiable rather than free
-        If Err.Number <> 0 Then
-            M_Lease_ReadOwner = DP_LEASE_AMBIGUOUS
-        ElseIf FoundCount <> 1 Then
-            M_Lease_ReadOwner = DP_LEASE_AMBIGUOUS
-        ElseIf VBA.LenB(FoundToken) = 0 Then
-            M_Lease_ReadOwner = DP_LEASE_AMBIGUOUS
-        Else
-            M_Lease_ReadOwner = FoundToken
+    'This copy's own entry is the answer whatever else is registered
+        EntryIndex = M_Lease_FindOwnEntry(State)
+        If EntryIndex > 0 Then
+            M_Lease_ReadOwner = State.Tokens(EntryIndex)
+            Exit Function
         End If
-    'Release object references
-        Set LeaseBar = Nothing
-    'Clear any suppressed read error
-        Err.Clear
+
+'-------------------------------------------------------------------------------
+' LOOK FOR ANOTHER COPY
+'-------------------------------------------------------------------------------
+    'Report the first copy whose workbook is still open
+        M_Registry_RemoveDeadEntries State
+        If State.EntryCount > 0 Then
+            M_Lease_ReadOwner = State.Tokens(1)
+    'An earlier release is not in the registry; its lease bar is
+        ElseIf M_Registry_IsLegacyLeaseVisible() Then
+            M_Lease_ReadOwner = DP_LEASE_AMBIGUOUS
+        End If
 
 End Function
 
@@ -810,14 +990,14 @@ Public Function M_Lease_TryReclaimVanished(ByVal EntryPoint As String) As Boolea
 '                       RECLAIM A VANISHED PROVIDER LEASE
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Restores ownership for a project whose lease bar disappeared while it still
-'   held its owner token
+'   Restores ownership for a project whose entry disappeared from the registry
+'   while it still held its owner token
 '
 ' WHY THIS EXISTS
-'   The lease is a temporary command bar. Loaded from Excel's alternate startup
-'   folder, the add-in started and acquired it, yet the bar was gone shortly
-'   after, together with the right-click entry, while the token remained (#113).
-'   Without this, the owner could neither restore its menu nor stop cleanly
+'   Through v1.3.0 the lease was a command bar, which could be missing from the
+'   window in front while its owner still ran (#113). In the registry an entry
+'   disappears only when DP_ForceReleaseProviderLease deletes it. Without this,
+'   its owner could then neither restore its menu nor stop cleanly
 '
 ' INPUTS
 '   EntryPoint
@@ -891,53 +1071,51 @@ Public Function M_Lease_IsOwner() As Boolean
 '   Reports whether this VBA project currently holds the runtime lease
 '
 ' WHY THIS EXISTS
-'   Holding a local token is not proof of ownership. A project reset clears the
-'   token, and another provider's lease carries a different one
+'   Holding a local token is not proof of ownership. The entry can have been
+'   deleted, and a VBA reset clears the token while the entry stays
 '
 ' INPUTS
 '   None
 '
 ' RETURNS
-'   True when this project holds a token and the lease carries that same token
+'   True when the registry has an entry of this project
 '
-'   False otherwise, including when the lease cannot be read
+'   False otherwise, including when the registry cannot be interpreted
 '
 ' BEHAVIOR
-'   Returns False when no local token exists; otherwise compares the token with
-'   the owner read from the lease
+'   Reads the registry and looks for this project's own entry
 '
 ' ERROR POLICY
 '   Does not raise
 '
 ' DEPENDENCIES
-'   mDP_RuntimeOwnerId
-'   M_Lease_ReadOwner
+'   M_Lease_FindOwnEntry
+'   M_Registry_Read
 '
 ' NOTES
-'   Both halves must agree: this project must hold a token, and the lease must
-'   still carry that same token
+'   After a VBA reset the first call finds the entry by the workbook name and
+'   restores the token, so DP_Stop and DP_RepairRuntime work again without
+'   DP_ForceReleaseProviderLease (#14)
 '
 ' Author: Daniele Penza
-' Updated: 2026-09-18
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_IsOwner"    'Current procedure name
+
+    Dim State           As DP_RegistryState     'Registry as it is stored now
 
 '-------------------------------------------------------------------------------
 ' COMPARE
 '-------------------------------------------------------------------------------
-    'Never let an ownership check raise into a caller
-        On Error Resume Next
-    'Set safe default result
-        M_Lease_IsOwner = False
-    'A project holding no token cannot be the owner
-        If VBA.LenB(mDP_RuntimeOwnerId) = 0 Then
-            Err.Clear
-            Exit Function
-        End If
-    'The lease must still carry this project's token
-        M_Lease_IsOwner = (VBA.StrComp(M_Lease_ReadOwner(), mDP_RuntimeOwnerId, _
-            vbBinaryCompare) = 0)
-    'Clear any suppressed comparison error
-        Err.Clear
+    'A registry that cannot be interpreted proves nothing
+        M_Registry_Read State
+        If Not State.IsVerified Then Exit Function
+    'This project owns the lease while it has an entry
+        M_Lease_IsOwner = (M_Lease_FindOwnEntry(State) > 0)
 
 End Function
 
@@ -1112,13 +1290,14 @@ Public Function M_Lease_TryAcquire() As Boolean
 '                            ACQUIRE PROVIDER LEASE
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Claims the one-provider runtime lease, or reports that another provider holds
-'   it
+'   Claims the one-provider runtime lease, or reports that another provider
+'   holds it
 '
 ' WHY THIS EXISTS
-'   Two DatePicker copies in one Excel process register the same application-wide
-'   resources under the same fixed identifiers, and either one's teardown removes
-'   the other's. Detection has to happen before the first shared registration
+'   Two DatePicker copies in one Excel process register the same
+'   application-wide resources under the same fixed identifiers, and either
+'   one's teardown removes the other's. Detection has to happen before the first
+'   shared registration
 '
 ' INPUTS
 '   None
@@ -1129,8 +1308,12 @@ Public Function M_Lease_TryAcquire() As Boolean
 '   False when another provider owns it, or when ownership cannot be verified
 '
 ' BEHAVIOR
-'   Reads the lease, and when it is free creates the bar, writes the marker, then
-'   re-reads to confirm the marker is this project's before claiming ownership
+'   Reads the registry. An entry of this project is an idempotent success, after
+'   its workbook name is brought up to date
+'
+'   Otherwise removes the entries of workbooks that are no longer open. When no
+'   other copy is left, and no earlier release shows its lease, adds an entry,
+'   stores it and reads it back before claiming ownership
 '
 '   A project that still holds a token claims the lease with that token. A
 '   project without one generates a new token
@@ -1138,152 +1321,216 @@ Public Function M_Lease_TryAcquire() As Boolean
 ' ERROR POLICY
 '   Does not raise. Refusal is an ordinary answer that the caller reports
 '
-'   Fails closed: an unverifiable lease refuses rather than assuming it is free
+'   Fails closed: a registry that cannot be interpreted refuses rather than
+'   assuming it is free, and is left as it is. An unexpected error refuses too
+'
+'   A token this project already held survives a refusal, so a later attempt can
+'   still prove what it created
 '
 ' DEPENDENCIES
-'   M_Lease_ReadOwner
-'   M_Lease_GetBar
+'   M_DP_Registry
+'   M_Lease_FindOwnEntry
+'   M_Lease_RefreshHostName
 '   M_Lease_NewOwnerId
+'   M_Lease_HostKind
+'   M_Lease_HostName
 '
 ' NOTES
-'   The bar and its control are Temporary, so Excel deletes them when it closes.
-'   The lease therefore cannot survive into the next Excel process, which is what
-'   makes a registry-backed lease the wrong shape: that one would outlive the
-'   process and block startup permanently
-'
-'   A VBA project reset clears mDP_RuntimeOwnerId while the bar survives, so the
-'   former owner can no longer prove ownership and startup refuses. That is the
-'   specified policy: fail closed, and restart Excel to recover. Automatic
-'   reclamation of a stale lease belongs to #14
+'   The registry ends with the Excel process, so a lease cannot survive into the
+'   next one and block its startup
 '
 '   A retained token is reused because the right-click entries and grid icons of
-'   this project carry it. The lease bar exists per window, so it can be absent
-'   from the active window while the project still runs; a new token there would
-'   make the project's own icons, and its lease in the other windows, look like
-'   another copy's (#14)
+'   this project carry it (#14)
 '
-'   The bar name is fixed rather than carrying the token, which gives the object
-'   model a uniqueness point during acquisition. Owner identity lives on the
-'   control
+'   The entry of a closed workbook is replaced without asking. Its project is
+'   gone, and what it left behind becomes removable once the entry is
 '
-'   Creation is verified by re-reading. If something appeared between the lookup
-'   and the create, the re-read classifies it rather than the code retrying
-'
-'   A CommandBar is not indestructible: other VBA in the process can delete
-'   custom bars, and published examples do exactly that while sweeping invisible
-'   ones. That is external tampering. What this component guarantees is that it
-'   never deletes a lease it cannot prove it owns
+'   The marker for earlier releases is added after admission, also when this
+'   project already owned the lease, because the active window may not have it
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_TryAcquire"
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_TryAcquire" 'Current procedure name
 
-    Dim CurrentOwner    As String       'Owner token currently on the lease
-    Dim Candidate       As String       'Token this attempt would claim
-    Dim LeaseBar        As Object       'Lease command bar
-    Dim Marker          As Object       'Marker control
-    Dim CreatedBar      As Boolean      'True when this attempt created the bar
+    Dim State           As DP_RegistryState     'Registry as it is stored now
+    Dim EntryIndex      As Long                 'Position of this project's entry
+    Dim Candidate       As String               'Token this attempt claims
+    Dim ErrorNumber     As Long                 'Captured error number
+    Dim ErrorText       As String               'Captured error description
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
 '-------------------------------------------------------------------------------
-    'Never let acquisition raise into startup
-        On Error Resume Next
-    'Set safe default result
-        M_Lease_TryAcquire = False
+    'Never let acquisition raise into startup, and refuse on any error
+        On Error GoTo Failed
 
 '-------------------------------------------------------------------------------
-' CLASSIFY THE EXISTING LEASE
+' READ THE REGISTRY
 '-------------------------------------------------------------------------------
-    'Read what currently holds the lease
-        CurrentOwner = M_Lease_ReadOwner()
-    'An existing lease carrying this project's token is an idempotent success
-        If VBA.LenB(mDP_RuntimeOwnerId) > 0 Then
-            If VBA.StrComp(CurrentOwner, mDP_RuntimeOwnerId, vbBinaryCompare) = 0 Then
-                M_Lease_TryAcquire = True
-                Err.Clear
-                Exit Function
-            End If
+    'Refuse when it cannot be interpreted, and leave it as it is
+        M_Registry_Read State
+        If Not State.IsVerified Then
+            Debug.Print PROC_NAME & " | Refused | Lease held by an unverifiable owner"
+            GoTo CleanExit
         End If
-    'A lease held by anyone else refuses this provider
-        If VBA.LenB(CurrentOwner) > 0 Then
-            Debug.Print PROC_NAME & _
-                " | Refused | Lease held by " & _
-                VBA.IIf(CurrentOwner = DP_LEASE_AMBIGUOUS, _
-                "an unverifiable owner", "another provider")
-            Err.Clear
-            Exit Function
+    'An entry of this project is an idempotent success
+        EntryIndex = M_Lease_FindOwnEntry(State)
+        If EntryIndex > 0 Then
+            M_Lease_RefreshHostName
+            M_Registry_EnsureMarker mDP_RuntimeOwnerId
+            M_Lease_TryAcquire = True
+            GoTo CleanExit
         End If
 
 '-------------------------------------------------------------------------------
-' CREATE THE LEASE
+' REFUSE UNDER ANOTHER COPY
+'-------------------------------------------------------------------------------
+    'Only a copy whose workbook is open holds the lease
+        M_Registry_RemoveDeadEntries State
+        If State.EntryCount > 0 Then
+            Debug.Print PROC_NAME & " | Refused | Lease held by another provider"
+            GoTo CleanExit
+        End If
+    'An earlier release holds it when its lease bar is visible from here
+        If M_Registry_IsLegacyLeaseVisible() Then
+            Debug.Print PROC_NAME & " | Refused | Lease held by an earlier release"
+            GoTo CleanExit
+        End If
+
+'-------------------------------------------------------------------------------
+' CREATE AND VERIFY
 '-------------------------------------------------------------------------------
     'Claim with the token this project still holds, or with a new one
         Candidate = mDP_RuntimeOwnerId
         If VBA.LenB(Candidate) = 0 Then Candidate = M_Lease_NewOwnerId()
-    'Create a temporary, hidden, application-wide bar
-        Err.Clear
-        Set LeaseBar = Excel.Application.CommandBars.Add( _
-            Name:=DP_LEASE_BAR_NAME, Temporary:=True)
-    'Something may have created the lease between the read and this call
-        If Err.Number <> 0 Or LeaseBar Is Nothing Then
-            Err.Clear
-            Debug.Print PROC_NAME & " | Refused | Lease appeared during acquisition"
-            Set LeaseBar = Nothing
-            Exit Function
-        End If
-        CreatedBar = True
-    'Keep the lease invisible. A new custom bar is hidden by default; this is
-    'explicit so a later change cannot surface it
-        LeaseBar.Visible = False
-
-'-------------------------------------------------------------------------------
-' WRITE THE MARKER
-'-------------------------------------------------------------------------------
-    'Add one hidden temporary control to carry ownership
-        Set Marker = LeaseBar.Controls.Add(Temporary:=True)
-        If Not Marker Is Nothing Then
-            Marker.Tag = DP_LEASE_MARKER_TAG
-            Marker.Parameter = Candidate
-            Marker.Visible = False
-        End If
-        Set Marker = Nothing
-
-'-------------------------------------------------------------------------------
-' VERIFY BEFORE CLAIMING
-'-------------------------------------------------------------------------------
-    'Re-read rather than trusting the writes above
-        Err.Clear
-        If VBA.StrComp(M_Lease_ReadOwner(), Candidate, vbBinaryCompare) = 0 Then
+    'Store the entry and trust only the value read back
+        M_Registry_AddEntry State, Candidate, M_Lease_HostKind(), M_Lease_HostName()
+        If M_Registry_TryWrite(State) Then
             mDP_RuntimeOwnerId = Candidate
+            M_Registry_EnsureMarker Candidate
             M_Lease_TryAcquire = True
         Else
-            'Remove only the bar this attempt created, and only when it is still
-            'the object this attempt created
-            If CreatedBar Then
-                If Not LeaseBar Is Nothing Then
-                    LeaseBar.Delete
-                End If
-            End If
-            mDP_RuntimeOwnerId = VBA.vbNullString
             Debug.Print PROC_NAME & " | Refused | Lease could not be verified after creation"
         End If
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
-    'Release object references
-        Set Marker = Nothing
-        Set LeaseBar = Nothing
-    'Clear any suppressed acquisition error
+CleanExit:
+    'Exit before the error handler
+        Exit Function
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+Failed:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorText = Err.Description
+    'Refuse, and write the diagnostic
         Err.Clear
+        M_Lease_TryAcquire = False
+        Debug.Print PROC_NAME & " | Refused | Error=" & VBA.CStr(ErrorNumber) & " | " & ErrorText
 
 End Function
+
+Public Sub M_Lease_RefreshHostName()
+
+'
+'-------------------------------------------------------------------------------
+'                             REFRESH THE HOST NAME
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Brings this copy's entry up to date with the name of its workbook
+'
+' WHY THIS EXISTS
+'   Another copy recognizes a running one by its workbook name. After Save As
+'   the entry would name a workbook that is no longer open, and look dead (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing unless this project holds a token with an entry whose workbook
+'   name or kind differs from the current one. It then rewrites the entry, after
+'   removing a leftover entry that already has the new name
+'
+' ERROR POLICY
+'   Has no handler. The registry procedures it calls do not raise
+'
+' DEPENDENCIES
+'   mDP_RuntimeOwnerId
+'   M_Lease_HostName
+'   M_Lease_HostKind
+'   M_DP_Registry
+'
+' NOTES
+'   The token never contains the workbook name, so a rename does not change who
+'   owns the right-click entry and the grid icons
+'
+'   An entry of another copy with the new name can only be a leftover: two open
+'   workbooks cannot have the same name
+'
+'   The save, workbook-activation and selection events call it, and so does
+'   every reading of the lease. A copy renamed by a macro that turned events off
+'   is unprotected only until the first of these
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_RefreshHostName"    'Current procedure name
+
+    Dim State           As DP_RegistryState     'Registry as it is stored now
+    Dim EntryIndex      As Long                 'Position of this copy's entry
+    Dim LeftoverIndex   As Long                 'Position of an entry that already has the new name
+    Dim HostName        As String               'Current workbook name
+    Dim HostKind        As String               'Current workbook kind
+
+'-------------------------------------------------------------------------------
+' FIND THE ENTRY
+'-------------------------------------------------------------------------------
+    'Only a project that holds a token has an entry to refresh
+        If VBA.LenB(mDP_RuntimeOwnerId) = 0 Then Exit Sub
+        M_Registry_Read State
+        If Not State.IsVerified Then Exit Sub
+        EntryIndex = M_Registry_IndexOfToken(State, mDP_RuntimeOwnerId)
+        If EntryIndex = 0 Then Exit Sub
+    'Write nothing while the entry is up to date
+        HostName = M_Lease_HostName()
+        HostKind = M_Lease_HostKind()
+        If VBA.StrComp(State.Hosts(EntryIndex), HostName, vbBinaryCompare) = 0 And _
+            VBA.StrComp(State.Kinds(EntryIndex), HostKind, vbBinaryCompare) = 0 Then Exit Sub
+
+'-------------------------------------------------------------------------------
+' REWRITE THE ENTRY
+'-------------------------------------------------------------------------------
+    'Remove a leftover that already has the new name
+        LeftoverIndex = M_Registry_IndexOfHost(State, HostName)
+        If LeftoverIndex > 0 And LeftoverIndex <> EntryIndex Then
+            M_Registry_RemoveEntry State, LeftoverIndex
+            EntryIndex = M_Registry_IndexOfToken(State, mDP_RuntimeOwnerId)
+        End If
+    'Store the current name and kind
+        State.Hosts(EntryIndex) = HostName
+        State.Kinds(EntryIndex) = HostKind
+        If Not M_Registry_TryWrite(State) Then
+            Debug.Print PROC_NAME & " | The workbook name could not be verified after writing"
+        End If
+
+End Sub
 
 Public Function M_Lease_TryRelease( _
     ByRef ErrorNumber As Long, _
@@ -1298,7 +1545,7 @@ Public Function M_Lease_TryRelease( _
 '
 ' WHY THIS EXISTS
 '   This is the defect #50 was filed for. Release cleared the local token
-'   whether or not the lease bar was actually deleted, so a failed teardown
+'   whether or not the lease was actually released, so a failed teardown
 '   surrendered the proof of ownership while the lease survived. No project
 '   could then release it, and every guarded entry point refused
 '
@@ -1312,22 +1559,24 @@ Public Function M_Lease_TryRelease( _
 '
 ' BEHAVIOR
 '   Treats a missing local token and an already-free lease as released.
-'   Refuses when the current owner no longer matches the retained token.
-'   Otherwise deletes the bar and re-reads the owner, clearing the local token
-'   only once the lease reads as free
+'   Refuses when the registry cannot be interpreted, or when only another copy
+'   is registered. Otherwise removes this project's entry, stores the registry
+'   and reads it back, clearing the local token only once the entry is gone
+'
+'   Deletes the marker for earlier releases with the last entry, but not a
+'   lease that an earlier release wrote itself
 '
 ' ERROR POLICY
 '   Never raises outward
 '
 ' DEPENDENCIES
 '   mDP_RuntimeOwnerId
-'   M_Lease_ReadOwner
-'   M_Lease_GetBar
+'   M_DP_Registry
 '
 ' NOTES
-'   The ambiguous-owner refusal matters as much as the verification. A lease
-'   whose owner token has changed belongs to someone else, and deleting it
-'   would be the same class of defect as deleting an unowned grid-icon shape
+'   The ambiguous-owner refusal matters as much as the verification. The entry
+'   of another copy belongs to that copy, and deleting it would be the same
+'   class of defect as deleting an unowned grid-icon shape
 '
 '   Every failure path leaves mDP_RuntimeOwnerId intact, so a later retry still
 '   has the proof it needs
@@ -1337,7 +1586,7 @@ Public Function M_Lease_TryRelease( _
 '   in front of this call
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-04
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1345,8 +1594,8 @@ Public Function M_Lease_TryRelease( _
 '-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_DP_Lease.M_Lease_TryRelease"
 
-    Dim CurrentOwner    As String       'Owner token the lease carries now
-    Dim LeaseBar        As Object       'Lease command bar
+    Dim State           As DP_RegistryState     'Registry as it is stored now
+    Dim EntryIndex      As Long                 'Position of this project's entry
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1365,52 +1614,45 @@ Public Function M_Lease_TryRelease( _
             M_Lease_TryRelease = True
             Exit Function
         End If
-    'A lease that is already gone only needs the local token cleared
-        CurrentOwner = M_Lease_ReadOwner()
-        If VBA.LenB(CurrentOwner) = 0 Then
-            mDP_RuntimeOwnerId = VBA.vbNullString
-            M_Lease_TryRelease = True
+    'Never change a registry that cannot be interpreted
+        M_Registry_Read State
+        If Not State.IsVerified Then
+            ErrorNumber = vbObjectError + 2718
+            ErrorDescription = "Provider registry could not be interpreted, so nothing was released"
             Exit Function
         End If
-    'Never delete a lease that carries another token
-        If VBA.StrComp(CurrentOwner, mDP_RuntimeOwnerId, vbBinaryCompare) <> 0 Then
-            ErrorNumber = vbObjectError + 2717
-            ErrorDescription = "Provider lease owner is ambiguous or no longer matches the retained local token"
-            Exit Function
-        End If
-
-'-------------------------------------------------------------------------------
-' RESOLVE THE LEASE BAR
-'-------------------------------------------------------------------------------
-    'A bar that cannot be resolved is released only when the lease reads as free
-        Set LeaseBar = M_Lease_GetBar()
-        If LeaseBar Is Nothing Then
-            CurrentOwner = M_Lease_ReadOwner()
-            If VBA.LenB(CurrentOwner) = 0 Then
+    'An entry that is already gone only needs the local token cleared, unless
+    'another copy took the lease over
+        EntryIndex = M_Registry_IndexOfToken(State, mDP_RuntimeOwnerId)
+        If EntryIndex = 0 Then
+            M_Registry_RemoveDeadEntries State
+            If State.EntryCount = 0 Then
                 mDP_RuntimeOwnerId = VBA.vbNullString
                 M_Lease_TryRelease = True
             Else
-                ErrorNumber = vbObjectError + 2718
-                ErrorDescription = "Provider lease could not be resolved for verified deletion"
+                ErrorNumber = vbObjectError + 2717
+                ErrorDescription = "Provider lease owner no longer matches the retained local token"
             End If
             Exit Function
         End If
 
 '-------------------------------------------------------------------------------
-' DELETE AND VERIFY
+' REMOVE AND VERIFY
 '-------------------------------------------------------------------------------
-    'Delete the bar
-        LeaseBar.Delete
-        Set LeaseBar = Nothing
-    'Clear the token only once the lease reads as free
-        CurrentOwner = M_Lease_ReadOwner()
-        If VBA.LenB(CurrentOwner) = 0 Then
-            mDP_RuntimeOwnerId = VBA.vbNullString
-            M_Lease_TryRelease = True
-        Else
+    'Remove this project's entry and trust only the value read back
+        M_Registry_RemoveEntry State, EntryIndex
+        If Not M_Registry_TryWrite(State) Then
             ErrorNumber = vbObjectError + 2719
-            ErrorDescription = "Provider lease deletion did not produce a verified free lease"
+            ErrorDescription = "Provider lease removal could not be verified in the registry"
+            Exit Function
         End If
+    'The last copy also takes the marker for earlier releases away
+        If State.EntryCount = 0 And Not M_Registry_IsLegacyLeaseVisible() Then
+            M_Registry_DeleteMarker
+        End If
+    'Clear the token only now that the entry is gone
+        mDP_RuntimeOwnerId = VBA.vbNullString
+        M_Lease_TryRelease = True
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1426,8 +1668,7 @@ Failed:
         ErrorNumber = Err.Number
     'Capture the error description
         ErrorDescription = Err.Description
-    'Release the bar reference and report the failure without raising
-        Set LeaseBar = Nothing
+    'Report the failure without raising
         Err.Clear
         M_Lease_TryRelease = False
 

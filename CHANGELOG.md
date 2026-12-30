@@ -143,14 +143,35 @@ Use only the categories needed by a release.
   again. Shapes that are not DatePicker icons stay untouched, as before
   ([#53](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/53)). A second
   copy is still refused: this is step 4 of the
-  [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). Known limit until
-  step 5: after a VBA reset the copy can no longer prove that the icon is its
-  own, so the icon stays on the sheet, also when the workbook is saved or
-  printed, until `DP_ForceReleaseProviderLease` runs or Excel restarts. The
-  `GridIcon` suite covers both sides of the rule.
+  [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). The `GridIcon`
+  suite covers both sides of the rule.
+- The provider lease is kept in one environment variable of the Excel process,
+  not on a hidden command bar
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
+  Excel keeps a separate set of command bars for each workbook window, so the
+  lease could be absent from the window in front and a second copy could start
+  there. The variable is the same in every window. It holds the owner token and
+  the name of the workbook that contains the copy, follows that name after
+  **Save As**, is never written to disk and ends with Excel. The command bar is
+  still added, for copies before `v1.4.0`, which read it as a lease held by
+  another copy; running such a copy together with a current one stays
+  unsupported. The code is in the new private module `M_DP_Registry`, to be
+  imported with the others. A second copy is still refused: this is step 5a of
+  the [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md).
 
 ### Fixed
 
+- A VBA project reset, or a workbook closed without `DP_Stop`, no longer locks
+  the DatePicker out until Excel restarts
+  ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
+  After a reset the copy finds its lease again by the name of its workbook, with
+  the same owner token, so its right-click entry and in-grid icon are its own
+  again and `DP_Stop` and `DP_RepairRuntime` work. A lease whose workbook is no
+  longer open is replaced by the next copy that starts.
+  `DP_ForceReleaseProviderLease` stays as the last resort, and the refusal message
+  now asks only to close the other copy, not to restart Excel. The
+  `ProviderLease` suite checks both recoveries, the rename, twelve values that
+  nobody can interpret, and the lease of an earlier release.
 - A copy that finds its provider lease gone and claims it again keeps its owner
   token ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
   Before, it took a new one. Excel keeps the lease per window, so after a

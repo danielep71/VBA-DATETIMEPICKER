@@ -22,7 +22,7 @@ REQUIRED = {
     "src/modules/M_DP_GridIconAsset.bas", "src/modules/M_DP_Settings.bas",
     "src/modules/M_DP_SettingsApply.bas",
     "src/modules/M_DP_WriteBack.bas",
-    "src/modules/M_DP_Lease.bas",
+    "src/modules/M_DP_Registry.bas", "src/modules/M_DP_Lease.bas",
     "src/modules/M_DP_Runtime.bas",
     "src/modules/M_DP_Picker.bas",
     "src/modules/M_DP_FormBridge.bas",

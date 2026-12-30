@@ -177,6 +177,7 @@ src/modules/M_DP_GridIconAsset.bas
 src/modules/M_DP_Settings.bas
 src/modules/M_DP_SettingsApply.bas
 src/modules/M_DP_WriteBack.bas
+src/modules/M_DP_Registry.bas
 src/modules/M_DP_Lease.bas
 src/modules/M_DP_Runtime.bas
 src/modules/M_DP_Picker.bas
@@ -766,22 +767,34 @@ Two current-version copies must therefore not silently register over one another
 
 ### Provider lease
 
-The component uses a hidden, temporary, application-scoped CommandBar lease, introduced in `v1.2.0`:
+The lease, introduced in `v1.2.0`, is an entry in a list of the copies running in
+the Excel process. From `v1.4.0` the list is one environment variable of that
+process ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)):
 
 ```text
-__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__
+VBA_DATETIMEPICKER_RUNTIME_REGISTRY
 ```
 
-One hidden temporary control carries an ephemeral owner token.
+An entry holds an ephemeral owner token and the name of the workbook that
+contains the copy.
 
-The lease is:
+The list is:
 
 ```text
-visible across VBA projects in one Excel process
-not dependent on WinAPI
-not stored in the registry
-temporary for the Excel process
+the same for every VBA project and every workbook window
+unaffected by a VBA project reset
+not stored in the Windows registry or on disk
+gone when the Excel process ends
 ```
+
+A process that Excel starts inherits a copy of the variable, workbook names
+included.
+
+Through `v1.3.0` the lease was a hidden temporary command bar,
+`__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__`. Excel keeps a separate set of
+command bars for each workbook window, so it could be missing from the window in
+front. The bar is still written, for earlier releases to read; see
+[Mixed-version boundary](#mixed-version-boundary).
 
 ### Startup
 
@@ -790,9 +803,12 @@ lease free
     → first current-version provider acquires
     → shared registrations may start
 
-lease already owned
+lease already owned by a copy whose workbook is open
     → second current-version provider refused
     → owner remains untouched
+
+lease left by a copy whose workbook is no longer open
+    → entry removed, provider acquires
 
 any later entry path
     → DP_Show, DP_Preload, DP_Click, DP_OpenForActiveCell,
@@ -825,7 +841,7 @@ Ownership is checked before destructive lifecycle operations.
 
 A non-owner `DP_Stop` touches nothing and never shows a message: it runs at
 Excel exit, where the operator cannot act on it. It writes one line to the
-Immediate Window instead. A copy that still holds its token but whose lease bar
+Immediate Window instead. A copy that still holds its token but whose entry
 has vanished reclaims the free lease and stops as the owner
 ([#113](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/113), [#115](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/115)).
 Provider conflicts are still reported when a copy starts or opens the picker.
@@ -841,16 +857,32 @@ Through `v1.2.0` this guard was reachable around: a refused copy could not call 
 
 ### Stale lease
 
-A VBA project reset clears the local owner token but can leave the process-visible lease behind.
-
-The safe policy is:
+From `v1.4.0` the two usual causes of a stale lease recover by themselves
+([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)):
 
 ```text
-ownership cannot be proved
-    → fail closed
+VBA project reset
+    → the copy finds its entry by the name of its workbook
+    → same token, so its right-click entry and grid icon are its own again
+
+workbook closed without DP_Stop
+    → its entry is removed by the next copy that starts
 ```
 
-Restarting Excel clears the temporary lease.
+Another copy stays refused while the workbook of the reset copy is open. A
+workbook saved under another name right after a reset, before the DatePicker is
+used again, is no longer recognized: its entry counts as left by a closed copy,
+and the DatePicker starts there as a new one.
+
+Everything else still fails closed:
+
+```text
+list cannot be interpreted
+    → no copy is admitted
+    → no copy changes it
+```
+
+Restarting Excel clears the list.
 
 When you are certain no other DatePicker copy is running, an explicit operator recovery command exists:
 
@@ -866,8 +898,15 @@ DP_ForceReleaseProviderLease
 ### Mixed-version boundary
 
 ```text
-v1.2.1 or later + v1.2.1 or later
-    → second current-version provider refused on every entry path
+v1.4.0 + v1.4.0
+    → second provider refused on every entry path, from every window
+
+v1.4.0 + v1.2.1 to v1.3.0
+    → each side reads the other's lease command bar
+    → refused only when the second copy starts from a window that shows the bar
+
+v1.2.1 to v1.3.0, two copies
+    → second provider refused on every entry path that sees the bar
     → a v1.2.1 or v1.2.2 copy still applies its shortcut, right-click
       and grid-icon setters without the lease
 
@@ -1136,7 +1175,8 @@ and verifies its own teardown; the facade's `M_Timer_Tick` and
 settings to `M_DP_Settings` and the write engine to `M_DP_WriteBack`; the
 facade's `M_Settings_*` procedures and `DP_FillTableColumn` delegate there.
 [#59](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/59) moved the
-provider lease to `M_DP_Lease`, the runtime manager and lifecycle to
+provider lease to `M_DP_Lease` (which keeps its entries in `M_DP_Registry`
+since `v1.4.0`), the runtime manager and lifecycle to
 `M_DP_Runtime`, the picker commands to `M_DP_Picker` and the form bridge to
 `M_DP_FormBridge`. Every entry path passes the one admission check,
 `M_Lease_EnsureAdmitted`. Only `M_DP_Lease` writes the lease token, and other
@@ -1221,7 +1261,7 @@ flowchart TD
     MANAGER[cDatePickerManager<br/>Application events and lifecycle]
     FACADE[M_DatePicker<br/>stable facade: supported API and callbacks]
     CORE[M_DP_Core<br/>Ribbon callbacks and demo sheet]
-    RUNTIME[M_DP_Runtime · M_DP_Lease<br/>runtime lifecycle and provider lease]
+    RUNTIME[M_DP_Runtime · M_DP_Lease · M_DP_Registry<br/>runtime lifecycle and provider lease]
     PICKER[M_DP_Picker · M_DP_FormBridge<br/>picker commands and form bridge]
     STATE[M_DP_Settings · M_DP_SettingsApply · M_DP_WriteBack<br/>settings, setters and write engine]
     SHARED[M_DP_Shared<br/>shared constants and lookups]
@@ -1232,7 +1272,7 @@ flowchart TD
     HOOKS[cDatePickerLabelHook<br/>runtime label events]
     SETTINGS[Registry-backed settings<br/>optional namespace]
     SURFACES[Excel shared surfaces<br/>OnKey · CommandBars · Shapes · OnTime]
-    LEASE[Temporary provider lease<br/>one current-version owner]
+    LEASE[Provider list of the Excel process<br/>one current-version owner]
     WINAPI[Optional Windows UI layer]
 
     EXCEL --> MANAGER
@@ -1285,6 +1325,7 @@ flowchart TD
 | `M_DP_Settings.bas` | Private: settings state and its only writer (`M_Settings_Store*`), defaults, persistence namespace, registry load and save, parsing and validation |
 | `M_DP_SettingsApply.bas` | Private: the setting setters: validate, store, persist, then refresh the form and the integrations |
 | `M_DP_WriteBack.bas` | Private: write-back engine: target resolution, table-column fill, range population and outcome accounting |
+| `M_DP_Registry.bas` | Private: the list of copies running in the Excel process, and the marker that earlier releases read |
 | `M_DP_Lease.bas` | Private: the single-provider runtime lease, entry-point admission and refusal reports |
 | `M_DP_Runtime.bas` | Private: the runtime manager, start, stop, repair and the verified lifecycle cleanup |
 | `M_DP_Picker.bas` | Private: preload, show, close and hide, calendar selection, Today and Now |
@@ -1349,7 +1390,7 @@ Since `v1.2.1` the component no longer treats a partially committed native style
 
 From `v1.2.1`, `RecoveryRequired=True` is terminal for that form load. The failed step and the last API error are recorded, and the picker fails rather than presenting a window whose style is neither fully applied nor rolled back. A subsequent load is unaffected.
 
-WinAPI styling is optional. The runtime-provider lease is not: it uses the Office CommandBars model and therefore remains available even when WinAPI styling is disabled.
+WinAPI styling is optional. The runtime-provider lease is not: it keeps its list with two Windows API calls that do not depend on the WinAPI setting, so it remains available when WinAPI styling is disabled.
 
 ---
 
@@ -1639,6 +1680,7 @@ VBA-DATETIMEPICKER/
 │  │  ├─ M_DP_Settings.bas  (private: settings state)
 │  │  ├─ M_DP_SettingsApply.bas (private: setting setters)
 │  │  ├─ M_DP_WriteBack.bas (private: write engine)
+│  │  ├─ M_DP_Registry.bas  (private: list of running copies)
 │  │  ├─ M_DP_Lease.bas     (private: provider lease)
 │  │  ├─ M_DP_Runtime.bas   (private: runtime lifecycle)
 │  │  ├─ M_DP_Picker.bas    (private: picker commands)
@@ -1767,7 +1809,7 @@ registration inside its window produces no scheduling call at all
 
 Shutdown attempts every cleanup step even after one fails, records each outcome,
 and releases the provider lease **last** — only once critical cleanup is proven
-clean. A lease-bar deletion that cannot be verified retains the local ownership
+clean. A lease release that cannot be verified retains the local ownership
 token rather than discarding it, so a later retry still holds the proof it needs.
 
 Startup is deliberately asymmetric. A **fresh** start that fails rolls back
@@ -1911,7 +1953,7 @@ No CI runs the regression pack — the workflows run static checks, CodeQL, Ribb
 |---|---|
 | Picker not reacting to selection changes | Check `Application.EnableEvents`; use `DP_Start` or explicit `DP_RepairRuntime` if repair is intended |
 | Runtime state appears damaged | `DP_RepairRuntime` |
-| Stranded provider lease after VBA reset | Restart Excel; or `DP_ForceReleaseProviderLease` only when no other provider is alive |
+| Refused after a VBA reset or after another copy closed | From `v1.4.0` both recover by themselves. If the refusal stays, restart Excel; or `DP_ForceReleaseProviderLease` only when no other provider is alive |
 | Grid icon remains | `M_GridIcon_PurgeAll` |
 | Right-click entry missing | Check settings, then `M_ContextMenu_Update`; if the runtime never started, Ribbon **Reset** or `DP_Start` |
 | Keyboard shortcut missing | Check setting, then `M_KeyboardShortcut_Update` |
