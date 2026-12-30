@@ -39,8 +39,8 @@ Option Private Module
 '   Office CommandBars object model
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ShowRightClick, M_Settings_EnsureLoaded)
-'   M_DP_Lease (M_Lease_IsOwner, M_Lease_LocalOwnerId, M_Lease_ReadOwner,
-'   M_Lease_TryReclaimVanished)
+'   M_DP_Lease (M_Lease_IsOwner, M_Lease_IsOwnToken, M_Lease_LocalOwnerId,
+'   M_Lease_MayRemove, M_Lease_TryReclaimVanished)
 '
 ' NOTES
 '   The entry runs the facade callback DP_Click. Its tag keeps the legacy
@@ -55,7 +55,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-29
+'   2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -463,7 +463,7 @@ Public Sub M_ContextMenu_Remove()
 '   Visits:
 '     - every standard cell context menu
 '     - every table / list range context menu
-'   On each one removes the entries M_ContextMenu_MayRemove allows. The entry
+'   On each one removes the entries M_Lease_MayRemove allows. The entry
 '   of another copy that is running stays
 '
 ' ERROR POLICY
@@ -979,7 +979,7 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
 '   Reads the command-bar control count defensively
 '   Exits safely when command-bar controls cannot be inspected
 '   Scans the command-bar controls backwards
-'   Deletes every DatePicker entry that M_ContextMenu_MayRemove allows, except
+'   Deletes every DatePicker entry that M_Lease_MayRemove allows, except
 '   this copy's own entry when KeepOwnEntry is True
 '
 ' ERROR POLICY
@@ -994,8 +994,8 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
 '   CommandBar
 '   CommandBarControl
 '   M_ContextMenu_TryReadEntry
-'   M_ContextMenu_IsOwnToken
-'   M_ContextMenu_MayRemove
+'   M_Lease_IsOwnToken
+'   M_Lease_MayRemove
 '
 ' NOTES
 '   The backward scan is intentional because controls are deleted while the
@@ -1005,7 +1005,7 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
 '   change with localization or UI wording
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1068,9 +1068,9 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
             'Decide whether this control is an entry this call may delete
             RemoveEntry = False
             If M_ContextMenu_TryReadEntry(ControlItem, EntryToken) Then
-                RemoveEntry = M_ContextMenu_MayRemove(EntryToken)
+                RemoveEntry = M_Lease_MayRemove(EntryToken)
                 If KeepOwnEntry Then
-                    If M_ContextMenu_IsOwnToken(EntryToken) Then RemoveEntry = False
+                    If M_Lease_IsOwnToken(EntryToken) Then RemoveEntry = False
                 End If
             End If
             'Delete the entry
@@ -1147,13 +1147,13 @@ Private Function M_ContextMenu_ContainsOwnEntry(ByVal TargetCommandBar As Comman
 '   CommandBar
 '   CommandBarControl
 '   M_ContextMenu_TryReadEntry
-'   M_ContextMenu_IsOwnToken
+'   M_Lease_IsOwnToken
 '
 ' NOTES
 '   This function does not mutate the command bar
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1186,7 +1186,7 @@ Private Function M_ContextMenu_ContainsOwnEntry(ByVal TargetCommandBar As Comman
     'Stop at the first entry that carries this copy's token
         For Each ControlItem In TargetCommandBar.Controls
             If M_ContextMenu_TryReadEntry(ControlItem, EntryToken) Then
-                If M_ContextMenu_IsOwnToken(EntryToken) Then
+                If M_Lease_IsOwnToken(EntryToken) Then
                     M_ContextMenu_ContainsOwnEntry = True
                     Exit For
                 End If
@@ -1328,123 +1328,6 @@ Private Function M_ContextMenu_TryReadEntry( _
 
 End Function
 
-Private Function M_ContextMenu_IsOwnToken(ByVal EntryToken As String) As Boolean
-
-'
-'-------------------------------------------------------------------------------
-'                           IS THIS COPY'S OWN TOKEN
-'-------------------------------------------------------------------------------
-' PURPOSE
-'   Returns whether an entry token is the owner token this copy holds
-'
-' WHY THIS EXISTS
-'   A project that holds no token owns no entry. Comparing two empty strings
-'   would make every entry without a token look like its own
-'
-' INPUTS
-'   EntryToken
-'     Owner token read from an entry
-'
-' RETURNS
-'   True when this copy holds a token and the entry carries the same one
-'
-' BEHAVIOR
-'   Compares the entry token with the local owner token
-'
-' ERROR POLICY
-'   Does not raise
-'
-' DEPENDENCIES
-'   M_Lease_LocalOwnerId
-'
-' NOTES
-'   None
-'
-' Author: Daniele Penza
-' Updated: 2026-12-29
-'-------------------------------------------------------------------------------
-
-'-------------------------------------------------------------------------------
-' DECLARE
-'-------------------------------------------------------------------------------
-    Dim LocalToken              As String   'Owner token this copy holds
-
-'-------------------------------------------------------------------------------
-' COMPARE
-'-------------------------------------------------------------------------------
-    'Read the token of this copy; without one no entry is its own
-        LocalToken = M_Lease_LocalOwnerId()
-        If VBA.LenB(LocalToken) = 0 Then Exit Function
-    'Compare the entry token with it
-        M_ContextMenu_IsOwnToken = _
-            (VBA.StrComp(EntryToken, LocalToken, vbBinaryCompare) = 0)
-
-End Function
-
-Private Function M_ContextMenu_MayRemove(ByVal EntryToken As String) As Boolean
-
-'
-'-------------------------------------------------------------------------------
-'                        MAY THIS COPY REMOVE THE ENTRY
-'-------------------------------------------------------------------------------
-' PURPOSE
-'   Returns whether this copy may remove an entry with the given owner token
-'
-' WHY THIS EXISTS
-'   The tag names the product, not the copy. Removing by tag alone deletes the
-'   entry of whichever copy is running, so the token decides (#14)
-'
-' INPUTS
-'   EntryToken
-'     Owner token read from the entry. Empty for an entry added by a release
-'     without tokens
-'
-' RETURNS
-'   True when the entry is this copy's own, or when no other copy holds the
-'   runtime lease
-'   False when another copy holds the lease, or the lease cannot be read
-'
-' BEHAVIOR
-'   Allows this copy's own entry at any time. Allows any other entry when this
-'   copy owns the lease or no lease exists
-'
-' ERROR POLICY
-'   Does not raise
-'
-' DEPENDENCIES
-'   M_ContextMenu_IsOwnToken
-'   M_Lease_IsOwner
-'   M_Lease_ReadOwner
-'
-' NOTES
-'   Only one copy at a time is admitted to the runtime. While this copy holds
-'   the lease, or nobody does, an entry with another token or with none was left
-'   by a copy that no longer runs, so it is a leftover
-'
-'   Under the lease of another copy everything that is not this copy's own stays,
-'   including an entry without a token: the lease holder can be an earlier
-'   release, whose live entry has none
-'
-' Author: Daniele Penza
-' Updated: 2026-12-29
-'-------------------------------------------------------------------------------
-
-'-------------------------------------------------------------------------------
-' DECIDE
-'-------------------------------------------------------------------------------
-    'The entry of this copy can always be removed
-        If M_ContextMenu_IsOwnToken(EntryToken) Then
-            M_ContextMenu_MayRemove = True
-    'The runtime owner may remove what earlier copies left
-        ElseIf M_Lease_IsOwner() Then
-            M_ContextMenu_MayRemove = True
-    'Without the lease, a leftover is free only when nobody holds it
-        Else
-            M_ContextMenu_MayRemove = (VBA.LenB(M_Lease_ReadOwner()) = 0)
-        End If
-
-End Function
-
 '
 '-------------------------------------------------------------------------------
 '
@@ -1479,7 +1362,7 @@ Private Function M_ContextMenu_BarIsClean( _
 '
 ' RETURNS
 '   True when at least one bar resolves and none carries an entry that
-'   M_ContextMenu_MayRemove allows this copy to remove
+'   M_Lease_MayRemove allows this copy to remove
 '
 ' BEHAVIOR
 '   Resolves every bar with the name and scans each one's controls for the
@@ -1491,7 +1374,7 @@ Private Function M_ContextMenu_BarIsClean( _
 '
 ' DEPENDENCIES
 '   M_ContextMenu_GetCommandBars
-'   M_ContextMenu_MayRemove
+'   M_Lease_MayRemove
 '   DP_CONTEXT_MENU_TAG
 '
 ' NOTES
@@ -1503,7 +1386,7 @@ Private Function M_ContextMenu_BarIsClean( _
 '   integration's state also verifies its teardown
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1546,7 +1429,7 @@ Private Function M_ContextMenu_BarIsClean( _
             For Each ControlItem In TargetCommandBar.Controls
                 ControlTag = VBA.CStr(ControlItem.Tag)
                 If VBA.StrComp(ControlTag, DP_CONTEXT_MENU_TAG, vbBinaryCompare) = 0 Then
-                    If M_ContextMenu_MayRemove(VBA.CStr(ControlItem.Parameter)) Then
+                    If M_Lease_MayRemove(VBA.CStr(ControlItem.Parameter)) Then
                         ErrorNumber = vbObjectError + 2716
                         ErrorDescription = "DatePicker control remained on command bar: " & _
                             CommandBarName & " (index " & VBA.CStr(TargetCommandBar.Index) & ")"

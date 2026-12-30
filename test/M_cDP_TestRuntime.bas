@@ -930,7 +930,7 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '   owner, in both exit paths
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -950,6 +950,7 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
     Dim SavedKeyboard       As Boolean      'Keyboard shortcut setting before the suite
     Dim MenuBefore          As Long         'Right-click controls before a setter runs
     Dim IconsBefore         As Long         'Grid icons before a setter runs
+    Dim OwnerIcon           As Excel.Shape  'Stand-in for the owner's grid icon
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -969,9 +970,10 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
         SavedShowRightClick = M_Settings_GetShowRightClick()
         SavedShowGridIcon = M_Settings_GetShowGridIcon()
         SavedKeyboard = M_Settings_GetEnableKeyboardShortcut()
-    'Begin from a defined position, with no entry an earlier suite registered
+    'Begin from a defined position, with no entry or icon of an earlier suite
         TST_DP_ForceClearLeaseForTest
         TST_DP_DeleteMenuEntriesForTest
+        M_GridIcon_PurgeAll
         Set gDP_Manager = Nothing
 
 '-------------------------------------------------------------------------------
@@ -1137,8 +1139,14 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
             (M_Lease_Test_RefusalReportCount() > RefusalsBefore)
         TST_DP_AssertTrue "SetShowGridIcon True is stored under a foreign lease", _
             M_Settings_GetShowGridIcon()
-    'Give the owner a grid icon, standing in for the one its runtime holds
-        IconsBefore = TST_DP_PlantGridIconForTest()
+    'Give the owner a grid icon, standing in for the one its runtime holds. This
+    'project creates none under a foreign lease, so the shape is planted
+        Set OwnerIcon = TST_DP_AddNamedShapeForTest( _
+            gTST_DP_ScratchSheet, _
+            DP_GRID_ICON_NAME, _
+            "DatePicker Grid Entry Point | dp-owner-v1=" & OwnerToken)
+        IconsBefore = _
+            TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
         TST_DP_AssertEqualsLong "Setter setup: the owner's grid icon exists", _
             1, IconsBefore
     'Disabling from that copy must not delete the owner's icon
@@ -1162,8 +1170,16 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
             "Unchanged SetShowGridIcon keeps the owner's icon", _
             IconsBefore, _
             TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
-    'Remove the stand-in icon
+    'A direct removal and a direct purge keep it as well
+        M_GridIcon_Remove
         M_GridIcon_PurgeAll
+        TST_DP_AssertEqualsLong _
+            "A direct icon purge keeps the owner's icon under a foreign lease", _
+            IconsBefore, _
+            TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+    'Remove the stand-in icon
+        OwnerIcon.Delete
+        Set OwnerIcon = Nothing
 
 '-------------------------------------------------------------------------------
 ' FOREIGN LEASE + KEYBOARD SHORTCUT SETTER
@@ -1303,6 +1319,9 @@ SuiteExit:
     'Leave the run owning the lease, as it did before this suite
         TST_DP_ForceClearLeaseForTest
         M_Lease_TryAcquire
+    'Remove a stand-in icon that a failure left behind
+        Set OwnerIcon = Nothing
+        M_GridIcon_PurgeAll
     'Restore the integration settings as the owner, so their registrations
     'follow. Reporting is still silenced, so no setter can block on a modal
         M_Settings_SetShowRightClick SavedShowRightClick

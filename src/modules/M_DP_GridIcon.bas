@@ -14,7 +14,7 @@ Option Private Module
 '   The icon is a worksheet shape that another workbook or a user can
 '   also name DP_GridIcon. One module owns its lifecycle, placement and
 '   ownership marker, so no code touches a shape it cannot prove is
-'   its own (#57)
+'   its own (#57) or that another running copy created (#14)
 '
 ' INPUTS
 '   None at module level
@@ -26,9 +26,11 @@ Option Private Module
 '   Provides:
 '     - show, move, hide, pre-create and remove for the tracked icon
 '     - ownership markers and the refusal of foreign shapes
+'     - M_GridIcon_MayRemove, which allows this copy's own icons and
+'       leftovers and protects the icons of another running copy
 '     - M_GridIcon_PurgeAll_Impl and M_GridIcon_TryPurgeAll, which delete
-'       every owned icon in every open workbook
-'     - M_GridIcon_TryPurgeWorkbook, which deletes the owned icons of one
+'       every removable icon in every open workbook
+'     - M_GridIcon_TryPurgeWorkbook, which deletes the removable icons of one
 '       workbook when it is deactivated (#242)
 '
 ' ERROR POLICY
@@ -40,7 +42,8 @@ Option Private Module
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ShowGridIcon, M_Settings_EnsureLoaded)
 '   M_DP_Shared (DP_THEME_COLOR_HEADER)
-'   M_DP_Lease (M_Lease_LocalOwnerId, M_Lease_NewOwnerId)
+'   M_DP_Lease (M_Lease_LocalOwnerId, M_Lease_IsOwnToken,
+'   M_Lease_IsHeldByOther, M_Lease_MayRemove)
 '
 ' NOTES
 '   The icon runs the facade callback DP_Click. The image bytes live in
@@ -54,7 +57,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-11-21
+'   2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -81,7 +84,6 @@ Option Private Module
 '-------------------------------------------------------------------------------
 ' PRIVATE STATE
 '-------------------------------------------------------------------------------
-    Private mDP_GridIconOwnerToken    As String 'Durable token stamped into created grid icons, never used for admission
     Private mDP_GridIconRefusalKey    As String 'Diagnostic-only key of the last sheet where a foreign icon refused creation
     Private mDP_GridIconLastAnchorKey As String 'Last grid-icon target key
     Private mDP_GridIconLastLeft      As Double 'Last grid-icon left position
@@ -419,76 +421,6 @@ SafeExit:
 
 End Function
 
-Private Function M_GridIcon_SessionOwnerToken() As String
-
-'
-'-------------------------------------------------------------------------------
-'                         GRID ICON SESSION OWNER TOKEN
-'-------------------------------------------------------------------------------
-' PURPOSE
-'   Returns the token stamped into grid icons created by this session
-'
-' WHY THIS EXISTS
-'   mDP_RuntimeOwnerId is ephemeral and is empty whenever this project does not
-'   hold the provider lease. An icon stamped with an empty token would be born
-'   unowned, and fail-closed cleanup would then protect it from its own creator
-'   permanently. This token is therefore never empty
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   A token valid under the v1 owner-token grammar
-'
-' BEHAVIOR
-'   Seeds once from the live lease token when one is held, otherwise mints one
-'   through the same generator the lease uses, and reuses it for the session
-'
-' ERROR POLICY
-'   Never raises outward
-'
-' DEPENDENCIES
-'   M_Lease_LocalOwnerId (M_DP_Lease)
-'   mDP_GridIconOwnerToken
-'   M_Lease_NewOwnerId (M_DP_Lease)
-'
-' NOTES
-'   This is a stamping identity only. It is never consulted for admission and
-'   never compared against the lease. #14 will compare stored tokens against the
-'   live provider; nothing here should be read as ownership arbitration
-'
-'   The lease token is read through M_Lease_LocalOwnerId, so the lease state
-'   stays owned by M_DP_Lease (#57, #59)
-'
-' Author: Daniele Penza
-' Updated: 2026-11-21
-'-------------------------------------------------------------------------------
-
-'-------------------------------------------------------------------------------
-' RESOLVE THE SESSION TOKEN
-'-------------------------------------------------------------------------------
-    'Never let token resolution raise into a caller
-        On Error Resume Next
-    'Reuse the token already minted for this session
-        If VBA.LenB(mDP_GridIconOwnerToken) > 0 Then
-            M_GridIcon_SessionOwnerToken = mDP_GridIconOwnerToken
-            Err.Clear
-            Exit Function
-        End If
-    'Prefer the live lease token when this project holds the lease
-        If VBA.LenB(M_Lease_LocalOwnerId()) > 0 Then
-            mDP_GridIconOwnerToken = M_Lease_LocalOwnerId()
-        Else
-            'Mint a token through the same generator the lease uses
-            mDP_GridIconOwnerToken = M_Lease_NewOwnerId()
-        End If
-    'Return the resolved token
-        M_GridIcon_SessionOwnerToken = mDP_GridIconOwnerToken
-    'Clear any suppressed resolution error
-        Err.Clear
-
-End Function
-
 Private Function M_GridIcon_BuildOwnerMarker() As String
 
 '
@@ -510,7 +442,7 @@ Private Function M_GridIcon_BuildOwnerMarker() As String
 '
 ' BEHAVIOR
 '   Concatenates the human-readable base, the versioned schema tag and the
-'   session owner token
+'   owner token this copy holds
 '
 ' ERROR POLICY
 '   Never raises outward
@@ -518,15 +450,18 @@ Private Function M_GridIcon_BuildOwnerMarker() As String
 ' DEPENDENCIES
 '   DP_GRID_ICON_ALT_BASE
 '   DP_GRID_ICON_OWNER_TAG
-'   M_GridIcon_SessionOwnerToken
+'   M_Lease_LocalOwnerId
 '
 ' NOTES
 '   The human phrase stays at the front so assistive technology announces
 '   something meaningful before the machine token. Formalizing or relocating the
 '   accessible representation belongs to #29
 '
+'   Without a token the marker is incomplete and proves nothing. Callers create
+'   and mark icons only while this copy holds a token
+'
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -537,7 +472,7 @@ Private Function M_GridIcon_BuildOwnerMarker() As String
     'Compose the versioned marker
         M_GridIcon_BuildOwnerMarker = DP_GRID_ICON_ALT_BASE & _
             DP_GRID_ICON_OWNER_TAG & _
-            M_GridIcon_SessionOwnerToken()
+            M_Lease_LocalOwnerId()
     'Clear any suppressed construction error
         Err.Clear
 
@@ -719,8 +654,9 @@ ExitProcedure:
 
 End Function
 
-Private Function M_GridIcon_IsOwnedShape(ByVal TargetShape As Excel.Shape) As Boolean
-
+Private Function M_GridIcon_IsOwnedShape( _
+    ByVal TargetShape As Excel.Shape, _
+    ByRef OwnerToken As String) As Boolean
 '
 '-------------------------------------------------------------------------------
 '                           GRID ICON IS OWNED SHAPE
@@ -739,6 +675,9 @@ Private Function M_GridIcon_IsOwnedShape(ByVal TargetShape As Excel.Shape) As Bo
 ' INPUTS
 '   TargetShape
 '     Shape to inspect
+'
+'   OwnerToken
+'     Receives the owner token of a v1 marker; empty for any other shape
 '
 ' RETURNS
 '   True only when ownership is proven
@@ -762,17 +701,19 @@ Private Function M_GridIcon_IsOwnedShape(ByVal TargetShape As Excel.Shape) As Bo
 '   #53 and are recognized as product-owned so the component does not abandon
 '   icons it created before the marker existed
 '
-'   Ownership here is product-level by design until #14, which is what allows a
-'   stale icon left by a crashed provider to be reclaimed. #14 narrows the
-'   predicate to token equality without changing the carrier
+'   Ownership here is product-level: the icon of any DatePicker copy passes.
+'   Which copy it belongs to is decided by the token, in M_GridIcon_MayRemove,
+'   the only caller (#14)
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_IsOwnedShape"    'Current procedure name
+
     Dim ShapeName       As String       'Name read from the shape
     Dim MarkerText      As String       'Alternative text read from the shape
 
@@ -783,6 +724,7 @@ Private Function M_GridIcon_IsOwnedShape(ByVal TargetShape As Excel.Shape) As Bo
         On Error Resume Next
     'Fail closed until ownership is proven
         M_GridIcon_IsOwnedShape = False
+        OwnerToken = VBA.vbNullString
     'Exit when no shape was supplied
         If TargetShape Is Nothing Then GoTo ExitProcedure
     'Read the shape name, treating an unreadable shape as foreign
@@ -798,7 +740,8 @@ Private Function M_GridIcon_IsOwnedShape(ByVal TargetShape As Excel.Shape) As Bo
             End If
         End If
     'Accept a shape carrying a valid v1 owner token
-        If VBA.LenB(M_GridIcon_ReadOwnerToken(TargetShape)) > 0 Then
+        OwnerToken = M_GridIcon_ReadOwnerToken(TargetShape)
+        If VBA.LenB(OwnerToken) > 0 Then
             M_GridIcon_IsOwnedShape = True
             GoTo ExitProcedure
         End If
@@ -820,54 +763,116 @@ ExitProcedure:
 
 End Function
 
-Private Function M_GridIcon_ResolveOwnedShape( _
+Private Function M_GridIcon_MayRemove(ByVal TargetShape As Excel.Shape) As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                         MAY THIS COPY REMOVE THE ICON
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether this copy may delete or replace a shape as a grid icon
+'
+' WHY THIS EXISTS
+'   A DatePicker marker proves the product, not the copy. Cleanup by product
+'   deleted the icons of every copy in every open workbook, so the token now
+'   decides which of them this copy may take (#14)
+'
+' INPUTS
+'   TargetShape
+'     Shape to inspect
+'
+' RETURNS
+'   True for this copy's own icon, and for a leftover while no other copy runs
+'   False for any shape that is not a DatePicker icon, and for the icon of
+'   another copy while that copy, or any other, holds the runtime lease
+'
+' BEHAVIOR
+'   Requires M_GridIcon_IsOwnedShape, then applies M_Lease_MayRemove to the
+'   token of the marker. A legacy v0 icon has no token, so it is a leftover
+'
+' ERROR POLICY
+'   Does not raise. An unreadable shape or lease reports False
+'
+' DEPENDENCIES
+'   M_GridIcon_IsOwnedShape
+'   M_Lease_MayRemove
+'
+' NOTES
+'   This copy's own icon is decided without reading the lease, so the selection
+'   path pays nothing for the rule
+'
+' Author: Daniele Penza
+' Updated: 2026-12-30
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_MayRemove"    'Current procedure name
+
+    Dim OwnerToken              As String   'Owner token read from the marker
+
+'-------------------------------------------------------------------------------
+' DECIDE
+'-------------------------------------------------------------------------------
+    'Only a proven DatePicker icon can be removed, and then the token decides
+        If M_GridIcon_IsOwnedShape(TargetShape, OwnerToken) Then
+            M_GridIcon_MayRemove = M_Lease_MayRemove(OwnerToken)
+        End If
+
+End Function
+
+Private Function M_GridIcon_ResolveRemovable( _
     ByVal TargetSheet As Excel.Worksheet, _
     ByRef ForeignShapePresent As Boolean) As Excel.Shape
 '
 '-------------------------------------------------------------------------------
-'                         GRID ICON RESOLVE OWNED SHAPE
+'                        RESOLVE THE REMOVABLE GRID ICON
 '-------------------------------------------------------------------------------
 ' PURPOSE
 '   Resolves the canonical grid icon on a worksheet, reporting separately when a
-'   same-named shape exists but is not owned
+'   same-named shape exists that this copy must leave alone
 '
 ' WHY THIS EXISTS
-'   Callers need three answers, not two: an owned icon to reuse, no shape at all,
-'   or a foreign shape that must be left completely alone. Collapsing the last
-'   two would let creation overwrite a user shape
+'   Callers need three answers, not two: an icon to reuse or replace, no shape
+'   at all, or a foreign shape that must be left completely alone. Collapsing the
+'   last two would let creation overwrite a user shape
 '
 ' INPUTS
 '   TargetSheet
 '     Worksheet to inspect
 '
 '   ForeignShapePresent
-'     Set True when a same-named shape exists and ownership is not proven
+'     Set True when a same-named shape exists that is not a DatePicker icon, or
+'     that belongs to another running copy
 '
 ' RETURNS
-'   The owned shape, or Nothing
+'   This copy's own icon or a leftover, or Nothing
 '
 ' BEHAVIOR
-'   Looks the shape up by canonical name and routes it through the ownership
-'   predicate without touching it
+'   Looks the shape up by canonical name and routes it through
+'   M_GridIcon_MayRemove without touching it
 '
 ' ERROR POLICY
 '   Never raises outward. A lookup failure reports no shape and no collision
 '
 ' DEPENDENCIES
 '   DP_GRID_ICON_NAME
-'   M_GridIcon_IsOwnedShape
+'   M_GridIcon_MayRemove
 '
 ' NOTES
 '   This routine reads only. It must never modify the shape it inspects, because
 '   the foreign case is decided by what it finds
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_ResolveRemovable"    'Current procedure name
+
     Dim CandidateShape  As Excel.Shape  'Same-named shape found on the worksheet
 
 '-------------------------------------------------------------------------------
@@ -888,9 +893,9 @@ Private Function M_GridIcon_ResolveOwnedShape( _
             Set CandidateShape = Nothing
             GoTo ExitProcedure
         End If
-    'Return an owned icon, or report a foreign collision
-        If M_GridIcon_IsOwnedShape(CandidateShape) Then
-            Set M_GridIcon_ResolveOwnedShape = CandidateShape
+    'Return a removable icon, or report a foreign collision
+        If M_GridIcon_MayRemove(CandidateShape) Then
+            Set M_GridIcon_ResolveRemovable = CandidateShape
         Else
             ForeignShapePresent = True
         End If
@@ -951,7 +956,7 @@ Private Sub M_GridIcon_ReportForeignShape( _
 '   visible name can be renamed and can collide across workbooks
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -979,7 +984,7 @@ Private Sub M_GridIcon_ReportForeignShape( _
         Debug.Print EntryPoint & _
             " | Refused | A shape named " & DP_GRID_ICON_NAME & _
             " exists on " & TargetSheet.Name & _
-            " without DatePicker ownership; it was left untouched"
+            " that this DatePicker copy does not own; it was left untouched"
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1070,7 +1075,8 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 '
 ' BEHAVIOR
 '   Ensures settings are loaded
-'   Removes the icon and exits when the grid-icon feature is disabled
+'   Hides the icon and exits when the grid-icon feature is disabled, or when
+'   this copy holds no owner token
 '   Resolves the target cell from TargetCell or ActiveCell
 '   Normalizes the target to the first physical cell
 '   Normalizes merged cells to the top-left cell of the merge area
@@ -1078,7 +1084,8 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 '   Calculates the icon position
 '   Reuses the tracked icon when it belongs to the target worksheet
 '   Deletes the tracked icon when it belongs to another worksheet
-'   Reuses a same-named target-sheet icon when available
+'   Reuses this copy's own target-sheet icon when available
+'   Leaves a leftover icon to the creation path, which replaces it
 '   Updates only changed icon properties where practical
 '   Creates the icon only when no reusable target-sheet shape exists
 '
@@ -1092,6 +1099,10 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 '   M_Settings_EnsureLoaded
 '   M_GridIcon_Hide
 '   M_GridIcon_Create
+'   M_GridIcon_ReadOwnerToken
+'   M_GridIcon_ResolveRemovable
+'   M_Lease_LocalOwnerId
+'   M_Lease_IsOwnToken
 '   M_GetQualifiedMacroName
 '   DP_GRID_ICON_NAME
 '   gDP_ShowGridIcon
@@ -1114,14 +1125,18 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 '   The icon is still brought to front on each move because other worksheet
 '   shapes may have changed z-order since the last selection event
 '
+'   The admission gate reads only the local token, so this path does not read
+'   the lease. M_GridIcon_Create checks the lease before it adds a shape
+'
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_GridIcon_ShowOrMove"
+    Const PROC_NAME             As String = "M_DP_GridIcon.M_GridIcon_ShowOrMove"   'Current procedure name
+
     Const ICON_SIZE             As Double = 24#                     'Grid icon size in points
     Const ICON_GAP              As Double = 5#                      'Gap between target cell and icon
 
@@ -1130,7 +1145,7 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
     Dim AnchorKey               As String            'Stable same-target cache key
 
     Dim CandidateShape          As Excel.Shape       'Existing reusable icon candidate
-    Dim ForeignIconPresent      As Boolean           'True when a same-named shape is not DatePicker-owned
+    Dim ForeignIconPresent      As Boolean           'True when a same-named shape must be left alone
     Dim OwnerMarker             As String            'Ownership marker written into DatePicker icons
     Dim IconLeft                As Double            'Icon left position
     Dim IconTop                 As Double            'Icon top position
@@ -1164,9 +1179,8 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 '-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Build ownership marker"
-    'Build the marker before any shape is inspected or normalized. Normalizing
-    'an adopted icon writes this value, so an empty marker here would strip the
-    'ownership evidence off an icon this component legitimately owns
+    'Build the marker before any shape is inspected or normalized. The tracked
+    'icon is marked again with it when this copy's token has changed since
         OwnerMarker = M_GridIcon_BuildOwnerMarker()
 
 '-------------------------------------------------------------------------------
@@ -1174,8 +1188,19 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
 '-------------------------------------------------------------------------------
     'Track the current handler step
         HandlerStep = "Check grid-icon feature flag"
-    'Remove any stale icon and exit when the feature is disabled
+    'Hide the icon and exit when the feature is disabled
         If Not gDP_ShowGridIcon Then
+            M_GridIcon_Hide
+            GoTo CleanExit
+        End If
+
+'-------------------------------------------------------------------------------
+' ADMISSION GATE
+'-------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Check runtime admission"
+    'Hide the icon and exit when this copy has no token to mark it with
+        If VBA.LenB(M_Lease_LocalOwnerId()) = 0 Then
             M_GridIcon_Hide
             GoTo CleanExit
         End If
@@ -1324,16 +1349,17 @@ Public Sub M_GridIcon_ShowOrMove(Optional ByVal TargetCell As Excel.Range)
     'Track the current handler step
         HandlerStep = "Resolve same-sheet icon"
     'Try to reuse a same-named shape on the target worksheet, but only when it
-    'is proven DatePicker-owned. A same-named foreign shape must not be moved,
-    'resized, rebound, re-marked or deleted
+    'is this copy's own icon. A foreign shape, or the icon of another running
+    'copy, must not be moved, resized, rebound, re-marked or deleted
         If CandidateShape Is Nothing Then
             'Suppress missing-shape lookup errors
             On Error Resume Next
-            'Resolve an owned same-sheet icon, reporting a foreign collision
-            Set CandidateShape = M_GridIcon_ResolveOwnedShape( _
+            'Resolve a removable same-sheet icon, reporting a foreign collision
+            Set CandidateShape = M_GridIcon_ResolveRemovable( _
                 TargetSheet, ForeignIconPresent)
-            'Resolve whether a reusable same-sheet icon was found
-            HasReusableIcon = Not (CandidateShape Is Nothing)
+            'Reuse it only when this copy created it; creation replaces a leftover
+            HasReusableIcon = M_Lease_IsOwnToken( _
+                M_GridIcon_ReadOwnerToken(CandidateShape))
             'Clear lookup failures
             If Err.Number <> 0 Then
                 Err.Clear
@@ -1550,14 +1576,16 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
 '
 ' BEHAVIOR
 '   Ensures settings are loaded
-'   Hides the current icon and exits when the grid-icon feature is disabled
+'   Hides the current icon and exits when the grid-icon feature is disabled,
+'   when this copy holds no owner token, or when another copy holds the runtime
 '   Resolves and normalizes the anchor cell
 '   Calculates the icon position
 '   Resolves the embedded PNG file as the primary icon source
 '   Creates a hidden temporary worksheet shape
 '   Applies the embedded PNG picture icon when available
 '   Falls back to the built-in font glyph only when the PNG path fails
-'   Replaces the previous stable icon only after the new icon is prepared
+'   Replaces the previous stable icon, this copy's own or a leftover, only
+'   after the new icon is prepared
 '   Restores Application.ScreenUpdating deterministically
 '
 ' ERROR POLICY
@@ -1573,6 +1601,10 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
 '   M_Settings_EnsureLoaded
 '   M_GridIcon_Hide
 '   M_GridIcon_EnsureEmbeddedIconFile
+'   M_GridIcon_MayRemove
+'   M_GridIcon_ResolveRemovable
+'   M_Lease_LocalOwnerId
+'   M_Lease_IsHeldByOther
 '   M_GetQualifiedMacroName
 '   DP_GRID_ICON_NAME
 '   DP_GRID_ICON_FONT_NAME
@@ -1602,22 +1634,23 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
 '   This routine is the cold creation / recreation path
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-30
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_GridIcon_Create"
-    Const ICON_SIZE             As Double = 24#
-    Const ICON_GAP              As Double = 5#
+    Const PROC_NAME             As String = "M_DP_GridIcon.M_GridIcon_Create"   'Current procedure name
+
+    Const ICON_SIZE             As Double = 24#     'Grid icon size in points
+    Const ICON_GAP              As Double = 5#      'Gap between target cell and icon
 
     Dim AnchorCell              As Excel.Range      'Resolved anchor cell
     Dim TargetSheet             As Excel.Worksheet  'Worksheet receiving the icon
     Dim NewIconShape            As Excel.Shape      'New temporary icon shape
-    Dim ExistingIconShape       As Excel.Shape      'Owned icon already holding the canonical name
+    Dim ExistingIconShape       As Excel.Shape      'Removable icon already holding the canonical name
     Dim PendingShape            As Excel.Shape      'Stale pending icon left by an interrupted run
-    Dim ForeignIconPresent      As Boolean          'True when a same-named shape is not DatePicker-owned
+    Dim ForeignIconPresent      As Boolean          'True when a same-named shape must be left alone
     Dim OwnerMarker             As String           'Ownership marker written into DatePicker icons
     Dim IconLeft                As Double           'Icon left position
     Dim IconTop                 As Double           'Icon top position
@@ -1660,6 +1693,18 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
         HandlerStep = "Check grid-icon feature flag"
     'Hide any reusable icon and exit when the feature is disabled
         If Not gDP_ShowGridIcon Then
+            M_GridIcon_Hide
+            GoTo CleanExit
+        End If
+
+'-------------------------------------------------------------------------------
+' ADMISSION GATE
+'-------------------------------------------------------------------------------
+    'Track the current handler step
+        HandlerStep = "Check runtime admission"
+    'Create nothing without a token to mark the icon with, or while another copy
+    'holds the runtime
+        If VBA.LenB(M_Lease_LocalOwnerId()) = 0 Or M_Lease_IsHeldByOther() Then
             M_GridIcon_Hide
             GoTo CleanExit
         End If
@@ -1742,7 +1787,7 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
     'Track the current handler step
         HandlerStep = "Resolve embedded icon file"
     'Start with no resolved picture icon
-        IconFilePath = vbNullString
+        IconFilePath = VBA.vbNullString
     'Suppress embedded-icon materialization errors and allow fallback only if needed
         On Error Resume Next
     'Resolve or create the embedded temporary icon file
@@ -1783,9 +1828,9 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
         Set PendingShape = Nothing
         Set PendingShape = TargetSheet.Shapes(TempShapeName)
         Err.Clear
-    'Delete it only when DatePicker ownership is proven
+    'Delete it only when this copy may remove it
         If Not PendingShape Is Nothing Then
-            If M_GridIcon_IsOwnedShape(PendingShape) Then
+            If M_GridIcon_MayRemove(PendingShape) Then
                 PendingShape.Delete
             End If
         End If
@@ -1840,7 +1885,7 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
                 'Suppress picture-fill errors so glyph remains an emergency fallback
                 On Error Resume Next
                 'Clear any fallback text before applying the picture
-                NewIconShape.TextFrame2.TextRange.Text = vbNullString
+                NewIconShape.TextFrame2.TextRange.Text = VBA.vbNullString
                 'Apply the embedded PNG as the icon fill
                 NewIconShape.Fill.UserPicture IconFilePath
                 'Store whether picture application succeeded
@@ -1885,7 +1930,7 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
             'Suppress glyph-formatting errors because the shape itself remains usable
             On Error Resume Next
             'Clear existing text
-            NewIconShape.TextFrame2.TextRange.Text = vbNullString
+            NewIconShape.TextFrame2.TextRange.Text = VBA.vbNullString
             'Apply the calendar glyph
             NewIconShape.TextFrame2.TextRange.Text = VBA.ChrW$(DP_GRID_ICON_CALENDAR_CODEPOINT)
             'Apply the glyph font name
@@ -1919,7 +1964,7 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
         HandlerStep = "Replace old icon"
     'Resolve whether the canonical name is already taken, and by whom, before
     'anything is deleted or promoted
-        Set ExistingIconShape = M_GridIcon_ResolveOwnedShape( _
+        Set ExistingIconShape = M_GridIcon_ResolveRemovable( _
             TargetSheet, ForeignIconPresent)
     'Abandon this creation when a foreign shape holds the canonical name. The
     'pending shape is discarded rather than promoted over the user's shape
@@ -1941,7 +1986,7 @@ Private Sub M_GridIcon_Create(Optional ByVal TargetCell As Excel.Range)
         If M_GridIcon_TrackedShapeIsLive() Then
             gDP_GridIconShape.Delete
         End If
-    'Delete the same-named icon only when it is proven DatePicker-owned
+    'Delete the same-named icon, this copy's own or a leftover
         If Not ExistingIconShape Is Nothing Then
             ExistingIconShape.Delete
         End If
@@ -1994,6 +2039,10 @@ CleanExit:
     'Release local references
         Set NewIconShape = Nothing
     'Release local references
+        Set ExistingIconShape = Nothing
+    'Release local references
+        Set PendingShape = Nothing
+    'Release local references
         Set TargetSheet = Nothing
     'Release local references
         Set AnchorCell = Nothing
@@ -2034,6 +2083,10 @@ FailSafe:
             " | " & ErrorDescription
     'Release local references
         Set NewIconShape = Nothing
+    'Release local references
+        Set ExistingIconShape = Nothing
+    'Release local references
+        Set PendingShape = Nothing
     'Release local references
         Set TargetSheet = Nothing
     'Release local references
@@ -2207,6 +2260,7 @@ Private Function M_GridIcon_TrackedShapeIsLive() As Boolean
 '
 ' DEPENDENCIES
 '   gDP_GridIconShape
+'   M_GridIcon_MayRemove
 '
 ' NOTES
 '   .Name is used as the probe because it is cheap and any surviving shape
@@ -2218,12 +2272,14 @@ Private Function M_GridIcon_TrackedShapeIsLive() As Boolean
 '   signal
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_GridIcon.M_GridIcon_TrackedShapeIsLive"    'Current procedure name
+
     Dim ProbeName       As String       'Probed shape name, discarded
 
 '-------------------------------------------------------------------------------
@@ -2247,10 +2303,10 @@ Private Function M_GridIcon_TrackedShapeIsLive() As Boolean
             Set gDP_GridIconShape = Nothing
             Exit Function
         End If
-    'Drop a reference to a shape this component cannot prove it owns. A live
-    'reference with a matching name is not ownership, and downstream callers
-    'delete through this result
-        If Not M_GridIcon_IsOwnedShape(gDP_GridIconShape) Then
+    'Drop a reference to a shape this copy may not remove. A live reference with
+    'a matching name is not ownership: another copy can have marked the shape as
+    'its own since, and downstream callers delete through this result
+        If Not M_GridIcon_MayRemove(gDP_GridIconShape) Then
             Err.Clear
             Set gDP_GridIconShape = Nothing
             Exit Function
@@ -2287,7 +2343,8 @@ Public Sub M_GridIcon_Remove()
 '   Deletes the tracked DatePicker icon shape when available
 '   Clears the tracked icon reference regardless of deletion result
 '   Attempts to resolve the active worksheet
-'   Attempts to resolve a same-named icon from the active worksheet
+'   Attempts to resolve a same-named icon from the active worksheet, this copy's
+'   own or a leftover
 '   Deletes the active-sheet fallback icon when found
 '   Logs non-trivial cleanup failures to the Immediate Window
 '
@@ -2303,6 +2360,7 @@ Public Sub M_GridIcon_Remove()
 ' DEPENDENCIES
 '   gDP_GridIconShape
 '   DP_GRID_ICON_NAME
+'   M_GridIcon_ResolveRemovable
 '   Excel Shapes object model
 '
 ' NOTES
@@ -2315,18 +2373,18 @@ Public Sub M_GridIcon_Remove()
 '   print, teardown, or regression reset
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-27
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME                 As String = "M_GridIcon_Remove" 'Current procedure name
+    Const PROC_NAME                 As String = "M_DP_GridIcon.M_GridIcon_Remove"   'Current procedure name
 
     Dim ActiveSheetObject           As Object       'Current active sheet object
     Dim ActiveWorksheet             As Worksheet    'Current active worksheet
     Dim FallbackShape               As Shape        'Same-named active-sheet fallback shape
-    Dim FallbackShapeIsForeign      As Boolean      'True when the same-named shape is not DatePicker-owned
+    Dim FallbackShapeIsForeign      As Boolean      'True when the same-named shape must be left alone
 
     Dim TrackedErrNumber                As Long     'Tracked-shape deletion error number
     Dim TrackedErrDescription           As String   'Tracked-shape deletion error description
@@ -2382,10 +2440,10 @@ Public Sub M_GridIcon_Remove()
 '-------------------------------------------------------------------------------
 ' RESOLVE ACTIVE-SHEET FALLBACK SHAPE
 '-------------------------------------------------------------------------------
-    'Resolve a same-named icon from the active worksheet, but only when it is
-    'proven DatePicker-owned. A foreign same-named shape is left untouched
+    'Resolve a same-named icon from the active worksheet, but only when this copy
+    'may remove it. A foreign same-named shape is left untouched
         If Not ActiveWorksheet Is Nothing Then
-            Set FallbackShape = M_GridIcon_ResolveOwnedShape( _
+            Set FallbackShape = M_GridIcon_ResolveRemovable( _
                 ActiveWorksheet, FallbackShapeIsForeign)
             Err.Clear
         End If
@@ -2511,8 +2569,8 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
 '                    DELETE OWNED GRID ICONS IN ONE WORKBOOK
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Deletes every proven DatePicker-owned grid icon, canonical and pending, from
-'   every worksheet of one workbook
+'   Deletes every DatePicker grid icon this copy may remove, canonical and
+'   pending, from every worksheet of one workbook
 '
 ' WHY THIS EXISTS
 '   #53 established that the shape name selects candidates and never proves
@@ -2533,19 +2591,19 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
 '     Receives the description of the first deletion failure observed
 '
 ' RETURNS
-'   True when every owned icon of either name was deleted
+'   True when every icon of either name that this copy may remove was deleted
 '
 ' BEHAVIOR
 '   Walks each worksheet backwards through its Shapes collection, reads each
 '   shape name once and, for a shape named DP_GRID_ICON_NAME or its pending
-'   name, deletes it only when M_GridIcon_IsOwnedShape proves ownership
+'   name, deletes it only when M_GridIcon_MayRemove allows it
 '
 ' ERROR POLICY
 '   Never raises outward. A deletion that fails is recorded and the walk
 '   continues. An unexpected failure ends the walk and returns False
 '
 ' DEPENDENCIES
-'   M_GridIcon_IsOwnedShape
+'   M_GridIcon_MayRemove
 '   DP_GRID_ICON_NAME
 '   DP_GRID_ICON_PENDING_SUFFIX
 '
@@ -2557,11 +2615,14 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
 '   A shape whose ownership cannot be proven is left completely untouched, which
 '   is the #53 contract: an unrelated user shape sharing either name survives
 '
+'   The icon of another running copy stays as well and is not a failure: it is
+'   not a leftover of this copy (#14)
+'
 '   Replaces M_GridIcon_TryDeleteOwnedNameAcrossWorkbook, which handled one
 '   name per walk
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-06
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2574,8 +2635,8 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
     Dim ShapeIndex              As Long             'Current index, walked backwards
     Dim ShapeName               As String           'Name of the current shape
     Dim PendingName             As String           'Name an icon holds while created
-    Dim DeleteErrNumber         As Long             'Failure number of one deletion
-    Dim DeleteErrDescription    As String           'Failure description of one deletion
+    Dim DeleteErrNumber         As Long             'Failure number of one deletion or of the walk
+    Dim DeleteErrDescription    As String           'Failure description of one deletion or of the walk
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2604,10 +2665,10 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
                 'Read the shape and its name once
                 Set CurShape = CurWorksheet.Shapes(ShapeIndex)
                 ShapeName = VBA.CStr(CurShape.Name)
-                'Delete a shape of either icon name only when it is proven owned
+                'Delete a shape of either icon name only when this copy may
                 If VBA.StrComp(ShapeName, DP_GRID_ICON_NAME, vbBinaryCompare) = 0 Or _
                     VBA.StrComp(ShapeName, PendingName, vbBinaryCompare) = 0 Then
-                    If M_GridIcon_IsOwnedShape(CurShape) Then
+                    If M_GridIcon_MayRemove(CurShape) Then
                         On Error Resume Next
                         Err.Clear
                         CurShape.Delete
@@ -2642,10 +2703,14 @@ Private Function M_GridIcon_TryDeleteOwnedIconsInWorkbook( _
 ' ERROR HANDLER
 '-------------------------------------------------------------------------------
 ErrorHandler:
+    'Capture the error number
+        DeleteErrNumber = Err.Number
+    'Capture the error description
+        DeleteErrDescription = Err.Description
     'Record the unexpected failure unless a deletion failure came first
         If M_GridIcon_TryDeleteOwnedIconsInWorkbook Then
-            ErrorNumber = Err.Number
-            ErrorDescription = Err.Description
+            ErrorNumber = DeleteErrNumber
+            ErrorDescription = DeleteErrDescription
         End If
     'Release object references
         Set CurShape = Nothing

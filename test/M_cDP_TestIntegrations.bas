@@ -74,8 +74,8 @@ Public Sub TST_DP_RunSuite_GridIcon()
 '                                GRID ICON SUITE
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Validates in-grid DatePicker icon creation, movement, removal, purge and
-'   shape ownership
+'   Validates in-grid DatePicker icon creation, movement, removal, purge, shape
+'   ownership and the separation between two copies
 '
 ' WHY THIS EXISTS
 '   The grid icon is a high-frequency worksheet shape that is sensitive to stale
@@ -92,14 +92,20 @@ Public Sub TST_DP_RunSuite_GridIcon()
 '   asserts single-instance reuse after a move, removes it, creates it again
 '   for a hard purge check, and verifies disabled-feature behavior
 '
+'   Verifies that foreign shapes survive every path, that leftovers are
+'   reclaimed, and, through TST_DP_GridIcon_CheckOwnership, that a copy leaves
+'   the icons of another running copy alone
+'
 ' ERROR POLICY
-'   Records suite-level failures and continues
+'   Records suite-level failures and continues. The failure path restores the
+'   provider lease, which the ownership checks hand to another copy
 '
 ' DEPENDENCIES
 '   M_GridIcon_ShowOrMove
 '   M_GridIcon_Remove
 '   M_GridIcon_PurgeAll
 '   M_GridIcon_EnsureEmbeddedIconFile
+'   TST_DP_GridIcon_CheckOwnership
 '   gDP_ShowGridIcon
 '   DP_GRID_ICON_NAME
 '
@@ -108,7 +114,7 @@ Public Sub TST_DP_RunSuite_GridIcon()
 '   triggering the settings setter side effects during the test
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-30
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -385,9 +391,9 @@ Public Sub TST_DP_RunSuite_GridIcon()
 '-------------------------------------------------------------------------------
 ' MARKED SHAPES ARE RECLAIMABLE
 '-------------------------------------------------------------------------------
-    'A valid v1 marker carrying another provider's token is reclaimable under the
-    'exclusive-provider model, which is what allows a crashed provider's icon to
-    'be cleaned up. #14 narrows this to token equality
+    'A valid v1 marker carrying another token is a leftover while this project
+    'holds the lease, which is what allows a crashed copy's icon to be cleaned
+    'up. TST_DP_GridIcon_CheckOwnership covers the lease of another copy
         ForeignShape.AlternativeText = _
             "DatePicker Grid Entry Point | dp-owner-v1=20200101010101-00000000-DEADBEEF"
         M_GridIcon_PurgeAll
@@ -528,6 +534,13 @@ Public Sub TST_DP_RunSuite_GridIcon()
             Not TST_DP_WorkbookIsOpen(ProbeWorkbookName)
 
 '-------------------------------------------------------------------------------
+' ICONS OF ANOTHER COPY
+'-------------------------------------------------------------------------------
+    'Run the token checks, which end with this project owning the lease again
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        TST_DP_GridIcon_CheckOwnership
+
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
     'Exit after the suite completes
@@ -560,11 +573,276 @@ SuiteFail:
         Set ProbeSheet = Nothing
         TST_DP_CloseProbeWorkbook ProbeWorkbook
         Err.Clear
+    'Take the lease back in case the ownership checks stopped halfway, then
+    'remove the icons they planted
+        TST_DP_ForceClearLeaseForTest
+        M_Lease_Test_ClearOwnerToken
+        M_Lease_TryAcquire
+        M_GridIcon_PurgeAll
+        Err.Clear
     'Record the suite-level failure from the captured values
         TST_DP_RecordFail "GridIcon suite failed", _
             "Error " & VBA.CStr(SavedErrNumber) & " - " & SavedErrDescription & _
             " | Source=" & SavedErrSource
         Err.Clear
+
+End Sub
+
+Private Sub TST_DP_GridIcon_CheckOwnership()
+
+'
+'-------------------------------------------------------------------------------
+'                           CHECK GRID ICON OWNERSHIP
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Validates that a grid icon carries the owner token of the copy that created
+'   it, and that a copy deletes only its own icons and leftovers
+'
+' WHY THIS EXISTS
+'   Two copies of the DatePicker give their icons one name. Cleanup by product
+'   deleted the icons of whichever copy was running, in every open workbook, and
+'   the show path took them over (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   As the owner: asserts that a new icon carries the lease token; that showing
+'   the icon replaces one with a dead token and one with the legacy marker; and
+'   that a lease reclaimed after it vanished keeps the token and the icon
+'
+'   After a forced release: asserts that the icon is hidden, not duplicated, and
+'   is marked with the new token once the lease is acquired again
+'
+'   Under the lease of another copy: asserts that a purge takes this copy's own
+'   icon, keeps the other copy's canonical and pending icons and a legacy one,
+'   and still reports success; and that the show, pre-create and remove paths
+'   neither add an icon nor touch those, with and without a token
+'
+'   With no lease at all: asserts that a copy without a token creates nothing
+'   and that a purge then takes every leftover
+'
+' ERROR POLICY
+'   Has no handler: an error propagates to the GridIcon suite, which records it
+'   and restores the lease
+'
+' DEPENDENCIES
+'   M_GridIcon_ShowOrMove
+'   M_GridIcon_PreCreateHidden
+'   M_GridIcon_Remove
+'   M_GridIcon_TryPurgeAll
+'   M_Lease_TryAcquire
+'   M_Lease_TryReclaimVanished
+'   M_Lease_Test_ClearOwnerToken
+'   DP_ForceReleaseProviderLease
+'   TST_DP_AddNamedShapeForTest
+'   TST_DP_CountIconsByMarkerForTest
+'   TST_DP_CountNamedShapes
+'   TST_DP_SetLeaseOwnerForTest
+'   TST_DP_ForceClearLeaseForTest
+'   TST_DP_ReadLeaseOwnerForTest
+'
+' NOTES
+'   One project cannot be two copies. The other copy is represented by its
+'   lease token and its icons, which is all the icon code can see of it
+'
+'   Called only by TST_DP_RunSuite_GridIcon. On exit this project owns the lease
+'   and no DatePicker icon remains
+'
+' Author: Daniele Penza
+' Updated: 2026-12-30
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestIntegrations.TST_DP_GridIcon_CheckOwnership" 'Current procedure name
+
+    Const LEGACY_MARKER As String = "DatePicker Grid Entry Point"               'Marker of an icon without a token
+    Const TOKEN_TAG     As String = " | dp-owner-v1="                           'Text between the base marker and the token
+    Const OTHER_TOKEN   As String = "20200101010101-00000000-DEADBEEF"          'Well-formed token of the other copy
+
+    Dim OwnToken        As String           'Lease token of this project
+    Dim OwnMarker       As String           'Marker of an icon this project creates
+    Dim EarlierMarker   As String           'Marker used before the forced release
+    Dim OtherMarker     As String           'Marker of an icon of the other copy
+    Dim OtherIcon       As Excel.Shape      'Icon of the other copy
+    Dim OtherLeft       As Double           'Its left position before this copy runs
+    Dim OtherAction     As String           'Its OnAction before this copy runs
+    Dim Purged          As Boolean          'Outcome of the verified purge
+    Dim PurgeErrNumber  As Long             'Failure number of the verified purge
+    Dim PurgeErrText    As String           'Failure description of the verified purge
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Begin as the runtime owner with no icon in the host workbook
+        TST_DP_ForceClearLeaseForTest
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_AssertTrue "Icon ownership setup acquires a free lease", _
+            M_Lease_TryAcquire()
+        gDP_ShowGridIcon = True
+        M_GridIcon_PurgeAll
+        TST_DP_AssertEqualsLong "Icon ownership setup leaves no icon", _
+            0, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+    'Build the markers of both copies
+        OwnToken = TST_DP_ReadLeaseOwnerForTest()
+        OwnMarker = LEGACY_MARKER & TOKEN_TAG & OwnToken
+        OtherMarker = LEGACY_MARKER & TOKEN_TAG & OTHER_TOKEN
+
+'-------------------------------------------------------------------------------
+' OWNER: THE ICON CARRIES THE LEASE TOKEN
+'-------------------------------------------------------------------------------
+    'Create the icon and read its marker back
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        DoEvents
+        TST_DP_AssertEqualsLong "The icon carries the token of the lease", _
+            1, TST_DP_CountIconsByMarkerForTest(OwnMarker)
+
+'-------------------------------------------------------------------------------
+' OWNER: A LEFTOVER IS REPLACED
+'-------------------------------------------------------------------------------
+    'An icon with a dead token, alone on the sheet
+        M_GridIcon_PurgeAll
+        TST_DP_AddNamedShapeForTest gTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OtherMarker
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        DoEvents
+        TST_DP_AssertEqualsLong "Showing the icon removes one of a dead copy", _
+            0, TST_DP_CountIconsByMarkerForTest(OtherMarker)
+        TST_DP_AssertEqualsLong "The owner's icon takes its place", _
+            1, TST_DP_CountIconsByMarkerForTest(OwnMarker)
+    'An icon with the legacy marker, alone on the sheet
+        M_GridIcon_PurgeAll
+        TST_DP_AddNamedShapeForTest gTST_DP_ScratchSheet, DP_GRID_ICON_NAME, LEGACY_MARKER
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        DoEvents
+        TST_DP_AssertEqualsLong "Showing the icon removes one with the legacy marker", _
+            0, TST_DP_CountIconsByMarkerForTest(LEGACY_MARKER)
+        TST_DP_AssertEqualsLong "Replacing a leftover leaves one icon", _
+            1, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+
+'-------------------------------------------------------------------------------
+' OWNER: A VANISHED LEASE KEEPS THE TOKEN
+'-------------------------------------------------------------------------------
+    'Delete the lease behind this project's back, then reclaim it as a
+    'right-click does
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "A vanished lease is reclaimed", _
+            M_Lease_TryReclaimVanished(PROC_NAME)
+        TST_DP_AssertEqualsString "The reclaimed lease keeps the token", _
+            OwnToken, TST_DP_ReadLeaseOwnerForTest()
+    'The icon created before is still this copy's own and moves
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("F8")
+        DoEvents
+        TST_DP_AssertEqualsLong "The icon is still this copy's own", _
+            1, TST_DP_CountIconsByMarkerForTest(OwnMarker)
+        TST_DP_AssertEqualsLong "Moving it after the reclaim adds no icon", _
+            1, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+
+'-------------------------------------------------------------------------------
+' FORCED RELEASE: THE ICON IS HIDDEN, THEN MARKED AGAIN
+'-------------------------------------------------------------------------------
+    'Without a token the copy hides its icon and adds none
+        EarlierMarker = OwnMarker
+        DP_ForceReleaseProviderLease
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        TST_DP_AssertEqualsLong "A released copy adds no icon", _
+            1, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertFalse "A released copy still tracks its icon", _
+            gDP_GridIconShape Is Nothing
+        If Not gDP_GridIconShape Is Nothing Then
+            TST_DP_AssertTrue "A released copy hides its icon", _
+                (gDP_GridIconShape.Visible = msoFalse)
+        End If
+    'With a new token the same icon is marked again
+        TST_DP_AssertTrue "The released copy acquires the lease again", _
+            M_Lease_TryAcquire()
+        OwnToken = TST_DP_ReadLeaseOwnerForTest()
+        OwnMarker = LEGACY_MARKER & TOKEN_TAG & OwnToken
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        DoEvents
+        TST_DP_AssertEqualsLong "The icon carries the new token", _
+            1, TST_DP_CountIconsByMarkerForTest(OwnMarker)
+        TST_DP_AssertEqualsLong "No icon keeps the earlier token", _
+            0, TST_DP_CountIconsByMarkerForTest(EarlierMarker)
+
+'-------------------------------------------------------------------------------
+' OTHER COPY'S LEASE: ONLY THE OWN ICON IS PURGED
+'-------------------------------------------------------------------------------
+    'Hand the lease over, keeping this project's token and icon
+        TST_DP_SetLeaseOwnerForTest OTHER_TOKEN
+        TST_DP_AssertFalse "This project no longer owns the lease", _
+            M_Lease_IsOwner()
+    'Add the other copy's icons, canonical and pending, and a legacy one
+        Set OtherIcon = TST_DP_AddNamedShapeForTest( _
+            gTST_DP_ScratchSheet, DP_GRID_ICON_NAME, OtherMarker)
+        TST_DP_AddNamedShapeForTest _
+            gTST_DP_ScratchSheet, DP_GRID_ICON_NAME & "_Pending", OtherMarker
+        TST_DP_AddNamedShapeForTest _
+            gTST_DP_ScratchSheet, DP_GRID_ICON_NAME, LEGACY_MARKER
+        OtherLeft = OtherIcon.Left
+        OtherAction = OtherIcon.OnAction
+    'Purge as this copy
+        Purged = M_GridIcon_TryPurgeAll(PurgeErrNumber, PurgeErrText)
+        TST_DP_AssertEqualsLong "Purge takes this copy's own icon", _
+            0, TST_DP_CountIconsByMarkerForTest(OwnMarker)
+        TST_DP_AssertEqualsLong "Purge keeps both icons of the running copy", _
+            2, TST_DP_CountIconsByMarkerForTest(OtherMarker)
+        TST_DP_AssertEqualsLong "Purge keeps an icon without a token", _
+            1, TST_DP_CountIconsByMarkerForTest(LEGACY_MARKER)
+        TST_DP_AssertTrue "Another copy's icon does not fail the purge", Purged
+
+'-------------------------------------------------------------------------------
+' OTHER COPY'S LEASE: NOTHING IS ADDED OR TAKEN OVER
+'-------------------------------------------------------------------------------
+    'Show, pre-create and remove as this copy, which still holds a token
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        M_GridIcon_PreCreateHidden gTST_DP_ScratchSheet.Range("D5")
+        M_GridIcon_Remove
+        DoEvents
+        TST_DP_AssertEqualsLong "A copy without the lease adds no icon", _
+            0, TST_DP_CountIconsByMarkerForTest(OwnMarker)
+        TST_DP_AssertEqualsLong "Show and remove keep the running copy's icons", _
+            2, TST_DP_CountIconsByMarkerForTest(OtherMarker)
+        TST_DP_AssertTrue "The running copy's icon is not moved or rebound", _
+            (OtherIcon.Left = OtherLeft) And (OtherIcon.OnAction = OtherAction)
+        TST_DP_AssertTrue "The running copy's icon is not tracked", _
+            gDP_GridIconShape Is Nothing
+    'Repeat as a copy that never held a token
+        M_Lease_Test_ClearOwnerToken
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        M_GridIcon_Remove
+        Purged = M_GridIcon_TryPurgeAll(PurgeErrNumber, PurgeErrText)
+        TST_DP_AssertEqualsLong "A copy without a token keeps every icon", _
+            2, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+        TST_DP_AssertEqualsLong "A copy without a token keeps the pending icon", _
+            2, TST_DP_CountIconsByMarkerForTest(OtherMarker)
+
+'-------------------------------------------------------------------------------
+' NO LEASE: LEFTOVERS GO, NOTHING IS ADDED
+'-------------------------------------------------------------------------------
+    'Remove the lease, as when the other copy closes
+        TST_DP_ForceClearLeaseForTest
+        M_GridIcon_ShowOrMove gTST_DP_ScratchSheet.Range("D5")
+        TST_DP_AssertEqualsLong "A copy without a token adds no icon", _
+            2, TST_DP_CountNamedShapes(gTST_DP_HostWorkbook, DP_GRID_ICON_NAME)
+        Purged = M_GridIcon_TryPurgeAll(PurgeErrNumber, PurgeErrText)
+        TST_DP_AssertTrue "The purge without a lease verifies clean", Purged
+        TST_DP_AssertEqualsLong "Without a lease a purge takes the leftovers", _
+            0, TST_DP_CountIconsByMarkerForTest(OtherMarker) + _
+            TST_DP_CountIconsByMarkerForTest(LEGACY_MARKER)
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Own the lease again for the rest of the run
+        TST_DP_AssertTrue "This project owns the lease again", _
+            M_Lease_TryAcquire()
+    'Release the shape reference
+        Set OtherIcon = Nothing
 
 End Sub
 

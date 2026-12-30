@@ -29,6 +29,8 @@ Option Private Module
 '       passes before it touches shared Excel state
 '     - M_Lease_TryAcquire, M_Lease_IsOwner, M_Lease_ReadOwner and
 '       M_Lease_TryReclaimVanished
+'     - M_Lease_IsOwnToken, M_Lease_IsHeldByOther and M_Lease_MayRemove, the
+'       one rule on whose right-click entry or grid icon this copy may remove
 '     - M_Lease_TryRelease, the verified release, with M_Lease_Release and
 '       DP_ForceReleaseProviderLease_Impl
 '     - the refusal and setting-not-applied reports
@@ -50,7 +52,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -546,7 +548,7 @@ Public Function M_Lease_EnsureAdmitted( _
 
 End Function
 
-Public Function M_Lease_NewOwnerId() As String
+Private Function M_Lease_NewOwnerId() As String
 
 '
 '-------------------------------------------------------------------------------
@@ -587,11 +589,8 @@ Public Function M_Lease_NewOwnerId() As String
 '   own token, believes it already owns the lease, and stops. It does not seize
 '   anything
 '
-'   Public only so M_DP_GridIcon can mint its icon owner token from the same
-'   generator; Option Private Module keeps it inside the project (#57)
-'
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -620,9 +619,9 @@ Public Function M_Lease_LocalOwnerId() As String
 '   Returns the lease token this project holds, or an empty string
 '
 ' WHY THIS EXISTS
-'   M_DP_GridIcon stamps its icons with the live lease token when there is
-'   one. Reading it through this function keeps the lease state owned by
-'   M_DP_Core (#57)
+'   M_DP_GridIcon and M_DP_ContextMenu stamp their icons and entries with the
+'   lease token. Reading it through this function keeps the lease state owned
+'   by this module (#57, #59)
 '
 ' INPUTS
 '   None
@@ -829,8 +828,9 @@ Public Function M_Lease_TryReclaimVanished(ByVal EntryPoint As String) As Boolea
 '
 ' BEHAVIOR
 '   Does nothing unless this project holds a token and no lease exists at all.
-'   It then acquires the free lease through the silent admission path. A lease
-'   held by another provider, or unreadable, is never taken
+'   It then acquires the free lease, with the token it already holds, through
+'   the silent admission path. A lease held by another provider, or unreadable,
+'   is never taken
 '
 ' ERROR POLICY
 '   Never raises. Returns False on any failure
@@ -941,6 +941,170 @@ Public Function M_Lease_IsOwner() As Boolean
 
 End Function
 
+Public Function M_Lease_IsOwnToken(ByVal OwnerToken As String) As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                           IS THIS COPY'S OWN TOKEN
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether an owner token is the one this copy holds
+'
+' WHY THIS EXISTS
+'   A project that holds no token owns nothing. Comparing two empty strings
+'   would make every entry or icon without a token look like its own
+'
+' INPUTS
+'   OwnerToken
+'     Token read from a right-click entry or a grid icon
+'
+' RETURNS
+'   True when this copy holds a token and the given one is the same
+'
+' BEHAVIOR
+'   Compares the given token with the local owner token
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   mDP_RuntimeOwnerId
+'
+' NOTES
+'   Reads no command bar, so high-frequency paths can call it
+'
+' Author: Daniele Penza
+' Updated: 2026-12-30
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' COMPARE
+'-------------------------------------------------------------------------------
+    'Without a token of its own this copy owns nothing
+        If VBA.LenB(mDP_RuntimeOwnerId) = 0 Then Exit Function
+    'Compare the given token with it
+        M_Lease_IsOwnToken = _
+            (VBA.StrComp(OwnerToken, mDP_RuntimeOwnerId, vbBinaryCompare) = 0)
+
+End Function
+
+Public Function M_Lease_IsHeldByOther() As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                       IS THE LEASE HELD BY ANOTHER COPY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether a copy other than this one holds the runtime lease
+'
+' WHY THIS EXISTS
+'   Only one copy at a time is admitted to the runtime. What an unknown token
+'   marks is a leftover while nobody else runs, and may be in use while
+'   somebody does, so every removal rule starts from this answer (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when the lease carries another token, or cannot be read
+'   False when this copy holds the lease, or no lease exists
+'
+' BEHAVIOR
+'   Reads the lease owner once and compares it with the local token
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   M_Lease_ReadOwner
+'   M_Lease_IsOwnToken
+'
+' NOTES
+'   An unreadable lease counts as held by another copy, so callers fail closed
+'
+' Author: Daniele Penza
+' Updated: 2026-12-30
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_DP_Lease.M_Lease_IsHeldByOther"    'Current procedure name
+
+    Dim CurrentOwner            As String   'Owner token the lease carries now
+
+'-------------------------------------------------------------------------------
+' COMPARE
+'-------------------------------------------------------------------------------
+    'No lease means that nobody holds it
+        CurrentOwner = M_Lease_ReadOwner()
+        If VBA.LenB(CurrentOwner) = 0 Then Exit Function
+    'A lease this copy cannot prove its own belongs to another
+        M_Lease_IsHeldByOther = Not M_Lease_IsOwnToken(CurrentOwner)
+
+End Function
+
+Public Function M_Lease_MayRemove(ByVal OwnerToken As String) As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                       MAY THIS COPY REMOVE THE RESOURCE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether this copy may remove a right-click entry or a grid icon that
+'   carries the given owner token
+'
+' WHY THIS EXISTS
+'   The entry tag and the icon name identify the product, not the copy. Removing
+'   by them alone deletes what belongs to whichever copy is running, so the
+'   token decides (#14)
+'
+' INPUTS
+'   OwnerToken
+'     Token read from the entry or the icon. Empty for one created by a release
+'     without tokens
+'
+' RETURNS
+'   True when the token is this copy's own, or when no other copy holds the
+'   runtime lease
+'   False when another copy holds the lease, or the lease cannot be read
+'
+' BEHAVIOR
+'   Allows this copy's own token at any time, without reading the lease. Allows
+'   any other token when this copy owns the lease or no lease exists
+'
+' ERROR POLICY
+'   Does not raise
+'
+' DEPENDENCIES
+'   M_Lease_IsOwnToken
+'   M_Lease_IsHeldByOther
+'
+' NOTES
+'   While this copy holds the lease, or nobody does, another token or none was
+'   left by a copy that no longer runs, so it marks a leftover
+'
+'   Under the lease of another copy everything that is not this copy's own
+'   stays, including what has no token: the lease holder can be an earlier
+'   release, whose live right-click entry has none
+'
+' Author: Daniele Penza
+' Updated: 2026-12-30
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECIDE
+'-------------------------------------------------------------------------------
+    'What this copy created can always be removed
+        If M_Lease_IsOwnToken(OwnerToken) Then
+            M_Lease_MayRemove = True
+    'Anything else is a leftover only while no other copy runs
+        Else
+            M_Lease_MayRemove = Not M_Lease_IsHeldByOther()
+        End If
+
+End Function
+
 Public Function M_Lease_TryAcquire() As Boolean
 
 '
@@ -968,6 +1132,9 @@ Public Function M_Lease_TryAcquire() As Boolean
 '   Reads the lease, and when it is free creates the bar, writes the marker, then
 '   re-reads to confirm the marker is this project's before claiming ownership
 '
+'   A project that still holds a token claims the lease with that token. A
+'   project without one generates a new token
+'
 ' ERROR POLICY
 '   Does not raise. Refusal is an ordinary answer that the caller reports
 '
@@ -989,6 +1156,12 @@ Public Function M_Lease_TryAcquire() As Boolean
 '   specified policy: fail closed, and restart Excel to recover. Automatic
 '   reclamation of a stale lease belongs to #14
 '
+'   A retained token is reused because the right-click entries and grid icons of
+'   this project carry it. The lease bar exists per window, so it can be absent
+'   from the active window while the project still runs; a new token there would
+'   make the project's own icons, and its lease in the other windows, look like
+'   another copy's (#14)
+'
 '   The bar name is fixed rather than carrying the token, which gives the object
 '   model a uniqueness point during acquisition. Owner identity lives on the
 '   control
@@ -1002,13 +1175,13 @@ Public Function M_Lease_TryAcquire() As Boolean
 '   never deletes a lease it cannot prove it owns
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-23
+' Updated: 2026-12-30
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_Lease_TryAcquire"
+    Const PROC_NAME     As String = "M_DP_Lease.M_Lease_TryAcquire"
 
     Dim CurrentOwner    As String       'Owner token currently on the lease
     Dim Candidate       As String       'Token this attempt would claim
@@ -1042,7 +1215,7 @@ Public Function M_Lease_TryAcquire() As Boolean
             Debug.Print PROC_NAME & _
                 " | Refused | Lease held by " & _
                 VBA.IIf(CurrentOwner = DP_LEASE_AMBIGUOUS, _
-                    "an unverifiable owner", "another provider")
+                "an unverifiable owner", "another provider")
             Err.Clear
             Exit Function
         End If
@@ -1050,8 +1223,9 @@ Public Function M_Lease_TryAcquire() As Boolean
 '-------------------------------------------------------------------------------
 ' CREATE THE LEASE
 '-------------------------------------------------------------------------------
-    'Generate the token this attempt will claim
-        Candidate = M_Lease_NewOwnerId()
+    'Claim with the token this project still holds, or with a new one
+        Candidate = mDP_RuntimeOwnerId
+        If VBA.LenB(Candidate) = 0 Then Candidate = M_Lease_NewOwnerId()
     'Create a temporary, hidden, application-wide bar
         Err.Clear
         Set LeaseBar = Excel.Application.CommandBars.Add( _
@@ -1104,6 +1278,7 @@ Public Function M_Lease_TryAcquire() As Boolean
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
     'Release object references
+        Set Marker = Nothing
         Set LeaseBar = Nothing
     'Clear any suppressed acquisition error
         Err.Clear
