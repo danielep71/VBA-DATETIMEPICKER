@@ -49,6 +49,8 @@ Option Explicit
 '     - open-form refresh when close-after-selection is disabled
 '     - keyboard shortcut synchronization and teardown
 '     - right-click entry re-ensure before a cell context menu opens
+'     - this copy's workbook name in the registry of copies, after a save, on
+'       activation and on a selection change
 '     - safe reset of transient DatePicker UI
 '
 ' ERROR POLICY
@@ -72,6 +74,7 @@ Option Explicit
 '   M_KeyboardShortcut_Update
 '   M_KeyboardShortcut_Remove
 '   M_ContextMenu_EnsureForRightClick
+'   M_Lease_RefreshHostName
 '   M_GridIcon_ShowOrMove
 '   M_GridIcon_Hide
 '   M_GridIcon_Remove
@@ -119,7 +122,7 @@ Option Explicit
 '   by an external module-level or global object reference
 '
 ' UPDATED
-'   2026-12-29
+'   2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3380,10 +3383,13 @@ Private Sub mExcelApp_SheetSelectionChange( _
 ' BEHAVIOR
 '   Delegates to Handle_SelectionChange using the real Excel event Target
 '
+'   First brings this copy's registered workbook name up to date (#14)
+'
 ' ERROR POLICY
 '   Best-effort. Does not raise into Excel event flow
 '
 ' DEPENDENCIES
+'   M_Lease_RefreshHostName
 '   Handle_SelectionChange
 '
 ' NOTES
@@ -3395,13 +3401,13 @@ Private Sub mExcelApp_SheetSelectionChange( _
 '   delegates the target-resolution policy to Handle_SelectionChange
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-03
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "cDatePickerManager.mExcelApp_SheetSelectionChange"
+    Const PROC_NAME             As String = "cDatePickerManager.mExcelApp_SheetSelectionChange"    'Current procedure name
 
     Dim SheetName               As String       'Diagnostic sheet name
     Dim TargetAddress           As String       'Diagnostic target address
@@ -3427,6 +3433,13 @@ Private Sub mExcelApp_SheetSelectionChange( _
         Err.Clear
     'Restore event-handler error handling
         On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' KEEP THE REGISTERED NAME
+'-------------------------------------------------------------------------------
+    'A rename can raise no save event; without this another copy could take this
+    'one for closed
+        M_Lease_RefreshHostName
 
 '-------------------------------------------------------------------------------
 ' DELEGATE
@@ -3979,6 +3992,95 @@ ErrorHandler:
             " | Workbook=" & WorkbookName & _
             " | SaveAsUI=" & VBA.CStr(SaveAsUIWasShown) & _
             " | CancelWasSet=" & VBA.CStr(CancelWasSet) & _
+            " | Error=" & VBA.CStr(ErrorNumber) & _
+            " | " & ErrorDescription
+    'Clear the suppressed event error
+        Err.Clear
+
+End Sub
+
+Private Sub mExcelApp_WorkbookAfterSave( _
+    ByVal Wb As Excel.Workbook, _
+    ByVal Success As Boolean)
+'
+'-------------------------------------------------------------------------------
+'                            APP WORKBOOK AFTER SAVE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Keeps this copy's registered workbook name right after its workbook is saved
+'
+' WHY THIS EXISTS
+'   Save As can rename the workbook that contains this copy. Another copy looks
+'   for the registered name among the open workbooks, so an old name would make
+'   this copy look closed while it still runs (#14)
+'
+' INPUTS
+'   Wb
+'     Workbook that was saved
+'
+'   Success
+'     True when the save completed
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Refreshes the registered name when the saved workbook is the one of this
+'   project
+'
+' ERROR POLICY
+'   Best-effort. Does not raise into Excel event flow
+'
+' DEPENDENCIES
+'   M_Lease_RefreshHostName
+'
+' NOTES
+'   A plain save changes no name, and the refresh then writes nothing
+'
+'   This event only fires when Application.EnableEvents is True. The activation
+'   and selection events refresh the name as well, for a rename that raised no
+'   save event
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "cDatePickerManager.mExcelApp_WorkbookAfterSave"    'Current procedure name
+
+    Dim ErrorNumber             As Long             'Captured error number
+    Dim ErrorDescription        As String           'Captured error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Protect Excel from event-handler failures
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' REFRESH THE REGISTERED NAME
+'-------------------------------------------------------------------------------
+    'Only the workbook of this project can change this copy's entry
+        If Success And Wb Is ThisWorkbook Then M_Lease_RefreshHostName
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Write event diagnostics without interrupting Excel event flow
+        Debug.Print PROC_NAME & _
             " | Error=" & VBA.CStr(ErrorNumber) & _
             " | " & ErrorDescription
     'Clear the suppressed event error
@@ -4565,10 +4667,13 @@ Private Sub mExcelApp_WorkbookActivate(ByVal Wb As Excel.Workbook)
 ' BEHAVIOR
 '   Delegates to Handle_WorkbookContextChange
 '
+'   First brings this copy's registered workbook name up to date (#14)
+'
 ' ERROR POLICY
 '   Best-effort. Does not raise into Excel event flow
 '
 ' DEPENDENCIES
+'   M_Lease_RefreshHostName
 '   Handle_WorkbookContextChange
 '
 ' NOTES
@@ -4580,13 +4685,13 @@ Private Sub mExcelApp_WorkbookActivate(ByVal Wb As Excel.Workbook)
 '   This event only fires when Application.EnableEvents is True
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-03
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "cDatePickerManager.mExcelApp_WorkbookActivate"
+    Const PROC_NAME             As String = "cDatePickerManager.mExcelApp_WorkbookActivate"    'Current procedure name
 
     Dim WorkbookName            As String        'Diagnostic workbook name
     Dim WorkbookFullName        As String        'Diagnostic workbook full name
@@ -4613,6 +4718,13 @@ Private Sub mExcelApp_WorkbookActivate(ByVal Wb As Excel.Workbook)
         Err.Clear
     'Restore event-handler error handling
         On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' KEEP THE REGISTERED NAME
+'-------------------------------------------------------------------------------
+    'A rename can raise no save event; without this another copy could take this
+    'one for closed
+        M_Lease_RefreshHostName
 
 '-------------------------------------------------------------------------------
 ' REFRESH ACTIVE CONTEXT
@@ -4669,10 +4781,13 @@ Private Sub mExcelApp_WorkbookDeactivate(ByVal Wb As Excel.Workbook)
 '   Delegates to Handle_WorkbookDeactivate, which closes the picker and purges
 '   the grid icons of the deactivated workbook when the manager is idle
 '
+'   First brings this copy's registered workbook name up to date (#14)
+'
 ' ERROR POLICY
 '   Best-effort. Does not raise into Excel event flow
 '
 ' DEPENDENCIES
+'   M_Lease_RefreshHostName
 '   Handle_WorkbookDeactivate
 '
 ' NOTES
@@ -4684,13 +4799,13 @@ Private Sub mExcelApp_WorkbookDeactivate(ByVal Wb As Excel.Workbook)
 '   This event only fires when Application.EnableEvents is True
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-06
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "cDatePickerManager.mExcelApp_WorkbookDeactivate"
+    Const PROC_NAME             As String = "cDatePickerManager.mExcelApp_WorkbookDeactivate"    'Current procedure name
 
     Dim WorkbookName            As String        'Diagnostic workbook name
     Dim WorkbookFullName        As String        'Diagnostic workbook full name
@@ -4717,6 +4832,13 @@ Private Sub mExcelApp_WorkbookDeactivate(ByVal Wb As Excel.Workbook)
         Err.Clear
     'Restore event-handler error handling
         On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' KEEP THE REGISTERED NAME
+'-------------------------------------------------------------------------------
+    'A rename can raise no save event; without this another copy could take this
+    'one for closed
+        M_Lease_RefreshHostName
 
 '-------------------------------------------------------------------------------
 ' CLEAR UI

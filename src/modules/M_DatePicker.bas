@@ -60,7 +60,7 @@ Option Explicit
 '   and no implementation logic
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1784,14 +1784,13 @@ Public Sub DP_ForceReleaseProviderLease()
 '   recover a session the automatic policy has locked out
 '
 ' WHY THIS EXISTS
-'   The lease lives for the Excel process; the token proving ownership lives in
-'   VBA module state. A VBA project reset destroys the token and leaves the lease,
-'   after which the provider that created it can no longer prove ownership and
-'   every entry point refuses
+'   The registry of running copies lives for the Excel process and only the
+'   copies themselves change it. A value that none of them can interpret refuses
+'   every copy, and none of them may delete it
 '
-'   That is correct for a crashed provider and unusable during development, where
-'   re-importing a module resets the project several times an hour. Restarting
-'   Excel is a poor answer to a self-inflicted lockout
+'   A VBA project reset no longer needs this. The project finds its own entry
+'   again by the name of its workbook, and the entry of a workbook that was
+'   closed is replaced automatically (#14)
 '
 ' INPUTS
 '   None
@@ -1800,8 +1799,9 @@ Public Sub DP_ForceReleaseProviderLease()
 '   Nothing
 '
 ' BEHAVIOR
-'   Deletes the lease and clears this project''s token, whether or not this
-'   project owned it
+'   Deletes the registry with every entry and the marker that earlier releases
+'   read, and clears this project's token, whether or not this project owned the
+'   lease
 '
 ' ERROR POLICY
 '   Does not raise. A lease that is absent or already gone is not an error
@@ -1819,11 +1819,11 @@ Public Sub DP_ForceReleaseProviderLease()
 '   while a live provider owns the lease will let a second provider acquire one,
 '   which is exactly the unsupported configuration #37 exists to prevent
 '
-'   Restarting Excel achieves the same thing without the risk, because the lease
-'   is Temporary. Prefer that when in doubt
+'   Restarting Excel achieves the same thing without the risk, because the
+'   registry ends with the Excel process. Prefer that when in doubt
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-21
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2276,7 +2276,7 @@ Public Sub DP_Stop()
 '   with it, so a non-owner stop is silent in every case. Genuine provider
 '   conflicts are still reported by the start and open paths
 '
-'   A copy that holds its token but whose lease bar vanished first reclaims the
+'   A copy that holds its token but whose entry vanished first reclaims the
 '   free lease and then stops as the owner. A lease held by another provider or
 '   unreadable is left untouched
 '

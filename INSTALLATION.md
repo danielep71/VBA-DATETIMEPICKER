@@ -82,25 +82,26 @@ or copied workbooks.
 | 13 | `src/modules/M_DP_Settings.bas` | `M_DP_Settings` | Private: settings state, defaults, registry persistence and validation |
 | 14 | `src/modules/M_DP_SettingsApply.bas` | `M_DP_SettingsApply` | Private: setting setters that store, persist and refresh the integrations |
 | 15 | `src/modules/M_DP_WriteBack.bas` | `M_DP_WriteBack` | Private: write-back engine |
-| 16 | `src/modules/M_DP_Lease.bas` | `M_DP_Lease` | Private: single-provider runtime lease and entry-point admission |
-| 17 | `src/modules/M_DP_Runtime.bas` | `M_DP_Runtime` | Private: runtime manager, start, stop, repair and the lifecycle cleanup |
-| 18 | `src/modules/M_DP_Picker.bas` | `M_DP_Picker` | Private: picker entry points, selection and the Today and Now commands |
-| 19 | `src/modules/M_DP_FormBridge.bas` | `M_DP_FormBridge` | Private: initial and selected-date state, refresh and unload |
-| 20 | `src/modules/M_DP_DateGrid.bas` | `M_DP_DateGrid` | Private: calendar-grid dates and day-cell state |
-| 21 | `src/modules/M_DP_FormKeys.bas` | `M_DP_FormKeys` | Private: form key commands |
-| 22 | `src/modules/M_DP_FormLayout.bas` | `M_DP_FormLayout` | Private: calendar-grid geometry |
-| 23 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
-| 24 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
-| 25 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
-| 26 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
+| 16 | `src/modules/M_DP_Registry.bas` | `M_DP_Registry` | Private: the list of copies running in the Excel process, and the marker that earlier releases read |
+| 17 | `src/modules/M_DP_Lease.bas` | `M_DP_Lease` | Private: single-provider runtime lease and entry-point admission |
+| 18 | `src/modules/M_DP_Runtime.bas` | `M_DP_Runtime` | Private: runtime manager, start, stop, repair and the lifecycle cleanup |
+| 19 | `src/modules/M_DP_Picker.bas` | `M_DP_Picker` | Private: picker entry points, selection and the Today and Now commands |
+| 20 | `src/modules/M_DP_FormBridge.bas` | `M_DP_FormBridge` | Private: initial and selected-date state, refresh and unload |
+| 21 | `src/modules/M_DP_DateGrid.bas` | `M_DP_DateGrid` | Private: calendar-grid dates and day-cell state |
+| 22 | `src/modules/M_DP_FormKeys.bas` | `M_DP_FormKeys` | Private: form key commands |
+| 23 | `src/modules/M_DP_FormLayout.bas` | `M_DP_FormLayout` | Private: calendar-grid geometry |
+| 24 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
+| 25 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
+| 26 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
+| 27 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
 
-Import all twenty-three modules. `M_DatePicker` delegates to the private `M_DP_*`
+Import all twenty-four modules. `M_DatePicker` delegates to the private `M_DP_*`
 modules, which call one another without cycles, so none of them compiles
 without the others.
 An upgrade from a release before `v1.3.0` replaces `M_DatePicker` and adds the
-twenty-two `M_DP_*` modules; nothing else changes for host code.
+twenty-three `M_DP_*` modules; nothing else changes for host code.
 
-Additional source. None of it is needed to compile the twenty-six `src/`
+Additional source. None of it is needed to compile the twenty-seven `src/`
 components above:
 
 | Source | Purpose |

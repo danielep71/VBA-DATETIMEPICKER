@@ -36,6 +36,7 @@ Option Private Module
 '   M_cDP_TestSupport
 '   M_DatePicker
 '   M_DP_Core
+'   M_DP_Registry
 '   M_DP_Lease
 '   M_DP_Runtime
 '   M_DP_Timer
@@ -51,7 +52,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-29
+'   2026-12-31
 '-------------------------------------------------------------------------------
 
 
@@ -486,7 +487,11 @@ Public Sub TST_DP_RunSuite_ProviderLease()
 ' BEHAVIOR
 '   Exercises acquisition, idempotent re-acquisition, ownership reporting and
 '   release from this single VBA project, then simulates a second provider by
-'   clearing this project's token while leaving the lease in place
+'   clearing this project's token and giving it another workbook name while
+'   leaving the lease in place
+'
+'   Checks recovery, refusal and the stored value itself in
+'   TST_DP_ProviderLease_CheckRecovery and TST_DP_ProviderLease_CheckRefusal
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
@@ -497,22 +502,22 @@ Public Sub TST_DP_RunSuite_ProviderLease()
 '   M_Lease_TryAcquire
 '   M_Lease_IsOwner
 '   M_Lease_Release
-'   DP_Start
+'   TST_DP_ActAsOtherCopyForTest
 '
 ' NOTES
 '   A second VBA project cannot be loaded from inside a run, so the second
-'   provider is simulated the way a VBA project reset produces it: the lease
-'   survives while the local token does not. That is the same state a reset
-'   leaves, and it is what the refusal has to detect
+'   provider is this project without its token and under another workbook name.
+'   Its own entry then belongs to an open workbook it does not recognize, which
+'   is what the refusal has to detect
 '
 '   The suite therefore proves the DatePicker side of the contract. Two genuinely
 '   separate providers in one Excel session remain a manual validation case
 '
-'   The lease bar is Temporary, so Excel removes it at shutdown. Nothing here
-'   persists past the session even if the suite fails
+'   The registry ends with the Excel process and the lease bar is Temporary.
+'   Nothing here persists past the session even if the suite fails
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-23
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -558,9 +563,9 @@ Public Sub TST_DP_RunSuite_ProviderLease()
 '-------------------------------------------------------------------------------
 ' A SECOND PROVIDER IS REFUSED
 '-------------------------------------------------------------------------------
-    'Simulate the state a second provider sees, and the state a VBA project reset
-    'leaves behind: the lease exists, this project cannot prove it owns it
-        M_Lease_Test_ClearOwnerToken
+    'Simulate the state a second provider sees: the lease exists, and nothing
+    'leads this project to it
+        TST_DP_ActAsOtherCopyForTest
     'Acquisition is refused
         RefusedSecond = Not M_Lease_TryAcquire()
         TST_DP_AssertTrue "A second provider is refused the lease", RefusedSecond
@@ -592,7 +597,14 @@ Public Sub TST_DP_RunSuite_ProviderLease()
         OwnedAfterFree = M_Lease_IsOwner()
         TST_DP_AssertFalse "The owner no longer owns a released lease", OwnedAfterFree
         TST_DP_AssertEqualsString "A released lease is gone", _
-            VBA.vbNullString, TST_DP_ReadLeaseOwnerForTest()
+            VBA.vbNullString, TST_DP_ReadRegistryTextForTest()
+
+'-------------------------------------------------------------------------------
+' CHECK THE REGISTRY
+'-------------------------------------------------------------------------------
+    'Check what brings a copy back to its lease, then what refuses it
+        TST_DP_ProviderLease_CheckRecovery
+        TST_DP_ProviderLease_CheckRefusal
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -614,6 +626,288 @@ SuiteFail:
         Err.Clear
     'Restore the lease state regardless
         Resume SuiteExit
+
+End Sub
+
+Private Sub TST_DP_ProviderLease_CheckRecovery()
+
+'
+'-------------------------------------------------------------------------------
+'                             CHECK LEASE RECOVERY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks how a copy finds, replaces, renames and releases registry entries
+'
+' WHY THIS EXISTS
+'   A VBA reset or a workbook closed without DP_Stop used to strand the lease
+'   until Excel was restarted (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - The first entry names this workbook, and the marker starts with the
+'       version
+'     - After a reset the project is the owner again, with the same token
+'     - The entry of a workbook that is not open is replaced
+'     - A rename keeps one entry and the token, also when no event reported it
+'     - A rename replaces a leftover that already has the new name
+'     - The release leaves neither a registry nor a marker
+'
+' ERROR POLICY
+'   Has no handler: an error reaches the ProviderLease suite, which records it
+'
+' DEPENDENCIES
+'   M_DP_Lease
+'   TST_DP_ReadRegistryTextForTest
+'   TST_DP_WriteRegistryTextForTest
+'   TST_DP_ReadLeaseMarkerForTest
+'
+' NOTES
+'   Workbook names other than the test workbook's are fictitious and never open
+'
+'   The save event that triggers a rename in use is not raised here, because a
+'   run must not save the test workbook under another name
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_ProviderLease_CheckRecovery"  'Current procedure name
+
+    Const DEAD_TOKEN    As String = "TST-DEAD-TOKEN"                    'Token of a copy that is gone
+    Const CLOSED_HOST   As String = "DatePicker_Closed_Copy.xlsm"       'Workbook that is not open
+    Const RENAMED_HOST  As String = "DatePicker_Renamed_Copy.xlsm"      'Name of this workbook after a rename
+
+    Dim OwnToken        As String       'Token of this project
+    Dim TextBefore      As String       'Stored registry before a step
+    Dim ErrorNumber     As Long         'Release error number
+    Dim ErrorText       As String       'Release error description
+
+'-------------------------------------------------------------------------------
+' FIRST ENTRY
+'-------------------------------------------------------------------------------
+    'Register from an empty registry
+        TST_DP_ForceClearLeaseForTest
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_AssertTrue "Recovery setup acquires a free lease", M_Lease_TryAcquire()
+        OwnToken = M_Lease_LocalOwnerId()
+        TextBefore = TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertTrue "The registry starts with its version and generation", _
+            (VBA.InStr(1, TextBefore, "v2|1|/", vbBinaryCompare) = 1)
+        TST_DP_AssertTrue "The entry holds the token and this workbook's name", _
+            (VBA.InStr(1, TextBefore, "/" & OwnToken & "|", vbBinaryCompare) > 0) And _
+            (VBA.Right$(TextBefore, VBA.Len(ThisWorkbook.Name) + 1) = "|" & ThisWorkbook.Name)
+        TST_DP_AssertEqualsString "The marker carries the version before the token", _
+            "v2|" & OwnToken, TST_DP_ReadLeaseMarkerForTest()
+
+'-------------------------------------------------------------------------------
+' AFTER A VBA RESET
+'-------------------------------------------------------------------------------
+    'Without its token the project finds its own entry again
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_AssertTrue "After a reset the project owns its lease again", M_Lease_IsOwner()
+        TST_DP_AssertEqualsString "After a reset the token is the same", _
+            OwnToken, M_Lease_LocalOwnerId()
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_AssertTrue "After a reset the project is admitted", M_Lease_TryAcquire()
+        TST_DP_AssertEqualsString "Finding the entry again writes nothing", _
+            TextBefore, TST_DP_ReadRegistryTextForTest()
+    'A stop after a reset ends the runtime as its owner
+        M_Lease_Test_ClearOwnerToken
+        DP_Stop
+        TST_DP_AssertTrue "A stop after a reset succeeds", M_Lifecycle_Test_LastSucceeded()
+        TST_DP_AssertEqualsString "A stop after a reset leaves no registry", _
+            VBA.vbNullString, TST_DP_ReadRegistryTextForTest()
+
+'-------------------------------------------------------------------------------
+' ENTRY OF A CLOSED WORKBOOK
+'-------------------------------------------------------------------------------
+    'Replace the entry of a copy whose workbook is not open
+        M_Lease_Test_ClearOwnerToken
+        TST_DP_WriteRegistryTextForTest _
+            "v2|7|" & DEAD_TOKEN & "/" & DEAD_TOKEN & "|workbook|" & CLOSED_HOST
+        TST_DP_AssertTrue "The entry of a closed workbook does not refuse", M_Lease_TryAcquire()
+        TextBefore = TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertEqualsLong "The entry of a closed workbook is removed", _
+            0, VBA.InStr(1, TextBefore, DEAD_TOKEN, vbBinaryCompare)
+        TST_DP_AssertTrue "A write increments the generation", _
+            (VBA.InStr(1, TextBefore, "v2|8|/", vbBinaryCompare) = 1)
+
+'-------------------------------------------------------------------------------
+' RENAMED WORKBOOK
+'-------------------------------------------------------------------------------
+    'Rename this workbook, as Save As does
+        OwnToken = M_Lease_LocalOwnerId()
+        M_Lease_Test_SetHostName RENAMED_HOST
+        M_Lease_RefreshHostName
+        TextBefore = TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertTrue "A rename keeps one entry, with the token and the new name", _
+            (VBA.InStr(1, TextBefore, "/" & OwnToken & "|", vbBinaryCompare) > 0) And _
+            (VBA.Right$(TextBefore, VBA.Len(RENAMED_HOST) + 1) = "|" & RENAMED_HOST) And _
+            (UBound(VBA.Split(TextBefore, "/")) = 1)
+        M_Lease_RefreshHostName
+        TST_DP_AssertEqualsString "An unchanged name writes nothing", _
+            TextBefore, TST_DP_ReadRegistryTextForTest()
+    'Rename again without a refresh, as with events turned off
+        M_Lease_Test_SetHostName CLOSED_HOST
+        TST_DP_AssertTrue "Reading the lease finds a renamed owner", M_Lease_IsOwner()
+        TextBefore = TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertTrue "Reading the lease updates the name of its owner", _
+            (VBA.Right$(TextBefore, VBA.Len(CLOSED_HOST) + 1) = "|" & CLOSED_HOST) And _
+            (UBound(VBA.Split(TextBefore, "/")) = 1)
+    'Return to the real name, which a leftover entry already has
+        M_Lease_Test_SetHostName VBA.vbNullString
+        TST_DP_WriteRegistryTextForTest _
+            TextBefore & "/" & DEAD_TOKEN & "|workbook|" & ThisWorkbook.Name
+        TST_DP_AssertTrue "A renamed owner is still admitted", M_Lease_TryAcquire()
+        TextBefore = TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertTrue "A rename replaces a leftover with the same name", _
+            (VBA.InStr(1, TextBefore, DEAD_TOKEN, vbBinaryCompare) = 0) And _
+            (VBA.InStr(1, TextBefore, CLOSED_HOST, vbBinaryCompare) = 0) And _
+            (UBound(VBA.Split(TextBefore, "/")) = 1)
+
+'-------------------------------------------------------------------------------
+' RELEASE
+'-------------------------------------------------------------------------------
+    'Release the only entry
+        TST_DP_AssertTrue "The owner releases its entry", _
+            M_Lease_TryRelease(ErrorNumber, ErrorText)
+        TST_DP_AssertEqualsString "The last release deletes the registry", _
+            VBA.vbNullString, TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertFalse "The last release deletes the marker", _
+            TST_DP_LeaseBarExistsForTest()
+
+End Sub
+
+Private Sub TST_DP_ProviderLease_CheckRefusal()
+
+'
+'-------------------------------------------------------------------------------
+'                              CHECK LEASE REFUSAL
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the states that must refuse a copy and must not be changed by it
+'
+' WHY THIS EXISTS
+'   A value nobody can interpret, and the lease of an earlier release, both mean
+'   that another copy may be running (#14, #37)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - Every malformed registry refuses, reports no owner and stays as it is
+'     - An owner whose registry became malformed keeps its token
+'     - DP_ForceReleaseProviderLease deletes a malformed registry
+'     - The lease bar of an earlier release refuses and stays
+'     - A marker left behind by this release does not refuse
+'
+' ERROR POLICY
+'   Has no handler: an error reaches the ProviderLease suite, which records it
+'
+' DEPENDENCIES
+'   M_DP_Lease
+'   DP_ForceReleaseProviderLease
+'   TST_DP_WriteRegistryTextForTest
+'   TST_DP_PlantLeaseBarForTest
+'
+' NOTES
+'   The caller restores the lease afterwards
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_ProviderLease_CheckRefusal"   'Current procedure name
+
+    Const HOST_A        As String = "|workbook|DatePicker_Copy_A.xlsm"  'Kind and name of a first entry
+
+    Dim BadTexts        As Variant      'Registry values that cannot be interpreted
+    Dim BadIndex        As Long         'Index of the current value
+    Dim BadText         As String       'Current value
+    Dim OwnToken        As String       'Token of this project
+    Dim ErrorNumber     As Long         'Release error number
+    Dim ErrorText       As String       'Release error description
+
+'-------------------------------------------------------------------------------
+' MALFORMED REGISTRY
+'-------------------------------------------------------------------------------
+    'Text, version, generation, no record, fields, kind, empty token, empty name,
+    'repeated token and repeated name, which differs only in case
+        BadTexts = VBA.Array( _
+            "?", _
+            "v3|1|/A" & HOST_A, _
+            "v2|x|/A" & HOST_A, _
+            "v2|1234567890|/A" & HOST_A, _
+            "v2|1|", _
+            "v2|1|/", _
+            "v2|1|/A|workbook", _
+            "v2|1|/A|other|DatePicker_Copy_A.xlsm", _
+            "v2|1|/" & HOST_A, _
+            "v2|1|/A|workbook|", _
+            "v2|1|/A" & HOST_A & "/A|workbook|DatePicker_Copy_B.xlsm", _
+            "v2|1|/A" & HOST_A & "/B" & VBA.LCase$(HOST_A))
+        For BadIndex = LBound(BadTexts) To UBound(BadTexts)
+            BadText = VBA.CStr(BadTexts(BadIndex))
+            TST_DP_ForceClearLeaseForTest
+            M_Lease_Test_ClearOwnerToken
+            TST_DP_WriteRegistryTextForTest BadText
+            TST_DP_AssertFalse "Malformed registry refuses: " & BadText, M_Lease_TryAcquire()
+            TST_DP_AssertEqualsString "Malformed registry stays as it is: " & BadText, _
+                BadText, TST_DP_ReadRegistryTextForTest()
+        Next BadIndex
+        TST_DP_AssertFalse "A malformed registry proves no ownership", M_Lease_IsOwner()
+
+'-------------------------------------------------------------------------------
+' MALFORMED UNDER AN OWNER
+'-------------------------------------------------------------------------------
+    'An owner cannot release what it cannot read, and keeps its token
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Refusal setup acquires a free lease", M_Lease_TryAcquire()
+        OwnToken = M_Lease_LocalOwnerId()
+        TST_DP_WriteRegistryTextForTest "?"
+        TST_DP_AssertFalse "A malformed registry is not released", _
+            M_Lease_TryRelease(ErrorNumber, ErrorText)
+        TST_DP_AssertTrue "The failed release reports an error", (ErrorNumber <> 0)
+        TST_DP_AssertEqualsString "The failed release keeps the token", _
+            OwnToken, M_Lease_LocalOwnerId()
+    'The operator's last resort deletes it
+        DP_ForceReleaseProviderLease
+        TST_DP_AssertEqualsString "The forced release deletes a malformed registry", _
+            VBA.vbNullString, TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertFalse "The forced release deletes the marker", _
+            TST_DP_LeaseBarExistsForTest()
+
+'-------------------------------------------------------------------------------
+' EARLIER RELEASE
+'-------------------------------------------------------------------------------
+    'A bare token is what releases before v1.4.0 write
+        TST_DP_PlantLeaseBarForTest "TST-LEGACY-TOKEN"
+        TST_DP_AssertFalse "The lease of an earlier release refuses", M_Lease_TryAcquire()
+        TST_DP_AssertEqualsString "The refusal registers nothing", _
+            VBA.vbNullString, TST_DP_ReadRegistryTextForTest()
+        TST_DP_AssertEqualsString "The refusal keeps the earlier release's lease", _
+            "TST-LEGACY-TOKEN", TST_DP_ReadLeaseMarkerForTest()
+    'A marker of this release without a registry is a leftover
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_PlantLeaseBarForTest "v2|TST-DEAD-TOKEN"
+        TST_DP_AssertTrue "A leftover marker of this release does not refuse", _
+            M_Lease_TryAcquire()
 
 End Sub
 
@@ -645,7 +939,7 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
 '     - no token, no lease              quiet
 '     - no token, another owner's lease quiet, owner's lease intact
 '     - token, lease gone               reclaimed, stopped quietly (#113)
-'     - no token, unreadable lease      quiet, lease intact
+'     - token, unreadable lease         quiet, lease intact, bar and registry
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues. Always restores refusal
@@ -655,17 +949,20 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
 '   DP_Stop
 '   M_Lease_TryAcquire
 '   M_Lease_Test_ClearOwnerToken
+'   TST_DP_ActAsOtherCopyForTest
 '   M_Lease_Test_SilenceRefusalReport
 '   M_Lease_Test_RefusalReportCount
 '   M_Lifecycle_Test_LastOperation
 '   M_Lifecycle_Test_LastSucceeded
 '
 ' NOTES
-'   The unreadable lease is a lease bar with no marker control, which is what
-'   M_Lease_ReadOwner classifies as ambiguous
+'   The unreadable lease is a lease bar with no marker control and no registry,
+'   which M_Lease_ReadOwner takes for the lease of an earlier release and
+'   classifies as ambiguous. The kept token is what would let the stop claim a
+'   lease that it mistook for a free one
 '
 ' Author: Daniele Penza
-' Updated: 2026-10-01
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -709,7 +1006,7 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
         TST_DP_AssertTrue "Foreign-lease setup acquires a free lease", _
             M_Lease_TryAcquire()
         OwnerToken = TST_DP_ReadLeaseOwnerForTest()
-        M_Lease_Test_ClearOwnerToken
+        TST_DP_ActAsOtherCopyForTest
         RefusalsBefore = M_Lease_Test_RefusalReportCount()
         DP_Stop
         TST_DP_AssertEqualsLong "Stop under another owner's lease reports no refusal", _
@@ -734,13 +1031,17 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
             M_Lifecycle_Test_LastLeaseAcquiredThisCall()
         TST_DP_AssertFalse "Stop with a token but no lease leaves no lease bar", _
             TST_DP_LeaseBarExistsForTest()
+        TST_DP_AssertEqualsString "Stop with a token but no lease leaves no registry", _
+            VBA.vbNullString, TST_DP_ReadRegistryTextForTest()
         TST_DP_AssertFalse "Stop with a token but no lease leaves no token", _
             M_Lifecycle_Test_HasLocalOwnerToken()
 
 '-------------------------------------------------------------------------------
 ' NO TOKEN, UNREADABLE LEASE
 '-------------------------------------------------------------------------------
-        M_Lease_Test_ClearOwnerToken
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Unreadable-lease setup acquires a free lease", _
+            M_Lease_TryAcquire()
         TST_DP_ForceClearLeaseForTest
         Set AmbiguousBar = Excel.Application.CommandBars.Add( _
             Name:=LEASE_BAR, Temporary:=True)
@@ -751,6 +1052,15 @@ Public Sub TST_DP_RunSuite_StopWithoutOwnership()
         TST_DP_AssertTrue "Stop under an unreadable lease leaves the bar in place", _
             TST_DP_LeaseBarExistsForTest()
         Set AmbiguousBar = Nothing
+    'Repeat with a registry that cannot be interpreted
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_WriteRegistryTextForTest "?"
+        RefusalsBefore = M_Lease_Test_RefusalReportCount()
+        DP_Stop
+        TST_DP_AssertEqualsLong "Stop under an unreadable registry reports no refusal", _
+            RefusalsBefore, M_Lease_Test_RefusalReportCount()
+        TST_DP_AssertEqualsString "Stop under an unreadable registry leaves it as it is", _
+            "?", TST_DP_ReadRegistryTextForTest()
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -789,7 +1099,7 @@ Private Function TST_DP_LeaseBarExistsForTest() As Boolean
 '   Reports whether a provider lease bar exists, whatever it carries.
 '
 ' WHY THIS EXISTS
-'   TST_DP_ReadLeaseOwnerForTest returns an empty string both when the lease
+'   TST_DP_ReadLeaseMarkerForTest returns an empty string both when the lease
 '   bar is absent and when it has no marker.
 '   TST_DP_RunSuite_StopWithoutOwnership needs to tell those apart, for example
 '   to assert that an unreadable lease bar is left in place
@@ -813,8 +1123,7 @@ Private Function TST_DP_LeaseBarExistsForTest() As Boolean
 '   Excel.Application.CommandBars
 '
 ' NOTES
-'   The lease bar name is duplicated from DP_LEASE_BAR_NAME of M_DP_Lease,
-'   where it is Private
+'   The lease bar name is duplicated from M_DP_Registry, where it is Private
 '
 ' Author: Daniele Penza
 ' Updated: 2026-10-01
@@ -858,6 +1167,131 @@ Private Function TST_DP_LeaseBarExistsForTest() As Boolean
         Err.Clear
 
 End Function
+
+Private Function TST_DP_ReadLeaseMarkerForTest() As String
+
+'
+'-------------------------------------------------------------------------------
+'                             READ THE LEASE MARKER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the text on the lease command bar directly
+'
+' WHY THIS EXISTS
+'   The marker is what releases before v1.4.0 read as a lease
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The text of the first owner control, or an empty string when there is none
+'
+' BEHAVIOR
+'   Resolves the bar by name and scans its controls for the owner tag
+'
+' ERROR POLICY
+'   Never raises. Probe errors are suppressed and cleared
+'
+' DEPENDENCIES
+'   Excel.Application.CommandBars
+'
+' NOTES
+'   The bar name and the tag are duplicated from M_DP_Registry, where they are
+'   Private
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_ReadLeaseMarkerForTest"   'Current procedure name
+
+    Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__"     'Lease command bar name
+    Const MARKER_TAG    As String = "VBA_DATETIMEPICKER_RUNTIME_LEASE_OWNER"            'Owner control tag
+
+    Dim Ctl             As Object       'Current control on the lease bar
+
+'-------------------------------------------------------------------------------
+' READ
+'-------------------------------------------------------------------------------
+    'Never let a probe raise into a test
+        On Error Resume Next
+    'Report the first owner control found
+        For Each Ctl In Excel.Application.CommandBars(LEASE_BAR).Controls
+            If VBA.StrComp(Ctl.Tag, MARKER_TAG, vbBinaryCompare) = 0 Then
+                TST_DP_ReadLeaseMarkerForTest = Ctl.Parameter
+                Exit For
+            End If
+        Next Ctl
+    'Release the reference and clear any suppressed probe error
+        Set Ctl = Nothing
+        Err.Clear
+
+End Function
+
+Private Sub TST_DP_PlantLeaseBarForTest(ByVal MarkerText As String)
+
+'
+'-------------------------------------------------------------------------------
+'                               PLANT A LEASE BAR
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Creates the lease command bar with a given owner text
+'
+' WHY THIS EXISTS
+'   The suite needs the lease of an earlier release, which it cannot run
+'
+' INPUTS
+'   MarkerText
+'     Text of the owner control
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Adds a hidden, temporary bar with one owner control, as releases before
+'   v1.4.0 do
+'
+' ERROR POLICY
+'   Has no handler: an error raises to the calling suite
+'
+' DEPENDENCIES
+'   Excel.Application.CommandBars
+'
+' NOTES
+'   Harness-only. TST_DP_ForceClearLeaseForTest deletes the bar
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "M_cDP_TestRuntime.TST_DP_PlantLeaseBarForTest" 'Current procedure name
+
+    Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Lease command bar name
+    Const MARKER_TAG    As String = "VBA_DATETIMEPICKER_RUNTIME_LEASE_OWNER"        'Owner control tag
+
+    Dim LeaseBar        As Object       'New lease command bar
+    Dim Ctl             As Object       'Its owner control
+
+'-------------------------------------------------------------------------------
+' PLANT
+'-------------------------------------------------------------------------------
+    'Create the bar and its owner control
+        Set LeaseBar = Excel.Application.CommandBars.Add(Name:=LEASE_BAR, Temporary:=True)
+        LeaseBar.Visible = False
+        Set Ctl = LeaseBar.Controls.Add(Temporary:=True)
+        Ctl.Tag = MARKER_TAG
+        Ctl.Parameter = MarkerText
+    'Release object references
+        Set Ctl = Nothing
+        Set LeaseBar = Nothing
+
+End Sub
 
 Public Sub TST_DP_RunSuite_RuntimeAdmission()
 
@@ -930,7 +1364,7 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '   owner, in both exit paths
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -979,14 +1413,14 @@ Public Sub TST_DP_RunSuite_RuntimeAdmission()
 '-------------------------------------------------------------------------------
 ' PLANT A FOREIGN LEASE
 '-------------------------------------------------------------------------------
-    'Take the lease, then drop the local token. The lease survives, this project
-    'can no longer prove it owns it: exactly what a second copy sees
+    'Take the lease, then stand in for a second copy. The lease survives, and
+    'nothing leads this project back to it
         TST_DP_AssertTrue "Admission setup acquires a free lease", _
             M_Lease_TryAcquire()
         OwnerToken = TST_DP_ReadLeaseOwnerForTest()
         TST_DP_AssertTrue "Admission setup planted a lease token", _
             (VBA.LenB(OwnerToken) > 0)
-        M_Lease_Test_ClearOwnerToken
+        TST_DP_ActAsOtherCopyForTest
         TST_DP_AssertFalse "This project does not own the planted lease", _
             M_Lease_IsOwner()
 

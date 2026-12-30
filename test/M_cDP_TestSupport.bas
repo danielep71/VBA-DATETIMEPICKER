@@ -49,6 +49,7 @@ Option Private Module
 '   demo/test/M_DEMO_TEST.bas, by name through Application.Run only
 '   M_DatePicker
 '   M_DP_Core
+'   M_DP_Registry
 '   M_DP_Lease
 '   M_DP_Runtime
 '   M_DP_Picker
@@ -77,7 +78,7 @@ Option Private Module
 '   cells TST_DP_WriteSummary writes. Keep both in this module
 '
 ' UPDATED
-'   2026-12-29
+'   2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -112,6 +113,34 @@ Option Private Module
     End Type
 
 '-------------------------------------------------------------------------------
+' WINDOWS API DECLARATIONS
+'-------------------------------------------------------------------------------
+    'The harness reads and writes the provider registry itself. A check that used
+    'the production module for it would test that module with its own answer
+    #If Mac Then
+    #Else
+        #If VBA7 Then
+            Private Declare PtrSafe Function TST_DP_SetEnvironmentVariable Lib "kernel32" Alias "SetEnvironmentVariableW" ( _
+                ByVal lpName As LongPtr, _
+                ByVal lpValue As LongPtr) As Long
+
+            Private Declare PtrSafe Function TST_DP_GetEnvironmentVariable Lib "kernel32" Alias "GetEnvironmentVariableW" ( _
+                ByVal lpName As LongPtr, _
+                ByVal lpBuffer As LongPtr, _
+                ByVal nSize As Long) As Long
+        #Else
+            Private Declare Function TST_DP_SetEnvironmentVariable Lib "kernel32" Alias "SetEnvironmentVariableW" ( _
+                ByVal lpName As Long, _
+                ByVal lpValue As Long) As Long
+
+            Private Declare Function TST_DP_GetEnvironmentVariable Lib "kernel32" Alias "GetEnvironmentVariableW" ( _
+                ByVal lpName As Long, _
+                ByVal lpBuffer As Long, _
+                ByVal nSize As Long) As Long
+        #End If
+    #End If
+
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '-------------------------------------------------------------------------------
     Private Const TST_DP_RESULT_SHEET_NAME  As String = "TST_DP_RESULTS"        'Regression result worksheet name
@@ -128,6 +157,11 @@ Option Private Module
     Private Const TST_DP_STATE_INCOMPLETE   As String = "INCOMPLETE_SKIPPED"    'A dispatched suite did not complete
     Private Const TST_DP_STATE_DIRTY_START  As String = "FAIL_DIRTY_START"      'The run began in an environment a previous run left behind
     Private Const TST_DP_MODULE_NAME        As String = "M_cDP_Test"            'Runner module that holds the callbacks
+
+    'Provider registry, duplicated from M_DP_Registry where it is Private
+    Private Const TST_DP_REGISTRY_VARIABLE  As String = "VBA_DATETIMEPICKER_RUNTIME_REGISTRY"           'Environment variable of the Excel process
+    Private Const TST_DP_LEASE_BAR_NAME     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Lease command bar of earlier releases
+    Private Const TST_DP_OTHER_HOST         As String = "DatePicker_Second_Copy.xlsm"                   'Workbook name of the simulated second copy
 
     'Demo test package, reached only by name so this module compiles without demo/ (#35)
     Private Const TST_DP_DEMO_TEST_PROBE    As String = "DEMO_TST_IsInstalled"  'Answers True when demo/test/M_DEMO_TEST.bas is imported
@@ -2977,6 +3011,136 @@ Public Sub TST_DP_UnloadAllPickerFormsForTest()
 
 End Sub
 
+Public Function TST_DP_ReadRegistryTextForTest() As String
+
+'
+'-------------------------------------------------------------------------------
+'                            READ THE REGISTRY TEXT
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the stored provider registry directly
+'
+' WHY THIS EXISTS
+'   The suites assert on the stored value, not on the answer of the module under
+'   test
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The stored text, or an empty string when nothing is stored
+'
+' BEHAVIOR
+'   Asks Windows for the length of the environment variable, then reads it
+'
+' ERROR POLICY
+'   Has no handler. The API reports a failure through its return value
+'
+' DEPENDENCIES
+'   TST_DP_GetEnvironmentVariable
+'
+' NOTES
+'   Harness-only. The regression run is a Windows run, so on the Mac this
+'   returns an empty string
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_ReadRegistryTextForTest"  'Current procedure name
+
+    #If Mac Then
+    #Else
+        Dim VariableName    As String   'Name of the environment variable
+        Dim RequiredLength  As Long     'Length with the terminating character
+        Dim Buffer          As String   'Buffer that receives the value
+    #End If
+
+'-------------------------------------------------------------------------------
+' READ
+'-------------------------------------------------------------------------------
+    #If Mac Then
+        'The regression run is a Windows run
+            TST_DP_ReadRegistryTextForTest = VBA.vbNullString
+    #Else
+        'Without a length there is no value
+            VariableName = TST_DP_REGISTRY_VARIABLE
+            RequiredLength = TST_DP_GetEnvironmentVariable(StrPtr(VariableName), 0, 0)
+            If RequiredLength = 0 Then Exit Function
+        'Read the value and drop the terminating character
+            Buffer = VBA.String$(RequiredLength, VBA.vbNullChar)
+            TST_DP_GetEnvironmentVariable _
+                StrPtr(VariableName), StrPtr(Buffer), RequiredLength
+            TST_DP_ReadRegistryTextForTest = VBA.Left$(Buffer, RequiredLength - 1)
+    #End If
+
+End Function
+
+Public Sub TST_DP_WriteRegistryTextForTest(ByVal RegistryText As String)
+
+'
+'-------------------------------------------------------------------------------
+'                            WRITE THE REGISTRY TEXT
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Stores a provider registry directly
+'
+' WHY THIS EXISTS
+'   A suite needs values that production code never writes, such as the entry of
+'   a closed workbook or a value nobody can interpret
+'
+' INPUTS
+'   RegistryText
+'     Text to store. Empty deletes the value
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Sets or deletes the environment variable
+'
+' ERROR POLICY
+'   Has no handler. The suites read the value back where it matters
+'
+' DEPENDENCIES
+'   TST_DP_SetEnvironmentVariable
+'
+' NOTES
+'   Harness-only
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestSupport.TST_DP_WriteRegistryTextForTest" 'Current procedure name
+
+    #If Mac Then
+    #Else
+        Dim VariableName    As String   'Name of the environment variable
+    #End If
+
+'-------------------------------------------------------------------------------
+' WRITE
+'-------------------------------------------------------------------------------
+    #If Mac Then
+    #Else
+        'Delete the value, or store the text
+            VariableName = TST_DP_REGISTRY_VARIABLE
+            If VBA.LenB(RegistryText) = 0 Then
+                TST_DP_SetEnvironmentVariable StrPtr(VariableName), 0
+            Else
+                TST_DP_SetEnvironmentVariable StrPtr(VariableName), StrPtr(RegistryText)
+            End If
+    #End If
+
+End Sub
+
 Public Function TST_DP_ReadLeaseOwnerForTest() As String
 
 '
@@ -2984,36 +3148,33 @@ Public Function TST_DP_ReadLeaseOwnerForTest() As String
 '                           READ LEASE OWNER FOR TEST
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Reads the lease owner token from the lease marker directly
+'   Reads the owner token of the first registered copy directly
 '
 ' WHY THIS EXISTS
-'   So the suite can assert on the workbook state rather than on the routine
+'   So the suites can assert on the stored state rather than on the routine
 '   under test
 '
 ' INPUTS
 '   None
 '
 ' RETURNS
-'   The marker control's Parameter, which holds the owner token. An empty
-'   string when the lease bar or the marker is absent
+'   The token of the first record, or an empty string when nothing is stored or
+'   the value has no record
 '
 ' BEHAVIOR
-'   Resolves the lease command bar by name, then returns the Parameter of the
-'   first control whose Tag is the marker tag
+'   Splits the stored text by its two separators
 '
 ' ERROR POLICY
-'   Never raises. Probe errors are suppressed and cleared
+'   Has no handler: an unexpected error raises to the calling suite
 '
 ' DEPENDENCIES
-'   Excel.Application.CommandBars
+'   TST_DP_ReadRegistryTextForTest
 '
 ' NOTES
-'   The bar name and marker tag are duplicated from M_DP_Lease, where they are
-'   Private. They are fixed identifiers that cannot drift without this suite
-'   failing.
+'   Admission is exclusive, so the first record is the only one
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3021,37 +3182,18 @@ Public Function TST_DP_ReadLeaseOwnerForTest() As String
 '-------------------------------------------------------------------------------
     Const PROC_NAME As String = "M_cDP_TestSupport.TST_DP_ReadLeaseOwnerForTest"    'Current procedure name
 
-    Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Runtime-provider lease bar name
-    Const MARKER_TAG    As String = "VBA_DATETIMEPICKER_RUNTIME_LEASE_OWNER"        'Lease owner marker tag
-
-    Dim LeaseBar        As Object       'Resolved lease command bar
-    Dim Ctl             As Object       'Current control while scanning
+    Dim Records()       As String       'Header and one record for each copy
 
 '-------------------------------------------------------------------------------
 ' READ
 '-------------------------------------------------------------------------------
-    'Never let a probe raise into a test
-        On Error Resume Next
-    'Set safe default result
-        TST_DP_ReadLeaseOwnerForTest = VBA.vbNullString
-    'Resolve the lease bar, which may not exist
-        Set LeaseBar = Excel.Application.CommandBars(LEASE_BAR)
-        If LeaseBar Is Nothing Then
-            Err.Clear
-            Exit Function
-        End If
-    'Report the first marker token found
-        For Each Ctl In LeaseBar.Controls
-            If VBA.StrComp(Ctl.Tag, MARKER_TAG, vbBinaryCompare) = 0 Then
-                TST_DP_ReadLeaseOwnerForTest = Ctl.Parameter
-                Exit For
+    'Return the first field of the first record
+        Records = VBA.Split(TST_DP_ReadRegistryTextForTest(), "/")
+        If UBound(Records) >= 1 Then
+            If VBA.LenB(Records(1)) > 0 Then
+                TST_DP_ReadLeaseOwnerForTest = VBA.Split(Records(1), "|")(0)
             End If
-        Next Ctl
-    'Release object references
-        Set Ctl = Nothing
-        Set LeaseBar = Nothing
-    'Clear any suppressed probe error
-        Err.Clear
+        End If
 
 End Function
 
@@ -3062,12 +3204,13 @@ Public Sub TST_DP_ForceClearLeaseForTest()
 '                          FORCE CLEAR LEASE FOR TEST
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Removes the lease bar outright, standing in for an owner's clean shutdown.
+'   Removes the registry and the lease bar, standing in for an owner's clean
+'   shutdown
 '
 ' WHY THIS EXISTS
-'   This exists only because a suite cannot load a second VBA project to release
-'   a lease it does not own. Production code never deletes a lease it cannot
-'   prove it owns; this deliberately does, which is why it lives in the harness.
+'   A suite cannot load a second VBA project to release a lease it does not own.
+'   Production code never deletes an entry it cannot prove it owns; this
+'   deliberately does, which is why it lives in the harness
 '
 ' INPUTS
 '   None
@@ -3076,29 +3219,28 @@ Public Sub TST_DP_ForceClearLeaseForTest()
 '   Nothing
 '
 ' BEHAVIOR
-'   Resolves the runtime-provider lease command bar by name and deletes it when
-'   it exists
+'   Deletes the stored registry and the lease command bar, and returns this
+'   project to its real workbook name. Keeps this project's token
 '
 ' ERROR POLICY
 '   Never raises. Cleanup errors are suppressed and cleared
 '
 ' DEPENDENCIES
+'   TST_DP_WriteRegistryTextForTest
+'   M_Lease_Test_SetHostName
 '   Excel.Application.CommandBars
 '
 ' NOTES
-'   The lease bar name is duplicated from DP_LEASE_BAR_NAME of M_DP_Lease,
-'   where it is Private
+'   A token without a stored entry is the state of a copy whose entry vanished
 '
 ' Author: Daniele Penza
-' Updated: 2026-09-18
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_ForceClearLeaseForTest"   'Current procedure name
-
-    Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Runtime-provider lease bar name
 
     Dim LeaseBar        As Object       'Resolved lease command bar
 
@@ -3107,15 +3249,63 @@ Public Sub TST_DP_ForceClearLeaseForTest()
 '-------------------------------------------------------------------------------
     'Never let cleanup raise into a test
         On Error Resume Next
+    'Delete the registry and use the real workbook name again
+        TST_DP_WriteRegistryTextForTest VBA.vbNullString
+        M_Lease_Test_SetHostName VBA.vbNullString
     'Resolve and delete the lease bar when it exists
-        Set LeaseBar = Excel.Application.CommandBars(LEASE_BAR)
-        If Not LeaseBar Is Nothing Then
-            LeaseBar.Delete
-        End If
+        Set LeaseBar = Excel.Application.CommandBars(TST_DP_LEASE_BAR_NAME)
+        If Not LeaseBar Is Nothing Then LeaseBar.Delete
     'Release object references
         Set LeaseBar = Nothing
     'Clear any suppressed cleanup error
         Err.Clear
+
+End Sub
+
+Public Sub TST_DP_ActAsOtherCopyForTest()
+
+'
+'-------------------------------------------------------------------------------
+'                              ACT AS ANOTHER COPY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Turns this project into a copy that sees the lease held by somebody else
+'
+' WHY THIS EXISTS
+'   Clearing the token alone is a VBA reset, after which this project finds its
+'   own entry again. A second copy also has another workbook name (#14)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Clears this project's token and gives it a workbook name that no entry has.
+'   The entry stored before belongs to the test workbook, which is open
+'
+' ERROR POLICY
+'   Has no handler. Setting the two values does not raise
+'
+' DEPENDENCIES
+'   M_Lease_Test_ClearOwnerToken
+'   M_Lease_Test_SetHostName
+'
+' NOTES
+'   Harness-only. TST_DP_ForceClearLeaseForTest returns to the real workbook
+'   name
+'
+' Author: Daniele Penza
+' Updated: 2026-12-31
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' APPLY
+'-------------------------------------------------------------------------------
+    'Forget the token and the name that lead back to the entry
+        M_Lease_Test_ClearOwnerToken
+        M_Lease_Test_SetHostName TST_DP_OTHER_HOST
 
 End Sub
 
@@ -6195,14 +6385,14 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
 '
 ' DEPENDENCIES
 '   M_Timer_Stop, DP_Close, M_KeyboardShortcut_Remove, M_GridIcon_PurgeAll,
-'   DP_ForceReleaseProviderLease, M_Lease_TryAcquire, M_ContextMenu_Remove,
+'   M_Lease_Test_SetHostName, DP_ForceReleaseProviderLease,
+'   M_Lease_TryAcquire, M_ContextMenu_Remove,
 '   M_Window_Test_SetFaultInjection
 '
 ' NOTES
 '   It also claims the provider lease. That is deliberate and is the one place
-'   the harness overrides the #37 ownership guard: the lease lives for the Excel
-'   process while the token proving ownership lives in VBA module state, so any
-'   re-import strands a lease that no project can release. A regression run is a
+'   the harness overrides the #37 ownership guard: an aborted run can leave a
+'   registry value that no project may touch by itself. A regression run is a
 '   single-provider environment, and a genuine two-provider session is a manual
 '   validation case that this pack cannot construct anyway.
 '
@@ -6211,7 +6401,7 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
 '   a lease another project holds, which is how a stranded lease looks (#14).
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6225,11 +6415,10 @@ Private Sub TST_DP_ResetDatePickerArtifacts()
         DP_Close
     'Remove the keyboard shortcut
         M_KeyboardShortcut_Remove
-    'Take the provider lease for this run. The lease outlives the VBA project that
-    'created it, so re-importing a module leaves a lease no project can prove it
-    'owns, and every guarded entry point then refuses. The harness is a
-    'single-provider environment by definition, so it claims ownership rather than
-    'failing on a lease it cannot otherwise reach
+    'Take the provider lease for this run, under the real workbook name. The
+    'harness is a single-provider environment by definition, so it claims
+    'ownership rather than failing on a value an aborted run left behind
+        M_Lease_Test_SetHostName VBA.vbNullString
         DP_ForceReleaseProviderLease
         M_Lease_TryAcquire
     'Remove the right-click menu entries, including those of a stranded lease
@@ -6818,33 +7007,39 @@ Public Sub TST_DP_SetLeaseOwnerForTest(ByVal OwnerToken As String)
 '                              SET THE LEASE OWNER
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Rewrites the owner token on the existing provider lease.
+'   Hands the lease to another copy while this project keeps its own token
 '
 ' WHY THIS EXISTS
-'   It hands the lease to another copy while this project keeps its own token,
-'   the state of a copy whose lease was force-released and taken over (#14)
+'   It is the state of a copy whose lease was force-released and taken over
+'   (#14)
 '
 ' INPUTS
 '   OwnerToken
-'     Token to write on the lease marker
+'     Token of the other copy
 '
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Resolves the lease bar and writes the token on its marker control
+'   Replaces this project's token in its stored entry, then gives this project a
+'   workbook name that no entry has
 '
 ' ERROR POLICY
-'   Has no handler: a missing lease bar raises to the calling suite
+'   Has no handler: an error raises to the calling suite
 '
 ' DEPENDENCIES
-'   Provider lease command bar
+'   TST_DP_ReadRegistryTextForTest
+'   TST_DP_WriteRegistryTextForTest
+'   M_Lease_LocalOwnerId
+'   M_Lease_Test_SetHostName
 '
 ' NOTES
-'   Harness-only
+'   Harness-only. This project must own the lease when it is called
+'
+'   TST_DP_ForceClearLeaseForTest returns to the real workbook name
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6852,22 +7047,15 @@ Public Sub TST_DP_SetLeaseOwnerForTest(ByVal OwnerToken As String)
 '-------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_cDP_TestSupport.TST_DP_SetLeaseOwnerForTest" 'Current procedure name
 
-    Const LEASE_BAR     As String = "__VBA_DATETIMEPICKER_RUNTIME_PROVIDER_LEASE__" 'Runtime-provider lease bar name
-    Const MARKER_TAG    As String = "VBA_DATETIMEPICKER_RUNTIME_LEASE_OWNER"        'Lease owner marker tag
-
-    Dim Ctl             As Object       'Current control on the lease bar
-
 '-------------------------------------------------------------------------------
-' WRITE THE TOKEN
+' HAND THE LEASE OVER
 '-------------------------------------------------------------------------------
-    'Write the token on the marker control
-        For Each Ctl In Excel.Application.CommandBars(LEASE_BAR).Controls
-            If VBA.StrComp(Ctl.Tag, MARKER_TAG, vbBinaryCompare) = 0 Then
-                Ctl.Parameter = OwnerToken
-            End If
-        Next Ctl
-    'Release object references
-        Set Ctl = Nothing
+    'Put the other copy's token on the entry of the test workbook, which is open
+        TST_DP_WriteRegistryTextForTest VBA.Replace( _
+            TST_DP_ReadRegistryTextForTest(), M_Lease_LocalOwnerId(), OwnerToken, _
+            1, -1, vbBinaryCompare)
+    'Stop recognizing that entry by the workbook name
+        M_Lease_Test_SetHostName TST_DP_OTHER_HOST
 
 End Sub
 

@@ -197,9 +197,10 @@ Check what you observed:
 
 The temporary lease should disappear when the Excel process actually exits.
 
-A VBA project reset does not release it: the lease survives while the owner
-token in module state is lost, so every entry point then refuses. That is the
-documented behaviour, not a defect. Restart Excel, or run
+From `v1.4.0` a copy finds its lease again after a VBA project reset, and the
+lease of a workbook that was closed is replaced, so a refusal in either case is
+worth reporting. Through `v1.3.0` every entry point refuses after a reset; that
+is the documented behaviour, not a defect. Restart Excel, or run
 `DP_ForceReleaseProviderLease` only when no other copy owns the session.
 
 If Excel still had a background process alive, note that.

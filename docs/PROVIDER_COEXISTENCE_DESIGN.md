@@ -34,14 +34,14 @@ works.
 
 | Surface | Today | Why it blocks coexistence |
 | --- | --- | --- |
-| Admission | `M_DP_Lease` keeps one owner token on a temporary command bar. A second copy is refused (#37). | The model is exclusive by design. The bar is also one copy per window (section 5), so it is not one record for the process. |
+| Admission | `M_DP_Lease` keeps the owner's entry in the process registry of `M_DP_Registry` (D1 to D3, delivered with step 5a). A second copy is refused (#37). | The model is exclusive by design until step 5b. Before step 5a the owner token was on a temporary command bar, which is one copy per window (section 5). |
 | Events | `cDatePickerManager` handles `Application` events for every workbook and never looks at its host. | Two managers would both react to the same cell. |
 | Shortcut | `M_DP_Keyboard` binds `^+d` with `Application.OnKey` and clears it by key alone. | Clearing the key removes whoever holds it. |
 | Context menu | `M_DP_ContextMenu` tags its entry `VBA_DATETIMEPICKER` and writes its owner token in `Parameter` (D7, delivered with step 3). | It no longer does. Before step 3 removal deleted every tagged entry of the active window, including another provider's. |
 | Grid icons | `M_DP_GridIcon` stamps the owner token of the lease in the marker (`dp-owner-v1=`), and the token decides which icons a copy may delete (D8, delivered with step 4). | It no longer does. Before step 4 cleanup purged every DatePicker icon in every open workbook, and the show path took over another provider's icon. |
 | Timers | `M_DP_Timer` registers `Application.OnTime` with a workbook-qualified callback (#27, #56). | Already provider-specific; only untested with two providers. |
 | Native window | `M_Window_GetUserFormHwnd` asks the form object for its own window. A caption search is the fallback and accepts one match in this process (D11, delivered with step 2). | It no longer does. Before step 2 the lookup took the first window with the caption, and two picker forms have the same caption. |
-| Repair | `DP_RepairRuntime` cleans and rebuilds every registration; `DP_ForceReleaseProviderLease` deletes the lease whoever owns it. | Both are process-wide. |
+| Repair | `DP_RepairRuntime` cleans and rebuilds every registration; `DP_ForceReleaseProviderLease` deletes the registry whoever is in it. | Both are process-wide. |
 
 ## 3. Decisions
 
@@ -93,6 +93,12 @@ component, except by the operator's last resort (D10).
 - The API is Windows only, like the native window code. Under the Mac compile
   guard admission stays the exclusive lease of today.
 
+Delivered with step 5a in `M_DP_Registry`, which stores and parses the value and
+holds no policy. The shortcut holder stays empty until step 5b. A registry
+without entries is deleted, so its generation starts again from 1. An Excel
+process started from Excel inherits the entries; those whose workbook is not
+open there are dead and are removed by the first provider it admits.
+
 ### D2. Runtime identity is the token; the host name is the liveness key
 
 Two open workbooks cannot have the same name in one Excel process. The host
@@ -105,6 +111,13 @@ be checked without running code in another project.
 - The token never contains the host name, so ownership does not change on a
   rename (the reason given in `M_Lease_NewOwnerId` still holds).
 - The settings namespace (#26) is not used anywhere in the registry.
+
+Delivered with step 5a. The save is the `WorkbookAfterSave` event of the
+provider's manager. A rename can also raise no event, as when a macro saves with
+`Application.EnableEvents` off, so the name is also refreshed at workbook
+activation, at a selection change and whenever the provider reads its lease.
+Between such a rename and the first of these the provider looks closed to another
+one that starts at that moment; that gap is accepted.
 
 ### D3. Liveness: live, dormant, dead
 
@@ -163,6 +176,12 @@ token and finds no registry re-registers silently. Since step 4 it does so with
 the token it holds, so its context-menu entry and its icons stay its own. With
 the registry in the process this happens only after the operator's last resort
 (D10).
+
+Delivered with step 5a, under exclusive admission. A provider that is refused
+only reads: a dead entry is removed by the provider that is admitted in its
+place. Re-adoption happens whenever ownership is read, so `DP_Stop`,
+`DP_RepairRuntime` and the settings setters work after a reset without a new
+start.
 
 ### D4. One serving provider per workbook
 
@@ -235,7 +254,7 @@ there. It never touches another provider's registrations in either case.
 
 One generation read is one read of the environment variable: 4.6 µs measured
 (P7). #243 showed that the selection path is sensitive, so the read is timed
-again in the product, against the #243 baseline, when step 5 is written.
+again in the product, against the #243 baseline, when step 5b is written.
 
 ### D7. Context menu
 
@@ -268,7 +287,7 @@ follows from how Excel keeps command bars and is not introduced by
 coexistence; whether `v1.3.0` shows it is to be checked on the product and
 tracked in its own issue.
 
-Delivered with step 3, under the exclusive admission that lasts until step 5.
+Delivered with step 3, under the exclusive admission that lasts until step 5b.
 Until then a provider knows one other owner at most, the one that holds the
 lease, so the rules read:
 
@@ -280,8 +299,9 @@ lease, so the rules read:
 - at right-click the owner applies its setting to that window: enabled, it
   replaces leftovers with its entry; disabled, it clears the entry.
 
-Step 5 replaces the lease with the registry in these rules and adds the removal
-by the providers that do not serve the right-click. The `ContextMenuResync`
+Since step 5a the lease in these rules is an entry of the registry. Step 5b
+admits several and adds the removal by the providers that do not serve the
+right-click. The `ContextMenuResync`
 suite represents the other copy by its token and its entries.
 
 ### D8. Grid icons
@@ -301,7 +321,7 @@ The carrier does not change (`dp-owner-v1=<token>` in the alternative text).
 - When the serving provider of a workbook changes, the previous one purges its
   own icons from that workbook at its next reconciliation.
 
-Delivered with step 4, under the exclusive admission that lasts until step 5.
+Delivered with step 4, under the exclusive admission that lasts until step 5b.
 The rule is the one of the context menu (D7), now in one place for both,
 `M_Lease_MayRemove`:
 
@@ -317,13 +337,11 @@ The rule is the one of the context menu (D7), now in one place for both,
   lease bar is one copy per window (F1), so a new token there would have made
   the provider's own icons look like another copy's.
 
-**Known limit until step 5: a VBA reset.** A provider that loses its token keeps
-its lease, which it can no longer prove. Its icon is then an icon under
-another's lease, so neither saving nor printing removes it until
-`DP_ForceReleaseProviderLease` runs or Excel restarts; the next provider that
-owns the lease deletes it. Self re-adoption (D3) removes this limit.
+**After a VBA reset** the provider adopts its entry and its token again (D3), so
+its icon is its own again and saving or printing removes it. Between step 4 and
+step 5a it could not prove its lease, and the icon stayed on the sheet.
 
-Step 5 replaces the lease with the registry in these rules. The `GridIcon` suite
+Since step 5a the lease in these rules is an entry of the registry. The `GridIcon` suite
 represents the other copy by its token and its icons.
 
 ### D9. Timers
@@ -388,6 +406,13 @@ copy together with a `v1.4.0` copy stays unsupported.
 | Legacy (holds the legacy lease) | `v1.4.0` | `v1.4.0` is refused when the legacy lease is visible from the window that is active at its start. |
 | `v1.4.0` | Legacy | A `v1.4.0` provider keeps a lease bar that a legacy copy reads as held by another owner, in each window where it reconciles. The legacy copy refuses itself when it starts from such a window. |
 
+Delivered with step 5a. The lease bar keeps its name and its owner control, whose
+text is `v2|<token>`. A legacy copy compares the whole text and finds another
+owner; a `v1.4.0` copy recognizes the prefix as its own. A bar with any other
+text, or without a readable owner, counts as a legacy lease. Only a provider that
+is not in the registry looks for one, and every admission adds the bar to the
+active window when it has none.
+
 In both rows a start from a window that does not show the other side's bar is
 not refused. The same gap may exist today between two legacy copies; that is
 to be checked on the product and tracked in its own issue.
@@ -443,8 +468,10 @@ fallback for the second; D7 and D12 do not depend on the first.
 ## 6. Delivery plan
 
 Each step is one pull request into `release/v1.4.0` and is safe to release on
-its own. Admission stays exclusive until step 5, so the refusal model is not
-weakened before every surface is owner-aware.
+its own. Admission stays exclusive until step 5b, so the refusal model is not
+weakened before every surface is owner-aware. Step 5 was split when it was
+written: the registry is useful by itself, because it ends the lockout after a
+VBA reset, and it is easier to verify while one copy runs.
 
 | Step | Content | Coexistence visible |
 | --- | --- | --- |
@@ -452,7 +479,8 @@ weakened before every surface is owner-aware.
 | 2 | Instance-exact window resolution (D11). | No |
 | 3 | Owner token on the context-menu entry; removal bounded to the provider's own entry in the active window (D7). | No |
 | 4 | Token-equality grid ownership and the reclaim rule (D8). | No |
-| 5 | Registry in the process, liveness, self re-adoption and mixed-version rule (D1 to D3, D12); serving rule, reconciliation and shortcut holder (D4 to D6); repair scope (D10). Admission opens to several providers. | Yes |
+| 5a | Registry in the process, liveness, self re-adoption and mixed-version rule (D1 to D3, D12). | No |
+| 5b | Serving rule, reconciliation and shortcut holder (D4 to D6); repair scope (D10). Admission opens to several providers. | Yes |
 | 6 | Two-provider regression (add-in with embedded copy, two embedded workbooks, stop, close and reset of either one), timer isolation (D9), documentation and Wiki notes. | Yes |
 
 Step 6 needs a second and a third test host in one Excel instance. The build
@@ -463,15 +491,15 @@ that tooling; its cost in release time is tracked with #349.
 
 | Criteria | Decision | Step |
 | --- | --- | --- |
-| Several providers active; stable owner identity; add-in with embedded copy; two embedded workbooks | D1, D2, D4 | 5 |
-| Stopping or closing one leaves the other working | D4 to D8 | 5, 6 |
-| Dead owner detected; only its reclaimable registrations taken | D3, D10 | 5 |
-| `DP_RepairRuntime` scope defined and enforced | D10 | 5 |
-| Shortcut policy stated and implemented; provider without the shortcut still works; no promise to restore an unknown binding | D4, D5 | 5 |
+| Several providers active; stable owner identity; add-in with embedded copy; two embedded workbooks | D1, D2, D4 | 5a, 5b |
+| Stopping or closing one leaves the other working | D4 to D8 | 5b, 6 |
+| Dead owner detected; only its reclaimable registrations taken | D3, D10 | 5a, 5b |
+| `DP_RepairRuntime` scope defined and enforced | D10 | 5b |
+| Shortcut policy stated and implemented; provider without the shortcut still works; no promise to restore an unknown binding | D4, D5 | 5b |
 | Context-menu entries owner-aware; removal bounded | D7 | 3 |
 | #53 intact; markers tell provider A from B; cleanup bounded; unrelated shape untouched | D8 | 4 |
 | Timers provider-specific | D9 | 6 |
-| Events and manager respect the provider scope | D4, D6 | 5 |
-| Callback qualification reaches the intended project | #56, D2 | 5, 6 |
+| Events and manager respect the provider scope | D4, D6 | 5b |
+| Callback qualification reaches the intended project | #56, D2 | 5b, 6 |
 | Window resolution exact when captions match | D11 | 2 |
 | Regressions listed in #14 | all | 6 |

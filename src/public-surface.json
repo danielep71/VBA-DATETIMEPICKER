@@ -1728,7 +1728,7 @@
       "signatures": [
         "Sub DP_ForceReleaseProviderLease()"
       ],
-      "docs_contract": "2026-11-21"
+      "docs_contract": "2026-12-31"
     },
     {
       "name": "DP_ForceReleaseProviderLease_Impl",
@@ -1797,7 +1797,8 @@
       "kind": "Function",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Function M_Lease_LocalOwnerId() As String"
@@ -1885,7 +1886,8 @@
       "kind": "Function",
       "classification": "internal",
       "channels": [
-        "project-internal"
+        "project-internal",
+        "test-harness"
       ],
       "signatures": [
         "Function M_Lease_TryRelease(ByRef ErrorNumber As Long, ByRef ErrorDescription As String) As Boolean"
@@ -3965,6 +3967,208 @@
       ],
       "signatures": [
         "Sub M_DemoSheet_FitStartSheet(ByVal HostBook As Excel.Workbook)"
+      ]
+    },
+    {
+      "name": "M_Registry_Read",
+      "module": "M_DP_Registry",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Registry_Read(ByRef State As DP_RegistryState)"
+      ]
+    },
+    {
+      "name": "M_Registry_TryWrite",
+      "module": "M_DP_Registry",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Registry_TryWrite(ByRef State As DP_RegistryState) As Boolean"
+      ]
+    },
+    {
+      "name": "M_Registry_Delete",
+      "module": "M_DP_Registry",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Registry_Delete() As Boolean"
+      ]
+    },
+    {
+      "name": "M_Registry_IndexOfToken",
+      "module": "M_DP_Registry",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Registry_IndexOfToken(ByRef State As DP_RegistryState, ByVal OwnerToken As String) As Long"
+      ]
+    },
+    {
+      "name": "M_Registry_IndexOfHost",
+      "module": "M_DP_Registry",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Registry_IndexOfHost(ByRef State As DP_RegistryState, ByVal HostName As String) As Long"
+      ]
+    },
+    {
+      "name": "M_Registry_AddEntry",
+      "module": "M_DP_Registry",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Registry_AddEntry(ByRef State As DP_RegistryState, ByVal OwnerToken As String, ByVal HostKind As String, ByVal HostName As String)"
+      ]
+    },
+    {
+      "name": "M_Registry_RemoveEntry",
+      "module": "M_DP_Registry",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Registry_RemoveEntry(ByRef State As DP_RegistryState, ByVal EntryIndex As Long)"
+      ]
+    },
+    {
+      "name": "M_Registry_RemoveDeadEntries",
+      "module": "M_DP_Registry",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Registry_RemoveDeadEntries(ByRef State As DP_RegistryState)"
+      ]
+    },
+    {
+      "name": "M_Registry_EnsureMarker",
+      "module": "M_DP_Registry",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Registry_EnsureMarker(ByVal OwnerToken As String)"
+      ]
+    },
+    {
+      "name": "M_Registry_DeleteMarker",
+      "module": "M_DP_Registry",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Registry_DeleteMarker()"
+      ]
+    },
+    {
+      "name": "M_Registry_IsLegacyLeaseVisible",
+      "module": "M_DP_Registry",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Registry_IsLegacyLeaseVisible() As Boolean"
+      ]
+    },
+    {
+      "name": "DP_RegistryState",
+      "module": "M_DP_Registry",
+      "kind": "Type",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Type DP_RegistryState"
+      ],
+      "members": [
+        "IsVerified As Boolean",
+        "Generation As Long",
+        "ShortcutHolder As String",
+        "EntryCount As Long",
+        "Tokens() As String",
+        "Kinds() As String",
+        "Hosts() As String"
+      ]
+    },
+    {
+      "name": "DP_REGISTRY_KIND_ADDIN",
+      "module": "M_DP_Registry",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_REGISTRY_KIND_ADDIN As String = \"addin\""
+      ]
+    },
+    {
+      "name": "DP_REGISTRY_KIND_WORKBOOK",
+      "module": "M_DP_Registry",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_REGISTRY_KIND_WORKBOOK As String = \"workbook\""
+      ]
+    },
+    {
+      "name": "M_Lease_Test_SetHostName",
+      "module": "M_DP_Lease",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_Lease_Test_SetHostName(ByVal HostName As String)"
+      ]
+    },
+    {
+      "name": "M_Lease_RefreshHostName",
+      "module": "M_DP_Lease",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_Lease_RefreshHostName()"
       ]
     }
   ]

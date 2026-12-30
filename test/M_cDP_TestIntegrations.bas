@@ -50,7 +50,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-29
+'   2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1673,7 +1673,7 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '   The lease is left owned by this project on exit, as RuntimeAdmission does
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1756,8 +1756,8 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '-------------------------------------------------------------------------------
 ' OWNER: A VANISHED LEASE IS RECLAIMED, THEN THE ENTRY RESTORED
 '-------------------------------------------------------------------------------
-    'Enable the setting, then lose both the entry and the lease bar, keeping the
-    'token, as observed after Excel startup
+    'Enable the setting, then lose both the right-click entry and the lease,
+    'keeping the token
         M_Settings_SetShowRightClick True
         M_ContextMenu_Remove
         TST_DP_ForceClearLeaseForTest
@@ -1775,7 +1775,7 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '-------------------------------------------------------------------------------
     'Clear the entry and give up ownership; the lease stays held
         M_ContextMenu_Remove
-        M_Lease_Test_ClearOwnerToken
+        TST_DP_ActAsOtherCopyForTest
         TST_DP_AssertFalse "This project does not own the planted lease", _
             M_Lease_IsOwner()
     'A copy that does not own the runtime must add nothing
@@ -2241,7 +2241,7 @@ Public Sub TST_DP_RunSuite_RibbonReset()
 '   with them. Verifying the rendered messages belongs to manual validation
 '
 ' Author: Daniele Penza
-' Updated: 2026-10-01
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2295,7 +2295,7 @@ Public Sub TST_DP_RunSuite_RibbonReset()
         TST_DP_AssertTrue "Refusal setup acquires a free lease", _
             M_Lease_TryAcquire()
         OwnerToken = TST_DP_ReadLeaseOwnerForTest()
-        M_Lease_Test_ClearOwnerToken
+        TST_DP_ActAsOtherCopyForTest
         TST_DP_AssertFalse "Reset under a foreign lease repairs rather than starts", _
             M_Ribbon_ResetShouldStart(M_Lease_IsOwner(), _
                 (VBA.LenB(TST_DP_ReadLeaseOwnerForTest()) = 0))
@@ -2415,7 +2415,7 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
 '   do, which an unattended run cannot dismiss; those paths are checked by hand
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-06
+' Updated: 2026-12-31
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2480,12 +2480,12 @@ Public Sub TST_DP_RunSuite_CallbackResolution()
 '-------------------------------------------------------------------------------
 ' PLANT A FOREIGN LEASE
 '-------------------------------------------------------------------------------
-    'Take the lease, then drop the local token: exactly what a second copy sees
+    'Take the lease, then stand in for a second copy
         TST_DP_ForceClearLeaseForTest
         Set gDP_Manager = Nothing
         TST_DP_AssertTrue "Callback setup acquires a free lease", M_Lease_TryAcquire()
         OwnerToken = TST_DP_ReadLeaseOwnerForTest()
-        M_Lease_Test_ClearOwnerToken
+        TST_DP_ActAsOtherCopyForTest
         TST_DP_AssertFalse "Callback setup leaves this project without the lease", _
             M_Lease_IsOwner()
 
