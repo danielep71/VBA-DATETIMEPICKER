@@ -1468,9 +1468,9 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 ' BEHAVIOR
 '   Fills a new workbook with cells of every kind and drives the double-click
 '   handler of the running manager on them. Then checks a flag another handler
-'   already set, a second double-click while the picker is open, a copy that
-'   does not serve the workbook, and the manager after repeated starts and a
-'   repair
+'   already set, a second double-click while the picker is open, a manager that
+'   is busy, a picker that fails to open, a copy that does not serve the
+'   workbook, and the manager after repeated starts and a repair
 '
 '   Closes the workbook without saving
 '
@@ -1485,6 +1485,8 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 '   TST_DP_DoubleClick_CheckCells
 '   TST_DP_DoubleClick_CheckPivotTable
 '   TST_DP_DoubleClick_CheckOpenPicker
+'   TST_DP_DoubleClick_CheckBusy
+'   TST_DP_DoubleClick_CheckFailure
 '   TST_DP_DoubleClick_Check
 '   TST_DP_SetLeaseOwnerForTest
 '   M_GridIcon_PurgeAll
@@ -1503,7 +1505,7 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 '   purges the icons first
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-04
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1519,6 +1521,7 @@ Public Sub TST_DP_RunSuite_DoubleClick()
     Dim ManagerBefore       As cDatePickerManager       'Manager before a repeated start
     Dim WasDoubleClick      As Boolean                  'Double-click setting on entry
     Dim WasEvents           As Boolean                  'Event state on entry
+    Dim WasClockMode        As DP_ClockMode             'Clock mode on entry
     Dim RegistryText        As String                   'Lease registry before it is changed
     Dim CancelFlag          As Boolean                  'Cancel flag handed to the manager
 
@@ -1528,6 +1531,7 @@ Public Sub TST_DP_RunSuite_DoubleClick()
     'Remember the state to restore
         WasDoubleClick = gDP_OpenOnDoubleClick
         WasEvents = Excel.Application.EnableEvents
+        WasClockMode = gDP_ClockMode
     'Set the current suite name
         gTST_DP_CurrentSuite = "DoubleClick"
     'Enable suite-level error handling
@@ -1589,6 +1593,13 @@ Public Sub TST_DP_RunSuite_DoubleClick()
         TST_DP_DoubleClick_CheckOpenPicker ProbeSheet
 
 '-------------------------------------------------------------------------------
+' CHECK A BUSY MANAGER AND A FAILED OPENING
+'-------------------------------------------------------------------------------
+    'Double-click while the manager works, and while the picker cannot open
+        TST_DP_DoubleClick_CheckBusy DateCell
+        TST_DP_DoubleClick_CheckFailure DateCell
+
+'-------------------------------------------------------------------------------
 ' CHECK A COPY THAT DOES NOT SERVE THE WORKBOOK
 '-------------------------------------------------------------------------------
     'Hand the registry entry to another copy
@@ -1633,6 +1644,10 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 SuiteExit:
     'Never let restoration raise back into the suite handler
         On Error Resume Next
+    'Release the guard and disarm the timer fault when a check stopped early
+        If gDP_Manager.Is_Busy Then gDP_Manager.Release_Busy
+        M_Timer_Test_ArmScheduleFault 0
+        gDP_ClockMode = WasClockMode
     'Close the picker, release the icon and only then close the workbook
         DP_Close
         Set ManagerBefore = Nothing
@@ -1932,12 +1947,11 @@ Private Sub TST_DP_DoubleClick_CheckOpenPicker(ByVal ProbeSheet As Excel.Workshe
 '   gDP_SelectedDate
 '
 ' NOTES
-'   No code of a user runs while the picker opens, so a test cannot start a
-'   double-click inside another one. The busy guard of the manager covers that
-'   case and has no check here
+'   TST_DP_DoubleClick_CheckBusy covers a double-click inside other work of the
+'   manager
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-04
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1993,6 +2007,178 @@ Private Sub TST_DP_DoubleClick_CheckOpenPicker(ByVal ProbeSheet As Excel.Workshe
         DP_Close
         Set SecondCell = Nothing
         Set FirstCell = Nothing
+
+End Sub
+
+Private Sub TST_DP_DoubleClick_CheckBusy(ByVal DateCell As Excel.Range)
+
+'
+'-------------------------------------------------------------------------------
+'                    CHECK A DOUBLE-CLICK ON A BUSY MANAGER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that a double-click stays with Excel while the manager does other
+'   work
+'
+' WHY THIS EXISTS
+'   Excel can raise an event inside another one. The busy guard refuses the
+'   inner one, and a refused double-click must keep Excel's own action
+'
+' INPUTS
+'   DateCell
+'     Cell with a date that opens the picker otherwise
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Holds the guard, double-clicks, and checks the Cancel flag, the picker and
+'   the guard itself. Releases the guard and double-clicks again
+'
+' ERROR POLICY
+'   Records assertion failures and continues. Lets other errors reach the suite,
+'   which releases the guard
+'
+' DEPENDENCIES
+'   cDatePickerManager.Try_BeginBusy
+'   cDatePickerManager.Release_Busy
+'   cDatePickerManager.Is_Busy
+'   TST_DP_DoubleClick_Check
+'
+' NOTES
+'   No code of a user runs while the picker opens, so a test cannot nest two
+'   real events. Holding the guard gives the inner event the same state
+'
+' Author: Daniele Penza
+' Updated: 2027-01-05
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' HOLD THE GUARD
+'-------------------------------------------------------------------------------
+    'Enter the guard as an outer event does
+        TST_DP_AssertTrue "The guard is free before the check", gDP_Manager.Try_BeginBusy()
+
+'-------------------------------------------------------------------------------
+' DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+    'Leave the double-click to Excel while the guard is held
+        TST_DP_DoubleClick_Check "Busy manager", DateCell, False
+    'Keep the guard of the outer work
+        TST_DP_AssertTrue "A refused double-click does not release the guard", _
+            gDP_Manager.Is_Busy
+
+'-------------------------------------------------------------------------------
+' RELEASE THE GUARD
+'-------------------------------------------------------------------------------
+    'Leave the guard and open the picker as usual
+        gDP_Manager.Release_Busy
+        TST_DP_DoubleClick_Check "Manager free again", DateCell, True
+        TST_DP_AssertFalse "A double-click releases the guard it took", _
+            gDP_Manager.Is_Busy
+
+End Sub
+
+Private Sub TST_DP_DoubleClick_CheckFailure(ByVal DateCell As Excel.Range)
+
+'
+'-------------------------------------------------------------------------------
+'                       CHECK A PICKER THAT FAILS TO OPEN
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that a double-click stays with Excel when the picker raises an error
+'   while it opens
+'
+' WHY THIS EXISTS
+'   Cancel may become True only after the picker is open. Otherwise an error
+'   would leave the user with no picker and no way to edit the cell
+'
+' INPUTS
+'   DateCell
+'     Cell with a date that opens the picker otherwise
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Keeps a hidden form loaded, makes the live clock fail to start and
+'   double-clicks. Checks that the error happened, that Cancel stays False, that
+'   no form is left and that the guard is free. Then double-clicks again without
+'   the fault
+'
+' ERROR POLICY
+'   Records assertion failures and continues. Lets other errors reach the suite,
+'   which disarms the fault and restores the clock mode
+'
+' DEPENDENCIES
+'   cDatePickerManager.Handle_SheetBeforeDoubleClick
+'   M_Timer_Test_ArmScheduleFault
+'   M_Timer_Test_LastRegistration
+'   M_Timer_Test_Reset
+'   TST_DP_DoubleClick_Check
+'
+' NOTES
+'   The form is loaded and hidden first. A new form starts the clock in its
+'   Activate event too, where an error has no caller to reach; a form that was
+'   shown before starts it only in DP_Show
+'
+' Author: Daniele Penza
+' Updated: 2027-01-05
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const FAULT_NUMBER      As Long = 1004      'Error the clock raises
+
+    Dim CancelFlag          As Boolean          'Cancel flag handed to the manager
+    Dim RegEarliest         As Date             'Earliest time of the last timer call
+    Dim RegLatest           As Date             'Latest time of the last timer call
+    Dim RegProcedure        As String           'Procedure of the last timer call
+    Dim RegSchedule         As Boolean          'True when the last timer call was a start
+    Dim RegErrNumber        As Long             'Error of the last timer call
+    Dim RegCallCount        As Long             'Number of timer calls
+
+'-------------------------------------------------------------------------------
+' PREPARE THE FAILURE
+'-------------------------------------------------------------------------------
+    'Load the form, show it once and hide it
+        DateCell.Worksheet.Activate
+        DateCell.Select
+        DP_Show
+        DoEvents
+        DP_Hide
+        TST_DP_AssertTrue "The hidden form stays loaded", _
+            (gDP_Manager.Is_PickerLoaded And Not gDP_Manager.PickerVisible)
+    'Make the next start of the live clock fail
+        gDP_ClockMode = DP_ClockMode_Live
+        M_Timer_Test_Reset
+        M_Timer_Test_ArmScheduleFault FAULT_NUMBER
+
+'-------------------------------------------------------------------------------
+' DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+    'Call what the event handler calls
+        gDP_Manager.Handle_SheetBeforeDoubleClick DateCell, CancelFlag
+        DoEvents
+    'Prove that the opening failed for the expected reason
+        M_Timer_Test_LastRegistration RegEarliest, RegLatest, RegProcedure, _
+            RegSchedule, RegErrNumber, RegCallCount
+        TST_DP_AssertEqualsLong "The clock raised the error", FAULT_NUMBER, RegErrNumber
+    'Leave the double-click to Excel and nothing else behind
+        TST_DP_AssertFalse "A picker that fails to open leaves the double-click to Excel", _
+            CancelFlag
+        TST_DP_AssertFalse "A picker that fails to open is closed", _
+            gDP_Manager.Is_PickerLoaded
+        TST_DP_AssertFalse "A picker that fails to open releases the guard", _
+            gDP_Manager.Is_Busy
+
+'-------------------------------------------------------------------------------
+' DOUBLE-CLICK AGAIN
+'-------------------------------------------------------------------------------
+    'Open the picker once the fault is gone
+        M_Timer_Test_Reset
+        TST_DP_DoubleClick_Check "After a failed opening", DateCell, True
 
 End Sub
 

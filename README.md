@@ -770,7 +770,7 @@ Those choices keep persistence stable across rename, move, Save As and upgrades.
 | Display | First day of week, local names, live clock, compact mode, weekend highlighting |
 | Behavior | Close after selection, allow outside-month selection |
 | Integration | Right-click, in-grid icon, double-click, keyboard shortcut (programmatic only — the panel has no control for it), WinAPI styling |
-| Advanced | Holiday callback |
+| Advanced | Holiday callback (saved only, see below) |
 
 The first three areas follow the settings panel tabs; the holiday callback and the
 keyboard shortcut have no panel control. The registry sections are grouped
@@ -782,6 +782,12 @@ differently:
 | `Behavior` | `AllowOutsideMonth`, `CloseAfterSelection`, `ClockMode` (live clock), `SizeMode` (compact mode) |
 | `Features` | `ShowRightClick`, `ShowGridIcon`, `OpenOnDoubleClick`, `EnableKeyboardShortcut` |
 | `Advanced` | `UseWinAPI`, `HolidayCallback` |
+
+The holiday callback is saved, but the calendar does not call it yet: setting it
+changes nothing you can see
+([#365](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/365)). Showing the
+holidays is planned with the date rules of
+[#327](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/327).
 
 When a `Behavior` value is missing, it is read from the legacy `Display` section.
 
@@ -1083,9 +1089,9 @@ DP_TryPickDate(ByRef SelectedDate As Date,
 - It writes to no worksheet and does not change the selection.
 - It works with and without `DP_Start`, and registers no shortcut, right-click
   entry, event or timer. A picker that is already open stays open and unchanged.
-- The first day of the week, the language, the weekends, the holidays and the
-  other display settings apply. The settings panel is not available, and the
-  footer shows the time at which the picker was opened.
+- The first day of the week, the language, the weekends and the other display
+  settings apply. The settings panel is not available, and the footer shows the
+  time at which the picker was opened.
 - Only one call can be open at a time; a second one returns `False`.
 - Your project must hold the DatePicker source, or have a reference to the
   project that does (**Tools → References**). `Application.Run` is not a way to
@@ -1125,7 +1131,7 @@ cannot run in the session
 | Close after selection | `M_Settings_SetCloseAfterSelection` | `M_Settings_GetCloseAfterSelection` |
 | Clock mode | `M_Settings_SetClockMode` | `M_Settings_GetClockMode` |
 | Size mode | `M_Settings_SetSizeMode` | `M_Settings_GetSizeMode` |
-| Holiday callback | `M_Settings_SetHolidayCallback` | `M_Settings_GetHolidayCallback` |
+| Holiday callback (saved only, see [Typical settings](#typical-settings)) | `M_Settings_SetHolidayCallback` | `M_Settings_GetHolidayCallback` |
 
 `M_Settings_UseLocalNames` is the older name of `M_Settings_SetUseLocalNames`
 and is kept for existing callers.

@@ -930,7 +930,7 @@ Public Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)
 '   Sets and saves the DatePicker holiday-callback preference
 '
 ' WHY THIS EXISTS
-'   The DatePicker can delegate holiday / non-business-day logic to a caller
+'   The date policy can delegate holiday / non-business-day logic to a caller
 '   supplied VBA callback. Caller code, demo sheets, Ribbon callbacks, settings
 '   panels, and host workbooks need one controlled public entry point to update
 '   that callback name consistently
@@ -961,6 +961,10 @@ Public Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)
 '   M_DP_SettingsApply.M_Settings_SetHolidayCallback_Impl, which holds the implementation
 '
 ' NOTES
+'   The name is saved, but the calendar does not call the callback yet: setting
+'   it changes nothing the user can see (#365). Showing the holidays is planned
+'   with the date rules of #327
+'
 '   This routine intentionally does not execute or validate the callback by
 '   calling it. A callback may belong to a host workbook that is not currently in
 '   the expected runtime state
@@ -969,7 +973,7 @@ Public Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)
 '   policy layer, not in the settings persistence layer
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-06
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2569,9 +2573,9 @@ Public Function DP_TryPickDate( _
 '
 ' BEHAVIOR
 '   Opens the picker over the calling form or over Excel and waits until it
-'   closes. The first day of the week, the language, the weekends, the holidays
-'   and the other display settings apply as in the normal picker. The settings
-'   panel is not available
+'   closes. The first day of the week, the language, the weekends and the other
+'   display settings apply as in the normal picker. The settings panel is not
+'   available
 '
 '   Writes nothing to any worksheet and does not change the selection. A picker
 '   that is already open stays open and unchanged
@@ -2598,7 +2602,7 @@ Public Function DP_TryPickDate( _
 '       End If
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-03
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
