@@ -58,13 +58,6 @@ Option Private Module
 '-------------------------------------------------------------------------------
     Private Const TST_DP_STALE_SHEET_NAME   As String = "TST_DP_STALE"    'Temporary sheet used to strand a grid icon
 
-'-------------------------------------------------------------------------------
-' PRIVATE STATE
-'-------------------------------------------------------------------------------
-    Private mTST_DP_ReentryTarget           As Excel.Range  'Cell double-clicked again while the picker opens
-    Private mTST_DP_ReentryCount            As Long         'Repeated double-clicks
-    Private mTST_DP_ReentryOpened           As Boolean      'True when a repeated double-click was cancelled
-
 
 '
 '-------------------------------------------------------------------------------
@@ -1475,7 +1468,7 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 ' BEHAVIOR
 '   Fills a new workbook with cells of every kind and drives the double-click
 '   handler of the running manager on them. Then checks a flag another handler
-'   already set, a repeated double-click while the picker opens, a copy that
+'   already set, a second double-click while the picker is open, a copy that
 '   does not serve the workbook, and the manager after repeated starts and a
 '   repair
 '
@@ -1491,7 +1484,7 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 '   M_Settings_SetOpenOnDoubleClick
 '   TST_DP_DoubleClick_CheckCells
 '   TST_DP_DoubleClick_CheckPivotTable
-'   TST_DP_DoubleClick_CheckReentry
+'   TST_DP_DoubleClick_CheckOpenPicker
 '   TST_DP_DoubleClick_Check
 '   TST_DP_SetLeaseOwnerForTest
 '   M_GridIcon_PurgeAll
@@ -1525,7 +1518,6 @@ Public Sub TST_DP_RunSuite_DoubleClick()
     Dim DateCell            As Excel.Range              'Ordinary cell with a date
     Dim ManagerBefore       As cDatePickerManager       'Manager before a repeated start
     Dim WasDoubleClick      As Boolean                  'Double-click setting on entry
-    Dim WasCallbackName     As String                   'Holiday callback on entry
     Dim WasEvents           As Boolean                  'Event state on entry
     Dim RegistryText        As String                   'Lease registry before it is changed
     Dim CancelFlag          As Boolean                  'Cancel flag handed to the manager
@@ -1535,7 +1527,6 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 '-------------------------------------------------------------------------------
     'Remember the state to restore
         WasDoubleClick = gDP_OpenOnDoubleClick
-        WasCallbackName = gDP_HolidayCallbackName
         WasEvents = Excel.Application.EnableEvents
     'Set the current suite name
         gTST_DP_CurrentSuite = "DoubleClick"
@@ -1545,7 +1536,6 @@ Public Sub TST_DP_RunSuite_DoubleClick()
         M_Picker_EnsureManager
         TST_DP_AssertTrue "Double-click setup owns the lease", M_Lease_TryAcquire()
         DP_Close
-        gDP_HolidayCallbackName = vbNullString
     'Open the workbook that holds the cells
         Excel.Application.EnableEvents = False
         Set ProbeWorkbook = Excel.Application.Workbooks.Add
@@ -1593,10 +1583,10 @@ Public Sub TST_DP_RunSuite_DoubleClick()
         Excel.Application.EnableEvents = False
 
 '-------------------------------------------------------------------------------
-' CHECK A REPEATED DOUBLE-CLICK
+' CHECK A SECOND DOUBLE-CLICK
 '-------------------------------------------------------------------------------
-    'Double-click again while the picker opens
-        TST_DP_DoubleClick_CheckReentry DateCell
+    'Double-click again while the picker is open
+        TST_DP_DoubleClick_CheckOpenPicker ProbeSheet
 
 '-------------------------------------------------------------------------------
 ' CHECK A COPY THAT DOES NOT SERVE THE WORKBOOK
@@ -1625,7 +1615,6 @@ Public Sub TST_DP_RunSuite_DoubleClick()
         TST_DP_DoubleClick_Check "After two starts", DateCell, True
     'Repair, which replaces the manager and loads the saved settings
         DP_RepairRuntime
-        gDP_HolidayCallbackName = vbNullString
         TST_DP_ActivateWorksheetForTest ProbeSheet
         TST_DP_DoubleClick_Check "After a repair", DateCell, True
 
@@ -1645,7 +1634,6 @@ SuiteExit:
     'Never let restoration raise back into the suite handler
         On Error Resume Next
     'Close the picker, release the icon and only then close the workbook
-        Set mTST_DP_ReentryTarget = Nothing
         DP_Close
         Set ManagerBefore = Nothing
         Set DateCell = Nothing
@@ -1660,7 +1648,6 @@ SuiteExit:
         End If
     'Restore the settings and the event state
         M_Settings_SetOpenOnDoubleClick WasDoubleClick
-        gDP_HolidayCallbackName = WasCallbackName
         Excel.Application.EnableEvents = WasEvents
     'Clear any suppressed restoration error
         Err.Clear
@@ -1911,43 +1898,43 @@ Private Sub TST_DP_DoubleClick_CheckPivotTable(ByVal ProbeWorkbook As Excel.Work
 
 End Sub
 
-Private Sub TST_DP_DoubleClick_CheckReentry(ByVal DateCell As Excel.Range)
+Private Sub TST_DP_DoubleClick_CheckOpenPicker(ByVal ProbeSheet As Excel.Worksheet)
 
 '
 '-------------------------------------------------------------------------------
-'                  CHECK A DOUBLE-CLICK WHILE THE PICKER OPENS
+'                 CHECK A DOUBLE-CLICK WHILE THE PICKER IS OPEN
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Checks that a second double-click during the first one does nothing
+'   Checks that a second double-click uses the picker that is already open
 '
 ' WHY THIS EXISTS
-'   The picker runs a callback of the user while it opens. A handler that
-'   answered twice would load a second form
+'   The picker is modeless, so a user can double-click the next date cell
+'   without closing it. A second form must never load
 '
 ' INPUTS
-'   DateCell
-'     Cell that opens the picker
+'   ProbeSheet
+'     Worksheet of a workbook the suite closes
 '
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Installs a holiday callback that repeats the double-click for every day the
-'   picker draws, double-clicks once, and checks both answers and the number of
-'   forms
+'   Double-clicks one date cell and then another without closing the picker.
+'   Checks both Cancel flags, the date the picker shows and the number of forms.
+'   Then double-clicks a cell without a date, with the picker still open
 '
 ' ERROR POLICY
 '   Records assertion failures and continues. Lets other errors reach the suite
 '
 ' DEPENDENCIES
-'   TST_DP_QualifiedMacroName
-'   M_cDP_Test.TST_DP_DoubleClickCallback
-'   TST_DP_DoubleClick_Reenter
 '   cDatePickerManager.Handle_SheetBeforeDoubleClick
+'   cDatePickerManager.PickerVisible
+'   gDP_SelectedDate
 '
 ' NOTES
-'   The callback name is resolved before the target is set, because resolving it
-'   runs the callback once
+'   No code of a user runs while the picker opens, so a test cannot start a
+'   double-click inside another one. The busy guard of the manager covers that
+'   case and has no check here
 '
 ' Author: Daniele Penza
 ' Updated: 2027-01-04
@@ -1956,103 +1943,56 @@ Private Sub TST_DP_DoubleClick_CheckReentry(ByVal DateCell As Excel.Range)
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Dim CancelFlag      As Boolean      'Cancel flag of the first double-click
-    Dim FormCount       As Long         'Loaded forms before it
+    Dim FirstCell       As Excel.Range      'Cell of the first double-click
+    Dim SecondCell      As Excel.Range      'Cell of the second double-click
+    Dim FirstCancel     As Boolean          'Cancel flag of the first double-click
+    Dim SecondCancel    As Boolean          'Cancel flag of the second double-click
+    Dim ThirdCancel     As Boolean          'Cancel flag on a cell without a date
+    Dim FormCount       As Long             'Loaded forms before the first double-click
 
 '-------------------------------------------------------------------------------
-' INSTALL THE CALLBACK
+' OPEN THE PICKER
 '-------------------------------------------------------------------------------
-    'Resolve the name while the callback has nothing to do
-        Set mTST_DP_ReentryTarget = Nothing
-        gDP_HolidayCallbackName = TST_DP_QualifiedMacroName("TST_DP_DoubleClickCallback")
-    'Let it repeat the double-click from now on
-        mTST_DP_ReentryCount = 0
-        mTST_DP_ReentryOpened = False
-        Set mTST_DP_ReentryTarget = DateCell
-
-'-------------------------------------------------------------------------------
-' CHECK THE DOUBLE-CLICK
-'-------------------------------------------------------------------------------
-    'Double-click once with no picker loaded
+    'Prepare two cells with different dates
+        ProbeSheet.Activate
+        Set FirstCell = ProbeSheet.Range("K2")
+        Set SecondCell = ProbeSheet.Range("K3")
+        FirstCell.Value = VBA.DateSerial(2027, 3, 10)
+        SecondCell.Value = VBA.DateSerial(2027, 8, 20)
+    'Double-click the first one with no picker loaded
         DP_Close
         FormCount = VBA.UserForms.Count
-        DateCell.Select
-        gDP_Manager.Handle_SheetBeforeDoubleClick DateCell, CancelFlag
+        FirstCell.Select
+        gDP_Manager.Handle_SheetBeforeDoubleClick FirstCell, FirstCancel
         DoEvents
-    'Only the first one is answered
-        TST_DP_AssertTrue "The double-click was repeated while the picker opened", _
-            (mTST_DP_ReentryCount > 0)
-        TST_DP_AssertFalse "A repeated double-click is left to Excel", mTST_DP_ReentryOpened
         TST_DP_AssertTrue "The first double-click opens the picker", _
-            (CancelFlag And gDP_Manager.PickerVisible)
+            (FirstCancel And gDP_Manager.PickerVisible)
+
+'-------------------------------------------------------------------------------
+' DOUBLE-CLICK AGAIN
+'-------------------------------------------------------------------------------
+    'Double-click the second cell without closing the picker
+        SecondCell.Select
+        gDP_Manager.Handle_SheetBeforeDoubleClick SecondCell, SecondCancel
+        DoEvents
+        TST_DP_AssertTrue "A second double-click keeps the picker open", _
+            (SecondCancel And gDP_Manager.PickerVisible)
         TST_DP_AssertEqualsLong "Only one form is loaded", _
             FormCount + 1, VBA.UserForms.Count
+        TST_DP_AssertDateEquals "The picker shows the date of the second cell", _
+            SecondCell.Value, gDP_SelectedDate
+    'Leave a cell without a date to Excel, although the picker is open
+        ProbeSheet.Range("K5").Select
+        gDP_Manager.Handle_SheetBeforeDoubleClick ProbeSheet.Range("K5"), ThirdCancel
+        TST_DP_AssertFalse "An open picker does not take a cell without a date", ThirdCancel
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
-    'Remove the callback and close the picker
-        Set mTST_DP_ReentryTarget = Nothing
-        gDP_HolidayCallbackName = vbNullString
+    'Close the picker and release the object references
         DP_Close
-    'The manager accepts the next one
-        TST_DP_DoubleClick_Check "After a repeated double-click", DateCell, True
-
-End Sub
-
-Public Sub TST_DP_DoubleClick_Reenter()
-
-'
-'-------------------------------------------------------------------------------
-'                            REPEAT THE DOUBLE-CLICK
-'-------------------------------------------------------------------------------
-' PURPOSE
-'   Double-clicks the test cell again while the picker opens
-'
-' WHY THIS EXISTS
-'   M_cDP_Test.TST_DP_DoubleClickCallback can be reached by name and passes the
-'   call on to the suite
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Does nothing until the suite has set a target. Then calls the handler again,
-'   counts the call and records whether it was cancelled
-'
-' ERROR POLICY
-'   Never raises, because it runs inside a callback of the picker
-'
-' DEPENDENCIES
-'   cDatePickerManager.Handle_SheetBeforeDoubleClick
-'
-' NOTES
-'   None
-'
-' Author: Daniele Penza
-' Updated: 2027-01-04
-'-------------------------------------------------------------------------------
-
-'-------------------------------------------------------------------------------
-' DECLARE
-'-------------------------------------------------------------------------------
-    Dim CancelFlag      As Boolean      'Cancel flag of the repeated double-click
-
-'-------------------------------------------------------------------------------
-' REPEAT THE DOUBLE-CLICK
-'-------------------------------------------------------------------------------
-    'Do nothing while the callback name is being resolved
-        If mTST_DP_ReentryTarget Is Nothing Then Exit Sub
-    'Never raise into the picker
-        On Error Resume Next
-    'Call the handler and keep its answer
-        gDP_Manager.Handle_SheetBeforeDoubleClick mTST_DP_ReentryTarget, CancelFlag
-        If CancelFlag Then mTST_DP_ReentryOpened = True
-        mTST_DP_ReentryCount = mTST_DP_ReentryCount + 1
-        Err.Clear
+        Set SecondCell = Nothing
+        Set FirstCell = Nothing
 
 End Sub
 

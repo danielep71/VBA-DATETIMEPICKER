@@ -93,10 +93,9 @@ Option Explicit
 '
 '   TST_DP_HolidayCallback, TST_DP_HolidayCallbackNonBoolean,
 '   TST_DP_HolidayCallbackError, TST_DP_DemoProbeAnswersFalse, TST_DP_PeerCall,
-'   TST_DP_ModalProbe, TST_DP_ModalCall and TST_DP_DoubleClickCallback must
-'   remain Public in this module, which is not Option Private Module, so
-'   Application.Run can resolve them. TST_DP_QualifiedMacroName qualifies the
-'   first four and the last one with this module name
+'   TST_DP_ModalProbe and TST_DP_ModalCall must remain Public in this module,
+'   which is not Option Private Module, so Application.Run can resolve them.
+'   TST_DP_QualifiedMacroName qualifies the first four with this module name
 '
 '   On Error state belongs to the procedure in which the statement executes. A
 '   called routine cannot arm, disarm or replace the handler of the procedure
@@ -120,7 +119,7 @@ Option Explicit
 '   reason
 '
 ' UPDATED
-'   2027-01-04
+'   2027-01-03
 '===============================================================================
 
 
@@ -655,52 +654,5 @@ Public Function TST_DP_ModalCall() As Boolean
     'Pass the call on
         TST_DP_ModalPick_RunFromForm
         TST_DP_ModalCall = True
-
-End Function
-
-Public Function TST_DP_DoubleClickCallback(ByVal CandidateDate As Date) As Boolean
-
-'
-'-------------------------------------------------------------------------------
-'                      DOUBLE-CLICK WHILE THE PICKER OPENS
-'-------------------------------------------------------------------------------
-' PURPOSE
-'   Repeats a double-click from inside the opening picker
-'
-' WHY THIS EXISTS
-'   The picker calls the holiday callback for every day it draws, which is the
-'   only place where a test can act while the picker opens
-'
-' INPUTS
-'   CandidateDate
-'     Day the picker asks about
-'
-' RETURNS
-'   Always False, so no day is a holiday
-'
-' BEHAVIOR
-'   Passes the call on and does nothing else
-'
-' ERROR POLICY
-'   None. The called procedure never raises
-'
-' DEPENDENCIES
-'   M_cDP_TestIntegrations.TST_DP_DoubleClick_Reenter
-'
-' NOTES
-'   Must remain Public so Application.Run can resolve it. It takes an argument,
-'   so the Alt+F8 macro list does not show it
-'
-' Author: Daniele Penza
-' Updated: 2027-01-04
-'-------------------------------------------------------------------------------
-
-'-------------------------------------------------------------------------------
-' RUN THE PROCEDURE
-'-------------------------------------------------------------------------------
-    'Pass the call on
-        TST_DP_DoubleClick_Reenter
-    'No day is a holiday
-        TST_DP_DoubleClickCallback = False
 
 End Function
