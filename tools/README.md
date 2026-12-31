@@ -186,7 +186,7 @@ catch broken calls while the large modules are split (#24).
 
 **What is analyzed.** `tools/vba-projects.json` declares each real VBA project
 separately, never merged: `packaged-hosts` (both release packages),
-`core-harness` (production source and the nine `test/M_cDP_Test*.bas` modules, without `demo/`;
+`core-harness` (production source and the ten `test/M_cDP_Test*.bas` modules, without `demo/`;
 `tools/Certify-Excel.cmd -Configuration core-harness` runs it to prove the #35
 boundary in Excel), `embedded-minimum` (production source alone, the smallest compilable import in
 INSTALLATION.md), `embedded-with-demo` (production and demo source, without

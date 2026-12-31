@@ -140,7 +140,7 @@ components above:
 > `demo/test/M_DEMO_TEST.bas`. The harness asks for that module by name and
 > runs its suites when it is imported; without it, the run records an INFO
 > row, "Demo suites not run", and dispatches two suites fewer. Import order
-> for a full regression project: `src/`, the nine `test/M_cDP_Test*.bas`
+> for a full regression project: `src/`, the ten `test/M_cDP_Test*.bas`
 > modules, the six `demo/` modules, then `demo/test/M_DEMO_TEST.bas`.
 
 > [!CAUTION]
