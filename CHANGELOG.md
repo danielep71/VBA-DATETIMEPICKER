@@ -127,6 +127,30 @@ Use only the categories needed by a release.
   suite is in the new module `test/M_cDP_TestCoexistence.bas`, which is imported
   with the other test modules. This is step 6 of the
   [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md).
+- `DP_TryPickDate` returns a date to your own macro or UserForm
+  ([#328](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/328)). It shows the
+  picker as a modal window, waits until it closes, and returns `True` and the
+  chosen date, or `False` when the user closed it or an error occurred. It writes
+  to no cell, needs no `DP_Start` and leaves a picker that is open as it was:
+
+  ```vb
+  Private Sub cmdCalendar_Click()
+      Dim SelectedDate As Date
+      If DP_TryPickDate(SelectedDate, Me.txtDate.Value) Then
+          Me.txtDate.Value = SelectedDate
+      End If
+  End Sub
+  ```
+
+  `IncludeTime:=True` returns a time too: a day takes the time of the initial
+  value or, when it has none, the current time; the **Time** button returns the
+  current date and time. See
+  [Return a date to your own code](README.md#return-a-date-to-your-own-code).
+  **Upgrade:** import the new module `src/modules/M_DP_ModalPick.bas` together
+  with the other source files; with the harness, also
+  `test/M_cDP_TestModalPick.bas`. The new `ModalPick` suite covers the choices,
+  the ways to leave without one, the time, an open picker and a call from a modal
+  form.
 
 ### Changed
 

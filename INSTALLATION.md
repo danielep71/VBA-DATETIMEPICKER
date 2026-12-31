@@ -87,34 +87,35 @@ or copied workbooks.
 | 18 | `src/modules/M_DP_Runtime.bas` | `M_DP_Runtime` | Private: runtime manager, start, stop, repair and the lifecycle cleanup |
 | 19 | `src/modules/M_DP_Picker.bas` | `M_DP_Picker` | Private: picker entry points, selection and the Today and Now commands |
 | 20 | `src/modules/M_DP_FormBridge.bas` | `M_DP_FormBridge` | Private: initial and selected-date state, refresh and unload |
-| 21 | `src/modules/M_DP_DateGrid.bas` | `M_DP_DateGrid` | Private: calendar-grid dates and day-cell state |
-| 22 | `src/modules/M_DP_FormKeys.bas` | `M_DP_FormKeys` | Private: form key commands |
-| 23 | `src/modules/M_DP_FormLayout.bas` | `M_DP_FormLayout` | Private: calendar-grid geometry |
-| 24 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
-| 25 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
-| 26 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
-| 27 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Modeless Date / Time Picker UI and resources |
+| 21 | `src/modules/M_DP_ModalPick.bas` | `M_DP_ModalPick` | Private: modal pick that returns the date to the caller |
+| 22 | `src/modules/M_DP_DateGrid.bas` | `M_DP_DateGrid` | Private: calendar-grid dates and day-cell state |
+| 23 | `src/modules/M_DP_FormKeys.bas` | `M_DP_FormKeys` | Private: form key commands |
+| 24 | `src/modules/M_DP_FormLayout.bas` | `M_DP_FormLayout` | Private: calendar-grid geometry |
+| 25 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
+| 26 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
+| 27 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
+| 28 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Date / Time Picker UI and resources |
 
-Import all twenty-four modules. `M_DatePicker` delegates to the private `M_DP_*`
+Import all twenty-five modules. `M_DatePicker` delegates to the private `M_DP_*`
 modules, which call one another without cycles, so none of them compiles
 without the others.
 An upgrade from a release before `v1.3.0` replaces `M_DatePicker` and adds the
-twenty-three `M_DP_*` modules; nothing else changes for host code.
+twenty-four `M_DP_*` modules; nothing else changes for host code.
 
-Additional source. None of it is needed to compile the twenty-seven `src/`
+Additional source. None of it is needed to compile the twenty-eight `src/`
 components above:
 
 | Source | Purpose |
 |---|---|
 | `src/ribbon/customUI.xml`, `_rels/`, `images/` | Optional RibbonX package parts; not VBE modules. Copy into the package's `customUI/` folder, and point the package's root relationship at `customUI/customUI.xml` with the Office 2007 extensibility type (see [RELEASING.md](RELEASING.md#7-build-release-artifacts)) |
 | `src/addin/ThisWorkbook.cls` | The published add-in's `ThisWorkbook` code: hides the demo sheet, starts and preloads the picker on open, stops it before close, and clears the picker and grid icons before printing. A build input for the add-in package, copied into the workbook's own `ThisWorkbook` module by `tools/Build-Addin.cmd`. Do not import it: **File → Import** would create a class named `ThisWorkbook1`. For your own workbook, use the lifecycle hooks shown in README instead |
-| `test/M_cDP_Test*.bas` | Regression harness, nine modules imported together: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and seven suite modules. Needs the production source only |
+| `test/M_cDP_Test*.bas` | Regression harness, ten modules imported together: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and eight suite modules. Needs the production source only |
 | `demo/M_DP_DEMO.bas` | Demonstration sheet. Optional: needed only for the Ribbon **Demo** command |
 | `demo/M_DEMO_BUILDER.bas`, `demo/M_DEMO_FASTMODE.bas`, `demo/M_DEMO_FORMAT.bas`, `demo/M_DEMO_TABLE.bas`, `demo/M_DEMO_BUTTONS.bas` | Demonstration builder, five private modules imported together: sheet template, fast-mode transaction, formatting, tables and buttons. Required by `M_DP_DEMO` |
 | `demo/test/M_DEMO_TEST.bas` | Demo regression suites (`DemoFastMode`, `DemoBuilder`). Optional: import it with the harness and the six `demo/` modules to test the demo too |
 
 > [!IMPORTANT]
-> The twenty-six `src/` components above compile on their own. The Ribbon
+> The twenty-eight `src/` components above compile on their own. The Ribbon
 > **Demo** command reaches the demo package only by name, through
 > `Application.Run` on `DP_Demo_IsInstalled` and `DP_Demo_EnsureDemoSheet`
 > ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). Without
@@ -139,7 +140,7 @@ components above:
 > `demo/test/M_DEMO_TEST.bas`. The harness asks for that module by name and
 > runs its suites when it is imported; without it, the run records an INFO
 > row, "Demo suites not run", and dispatches two suites fewer. Import order
-> for a full regression project: `src/`, the nine `test/M_cDP_Test*.bas`
+> for a full regression project: `src/`, the ten `test/M_cDP_Test*.bas`
 > modules, the six `demo/` modules, then `demo/test/M_DEMO_TEST.bas`.
 
 > [!CAUTION]

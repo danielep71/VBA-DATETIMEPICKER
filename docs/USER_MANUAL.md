@@ -146,6 +146,16 @@ They follow the same rules as the picker: they write every selected cell, never
 overwrite a formula or a locked cell on a protected sheet, and tell you which
 cells they skipped.
 
+**When a form or a macro asks for a date.** Some workbooks open the picker from
+a button in their own form. It then works a little differently:
+
+- the rest of Excel waits until you choose a date or close the picker;
+- the date goes to that form or macro, and no cell changes;
+- the picker closes after your choice, whatever **Close after selection** says;
+- there is no gear icon, and the clock in the footer stands still.
+
+Press `Esc` to close it without a choice.
+
 ---
 
 <a id="pick-a-date-and-time"></a>

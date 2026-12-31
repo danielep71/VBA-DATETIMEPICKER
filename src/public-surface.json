@@ -610,6 +610,7 @@
       "kind": "Variable",
       "classification": "internal",
       "channels": [
+        "project-internal",
         "test-harness"
       ],
       "signatures": [
@@ -623,6 +624,7 @@
       "kind": "Variable",
       "classification": "internal",
       "channels": [
+        "project-internal",
         "test-harness"
       ],
       "signatures": [
@@ -2363,7 +2365,7 @@
       "signatures": [
         "Sub DP_Close()"
       ],
-      "docs_contract": "2026-12-04"
+      "docs_contract": "2027-01-03"
     },
     {
       "name": "DP_Close_Impl",
@@ -2391,7 +2393,7 @@
       "signatures": [
         "Sub DP_Hide()"
       ],
-      "docs_contract": "2026-11-21"
+      "docs_contract": "2027-01-03"
     },
     {
       "name": "DP_Hide_Impl",
@@ -2515,7 +2517,21 @@
       "signatures": [
         "Sub DP_Now()"
       ],
-      "docs_contract": "2026-12-04"
+      "docs_contract": "2027-01-03"
+    },
+    {
+      "name": "DP_TryPickDate",
+      "module": "M_DatePicker",
+      "kind": "Function",
+      "classification": "supported",
+      "channels": [
+        "test-harness",
+        "direct-vba"
+      ],
+      "signatures": [
+        "Function DP_TryPickDate(ByRef SelectedDate As Date, Optional ByVal InitialDate As Variant, Optional ByVal IncludeTime As Boolean = False) As Boolean"
+      ],
+      "docs_contract": "2027-01-03"
     },
     {
       "name": "DP_Now_Impl",
@@ -3345,6 +3361,117 @@
       ],
       "signatures": [
         "Function M_FormBridge_IsKnownLabelAction(ByVal ActionName As String) As Boolean"
+      ]
+    },
+    {
+      "name": "DP_TryPickDate_Impl",
+      "module": "M_DP_ModalPick",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function DP_TryPickDate_Impl(ByRef SelectedDate As Date, ByRef InitialDate As Variant, ByVal IncludeTime As Boolean) As Boolean"
+      ],
+      "note": "Implementation of the facade procedure DP_TryPickDate; internal code calls it instead of the facade wrapper."
+    },
+    {
+      "name": "M_ModalPick_IsActive",
+      "module": "M_DP_ModalPick",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_ModalPick_IsActive() As Boolean"
+      ]
+    },
+    {
+      "name": "M_ModalPick_Choose",
+      "module": "M_DP_ModalPick",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_ModalPick_Choose(ByVal ChosenDate As Date)"
+      ]
+    },
+    {
+      "name": "M_ModalPick_ChooseNow",
+      "module": "M_DP_ModalPick",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_ModalPick_ChooseNow()"
+      ]
+    },
+    {
+      "name": "M_ModalPick_Close",
+      "module": "M_DP_ModalPick",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_ModalPick_Close()"
+      ]
+    },
+    {
+      "name": "M_ModalPick_Fail",
+      "module": "M_DP_ModalPick",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_ModalPick_Fail(ByVal ErrorSource As String, ByVal ErrorNumber As Long, ByVal ErrorDescription As String)"
+      ]
+    },
+    {
+      "name": "M_ModalPick_Test_SetProbe",
+      "module": "M_DP_ModalPick",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_ModalPick_Test_SetProbe(ByVal MacroName As String)"
+      ]
+    },
+    {
+      "name": "M_ModalPick_RunTestProbe",
+      "module": "M_DP_ModalPick",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_ModalPick_RunTestProbe()"
+      ]
+    },
+    {
+      "name": "M_ModalPick_Test_Form",
+      "module": "M_DP_ModalPick",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_ModalPick_Test_Form() As Object"
       ]
     },
     {

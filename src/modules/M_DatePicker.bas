@@ -26,6 +26,7 @@ Option Explicit
 '   qualified with the name of the private module that holds it:
 '   M_DP_Runtime for start, stop and repair, M_DP_Lease for
 '   DP_ForceReleaseProviderLease, M_DP_Picker for the picker commands,
+'   M_DP_ModalPick for DP_TryPickDate,
 '   M_DP_SettingsApply for the M_Settings_Set* setters and
 '   M_Settings_UseLocalNames, M_DP_Settings for the other M_Settings_*
 '   procedures, M_DP_WriteBack for
@@ -41,6 +42,7 @@ Option Explicit
 '   M_DP_Runtime
 '   M_DP_Lease
 '   M_DP_Picker
+'   M_DP_ModalPick
 '   M_DP_Settings
 '   M_DP_SettingsApply
 '   M_DP_WriteBack
@@ -60,7 +62,7 @@ Option Explicit
 '   and no implementation logic
 '
 ' UPDATED
-'   2027-01-01
+'   2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2422,6 +2424,90 @@ Public Sub DP_Now()
         M_DP_Picker.DP_Now_Impl
 
 End Sub
+
+Public Function DP_TryPickDate( _
+    ByRef SelectedDate As Date, _
+    Optional ByVal InitialDate As Variant, _
+    Optional ByVal IncludeTime As Boolean = False) As Boolean
+'
+'-------------------------------------------------------------------------------
+'                          PICK A DATE FOR THE CALLER
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Shows the picker as a modal window and returns the chosen date to the
+'   calling code
+'
+' WHY THIS EXISTS
+'   A UserForm or a macro often needs a date for a text box, a filter or a
+'   report, and not for a cell. The other picker commands only write to the
+'   worksheet
+'
+' INPUTS
+'   SelectedDate
+'     Receives the chosen date. Unchanged when the function returns False
+'
+'   InitialDate
+'     Date the calendar opens on. A text that VBA reads as a date is accepted.
+'     When the value is missing, is not a date or is in a month the calendar
+'     cannot show, the calendar opens on today. A number is not a date; convert
+'     it with CDate
+'
+'   IncludeTime
+'     False, the default, to return the date alone
+'
+'     True to return a time too. A day takes the time of InitialDate when it has
+'     one, otherwise the current time. The Now button always returns the current
+'     date and time
+'
+' RETURNS
+'   True when the user chose a date
+'
+'   False when the user closed the picker or an error occurred
+'
+' BEHAVIOR
+'   Opens the picker over the calling form or over Excel and waits until it
+'   closes. The first day of the week, the language, the weekends, the holidays
+'   and the other display settings apply as in the normal picker. The settings
+'   panel is not available
+'
+'   Writes nothing to any worksheet and does not change the selection. A picker
+'   that is already open stays open and unchanged
+'
+' ERROR POLICY
+'   Never raises. An error is written to the Immediate window and the function
+'   returns False
+'
+' DEPENDENCIES
+'   M_DP_ModalPick.DP_TryPickDate_Impl, which holds the implementation
+'
+' NOTES
+'   Works with and without DP_Start, and whichever copy of the DatePicker serves
+'   the workbook. It registers no shortcut, menu entry, event or timer
+'
+'   The footer shows the time the picker was opened at
+'
+'   Example, in a UserForm with a text box:
+'
+'       Dim SelectedDate As Date
+'
+'       If DP_TryPickDate(SelectedDate, Me.txtDate.Value) Then
+'           Me.txtDate.Value = SelectedDate
+'       End If
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DELEGATE TO IMPLEMENTATION
+'-------------------------------------------------------------------------------
+    'Run the private implementation, which never raises
+        DP_TryPickDate = M_DP_ModalPick.DP_TryPickDate_Impl( _
+            SelectedDate, _
+            InitialDate, _
+            IncludeTime)
+
+End Function
 
 Public Function DP_FillTableColumn( _
     ByVal ValueToWrite As Date, _
