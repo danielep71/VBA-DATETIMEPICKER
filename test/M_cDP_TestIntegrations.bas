@@ -1773,7 +1773,7 @@ Private Sub TST_DP_DoubleClick_CheckCells(ByVal ProbeSheet As Excel.Worksheet)
         If HasSpilled Then
             TST_DP_DoubleClick_Check "Cell of a dynamic array", ProbeSheet.Range("D8"), False
         Else
-            TST_DP_RecordInfo "Double-click on a dynamic array was not checked", _
+            TST_DP_RecordInfo "DoubleClick", "Double-click on a dynamic array was not checked", _
                 "This version of Excel has no dynamic arrays"
         End If
 
