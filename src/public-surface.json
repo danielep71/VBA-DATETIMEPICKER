@@ -1264,7 +1264,7 @@
       "signatures": [
         "Sub M_Settings_SetHolidayCallback(ByVal HolidayCallbackName As String)"
       ],
-      "docs_contract": "2026-12-06"
+      "docs_contract": "2027-01-05"
     },
     {
       "name": "M_Settings_SetHolidayCallback_Impl",
@@ -2621,7 +2621,7 @@
       "signatures": [
         "Function DP_TryPickDate(ByRef SelectedDate As Date, Optional ByVal InitialDate As Variant, Optional ByVal IncludeTime As Boolean = False) As Boolean"
       ],
-      "docs_contract": "2027-01-03"
+      "docs_contract": "2027-01-05"
     },
     {
       "name": "DP_Now_Impl",

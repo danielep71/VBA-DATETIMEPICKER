@@ -38,12 +38,15 @@ Option Private Module
 '   M_DP_Settings (gDP_AllowOutsideMonthSelection, gDP_HolidayCallbackName)
 '
 ' NOTES
+'   The form asks for selectability only. No production code asks for holidays
+'   yet, so the callback has no visible effect (#365)
+'
 '   Option Private Module keeps these helpers out of other VBA projects and
 '   out of the macro dialog. The policy reads the settings state that
 '   M_DP_Settings owns and never changes it
 '
 ' UPDATED
-'   2026-11-21
+'   2027-01-05
 '-------------------------------------------------------------------------------
 
 
@@ -236,6 +239,10 @@ Public Function M_HolidayPolicy_IsHolidayDate(ByVal CandidateDate As Date) As Bo
 '   gDP_HolidayCallbackName
 '
 ' NOTES
+'   Only the HolidayPolicy suite calls this function so far. The calendar does
+'   not, so a holiday looks like any other day (#365). Showing the holidays is
+'   planned with the date rules of #327
+'
 '   The holiday callback should accept one Date argument and return Boolean
 '
 '   The callback receives the date-only component of CandidateDate
@@ -244,7 +251,7 @@ Public Function M_HolidayPolicy_IsHolidayDate(ByVal CandidateDate As Date) As Bo
 '   contract strict and predictable
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-03
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------

@@ -3656,7 +3656,7 @@ End Function
 '
 '-------------------------------------------------------------------------------
 
-Private Function Try_BeginBusy() As Boolean
+Friend Function Try_BeginBusy() As Boolean
 
 '
 '-------------------------------------------------------------------------------
@@ -3687,11 +3687,14 @@ Private Function Try_BeginBusy() As Boolean
 ' NOTES
 '   Callers that receive True must call Release_Busy
 '
+'   Friend, not Private, so that the DoubleClick suite can hold the guard while
+'   it drives an event. Production code outside this class does not call it
+'
 '   No local error handler is required because this routine only reads and writes
 '   a private Boolean member
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-03
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3716,7 +3719,7 @@ Private Function Try_BeginBusy() As Boolean
 
 End Function
 
-Private Sub Release_Busy()
+Friend Sub Release_Busy()
 
 '
 '-------------------------------------------------------------------------------
@@ -3747,11 +3750,13 @@ Private Sub Release_Busy()
 ' NOTES
 '   This routine is intentionally simple
 '
+'   Friend, not Private, for the same test as Try_BeginBusy
+'
 '   No local error handler is required because this routine only writes a
 '   private Boolean member
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-03
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------

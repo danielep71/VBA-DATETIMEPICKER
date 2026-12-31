@@ -288,6 +288,14 @@ Use only the categories needed by a release.
   The tool test that compares the Dependabot target with CONTRIBUTING no
   longer names a release branch of its own, so it needs no edit at the next
   cycle.
+- The documentation says what the holiday callback does today
+  ([#365](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/365)).
+  `M_Settings_SetHolidayCallback` saves the name of the callback, but the
+  calendar never calls it, so a holiday looks like any other day. This was so in
+  earlier releases too, and nothing said it. README and the headers of the
+  procedures now do; the behavior is unchanged. Showing the holidays is planned
+  with the date rules of
+  [#327](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/327).
 
 ---
 
