@@ -49,6 +49,7 @@ Option Explicit
 '     - open-form refresh when close-after-selection is disabled
 '     - keyboard shortcut synchronization and teardown
 '     - right-click entry re-ensure before a cell context menu opens
+'     - picker opening on a double-click of a date cell, when that is turned on
 '     - reconciliation with the other running copies, on workbook activation,
 '       after a save of this copy's workbook and on a selection change
 '     - safe reset of transient DatePicker UI
@@ -69,7 +70,8 @@ Option Explicit
 '   Excel.Workbook
 '   Excel.Window
 '   VBA.UserForms
-'   DP_Close
+'   DP_Close_Impl
+'   DP_Show_Impl
 '   M_Settings_Load
 '   M_KeyboardShortcut_Update
 '   M_KeyboardShortcut_Remove
@@ -84,6 +86,7 @@ Option Explicit
 '   M_GridIcon_TryPurgeWorkbook
 '   M_FormBridge_RefreshFromCell
 '   gDP_ShowGridIcon
+'   gDP_OpenOnDoubleClick
 '   gDP_CloseAfterSelection
 '
 ' NOTES
@@ -92,6 +95,10 @@ Option Explicit
 '
 '   Right-click menu registration is owned by M_DP_ContextMenu. This class only
 '   asks it to restore a missing entry from SheetBeforeRightClick (#113)
+'
+'   A double-click opens the picker only when gDP_OpenOnDoubleClick is True, on a
+'   date cell the picker may write, in the copy that serves the workbook.
+'   Otherwise Excel keeps its own action (#99)
 '
 '   The manager distinguishes between:
 '     - the picker being loaded in memory
@@ -124,7 +131,7 @@ Option Explicit
 '   by an external module-level or global object reference
 '
 ' UPDATED
-'   2027-01-01
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -954,6 +961,146 @@ FailSafe:
     'Write event diagnostics without interrupting Excel event flow
         Debug.Print PROC_NAME & _
             " | TargetWasProvided=" & VBA.CStr(TargetWasProvided) & _
+            " | Error=" & VBA.CStr(ErrorNumber) & _
+            " | " & ErrorDescription
+    'Clear any suppressed failure-handling error
+        Err.Clear
+    'Leave through the shared guard-release path
+        Resume CleanExit
+
+End Sub
+
+Public Sub Handle_SheetBeforeDoubleClick( _
+    ByVal Target As Excel.Range, _
+    ByRef Cancel As Boolean)
+'
+'-------------------------------------------------------------------------------
+'                       HANDLE SHEET BEFORE DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Opens the picker when a date cell is double-clicked and the setting allows
+'   it
+'
+' WHY THIS EXISTS
+'   The Application event handler should remain thin, and the regression harness
+'   can drive this procedure although it cannot raise the event (#99)
+'
+' INPUTS
+'   Target
+'     Range under the double-click
+'
+'   Cancel
+'     Excel cancel flag. Set to True only after the picker opened; never set to
+'     False
+'
+' RETURNS
+'   Nothing. Cancel is True on exit when the picker opened, and unchanged
+'   otherwise
+'
+' BEHAVIOR
+'   Does nothing when the setting is off, when another handler already cancelled
+'   the double-click, or while the manager is busy
+'
+'   Otherwise asks Should_OpenOnDoubleClick, shows the picker and cancels
+'   Excel's own action only when the picker is visible
+'
+' ERROR POLICY
+'   Best-effort. Suppresses errors after writing diagnostics and closing a
+'   picker that opened only in part, and leaves Cancel unchanged
+'
+'   Always releases the busy guard before exit
+'
+' DEPENDENCIES
+'   gDP_OpenOnDoubleClick
+'   Try_BeginBusy
+'   Release_Busy
+'   Should_OpenOnDoubleClick
+'   DP_Show_Impl
+'   DP_Close_Impl
+'   PickerVisible
+'
+' NOTES
+'   A workbook's own double-click code runs before the Application event. When
+'   it sets Cancel, it has handled the double-click, so the picker stays closed
+'
+'   Excel selects the cell before it raises the event, and the picker reads and
+'   writes the selection, as it does for every other entry point
+'
+'   Application.EnableEvents is neither read nor changed
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "cDatePickerManager.Handle_SheetBeforeDoubleClick"
+
+    Dim GuardWasEntered         As Boolean      'True when this routine acquired the busy guard
+    Dim ErrorNumber             As Long         'Captured error number
+    Dim ErrorDescription        As String       'Captured error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Protect Excel from recursive or failing UI event handling
+        On Error GoTo FailSafe
+
+'-------------------------------------------------------------------------------
+' CHECK SETTING AND CANCEL FLAG
+'-------------------------------------------------------------------------------
+    'Leave every double-click to Excel while the setting is off
+        If Not gDP_OpenOnDoubleClick Then Exit Sub
+    'Leave a double-click that another handler already took
+        If Cancel Then Exit Sub
+
+'-------------------------------------------------------------------------------
+' ENTER BUSY GUARD
+'-------------------------------------------------------------------------------
+    'Attempt to enter the busy guard
+        GuardWasEntered = Try_BeginBusy()
+    'Exit if other guarded work is already running
+        If Not GuardWasEntered Then Exit Sub
+
+'-------------------------------------------------------------------------------
+' OPEN PICKER
+'-------------------------------------------------------------------------------
+    'Show the picker on a cell it may write, then stop Excel's own action
+        If Should_OpenOnDoubleClick(Target) Then
+            DP_Show_Impl
+            If PickerVisible Then Cancel = True
+        End If
+
+'-------------------------------------------------------------------------------
+' CLEAN EXIT
+'-------------------------------------------------------------------------------
+CleanExit:
+    'Suppress cleanup errors while releasing the guard
+        On Error Resume Next
+    'Release the busy guard only when this routine acquired it
+        If GuardWasEntered Then Release_Busy
+    'Clear any suppressed cleanup error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+    'Exit the procedure
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' FAIL SAFE
+'-------------------------------------------------------------------------------
+FailSafe:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Suppress failure-handling errors
+        On Error Resume Next
+    'Close what opened, because Excel's own action now follows
+        DP_Close_Impl
+    'Write event diagnostics without interrupting Excel event flow
+        Debug.Print PROC_NAME & _
             " | Error=" & VBA.CStr(ErrorNumber) & _
             " | " & ErrorDescription
     'Clear any suppressed failure-handling error
@@ -1936,8 +2083,7 @@ Private Function Should_ShowGridIcon_ForCell(ByVal TargetCell As Excel.Range) As
 '
 ' DEPENDENCIES
 '   gDP_ShowGridIcon
-'   Is_CellDateValue
-'   Is_CellDateFormatted
+'   Is_DateCell
 '
 ' NOTES
 '   This is UI gating only and does not validate write-back semantics
@@ -1946,7 +2092,7 @@ Private Function Should_ShowGridIcon_ForCell(ByVal TargetCell As Excel.Range) As
 '   rejects invalid or multi-cell targets defensively
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-03
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1972,22 +2118,10 @@ Private Function Should_ShowGridIcon_ForCell(ByVal TargetCell As Excel.Range) As
         If TargetCell.Cells.CountLarge <> 1 Then Exit Function
 
 '-------------------------------------------------------------------------------
-' VALUE-BASED GATING
+' DATE GATING
 '-------------------------------------------------------------------------------
-    'Show the entry point for date-like values
-        If Is_CellDateValue(TargetCell) Then
-            Should_ShowGridIcon_ForCell = True
-            Exit Function
-        End If
-
-'-------------------------------------------------------------------------------
-' FORMAT-BASED GATING
-'-------------------------------------------------------------------------------
-    'Show the entry point for date/time-like formats
-        If Is_CellDateFormatted(TargetCell) Then
-            Should_ShowGridIcon_ForCell = True
-            Exit Function
-        End If
+    'Show the entry point for date-like values and date/time-like formats
+        Should_ShowGridIcon_ForCell = Is_DateCell(TargetCell)
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -2001,6 +2135,274 @@ Private Function Should_ShowGridIcon_ForCell(ByVal TargetCell As Excel.Range) As
 ErrorHandler:
     'Return the safe default
         Should_ShowGridIcon_ForCell = False
+    'Clear any suppressed predicate error
+        Err.Clear
+
+End Function
+
+Private Function Should_OpenOnDoubleClick(ByVal Target As Excel.Range) As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                          SHOULD OPEN ON DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Decides whether a double-click on Target opens the picker
+'
+' WHY THIS EXISTS
+'   A double-click normally starts in-cell editing. The picker may replace that
+'   only where it can do its work, and only in one of the running copies (#99)
+'
+' INPUTS
+'   Target
+'     Range under the double-click
+'
+' RETURNS
+'   True when the picker should open; otherwise False
+'
+' BEHAVIOR
+'   Requires all of the following:
+'     - Target is one cell or one merged area
+'     - the selection is that same cell or merged area
+'     - the cell holds a date or is formatted for one
+'     - the picker may write the cell
+'     - this copy serves the workbook of the cell
+'
+' ERROR POLICY
+'   Safe default. Returns False on error
+'
+' DEPENDENCIES
+'   Resolve_TargetCell
+'   Is_DateCell
+'   Is_CellWritable
+'   M_Lease_ServesWorkbook
+'
+' NOTES
+'   The date rule is the one of the in-grid icon, without its setting
+'
+'   The picker writes to the selection, not to Target. With a Ctrl +
+'   double-click the selection can hold more cells than the one under the
+'   pointer, so the two are compared
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim TargetCell              As Excel.Range          'Cell under the double-click
+    Dim SelectedCell            As Excel.Range          'Cell the picker would write to
+    Dim SelectedObject          As Object               'Current Excel selection
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Default to leaving the double-click to Excel
+        Should_OpenOnDoubleClick = False
+    'Enable safe-default error handling
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' COMPARE TARGET AND SELECTION
+'-------------------------------------------------------------------------------
+    'Reduce the target to one cell
+        If Target Is Nothing Then Exit Function
+        If Not Resolve_TargetCell(TargetCell, Target) Then Exit Function
+    'Reduce the selection to one cell in the same way
+        Set SelectedObject = Excel.Application.Selection
+        If SelectedObject Is Nothing Then Exit Function
+        If Not Resolve_TargetCell(SelectedCell, SelectedObject) Then Exit Function
+    'Reject a double-click on any other cell than the one the picker writes to
+        If VBA.StrComp(TargetCell.Address(External:=True), _
+            SelectedCell.Address(External:=True), vbBinaryCompare) <> 0 Then Exit Function
+
+'-------------------------------------------------------------------------------
+' CHECK CELL
+'-------------------------------------------------------------------------------
+    'Reject a cell that is not for a date
+        If Not Is_DateCell(TargetCell) Then Exit Function
+    'Reject a cell the picker would refuse to write
+        If Not Is_CellWritable(TargetCell) Then Exit Function
+
+'-------------------------------------------------------------------------------
+' CHECK SERVING COPY
+'-------------------------------------------------------------------------------
+    'Leave the workbook to another copy when that one serves it
+        Should_OpenOnDoubleClick = M_Lease_ServesWorkbook(TargetCell.Worksheet.Parent.Name)
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Return the safe default
+        Should_OpenOnDoubleClick = False
+    'Clear any suppressed predicate error
+        Err.Clear
+
+End Function
+
+Private Function Is_DateCell(ByVal TargetCell As Excel.Range) As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                                 IS DATE CELL
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when one cell holds a date or is formatted for one
+'
+' WHY THIS EXISTS
+'   The in-grid icon and the double-click entry point must agree on what a date
+'   cell is
+'
+' INPUTS
+'   TargetCell
+'     Single worksheet cell to evaluate
+'
+' RETURNS
+'   True when the cell value is date-like or its number format is
+'   date/time-like; otherwise False
+'
+' BEHAVIOR
+'   Checks the value first and the number format second
+'
+' ERROR POLICY
+'   Safe default. The two checks it calls return False on error
+'
+' DEPENDENCIES
+'   Is_CellDateValue
+'   Is_CellDateFormatted
+'
+' NOTES
+'   This is UI gating only. It does not tell whether the cell may be written
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Accept a date-like value
+        Is_DateCell = Is_CellDateValue(TargetCell)
+    'Otherwise accept a date/time-like number format
+        If Not Is_DateCell Then Is_DateCell = Is_CellDateFormatted(TargetCell)
+
+End Function
+
+Private Function Is_CellWritable(ByVal TargetCell As Excel.Range) As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                               IS CELL WRITABLE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when the picker may write a date into one cell
+'
+' WHY THIS EXISTS
+'   Opening the picker on a formula or a protected cell would take the
+'   double-click away from Excel and then write nothing
+'
+' INPUTS
+'   TargetCell
+'     Single worksheet cell to evaluate
+'
+' RETURNS
+'   True when the cell is an ordinary cell the user may change; otherwise False
+'
+' BEHAVIOR
+'   Rejects:
+'     - a locked cell on a protected sheet
+'     - a cell with a formula or in an array formula
+'     - a cell filled by the dynamic array of another cell
+'     - a cell of a PivotTable, where a double-click shows the details
+'
+' ERROR POLICY
+'   Safe default. Returns False on error
+'
+' DEPENDENCIES
+'   Excel.Range.HasSpill
+'   Excel.Range.PivotTable
+'
+' NOTES
+'   The first two rules are those of M_DP_WriteBack
+'
+'   HasSpill exists only in versions of Excel with dynamic arrays, so it is read
+'   late-bound; elsewhere the read fails and there is nothing to reject.
+'   PivotTable raises an error for a cell outside every PivotTable
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim LateBoundCell           As Object               'Same cell, for a member older versions lack
+    Dim PivotOfCell             As Excel.PivotTable     'PivotTable that holds the cell
+    Dim HasSpill                As Boolean              'True when the cell belongs to a dynamic array
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Default to not writable
+        Is_CellWritable = False
+    'Enable safe-default error handling
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' CHECK PROTECTION AND FORMULA
+'-------------------------------------------------------------------------------
+    'Reject locked cells on protected sheets
+        If TargetCell.Worksheet.ProtectContents Then
+            If TargetCell.Locked Then Exit Function
+        End If
+    'Reject array formulas and ordinary formulas
+        If TargetCell.HasArray Then Exit Function
+        If TargetCell.HasFormula Then Exit Function
+
+'-------------------------------------------------------------------------------
+' CHECK DYNAMIC ARRAY AND PIVOTTABLE
+'-------------------------------------------------------------------------------
+    'Suppress the errors of a missing member and of a cell outside a PivotTable
+        On Error Resume Next
+    'Read whether the cell belongs to a dynamic array
+        Set LateBoundCell = TargetCell
+        HasSpill = LateBoundCell.HasSpill
+    'Read the PivotTable of the cell
+        Set PivotOfCell = TargetCell.PivotTable
+    'Clear any suppressed read error
+        Err.Clear
+    'Restore safe-default error handling
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Accept the cell when neither holds it
+        Is_CellWritable = (Not HasSpill) And (PivotOfCell Is Nothing)
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Release object references
+        Set LateBoundCell = Nothing
+        Set PivotOfCell = Nothing
+    'Exit before the error handler
+        Exit Function
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Return the safe default
+        Is_CellWritable = False
     'Clear any suppressed predicate error
         Err.Clear
 
@@ -3587,6 +3989,70 @@ ErrorHandler:
             " | " & ErrorDescription
     'Clear the suppressed event error
         Err.Clear
+
+End Sub
+
+Private Sub mExcelApp_SheetBeforeDoubleClick( _
+    ByVal Sh As Object, _
+    ByVal Target As Excel.Range, _
+    ByRef Cancel As Boolean)
+'
+'-------------------------------------------------------------------------------
+'                         APP SHEET BEFORE DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Opens the picker on a double-clicked date cell when the setting allows it
+'
+' WHY THIS EXISTS
+'   Many users expect to double-click a date cell to pick a date. This event
+'   fires before Excel starts in-cell editing, so the picker can take its place
+'   (#99)
+'
+' INPUTS
+'   Sh
+'     Worksheet receiving the double-click
+'
+'   Target
+'     Range under the double-click
+'
+'   Cancel
+'     Excel cancel flag. True on exit when the picker opened, otherwise
+'     unchanged
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Delegates to Handle_SheetBeforeDoubleClick
+'
+' ERROR POLICY
+'   Best-effort. Does not raise into Excel event flow
+'
+' DEPENDENCIES
+'   Handle_SheetBeforeDoubleClick
+'
+' NOTES
+'   The worksheet argument is not used
+'
+'   This event only fires when Application.EnableEvents is True and the manager
+'   instance already exists. The manager holds one event hook, so starting,
+'   repairing or changing a setting never adds a second handler
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DELEGATE EVENT HANDLING
+'-------------------------------------------------------------------------------
+    'Delegate double-click handling, which suppresses its own errors
+        Handle_SheetBeforeDoubleClick Target, Cancel
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit the event handler
+        Exit Sub
 
 End Sub
 

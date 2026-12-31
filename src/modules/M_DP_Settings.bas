@@ -50,7 +50,7 @@ Option Private Module
 '   module of the project calls them
 '
 ' UPDATED
-'   2026-12-06
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -71,6 +71,7 @@ Option Private Module
     Private Const DP_SETTING_SHOW_RIGHT_CLICK               As String = "ShowRightClick"            'Right-click setting key
     Private Const DP_SETTING_SHOW_GRID_ICON                 As String = "ShowGridIcon"              'Grid-icon setting key
     Private Const DP_SETTING_ENABLE_KEYBOARD                As String = "EnableKeyboardShortcut"    'Keyboard shortcut setting key
+    Private Const DP_SETTING_OPEN_ON_DOUBLE_CLICK           As String = "OpenOnDoubleClick"         'Double-click setting key
     Private Const DP_SETTING_USE_WINAPI                     As String = "UseWinAPI"                 'WinAPI setting key
     Private Const DP_SETTING_HOLIDAY_CALLBACK               As String = "HolidayCallback"           'Holiday callback setting key
 
@@ -89,6 +90,7 @@ Option Private Module
     Public Const DP_DEFAULT_SHOW_RIGHT_CLICK                As Boolean = True           'Default right-click feature flag
     Public Const DP_DEFAULT_SHOW_GRID_ICON                  As Boolean = True           'Default grid-icon feature flag
     Public Const DP_DEFAULT_ENABLE_KEYBOARD                 As Boolean = True           'Default keyboard shortcut feature flag
+    Public Const DP_DEFAULT_OPEN_ON_DOUBLE_CLICK            As Boolean = False          'Default double-click feature flag
     Public Const DP_DEFAULT_HOLIDAY_CALLBACK                As String = vbNullString    'Default holiday callback name
 
 '-------------------------------------------------------------------------------
@@ -105,6 +107,7 @@ Option Private Module
     Public gDP_CloseAfterSelection          As Boolean      'Close picker after successful write-back
     Public gDP_UseWinAPI                    As Boolean      'Allow optional WinAPI-dependent native behavior
     Public gDP_EnableKeyboardShortcut       As Boolean      'Ctrl+Shift+D shortcut enabled
+    Public gDP_OpenOnDoubleClick            As Boolean      'Open the picker on a double-click
     Public gDP_HolidayCallbackName          As String       'Optional holiday callback name
 
 '-------------------------------------------------------------------------------
@@ -472,7 +475,7 @@ Public Sub M_Settings_Load()
 '   caller-supplied entry point
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-09
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -706,6 +709,22 @@ Public Sub M_Settings_Load()
             gDP_EnableKeyboardShortcut = DP_DEFAULT_ENABLE_KEYBOARD
         End If
 
+    'Track the current handler step
+        HandlerStep = "Load double-click setting"
+
+    'Read the double-click setting
+        RawValue = GetSetting( _
+            M_Settings_GetEffectiveAppName(), _
+            DP_SETTINGS_SECTION_FEATURES, _
+            DP_SETTING_OPEN_ON_DOUBLE_CLICK, _
+            M_Settings_BooleanToStorageValue(DP_DEFAULT_OPEN_ON_DOUBLE_CLICK))
+    'Store the parsed double-click setting or its default
+        If M_Settings_TryParseBoolean(RawValue, ParsedBoolean) Then
+            gDP_OpenOnDoubleClick = ParsedBoolean
+        Else
+            gDP_OpenOnDoubleClick = DP_DEFAULT_OPEN_ON_DOUBLE_CLICK
+        End If
+
 '-------------------------------------------------------------------------------
 ' LOAD ADVANCED SETTINGS
 '-------------------------------------------------------------------------------
@@ -823,7 +842,7 @@ Public Sub M_Settings_Save()
 '   support WinAPI helpers
 '
 ' Author: Daniele Penza
-' Updated: 2026-08-23
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1014,6 +1033,16 @@ Public Sub M_Settings_Save()
             DP_SETTING_ENABLE_KEYBOARD, _
             M_Settings_BooleanToStorageValue(gDP_EnableKeyboardShortcut)
 
+    'Track the current handler step
+        HandlerStep = "Save double-click setting"
+
+    'Save the double-click setting
+        SaveSetting _
+            M_Settings_GetEffectiveAppName(), _
+            DP_SETTINGS_SECTION_FEATURES, _
+            DP_SETTING_OPEN_ON_DOUBLE_CLICK, _
+            M_Settings_BooleanToStorageValue(gDP_OpenOnDoubleClick)
+
 '-------------------------------------------------------------------------------
 ' SAVE ADVANCED SETTINGS
 '-------------------------------------------------------------------------------
@@ -1100,7 +1129,7 @@ Private Sub M_Settings_InitializeDefaults()
 '   caller-supplied entry point
 '
 ' Author: Daniele Penza
-' Updated: 2026-11-09
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1153,6 +1182,8 @@ Private Sub M_Settings_InitializeDefaults()
         gDP_ShowGridIcon = DP_DEFAULT_SHOW_GRID_ICON
     'Initialize the keyboard shortcut feature setting
         gDP_EnableKeyboardShortcut = DP_DEFAULT_ENABLE_KEYBOARD
+    'Initialize the double-click feature setting
+        gDP_OpenOnDoubleClick = DP_DEFAULT_OPEN_ON_DOUBLE_CLICK
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE ADVANCED SETTINGS
@@ -1741,6 +1772,51 @@ Public Sub M_Settings_StoreEnableKeyboardShortcut(ByVal EnableKeyboardShortcut A
 '-------------------------------------------------------------------------------
     'Store the requested value
         gDP_EnableKeyboardShortcut = EnableKeyboardShortcut
+
+End Sub
+
+Public Sub M_Settings_StoreOpenOnDoubleClick(ByVal OpenOnDoubleClick As Boolean)
+
+'
+'-------------------------------------------------------------------------------
+'                          STORE DOUBLE-CLICK SETTING
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Stores the in-memory double-click setting
+'
+' WHY THIS EXISTS
+'   This module owns the setting state. The setters in M_DP_SettingsApply and
+'   the settings-panel commit change it only through the M_Settings_Store*
+'   procedures, so every setting variable has one writer (#24)
+'
+' INPUTS
+'   OpenOnDoubleClick
+'     Value to store
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Assigns gDP_OpenOnDoubleClick. Does not validate, persist or apply the value
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   gDP_OpenOnDoubleClick
+'
+' NOTES
+'   Callers validate the value first and call M_Settings_Save to persist it
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' STORE VALUE
+'-------------------------------------------------------------------------------
+    'Store the requested value
+        gDP_OpenOnDoubleClick = OpenOnDoubleClick
 
 End Sub
 
@@ -2411,6 +2487,82 @@ ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, _
             "Keyboard shortcut setting retrieval failed: " & Err.Description
+
+End Function
+
+Public Function M_Settings_GetOpenOnDoubleClick_Impl() As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                           GET OPEN ON DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Implements the supported entry point M_DatePicker.M_Settings_GetOpenOnDoubleClick
+'
+' WHY THIS EXISTS
+'   The facade keeps the supported name and signature; the implementation
+'   lives in this private module so internal code never calls the facade
+'
+' INPUTS
+'   As documented on M_DatePicker.M_Settings_GetOpenOnDoubleClick
+'
+' RETURNS
+'   As documented on M_DatePicker.M_Settings_GetOpenOnDoubleClick
+'
+' BEHAVIOR
+'   As documented on M_DatePicker.M_Settings_GetOpenOnDoubleClick
+'
+' ERROR POLICY
+'   As documented on M_DatePicker.M_Settings_GetOpenOnDoubleClick. PROC_NAME keeps the supported name, so the
+'   error source a caller sees is unchanged
+'
+' DEPENDENCIES
+'   M_Settings_EnsureLoaded
+'   gDP_OpenOnDoubleClick
+'
+' NOTES
+'   Internal code calls this procedure, never the facade wrapper
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_Settings_GetOpenOnDoubleClick"
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' LOAD SETTINGS
+'-------------------------------------------------------------------------------
+    'Ensure settings are loaded before reading the current value
+        M_Settings_EnsureLoaded
+
+'-------------------------------------------------------------------------------
+' RETURN SETTING
+'-------------------------------------------------------------------------------
+    'Return the current double-click setting
+        M_Settings_GetOpenOnDoubleClick_Impl = gDP_OpenOnDoubleClick
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Raise a descriptive error to the caller
+        Err.Raise Err.Number, PROC_NAME, _
+            "Double-click setting retrieval failed: " & Err.Description
 
 End Function
 

@@ -330,6 +330,7 @@ Affected access paths:
 
 - [ ] Right-click
 - [ ] In-grid icon
+- [ ] Double-click
 - [ ] `Ctrl + Shift + D`
 - [ ] RibbonX
 - [ ] Caller-provided button/macro
@@ -340,6 +341,7 @@ Current valid configuration:
 ```text
 ShowRightClick = False
 ShowGridIcon = False
+OpenOnDoubleClick = False
 EnableKeyboardShortcut = False
 ```
 

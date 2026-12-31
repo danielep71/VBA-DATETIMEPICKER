@@ -120,6 +120,7 @@ Attribute VB_Exposed = False
 '   gDP_CloseAfterSelection
 '   gDP_ShowRightClick
 '   gDP_ShowGridIcon
+'   gDP_OpenOnDoubleClick
 '   gDP_UseWinAPI
 '   gDP_HasSelectedDate
 '   gDP_SelectedDate
@@ -162,7 +163,7 @@ Attribute VB_Exposed = False
 '   This is UserForm code-behind. Paste it into UF_DatePicker
 '
 ' UPDATED
-'   2027-01-03
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 Option Explicit
@@ -455,6 +456,7 @@ Option Explicit
     '-------------------------SETTINGS INTEGRATION PAGE------------------------
     Private Const DP_SETTINGS_CHECK_RIGHT_CLICK_CAPTION     As String = "Right-click menu"      'Right-click CheckBox caption
     Private Const DP_SETTINGS_CHECK_IN_GRID_ICON_CAPTION    As String = "In-grid icon"          'In-grid icon CheckBox caption
+    Private Const DP_SETTINGS_CHECK_DOUBLE_CLICK_CAPTION    As String = "Open on double-click"  'Double-click CheckBox caption
     Private Const DP_SETTINGS_CHECK_WINAPI_STYLE_CAPTION    As String = "Use WinAPI styling"    'WinAPI styling CheckBox caption
 
     '-----------------------------DATE BOUNDS----------------------------------
@@ -9467,7 +9469,7 @@ Private Sub UF_SettingsPanel_Build()
 '   here. They should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -9499,6 +9501,7 @@ Private Sub UF_SettingsPanel_Build()
     Dim CloseAfterCheckBox      As MSForms.CheckBox                                 'Close-after-selection checkbox
     Dim RightClickCheckBox      As MSForms.CheckBox                                 'Right-click menu checkbox
     Dim InGridIconCheckBox      As MSForms.CheckBox                                 'In-grid icon checkbox
+    Dim DoubleClickCheckBox     As MSForms.CheckBox                                 'Open-on-double-click checkbox
     Dim WinAPIStyleCheckBox     As MSForms.CheckBox                                 'WinAPI styling checkbox
 
     Dim LabelHook               As cDatePickerLabelHook                             'Runtime label hook
@@ -9947,6 +9950,15 @@ Private Sub UF_SettingsPanel_Build()
             DP_SETTINGS_CHECKBOX_LEFT, _
             DP_SETTINGS_CHECKBOX_TOP_1 + DP_SETTINGS_CHECKBOX_VERTICAL_STEP
 
+    'Create or retrieve the open-on-double-click checkbox
+        Set DoubleClickCheckBox = UF_Ensure_PageCheckBox(IntegrationPage, "Chk_SettingsOpenOnDoubleClick")
+    'Apply deterministic CheckBox formatting
+        UF_SettingsCheckBox_Format _
+            DoubleClickCheckBox, _
+            DP_SETTINGS_CHECK_DOUBLE_CLICK_CAPTION, _
+            DP_SETTINGS_CHECKBOX_LEFT, _
+            DP_SETTINGS_CHECKBOX_TOP_1 + (DP_SETTINGS_CHECKBOX_VERTICAL_STEP * 2)
+
     'Create or retrieve the WinAPI styling checkbox
         Set WinAPIStyleCheckBox = UF_Ensure_PageCheckBox(IntegrationPage, "Chk_SettingsWinAPIStyling")
     'Apply deterministic CheckBox formatting
@@ -9954,7 +9966,7 @@ Private Sub UF_SettingsPanel_Build()
             WinAPIStyleCheckBox, _
             DP_SETTINGS_CHECK_WINAPI_STYLE_CAPTION, _
             DP_SETTINGS_CHECKBOX_LEFT, _
-            DP_SETTINGS_CHECKBOX_TOP_1 + (DP_SETTINGS_CHECKBOX_VERTICAL_STEP * 2)
+            DP_SETTINGS_CHECKBOX_TOP_1 + (DP_SETTINGS_CHECKBOX_VERTICAL_STEP * 3)
 
 '-------------------------------------------------------------------------------
 ' POPULATE CURRENT SETTINGS
@@ -10242,7 +10254,7 @@ Private Sub UF_SettingsPanel_Save()
 '   configuration (#42)
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -10269,6 +10281,7 @@ Private Sub UF_SettingsPanel_Save()
 
     Dim RightClickCheckBox      As MSForms.CheckBox             'Right-click menu checkbox
     Dim InGridIconCheckBox      As MSForms.CheckBox             'In-grid icon checkbox
+    Dim DoubleClickCheckBox     As MSForms.CheckBox             'Open-on-double-click checkbox
     Dim WinAPIStyleCheckBox     As MSForms.CheckBox             'WinAPI styling checkbox
 
     Dim Values                  As DP_SettingsPanelValues       'Values read from the panel
@@ -10392,6 +10405,8 @@ Private Sub UF_SettingsPanel_Save()
         Set RightClickCheckBox = IntegrationPage.Controls("Chk_SettingsRightClickMenu")
     'Retrieve the in-grid icon checkbox
         Set InGridIconCheckBox = IntegrationPage.Controls("Chk_SettingsInGridIcon")
+    'Retrieve the open-on-double-click checkbox
+        Set DoubleClickCheckBox = IntegrationPage.Controls("Chk_SettingsOpenOnDoubleClick")
     'Retrieve the WinAPI styling checkbox
         Set WinAPIStyleCheckBox = IntegrationPage.Controls("Chk_SettingsWinAPIStyling")
 
@@ -10407,31 +10422,32 @@ Private Sub UF_SettingsPanel_Save()
     'Track the current handler step
         HandlerStep = "Resolve Display Settings values"
     'Read the Display Settings checkboxes
-        Values.UseLocalNames = CBool(LocalNamesCheckBox.Value = True)
-        If CBool(LiveClockCheckBox.Value = True) Then
+        Values.UseLocalNames = VBA.CBool(LocalNamesCheckBox.Value = True)
+        If VBA.CBool(LiveClockCheckBox.Value = True) Then
             Values.ClockMode = DP_ClockMode_Live
         Else
             Values.ClockMode = DP_ClockMode_Static
         End If
-        If CBool(CompactCheckBox.Value = True) Then
+        If VBA.CBool(CompactCheckBox.Value = True) Then
             Values.SizeMode = DP_SizeMode_Compact
         Else
             Values.SizeMode = DP_SizeMode_Normal
         End If
-        Values.HighlightWeekends = CBool(WeekendsCheckBox.Value = True)
+        Values.HighlightWeekends = VBA.CBool(WeekendsCheckBox.Value = True)
 
     'Track the current handler step
         HandlerStep = "Resolve Behavior Settings values"
     'Read the Behavior Settings checkboxes
-        Values.AllowOutsideMonthSelection = CBool(AllowOutsideCheckBox.Value = True)
-        Values.CloseAfterSelection = CBool(CloseAfterCheckBox.Value = True)
+        Values.AllowOutsideMonthSelection = VBA.CBool(AllowOutsideCheckBox.Value = True)
+        Values.CloseAfterSelection = VBA.CBool(CloseAfterCheckBox.Value = True)
 
     'Track the current handler step
         HandlerStep = "Resolve Integration Settings values"
     'Read the Integration Settings checkboxes
-        Values.ShowRightClick = CBool(RightClickCheckBox.Value = True)
-        Values.ShowGridIcon = CBool(InGridIconCheckBox.Value = True)
-        Values.UseWinAPI = CBool(WinAPIStyleCheckBox.Value = True)
+        Values.ShowRightClick = VBA.CBool(RightClickCheckBox.Value = True)
+        Values.ShowGridIcon = VBA.CBool(InGridIconCheckBox.Value = True)
+        Values.OpenOnDoubleClick = VBA.CBool(DoubleClickCheckBox.Value = True)
+        Values.UseWinAPI = VBA.CBool(WinAPIStyleCheckBox.Value = True)
 
 '-------------------------------------------------------------------------------
 ' COMMIT SETTINGS
@@ -10940,6 +10956,7 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
 '   gDP_CloseAfterSelection
 '   gDP_ShowRightClick
 '   gDP_ShowGridIcon
+'   gDP_OpenOnDoubleClick
 '   gDP_UseWinAPI
 '   M_Settings_IsValidFirstDayOfWeek
 '
@@ -10952,7 +10969,7 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
 '   here. They should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -10977,6 +10994,7 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
     Dim CloseAfterCheckBox      As MSForms.CheckBox         'Close-after-selection checkbox
     Dim RightClickCheckBox      As MSForms.CheckBox         'Right-click menu checkbox
     Dim InGridIconCheckBox      As MSForms.CheckBox         'In-grid icon checkbox
+    Dim DoubleClickCheckBox     As MSForms.CheckBox         'Open-on-double-click checkbox
     Dim WinAPIStyleCheckBox     As MSForms.CheckBox         'WinAPI styling checkbox
 
     Dim HandlerStep             As String                   'Current handler step for diagnostics
@@ -11105,6 +11123,7 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
     'Retrieve integration controls
         Set RightClickCheckBox = IntegrationPage.Controls("Chk_SettingsRightClickMenu")
         Set InGridIconCheckBox = IntegrationPage.Controls("Chk_SettingsInGridIcon")
+        Set DoubleClickCheckBox = IntegrationPage.Controls("Chk_SettingsOpenOnDoubleClick")
         Set WinAPIStyleCheckBox = IntegrationPage.Controls("Chk_SettingsWinAPIStyling")
 
 '-------------------------------------------------------------------------------
@@ -11133,13 +11152,13 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
         HandlerStep = "Refresh Display Settings values"
 
     'Refresh the local-names checkbox value
-        LocalNamesCheckBox.Value = CBool(gDP_UseLocalNames)
+        LocalNamesCheckBox.Value = VBA.CBool(gDP_UseLocalNames)
     'Refresh the live-clock checkbox value
         LiveClockCheckBox.Value = (gDP_ClockMode = DP_ClockMode_Live)
     'Refresh the compact-layout checkbox value
         CompactCheckBox.Value = (gDP_SizeMode = DP_SizeMode_Compact)
     'Refresh the weekend-highlight checkbox value
-        WeekendsCheckBox.Value = CBool(gDP_HighlightWeekends)
+        WeekendsCheckBox.Value = VBA.CBool(gDP_HighlightWeekends)
 
 '-------------------------------------------------------------------------------
 ' REFRESH BEHAVIOR CHECKBOX VALUES
@@ -11148,9 +11167,9 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
         HandlerStep = "Refresh Behavior Settings values"
 
     'Refresh the allow-outside-month checkbox value
-        AllowOutsideCheckBox.Value = CBool(gDP_AllowOutsideMonthSelection)
+        AllowOutsideCheckBox.Value = VBA.CBool(gDP_AllowOutsideMonthSelection)
     'Refresh the close-after-selection checkbox value
-        CloseAfterCheckBox.Value = CBool(gDP_CloseAfterSelection)
+        CloseAfterCheckBox.Value = VBA.CBool(gDP_CloseAfterSelection)
 
 '-------------------------------------------------------------------------------
 ' REFRESH INTEGRATION CHECKBOX VALUES
@@ -11159,11 +11178,13 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
         HandlerStep = "Refresh Integration Settings values"
 
     'Refresh the right-click menu checkbox value
-        RightClickCheckBox.Value = CBool(gDP_ShowRightClick)
+        RightClickCheckBox.Value = VBA.CBool(gDP_ShowRightClick)
     'Refresh the in-grid icon checkbox value
-        InGridIconCheckBox.Value = CBool(gDP_ShowGridIcon)
+        InGridIconCheckBox.Value = VBA.CBool(gDP_ShowGridIcon)
+    'Refresh the open-on-double-click checkbox value
+        DoubleClickCheckBox.Value = VBA.CBool(gDP_OpenOnDoubleClick)
     'Refresh the WinAPI styling checkbox value
-        WinAPIStyleCheckBox.Value = CBool(gDP_UseWinAPI)
+        WinAPIStyleCheckBox.Value = VBA.CBool(gDP_UseWinAPI)
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE

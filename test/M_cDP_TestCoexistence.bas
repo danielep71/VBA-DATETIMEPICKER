@@ -55,7 +55,7 @@ Option Private Module
 '   can test it
 '
 ' UPDATED
-'   2027-01-02
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -315,6 +315,9 @@ Public Function TST_DP_Coexistence_RunPeerAction(ByVal ActionName As String) As 
 '     runs DP_Start, DP_Stop or DP_RepairRuntime
 '   RIGHTCLICK
 '     does what a right-click on a cell does before the menu opens
+'   DOUBLECLICK
+'     does what a double-click on the selected cell does, with the setting on,
+'     and answers YES when the picker took it, otherwise NO
 '   TODAY
 '     runs DP_Today
 '   TOKEN
@@ -344,6 +347,7 @@ Public Function TST_DP_Coexistence_RunPeerAction(ByVal ActionName As String) As 
 '   M_Timer_Start
 '   M_Timer_TryStop
 '   M_ContextMenu_EnsureForRightClick
+'   cDatePickerManager.Handle_SheetBeforeDoubleClick
 '   M_Window_GetUserFormHwnd
 '
 ' NOTES
@@ -357,7 +361,7 @@ Public Function TST_DP_Coexistence_RunPeerAction(ByVal ActionName As String) As 
 '   outcome decides the answer
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-02
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -373,6 +377,7 @@ Public Function TST_DP_Coexistence_RunPeerAction(ByVal ActionName As String) As 
     Dim CallbackName        As String       'Registered callback
     Dim ScheduleFlag        As Boolean      'Registered or cancelled, not used
     Dim CallCount           As Long         'Calls of the scheduler, not used
+    Dim CancelFlag          As Boolean      'Cancel flag of a double-click
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -404,6 +409,12 @@ Public Function TST_DP_Coexistence_RunPeerAction(ByVal ActionName As String) As 
 
             Case "RIGHTCLICK"
                 M_ContextMenu_EnsureForRightClick
+
+            Case "DOUBLECLICK"
+                gDP_OpenOnDoubleClick = True
+                gDP_Manager.Handle_SheetBeforeDoubleClick Excel.Application.Selection, CancelFlag
+                gDP_OpenOnDoubleClick = False
+                Answer = VBA.IIf(CancelFlag, TST_DP_PEER_YES, TST_DP_PEER_NO)
 
             Case "TODAY"
                 DP_Today
@@ -1154,7 +1165,8 @@ Private Sub TST_DP_Peers_CheckServed( _
 '
 ' BEHAVIOR
 '   Selects a date cell and checks the icon and the holder of the shortcut. Then
-'   lets both copies handle a right-click, in either order, and checks the
+'   lets both copies handle a double-click and checks which one opens its picker.
+'   Last, lets both handle a right-click, in either order, and checks the
 '   entries
 '
 ' ERROR POLICY
@@ -1173,7 +1185,7 @@ Private Sub TST_DP_Peers_CheckServed( _
 '   There Excel has to keep the name of the workbook
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-02
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1203,6 +1215,19 @@ Private Sub TST_DP_Peers_CheckServed( _
     'It also holds the shortcut
         TST_DP_AssertEqualsString PlaceName & ": the serving copy holds the shortcut", _
             ServingToken, TST_DP_ReadShortcutHolderForTest()
+
+'-------------------------------------------------------------------------------
+' CHECK A DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+    'The other copy leaves it, without loading its picker
+        TST_DP_AssertEqualsString PlaceName & ": the other copy leaves a double-click", _
+            TST_DP_PEER_NO, TST_DP_Peers_Ask(OtherBook, "DOUBLECLICK")
+        TST_DP_AssertEqualsString PlaceName & ": the other copy loads no picker", _
+            TST_DP_PEER_NO, TST_DP_Peers_Ask(OtherBook, "FORMLOADED")
+    'The serving copy opens its picker
+        TST_DP_AssertEqualsString PlaceName & ": the serving copy answers a double-click", _
+            TST_DP_PEER_YES, TST_DP_Peers_Ask(ServingBook, "DOUBLECLICK")
+        TST_DP_Peers_Ask ServingBook, "CLOSE"
 
 '-------------------------------------------------------------------------------
 ' CHECK THE RIGHT-CLICK

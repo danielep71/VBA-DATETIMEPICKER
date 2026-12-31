@@ -115,6 +115,7 @@ body:
         - "Runtime: Ctrl + Shift + D / Application.OnKey"
         - "Runtime: right-click menu"
         - "Runtime: in-grid icon / worksheet Shape"
+        - "Runtime: double-click on a date cell"
         - "Runtime: live clock / Application.OnTime"
         - "Runtime: RibbonX"
         - "UI: UserForm rendering / controls"

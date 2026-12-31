@@ -55,7 +55,7 @@ Option Private Module
 '   cycles and keeps each setting variable written only by M_DP_Settings
 '
 ' UPDATED
-'   2026-12-06
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 
@@ -609,6 +609,121 @@ ErrorHandler:
         Err.Raise ErrorNumber, _
             PROC_NAME & " | Step=" & HandlerStep, _
             "Keyboard shortcut setting update failed: " & ErrorDescription
+
+End Sub
+
+Public Sub M_Settings_SetOpenOnDoubleClick_Impl(ByVal OpenOnDoubleClick As Boolean)
+
+'
+'-------------------------------------------------------------------------------
+'                           SET OPEN ON DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Implements the supported entry point M_DatePicker.M_Settings_SetOpenOnDoubleClick
+'
+' WHY THIS EXISTS
+'   The facade keeps the supported name and signature; the implementation
+'   lives in this private module so internal code never calls the facade
+'
+' INPUTS
+'   As documented on M_DatePicker.M_Settings_SetOpenOnDoubleClick
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   As documented on M_DatePicker.M_Settings_SetOpenOnDoubleClick
+'
+' ERROR POLICY
+'   As documented on M_DatePicker.M_Settings_SetOpenOnDoubleClick. PROC_NAME keeps the supported name, so the
+'   error source a caller sees is unchanged
+'
+' DEPENDENCIES
+'   M_Settings_EnsureLoaded
+'   M_Settings_Save
+'   M_Settings_StoreOpenOnDoubleClick
+'
+' NOTES
+'   Internal code calls this procedure, never the facade wrapper
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_Settings_SetOpenOnDoubleClick"
+
+    Dim OldDoubleClick      As Boolean      'Previous double-click setting
+    Dim SettingsMutated     As Boolean      'True after in-memory setting is changed
+    Dim SettingsPersisted   As Boolean      'True after settings are saved successfully
+    Dim ErrorNumber         As Long         'Captured error number
+    Dim ErrorDescription    As String       'Captured error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' LOAD CURRENT SETTINGS
+'-------------------------------------------------------------------------------
+    'Ensure existing settings are loaded before changing one value
+        M_Settings_EnsureLoaded
+
+'-------------------------------------------------------------------------------
+' EXIT IF UNCHANGED
+'-------------------------------------------------------------------------------
+    'Exit when the requested setting is already active
+        If gDP_OpenOnDoubleClick = OpenOnDoubleClick Then Exit Sub
+
+'-------------------------------------------------------------------------------
+' CAPTURE CURRENT SETTING
+'-------------------------------------------------------------------------------
+    'Capture the current setting for rollback
+        OldDoubleClick = gDP_OpenOnDoubleClick
+
+'-------------------------------------------------------------------------------
+' UPDATE IN-MEMORY SETTING
+'-------------------------------------------------------------------------------
+    'Store the requested double-click setting
+        M_Settings_StoreOpenOnDoubleClick OpenOnDoubleClick
+    'Mark settings as mutated
+        SettingsMutated = True
+
+'-------------------------------------------------------------------------------
+' PERSIST SETTING
+'-------------------------------------------------------------------------------
+    'Persist the updated settings
+        M_Settings_Save
+    'Mark settings as persisted
+        SettingsPersisted = True
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the original error number
+        ErrorNumber = Err.Number
+    'Capture the original error description
+        ErrorDescription = Err.Description
+    'Restore the previous in-memory setting if persistence failed after mutation
+        If SettingsMutated And Not SettingsPersisted Then
+            On Error Resume Next
+            M_Settings_StoreOpenOnDoubleClick OldDoubleClick
+            On Error GoTo 0
+        End If
+    'Raise a descriptive error to the caller
+        Err.Raise ErrorNumber, PROC_NAME, _
+            "Double-click setting update failed: " & ErrorDescription
 
 End Sub
 

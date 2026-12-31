@@ -112,6 +112,7 @@ body:
         - Use RibbonX
         - Use the right-click menu
         - Use the in-grid icon
+        - Use a double-click on a date cell
         - Use Ctrl + Shift + D
         - Use a settings namespace
         - Use DP_RepairRuntime
@@ -155,6 +156,7 @@ body:
         - "Excel: keyboard shortcut / Application.OnKey"
         - "Excel: right-click menu / CommandBars"
         - "Excel: in-grid worksheet icon"
+        - "Excel: double-click on a date cell"
         - "Excel: live clock / Application.OnTime"
         - "Excel: RibbonX"
         - "Excel: registry-backed settings"

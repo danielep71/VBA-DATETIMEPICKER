@@ -153,6 +153,16 @@
       ]
     },
     {
+      "name": "DP_DEFAULT_OPEN_ON_DOUBLE_CLICK",
+      "module": "M_DP_Settings",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [],
+      "signatures": [
+        "Const DP_DEFAULT_OPEN_ON_DOUBLE_CLICK As Boolean = False"
+      ]
+    },
+    {
       "name": "DP_DEFAULT_ENABLE_KEYBOARD",
       "module": "M_DP_Settings",
       "kind": "Const",
@@ -449,6 +459,20 @@
       ],
       "signatures": [
         "gDP_ShowGridIcon As Boolean"
+      ],
+      "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
+    },
+    {
+      "name": "gDP_OpenOnDoubleClick",
+      "module": "M_DP_Settings",
+      "kind": "Variable",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "gDP_OpenOnDoubleClick As Boolean"
       ],
       "note": "Owned by M_DP_Settings; production code outside it writes the setting only through M_Settings_Store* (#24)."
     },
@@ -859,6 +883,18 @@
       ],
       "signatures": [
         "Sub M_Settings_StoreShowGridIcon(ByVal ShowGridIcon As Boolean)"
+      ]
+    },
+    {
+      "name": "M_Settings_StoreOpenOnDoubleClick",
+      "module": "M_DP_Settings",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_StoreOpenOnDoubleClick(ByVal OpenOnDoubleClick As Boolean)"
       ]
     },
     {
@@ -1285,6 +1321,20 @@
       "docs_contract": "2027-01-01"
     },
     {
+      "name": "M_Settings_SetOpenOnDoubleClick",
+      "module": "M_DatePicker",
+      "kind": "Sub",
+      "classification": "supported",
+      "channels": [
+        "test-harness",
+        "direct-vba"
+      ],
+      "signatures": [
+        "Sub M_Settings_SetOpenOnDoubleClick(ByVal OpenOnDoubleClick As Boolean)"
+      ],
+      "docs_contract": "2027-01-04"
+    },
+    {
       "name": "M_Settings_SetShowGridIcon_Impl",
       "module": "M_DP_SettingsApply",
       "kind": "Sub",
@@ -1296,6 +1346,19 @@
         "Sub M_Settings_SetShowGridIcon_Impl(ByVal ShowGridIcon As Boolean)"
       ],
       "note": "Implementation of the facade procedure M_Settings_SetShowGridIcon; internal code calls it instead of the facade wrapper."
+    },
+    {
+      "name": "M_Settings_SetOpenOnDoubleClick_Impl",
+      "module": "M_DP_SettingsApply",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Sub M_Settings_SetOpenOnDoubleClick_Impl(ByVal OpenOnDoubleClick As Boolean)"
+      ],
+      "note": "Implementation of the facade procedure M_Settings_SetOpenOnDoubleClick; internal code calls it instead of the facade wrapper."
     },
     {
       "name": "M_Settings_GetFirstDayOfWeek",
@@ -1447,6 +1510,20 @@
       "docs_contract": "2026-11-21"
     },
     {
+      "name": "M_Settings_GetOpenOnDoubleClick",
+      "module": "M_DatePicker",
+      "kind": "Function",
+      "classification": "supported",
+      "channels": [
+        "test-harness",
+        "direct-vba"
+      ],
+      "signatures": [
+        "Function M_Settings_GetOpenOnDoubleClick() As Boolean"
+      ],
+      "docs_contract": "2027-01-04"
+    },
+    {
       "name": "M_Settings_GetShowGridIcon_Impl",
       "module": "M_DP_Settings",
       "kind": "Function",
@@ -1458,6 +1535,19 @@
         "Function M_Settings_GetShowGridIcon_Impl() As Boolean"
       ],
       "note": "Implementation of the facade procedure M_Settings_GetShowGridIcon; internal code calls it instead of the facade wrapper."
+    },
+    {
+      "name": "M_Settings_GetOpenOnDoubleClick_Impl",
+      "module": "M_DP_Settings",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Function M_Settings_GetOpenOnDoubleClick_Impl() As Boolean"
+      ],
+      "note": "Implementation of the facade procedure M_Settings_GetOpenOnDoubleClick; internal code calls it instead of the facade wrapper."
     },
     {
       "name": "M_Settings_GetEnableKeyboardShortcut",
@@ -3843,6 +3933,7 @@
         "CloseAfterSelection As Boolean",
         "ShowRightClick As Boolean",
         "ShowGridIcon As Boolean",
+        "OpenOnDoubleClick As Boolean",
         "UseWinAPI As Boolean"
       ]
     },
@@ -3868,6 +3959,7 @@
         "CloseAfterSelection As Boolean",
         "ShowRightClick As Boolean",
         "ShowGridIcon As Boolean",
+        "OpenOnDoubleClick As Boolean",
         "UseWinAPI As Boolean",
         "EnableKeyboardShortcut As Boolean"
       ]

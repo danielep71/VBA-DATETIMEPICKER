@@ -60,7 +60,7 @@ Option Private Module
 '   next commit fail after the state changed and before it is persisted
 '
 ' UPDATED
-'   2026-12-06
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -76,6 +76,7 @@ Option Private Module
         CloseAfterSelection                        As Boolean               'Close after a successful write-back
         ShowRightClick                             As Boolean               'Show the right-click entry
         ShowGridIcon                               As Boolean               'Show the in-grid icon
+        OpenOnDoubleClick                          As Boolean               'Open the picker on a double-click
         UseWinAPI                                  As Boolean               'Allow WinAPI styling
     End Type
 
@@ -89,6 +90,7 @@ Option Private Module
         CloseAfterSelection                        As Boolean               'Close-after-selection changed
         ShowRightClick                             As Boolean               'Right-click entry changed
         ShowGridIcon                               As Boolean               'In-grid icon changed
+        OpenOnDoubleClick                          As Boolean               'Double-click setting changed
         UseWinAPI                                  As Boolean               'WinAPI styling changed
         EnableKeyboardShortcut                     As Boolean               'Keyboard shortcut changed
     End Type
@@ -222,7 +224,7 @@ Public Function M_SettingsPanel_Commit( _
 '   M_DP_Settings stays the only writer of the settings state (#24)
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-06
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -240,6 +242,7 @@ Public Function M_SettingsPanel_Commit( _
     Dim OldCloseAfter       As Boolean                  'Previous close-after-selection
     Dim OldShowRightClick   As Boolean                  'Previous right-click setting
     Dim OldShowGridIcon     As Boolean                  'Previous grid-icon setting
+    Dim OldDoubleClick      As Boolean                  'Previous double-click setting
     Dim OldUseWinAPI        As Boolean                  'Previous WinAPI setting
     Dim OldEnableKeyboard   As Boolean                  'Previous keyboard shortcut setting
     Dim Changes             As DP_SettingsPanelChanges  'Result being built
@@ -283,6 +286,7 @@ Public Function M_SettingsPanel_Commit( _
         OldCloseAfter = gDP_CloseAfterSelection
         OldShowRightClick = gDP_ShowRightClick
         OldShowGridIcon = gDP_ShowGridIcon
+        OldDoubleClick = gDP_OpenOnDoubleClick
         OldUseWinAPI = gDP_UseWinAPI
         OldEnableKeyboard = gDP_EnableKeyboardShortcut
 
@@ -299,6 +303,7 @@ Public Function M_SettingsPanel_Commit( _
         Changes.CloseAfterSelection = (Values.CloseAfterSelection <> OldCloseAfter)
         Changes.ShowRightClick = (Values.ShowRightClick <> OldShowRightClick)
         Changes.ShowGridIcon = (Values.ShowGridIcon <> OldShowGridIcon)
+        Changes.OpenOnDoubleClick = (Values.OpenOnDoubleClick <> OldDoubleClick)
         Changes.UseWinAPI = (Values.UseWinAPI <> OldUseWinAPI)
         Changes.EnableKeyboardShortcut = (NewEnableKeyboard <> OldEnableKeyboard)
 
@@ -315,6 +320,7 @@ Public Function M_SettingsPanel_Commit( _
         M_Settings_StoreCloseAfterSelection Values.CloseAfterSelection
         M_Settings_StoreShowRightClick Values.ShowRightClick
         M_Settings_StoreShowGridIcon Values.ShowGridIcon
+        M_Settings_StoreOpenOnDoubleClick Values.OpenOnDoubleClick
         M_Settings_StoreUseWinAPI Values.UseWinAPI
         M_Settings_StoreEnableKeyboardShortcut NewEnableKeyboard
     'Remember that a failure from here on must restore the captured state
@@ -365,6 +371,7 @@ ErrorHandler:
             M_Settings_StoreCloseAfterSelection OldCloseAfter
             M_Settings_StoreShowRightClick OldShowRightClick
             M_Settings_StoreShowGridIcon OldShowGridIcon
+            M_Settings_StoreOpenOnDoubleClick OldDoubleClick
             M_Settings_StoreUseWinAPI OldUseWinAPI
             M_Settings_StoreEnableKeyboardShortcut OldEnableKeyboard
         End If
@@ -412,10 +419,11 @@ Public Sub M_SettingsPanel_ApplyIntegrations( _
 '   gDP_ShowGridIcon
 '
 ' NOTES
-'   None
+'   The double-click setting registers nothing in Excel: the manager reads it at
+'   the next double-click, so there is nothing to refresh for it (#99)
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------

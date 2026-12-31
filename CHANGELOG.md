@@ -151,6 +151,18 @@ Use only the categories needed by a release.
   `test/M_cDP_TestModalPick.bas`. The new `ModalPick` suite covers the choices,
   the ways to leave without one, the time, an open picker and a call from a modal
   form.
+- A double-click on a date cell can open the picker
+  ([#99](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/99)).
+  It is **off by default**, and then nothing changes. Turn it on with **Open on
+  double-click**, a new option on the **Integration** tab of the settings panel,
+  or with `M_Settings_SetOpenOnDoubleClick True`; the choice is saved as
+  `OpenOnDoubleClick`. It works on the cells that get the in-grid icon, when the
+  picker may write them. Everywhere else a double-click does what Excel does: on
+  a formula, a locked cell of a protected sheet, a cell of a PivotTable, or when
+  several cells are selected. A double-click that the workbook's own code has
+  cancelled is left alone. With several copies only the one that serves the
+  workbook answers. The new `DoubleClick` suite checks the rules; Excel raises
+  the event only for a real double-click, so the event itself is a manual check.
 
 ### Changed
 

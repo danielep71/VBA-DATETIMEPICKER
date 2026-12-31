@@ -50,7 +50,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-08
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 
@@ -201,7 +201,7 @@ Public Sub TST_DP_RunSuite_Settings()
 '   Settings are restored by the outer harness cleanup path
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-14
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -375,6 +375,31 @@ Public Sub TST_DP_RunSuite_Settings()
         TST_DP_AssertFalse "ShowGridIcon can be disabled", _
             M_Settings_GetShowGridIcon()
 
+    'Turn the double-click entry on
+        M_Settings_SetOpenOnDoubleClick True
+        TST_DP_AssertTrue "OpenOnDoubleClick can be enabled", _
+            M_Settings_GetOpenOnDoubleClick()
+    'Read it back from storage
+        M_Settings_Load
+        TST_DP_AssertTrue "OpenOnDoubleClick survives a reload", _
+            M_Settings_GetOpenOnDoubleClick()
+    'Replace the stored value with one no release writes
+        SaveSetting DP_SETTINGS_APP_NAME, "Features", "OpenOnDoubleClick", "maybe"
+        M_Settings_Load
+        TST_DP_AssertFalse "An unknown stored value turns OpenOnDoubleClick off", _
+            M_Settings_GetOpenOnDoubleClick()
+    'Turn it on again and remove the value, as in settings saved by v1.3.0
+        M_Settings_SetOpenOnDoubleClick True
+        DeleteSetting DP_SETTINGS_APP_NAME, "Features", "OpenOnDoubleClick"
+        M_Settings_Load
+        TST_DP_AssertFalse "OpenOnDoubleClick is off when no value is stored", _
+            M_Settings_GetOpenOnDoubleClick()
+    'Turn it on, then off
+        M_Settings_SetOpenOnDoubleClick True
+        M_Settings_SetOpenOnDoubleClick False
+        TST_DP_AssertFalse "OpenOnDoubleClick can be disabled", _
+            M_Settings_GetOpenOnDoubleClick()
+
     'Enable both contextual access paths before testing keyboard override
         M_Settings_SetShowRightClick True
         M_Settings_SetShowGridIcon True
@@ -414,6 +439,7 @@ Public Sub TST_DP_RunSuite_Settings()
         TST_DP_AssertTrue "Zero built-in access paths is a permitted configuration", _
             (M_Settings_GetShowRightClick() = False) And _
             (M_Settings_GetShowGridIcon() = False) And _
+            (M_Settings_GetOpenOnDoubleClick() = False) And _
             (M_Settings_GetEnableKeyboardShortcut() = False)
 
     'Restore the shortcut for the following suites

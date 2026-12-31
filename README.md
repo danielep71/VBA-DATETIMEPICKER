@@ -137,6 +137,7 @@ It is especially useful when:
 | Partial writes | Structured result | `DP_WriteResult` reports attempted, written, skipped, failed and technical-failure detail for every cell that produced an outcome |
 | Right-click | Cell and Table context-menu entry, in every worksheet view | Independently configurable |
 | In-grid icon | Contextual worksheet Shape | Independently configurable |
+| Double-click | Opens the picker on a date cell | Off by default; turn on in the settings panel or with `M_Settings_SetOpenOnDoubleClick True` |
 | Keyboard | `Ctrl + Shift + D` | On by default; turn off with `M_Settings_SetEnableKeyboardShortcut False` |
 | Ribbon | RibbonX callbacks | Optional `customUI.xml` integration |
 | Settings | Registry-backed | Legacy global scope or explicit deployment namespace |
@@ -559,6 +560,7 @@ The Date / Time Picker can be reached through:
 - direct `DP_Show`;
 - right-click menu;
 - in-grid icon;
+- double-click on a date cell, when turned on;
 - `Ctrl + Shift + D`;
 - RibbonX `Ribbon_ShowPicker`;
 - a workbook-specific button or macro supplied by the host.
@@ -581,17 +583,48 @@ multi-cell selection, no table-column expansion, and the protection and
 formula checks. A refused or partial write is reported as those macros report
 it ([#256](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/256)).
 
-The three built-in interactive access paths are **independently configurable**:
+The four built-in interactive access paths are **independently configurable**:
 
 ```text
 right-click
 in-grid icon
 keyboard shortcut
+double-click        off by default
 ```
 
-All three may be disabled at the same time.
+All four may be disabled at the same time.
 
 That is valid configuration, not a state the component silently "repairs" by taking a global shortcut on the user's behalf.
+
+---
+
+<a id="open-on-double-click"></a>
+
+## 🖱️ Open on double-click
+
+From `v1.4.0` a double-click on a date cell can open the picker
+([#99](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/99)). A
+double-click normally starts editing in the cell, so this is **off by default**.
+Turn it on with **Open on double-click** on the **Integration** tab of the
+settings panel, or from code:
+
+```vb
+M_Settings_SetOpenOnDoubleClick True   ' False turns it off again
+```
+
+The picker opens, and Excel's own action is cancelled, only when all of this is
+true:
+
+- the double-clicked cell, or merged cell, is the whole selection;
+- it holds a date or has a date or time format, as for the in-grid icon;
+- the picker may write it: no formula, no array formula, no value of a dynamic
+  array, no locked cell on a protected sheet, and no cell of a PivotTable;
+- this copy serves the workbook (see
+  [Which copy serves a workbook](#which-copy-serves-a-workbook)).
+
+Otherwise the double-click does what it always does in Excel. When the
+workbook's own `BeforeDoubleClick` code has already set `Cancel = True`, the
+picker stays out and the flag stays as it is. `F2` still edits a date cell.
 
 ---
 
@@ -736,7 +769,7 @@ Those choices keep persistence stable across rename, move, Save As and upgrades.
 |---|---|
 | Display | First day of week, local names, live clock, compact mode, weekend highlighting |
 | Behavior | Close after selection, allow outside-month selection |
-| Integration | Right-click, in-grid icon, keyboard shortcut (programmatic only — the panel has no control for it), WinAPI styling |
+| Integration | Right-click, in-grid icon, double-click, keyboard shortcut (programmatic only — the panel has no control for it), WinAPI styling |
 | Advanced | Holiday callback |
 
 The first three areas follow the settings panel tabs; the holiday callback and the
@@ -747,7 +780,7 @@ differently:
 |---|---|
 | `Display` | `FirstDayOfWeek`, `UseLocalNames`, `HighlightWeekends` |
 | `Behavior` | `AllowOutsideMonth`, `CloseAfterSelection`, `ClockMode` (live clock), `SizeMode` (compact mode) |
-| `Features` | `ShowRightClick`, `ShowGridIcon`, `EnableKeyboardShortcut` |
+| `Features` | `ShowRightClick`, `ShowGridIcon`, `OpenOnDoubleClick`, `EnableKeyboardShortcut` |
 | `Advanced` | `UseWinAPI`, `HolidayCallback` |
 
 When a `Behavior` value is missing, it is read from the legacy `Display` section.
@@ -790,6 +823,7 @@ The rule covers what appears or reacts by itself:
 |---|---|
 | In-grid icon | Shown by the copy that serves the workbook |
 | Right-click entry | One entry, from the copy that serves the active workbook |
+| Double-click on a date cell | Opens the picker of the copy that serves the workbook. If the setting is off in that copy, the double-click stays with Excel |
 | `Ctrl + Shift + D` | Opens the picker of the copy that serves the active workbook. If the shortcut is off in that copy, no copy holds the key |
 
 A call always runs in the copy that was called: `DP_Show`, a Ribbon button or a
@@ -1084,6 +1118,7 @@ cannot run in the session
 | Keyboard shortcut (see [Open from Excel](#open-from-excel)) | `M_Settings_SetEnableKeyboardShortcut` | `M_Settings_GetEnableKeyboardShortcut` |
 | Right-click entry | `M_Settings_SetShowRightClick` | `M_Settings_GetShowRightClick` |
 | In-grid icon | `M_Settings_SetShowGridIcon` | `M_Settings_GetShowGridIcon` |
+| Open on double-click (see [Open on double-click](#open-on-double-click)) | `M_Settings_SetOpenOnDoubleClick` | `M_Settings_GetOpenOnDoubleClick` |
 | Native window behavior | `M_Settings_SetUseWinAPI` | `M_Settings_GetUseWinAPI` |
 | Outside-month selection | `M_Settings_SetAllowOutsideMonthSelection` | `M_Settings_GetAllowOutsideMonthSelection` |
 | Weekend highlight | `M_Settings_SetHighlightWeekends` | `M_Settings_GetHighlightWeekends` |
@@ -1552,7 +1587,7 @@ test/M_cDP_TestSettings.bas      environment, settings, policy and caption suite
 test/M_cDP_TestUI.bas            grid, form, settings panel, selection and UI smoke suites
 test/M_cDP_TestWriteBack.bas     write-back suites
 test/M_cDP_TestRuntime.bas       manager, lifecycle, lease, timer and pre-create suites
-test/M_cDP_TestIntegrations.bas  grid icon, context menu, Ribbon and callback suites
+test/M_cDP_TestIntegrations.bas  grid icon, context menu, double-click, Ribbon and callback suites
 test/M_cDP_TestWindow.bas        Application state and window suites
 test/M_cDP_TestCoexistence.bas   real copies of the DatePicker, side by side
 test/M_cDP_TestModalPick.bas     the modal picker that returns a date
