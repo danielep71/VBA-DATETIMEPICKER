@@ -105,13 +105,14 @@ optional. If you are not sure, ask the person who gave you the workbook.
 
 ## 🖱 Open the picker
 
-There are four ways to open the picker. Each one opens it for the **active
+There are five ways to open the picker. Each one opens it for the **active
 cell**, next to the mouse pointer.
 
 | Entry point | How | Default | Can be turned off |
 |---|---|---|---|
 | Right-click entry | Right-click a cell and choose **Date / Time Picker**. Works on normal cells and Excel Table cells. | On | Yes, in [Settings](#settings) (**Right-click menu**) |
 | In-grid icon | Select a date cell, then click the calendar icon that appears just right of it. | On | Yes, in [Settings](#settings) (**In-grid icon**) |
+| Double-click | Double-click a date cell. | **Off** | Yes. Turn it on in [Settings](#settings) (**Open on double-click**) |
 | Keyboard | Press `Ctrl + Shift + D`. | On | Only by a macro. The settings panel has no option for it. |
 | Ribbon | **Home** tab, group **Date / Time Picker**, button **Show Picker**. | Present when the add-in or workbook includes the Ribbon | No |
 
@@ -129,6 +130,12 @@ counts as one) and that cell:
 
 Cells in **General** or **Text** format with no date in them get no icon. The
 right-click entry and the keyboard shortcut work on any cell.
+
+**When does a double-click open the picker?** Only when **Open on double-click**
+is on, and only on a cell that gets the icon **and** that the picker may change.
+On a formula, a locked cell of a protected sheet, a cell of a PivotTable, any
+other cell, or with several cells selected, a double-click does what it always
+does in Excel. To edit a date cell by hand while the option is on, press `F2`.
 
 **The Ribbon menu.** The **Show Picker** button has a drop-down part with four
 more commands:
@@ -363,6 +370,7 @@ panel **without** saving.
 | Behavior | **Close after selection** | The picker closes after a pick. Off: it stays open. | On |
 | Integration | **Right-click menu** | Shows the **Date / Time Picker** entry in the cell menu. | On |
 | Integration | **In-grid icon** | Shows the calendar icon next to date cells. | On |
+| Integration | **Open on double-click** | A double-click on a date cell opens the picker instead of editing the cell. | Off |
 | Integration | **Use WinAPI styling** | Hides the Windows title bar for a cleaner look. Off: normal title bar. | On |
 
 When you save a change to **Compact layout** or **Use WinAPI styling**, the
@@ -519,6 +527,15 @@ the macro `DP_Start`.
 - The icon disappears when you save, print, resize the window or switch
   windows. Select the cell again.
 - If none of this helps, click **Reset**.
+
+### A double-click does not open the picker
+
+- Turn on **Open on double-click** in [Settings](#settings). It is off unless
+  you turn it on.
+- The cell must be one the picker can fill in. See
+  [Open the picker](#open-the-picker).
+- The workbook may use the double-click for something of its own. Then the
+  picker stays out of the way.
 
 <a id="macros-disabled"></a>
 

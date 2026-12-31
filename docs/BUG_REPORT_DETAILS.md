@@ -250,6 +250,7 @@ transaction that demonstrates the change.
 ```text
 ShowRightClick:
 ShowGridIcon:
+OpenOnDoubleClick:
 EnableKeyboardShortcut:
 Shortcut worked before:
 Shortcut works after:
@@ -262,6 +263,7 @@ This is a valid configuration:
 ```text
 ShowRightClick = False
 ShowGridIcon = False
+OpenOnDoubleClick = False
 EnableKeyboardShortcut = False
 ```
 

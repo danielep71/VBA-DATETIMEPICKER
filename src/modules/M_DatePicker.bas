@@ -62,7 +62,7 @@ Option Explicit
 '   and no implementation logic
 '
 ' UPDATED
-'   2027-01-03
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -477,6 +477,63 @@ Public Sub M_Settings_SetEnableKeyboardShortcut(ByVal EnableKeyboardShortcut As 
 '-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_DP_SettingsApply.M_Settings_SetEnableKeyboardShortcut_Impl EnableKeyboardShortcut
+
+End Sub
+
+Public Sub M_Settings_SetOpenOnDoubleClick(ByVal OpenOnDoubleClick As Boolean)
+
+'
+'-------------------------------------------------------------------------------
+'                           SET OPEN ON DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Sets and saves whether a double-click on a date cell opens the DatePicker
+'
+' WHY THIS EXISTS
+'   Many users expect to double-click a date cell to pick a date. A double-click
+'   also starts Excel's in-cell editing, so opening the picker there is a choice
+'   of the user or of the host workbook (#99)
+'
+' INPUTS
+'   OpenOnDoubleClick
+'     True to open the picker when a date cell is double-clicked False to leave
+'     every double-click to Excel
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Loads settings if needed, exits when the requested value is already active,
+'   updates the in-memory setting and persists the updated settings
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error if settings cannot be loaded or saved
+'
+'   If persistence fails after the in-memory setting was changed, the previous
+'   in-memory setting is restored before the error is re-raised
+'
+' DEPENDENCIES
+'   M_DP_SettingsApply.M_Settings_SetOpenOnDoubleClick_Impl, which holds the implementation
+'
+' NOTES
+'   The default is False
+'
+'   The setting registers nothing in Excel. A copy that is running reads it at
+'   the next double-click; any other copy reads the saved value at its next
+'   DP_Start
+'
+'   The keyboard shortcut, the right-click entry and the in-grid icon keep their
+'   own settings. Zero built-in entry points stays a valid configuration
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DELEGATE TO IMPLEMENTATION
+'-------------------------------------------------------------------------------
+    'Run the private implementation; its errors reach the caller unchanged
+        M_DP_SettingsApply.M_Settings_SetOpenOnDoubleClick_Impl OpenOnDoubleClick
 
 End Sub
 
@@ -1412,6 +1469,52 @@ Public Function M_Settings_GetEnableKeyboardShortcut() As Boolean
 '-------------------------------------------------------------------------------
     'Run the private implementation; its errors reach the caller unchanged
         M_Settings_GetEnableKeyboardShortcut = M_DP_Settings.M_Settings_GetEnableKeyboardShortcut_Impl()
+
+End Function
+
+Public Function M_Settings_GetOpenOnDoubleClick() As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'                           GET OPEN ON DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether a double-click on a date cell opens the DatePicker
+'
+' WHY THIS EXISTS
+'   External callers, demo sheets, settings panels, and host workbooks should
+'   read DatePicker settings through controlled accessors instead of depending
+'   directly on mutable public module state
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when a double-click on a date cell opens the picker
+'
+'   False when every double-click is left to Excel
+'
+' BEHAVIOR
+'   Ensures settings are loaded and returns the current double-click setting
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error if settings cannot be loaded
+'
+' DEPENDENCIES
+'   M_DP_Settings.M_Settings_GetOpenOnDoubleClick_Impl, which holds the implementation
+'
+' NOTES
+'   This routine does not open the picker
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DELEGATE TO IMPLEMENTATION
+'-------------------------------------------------------------------------------
+    'Run the private implementation; its errors reach the caller unchanged
+        M_Settings_GetOpenOnDoubleClick = M_DP_Settings.M_Settings_GetOpenOnDoubleClick_Impl()
 
 End Function
 

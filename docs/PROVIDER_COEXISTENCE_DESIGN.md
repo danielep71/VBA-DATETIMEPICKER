@@ -266,6 +266,7 @@ events below it brings its own registrations in line with D4:
 | Workbook activation; save of its own host | Full reconciliation |
 | Selection change | Dead entries are removed; then the same, only when the registry text differs from the one seen last |
 | Right-click | The context-menu entry of the active window (D7) |
+| Double-click ([#99](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/99)) | None. The provider that serves the workbook opens its picker if its own setting allows it; the others leave the event alone |
 | Its own start, repair and settings changes | Its registrations, as before |
 
 A full reconciliation refreshes the host name in the entry, registers again if

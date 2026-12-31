@@ -79,7 +79,7 @@ Option Private Module
 '   cells TST_DP_WriteSummary writes. Keep both in this module
 '
 ' UPDATED
-'   2027-01-03
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -88,6 +88,7 @@ Option Private Module
     Private Type TRegDPSettingsSnapshot
         ShowRightClick              As Boolean  'Right-click feature setting
         ShowGridIcon                As Boolean  'Grid-icon feature setting
+        OpenOnDoubleClick           As Boolean  'Double-click feature setting
         FirstDayOfWeek              As Long     'First-day setting
         UseLocalNames               As Boolean  'Local-name setting
         ClockMode                   As Long     'Clock-mode setting
@@ -1237,7 +1238,7 @@ Private Function TST_DP_SuiteRegistry() As Collection
 '   are skipped and the run records why
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-03
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1298,6 +1299,8 @@ Private Function TST_DP_SuiteRegistry() As Collection
         TST_DP_RegisterSuite Registry, "WorkbookSwitchPurge", TST_DP_SUITE_CORE
     'Register right-click registration coverage across same-named context menus
         TST_DP_RegisterSuite Registry, "ContextMenuCoverage", TST_DP_SUITE_CORE
+    'Register the double-click entry point checks
+        TST_DP_RegisterSuite Registry, "DoubleClick", TST_DP_SUITE_CORE
     'Register DP_Start and DP_Stop lifecycle round-trip checks
         TST_DP_RegisterSuite Registry, "LifecyclePair", TST_DP_SUITE_CORE
     'Register the checks of the modal picker that returns a date
@@ -1743,7 +1746,7 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 '   through the same boundary, so an error escaping them is recorded here
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-03
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1852,6 +1855,9 @@ Private Sub TST_DP_RunSuiteSafe(ByVal SuiteName As String)
 
             Case "CONTEXTMENUCOVERAGE"
                 TST_DP_RunSuite_ContextMenuCoverage
+
+            Case "DOUBLECLICK"
+                TST_DP_RunSuite_DoubleClick
 
             Case "CONTEXTMENURESYNC"
                 TST_DP_RunSuite_ContextMenuResync
@@ -6101,7 +6107,7 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-04
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6116,6 +6122,7 @@ Private Sub TST_DP_CaptureSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
     'Copy every setting and transient value into the snapshot
         Snapshot.ShowRightClick = gDP_ShowRightClick
         Snapshot.ShowGridIcon = gDP_ShowGridIcon
+        Snapshot.OpenOnDoubleClick = gDP_OpenOnDoubleClick
         Snapshot.FirstDayOfWeek = gDP_FirstDayOfWeek
         Snapshot.UseLocalNames = gDP_UseLocalNames
         Snapshot.ClockMode = gDP_ClockMode
@@ -6168,7 +6175,7 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-04
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6177,6 +6184,7 @@ Private Sub TST_DP_RestoreSettings(ByRef Snapshot As TRegDPSettingsSnapshot)
     'Copy every setting and transient value back from the snapshot
         gDP_ShowRightClick = Snapshot.ShowRightClick
         gDP_ShowGridIcon = Snapshot.ShowGridIcon
+        gDP_OpenOnDoubleClick = Snapshot.OpenOnDoubleClick
         gDP_FirstDayOfWeek = Snapshot.FirstDayOfWeek
         gDP_UseLocalNames = Snapshot.UseLocalNames
         gDP_ClockMode = Snapshot.ClockMode

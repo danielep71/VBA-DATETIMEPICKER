@@ -271,7 +271,7 @@ A successful import is not sufficient evidence that the installation is correct.
 - For UI changes or package certification, run `TST_DP_RunAll_WithUISmoke`, then show and close the form manually.
 - Verify ordinary single-cell write-back, explicit table-column fill, formula preservation, protected/array-formula behavior, and structured results.
 - With a second copy from `v1.4.0` on open, verify that each workbook shows one icon and one right-click entry, and that closing one copy leaves the other working.
-- Exercise the enabled keyboard, context-menu, grid-icon, and Ribbon entry paths.
+- Exercise the enabled keyboard, context-menu, grid-icon, double-click, and Ribbon entry paths.
 
 ### Minimum installation evidence
 

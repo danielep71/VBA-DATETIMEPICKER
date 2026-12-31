@@ -52,7 +52,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2026-12-13
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 
@@ -617,7 +617,7 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
 '   because loading the settings turns it off there
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -697,6 +697,7 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
         Values.CloseAfterSelection = Not Original.CloseAfterSelection
         Values.ShowRightClick = Not Original.ShowRightClick
         Values.ShowGridIcon = Not Original.ShowGridIcon
+        Values.OpenOnDoubleClick = Not Original.OpenOnDoubleClick
         Values.UseWinAPI = (Not Original.UseWinAPI) And M_Platform_CanUseWinAPI()
     'Save them and check the change report
         Changes = M_SettingsPanel_Commit(Values)
@@ -710,6 +711,7 @@ Public Sub TST_DP_RunSuite_SettingsPanelSave()
         TST_DP_AssertTrue "The save reports the close-after change", Changes.CloseAfterSelection
         TST_DP_AssertTrue "The save reports the right-click change", Changes.ShowRightClick
         TST_DP_AssertTrue "The save reports the grid-icon change", Changes.ShowGridIcon
+        TST_DP_AssertTrue "The save reports the double-click change", Changes.OpenOnDoubleClick
         TST_DP_AssertTrue "The save reports the WinAPI change only when it changed", _
             Changes.UseWinAPI = (Values.UseWinAPI <> Original.UseWinAPI)
         TST_DP_AssertFalse "The save keeps the keyboard shortcut", _
@@ -1759,7 +1761,7 @@ Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
 '   None
 '
 ' RETURNS
-'   The ten settings the panel shows
+'   The eleven settings the panel shows
 '
 ' BEHAVIOR
 '   Copies the gDP_* settings field by field
@@ -1774,7 +1776,7 @@ Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1795,6 +1797,7 @@ Private Function TST_DP_SettingsPanelCurrentValues() As DP_SettingsPanelValues
         Values.CloseAfterSelection = gDP_CloseAfterSelection
         Values.ShowRightClick = gDP_ShowRightClick
         Values.ShowGridIcon = gDP_ShowGridIcon
+        Values.OpenOnDoubleClick = gDP_OpenOnDoubleClick
         Values.UseWinAPI = gDP_UseWinAPI
 
 '-------------------------------------------------------------------------------
@@ -1826,7 +1829,7 @@ Private Function TST_DP_SettingsPanelValuesEqual( _
 '     Values expected
 '
 ' RETURNS
-'   True when all ten fields match
+'   True when all eleven fields match
 '
 ' BEHAVIOR
 '   Compares the fields one by one
@@ -1841,7 +1844,7 @@ Private Function TST_DP_SettingsPanelValuesEqual( _
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1858,6 +1861,7 @@ Private Function TST_DP_SettingsPanelValuesEqual( _
             Actual.CloseAfterSelection = Expected.CloseAfterSelection And _
             Actual.ShowRightClick = Expected.ShowRightClick And _
             Actual.ShowGridIcon = Expected.ShowGridIcon And _
+            Actual.OpenOnDoubleClick = Expected.OpenOnDoubleClick And _
             Actual.UseWinAPI = Expected.UseWinAPI
 
 End Function
@@ -1883,7 +1887,7 @@ Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanel
 '   True when any flag is set
 '
 ' BEHAVIOR
-'   Combines the eleven flags
+'   Combines the twelve flags
 '
 ' ERROR POLICY
 '   None
@@ -1895,7 +1899,7 @@ Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanel
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1912,6 +1916,7 @@ Private Function TST_DP_SettingsPanelAnyChange(ByRef Changes As DP_SettingsPanel
             Changes.CloseAfterSelection Or _
             Changes.ShowRightClick Or _
             Changes.ShowGridIcon Or _
+            Changes.OpenOnDoubleClick Or _
             Changes.UseWinAPI Or _
             Changes.EnableKeyboardShortcut
 

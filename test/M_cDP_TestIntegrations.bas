@@ -50,7 +50,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2027-01-01
+'   2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1443,6 +1443,642 @@ SuiteFail:
         Err.Clear
     'Clean up regardless
         Resume SuiteExit
+
+End Sub
+
+Public Sub TST_DP_RunSuite_DoubleClick()
+
+'
+'-------------------------------------------------------------------------------
+'                              DOUBLE-CLICK SUITE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Validates which double-clicks open the picker and which stay with Excel
+'
+' WHY THIS EXISTS
+'   A double-click normally starts in-cell editing. Taking it over on the wrong
+'   cell, or twice, would get in the way of ordinary work (#99)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Fills a new workbook with cells of every kind and drives the double-click
+'   handler of the running manager on them. Then checks a flag another handler
+'   already set, a second double-click while the picker is open, a copy that
+'   does not serve the workbook, and the manager after repeated starts and a
+'   repair
+'
+'   Closes the workbook without saving
+'
+' ERROR POLICY
+'   Records suite-level failures and continues. Restores the settings, the lease
+'   registry, the event state and the active worksheet on every path
+'
+' DEPENDENCIES
+'   cDatePickerManager.Handle_SheetBeforeDoubleClick
+'   M_Picker_EnsureManager
+'   M_Settings_SetOpenOnDoubleClick
+'   TST_DP_DoubleClick_CheckCells
+'   TST_DP_DoubleClick_CheckPivotTable
+'   TST_DP_DoubleClick_CheckOpenPicker
+'   TST_DP_DoubleClick_Check
+'   TST_DP_SetLeaseOwnerForTest
+'   M_GridIcon_PurgeAll
+'   TST_DP_CloseProbeWorkbook
+'
+' NOTES
+'   Excel raises the event only for a real double-click, not for
+'   Application.DoubleClick, so the suite calls the procedure the event handler
+'   calls. The event itself is part of the manual checks
+'
+'   The setting is changed through its setter, because a repair loads the saved
+'   settings
+'
+'   The workbook closes with events off, so the manager does not release an icon
+'   in it. A shape of a closed workbook must never stay tracked, so the suite
+'   purges the icons first
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "M_cDP_TestIntegrations.TST_DP_RunSuite_DoubleClick"    'Current procedure name
+
+    Const OTHER_TOKEN       As String = "20200101010101-00000000-DEADBEEF"      'Well-formed token of another copy
+
+    Dim ProbeWorkbook       As Excel.Workbook           'Workbook that holds the cells
+    Dim ProbeSheet          As Excel.Worksheet          'Worksheet that holds the cells
+    Dim DateCell            As Excel.Range              'Ordinary cell with a date
+    Dim ManagerBefore       As cDatePickerManager       'Manager before a repeated start
+    Dim WasDoubleClick      As Boolean                  'Double-click setting on entry
+    Dim WasEvents           As Boolean                  'Event state on entry
+    Dim RegistryText        As String                   'Lease registry before it is changed
+    Dim CancelFlag          As Boolean                  'Cancel flag handed to the manager
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Remember the state to restore
+        WasDoubleClick = gDP_OpenOnDoubleClick
+        WasEvents = Excel.Application.EnableEvents
+    'Set the current suite name
+        gTST_DP_CurrentSuite = "DoubleClick"
+    'Enable suite-level error handling
+        On Error GoTo SuiteFail
+    'Start with a manager, the lease and no picker
+        M_Picker_EnsureManager
+        TST_DP_AssertTrue "Double-click setup owns the lease", M_Lease_TryAcquire()
+        DP_Close
+    'Open the workbook that holds the cells
+        Excel.Application.EnableEvents = False
+        Set ProbeWorkbook = Excel.Application.Workbooks.Add
+        Set ProbeSheet = ProbeWorkbook.Worksheets(1)
+        Set DateCell = ProbeSheet.Range("B2")
+        DateCell.Value = VBA.DateSerial(2027, 3, 10)
+
+'-------------------------------------------------------------------------------
+' CHECK THE SETTING
+'-------------------------------------------------------------------------------
+    'Off, the picker stays out
+        M_Settings_SetOpenOnDoubleClick False
+        TST_DP_DoubleClick_Check "Setting off", DateCell, False
+    'On, the same cell opens it, without a restart and with the same manager
+        Set ManagerBefore = gDP_Manager
+        M_Settings_SetOpenOnDoubleClick True
+        TST_DP_DoubleClick_Check "Date value", DateCell, True
+        TST_DP_AssertTrue "Changing the setting keeps the manager", _
+            (gDP_Manager Is ManagerBefore)
+
+'-------------------------------------------------------------------------------
+' CHECK THE CELLS
+'-------------------------------------------------------------------------------
+    'Run every kind of cell
+        TST_DP_DoubleClick_CheckCells ProbeSheet
+        TST_DP_DoubleClick_CheckPivotTable ProbeWorkbook
+
+'-------------------------------------------------------------------------------
+' CHECK THE CANCEL FLAG AND THE EVENT STATE
+'-------------------------------------------------------------------------------
+    'Leave a double-click another handler took, and keep its flag
+        ProbeSheet.Activate
+        DateCell.Select
+        CancelFlag = True
+        gDP_Manager.Handle_SheetBeforeDoubleClick DateCell, CancelFlag
+        TST_DP_AssertTrue "A Cancel flag that is already True stays True", CancelFlag
+        TST_DP_AssertFalse "The picker stays closed when Cancel is already True", _
+            gDP_Manager.Is_PickerLoaded
+    'Keep the event state, off and on
+        TST_DP_DoubleClick_Check "Events off", DateCell, True
+        TST_DP_AssertFalse "Events stay off", Excel.Application.EnableEvents
+        Excel.Application.EnableEvents = True
+        TST_DP_DoubleClick_Check "Events on", DateCell, True
+        TST_DP_AssertTrue "Events stay on", Excel.Application.EnableEvents
+        Excel.Application.EnableEvents = False
+
+'-------------------------------------------------------------------------------
+' CHECK A SECOND DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+    'Double-click again while the picker is open
+        TST_DP_DoubleClick_CheckOpenPicker ProbeSheet
+
+'-------------------------------------------------------------------------------
+' CHECK A COPY THAT DOES NOT SERVE THE WORKBOOK
+'-------------------------------------------------------------------------------
+    'Hand the registry entry to another copy
+        RegistryText = TST_DP_ReadRegistryTextForTest()
+        TST_DP_SetLeaseOwnerForTest OTHER_TOKEN
+        TST_DP_DoubleClick_Check "Workbook of another copy", DateCell, False
+    'Take it back
+        TST_DP_WriteRegistryTextForTest RegistryText
+        M_Lease_Test_SetHostName vbNullString
+        RegistryText = vbNullString
+        TST_DP_DoubleClick_Check "Workbook of this copy again", DateCell, True
+
+'-------------------------------------------------------------------------------
+' CHECK REPEATED STARTS AND A REPAIR
+'-------------------------------------------------------------------------------
+    'Start twice
+        DP_Start
+        Set ManagerBefore = gDP_Manager
+        DP_Start
+        TST_DP_AssertTrue "A repeated start keeps the manager", _
+            (gDP_Manager Is ManagerBefore)
+        Set ManagerBefore = Nothing
+        TST_DP_ActivateWorksheetForTest ProbeSheet
+        TST_DP_DoubleClick_Check "After two starts", DateCell, True
+    'Repair, which replaces the manager and loads the saved settings
+        DP_RepairRuntime
+        TST_DP_ActivateWorksheetForTest ProbeSheet
+        TST_DP_DoubleClick_Check "After a repair", DateCell, True
+
+'-------------------------------------------------------------------------------
+' RELEASE THE ICON
+'-------------------------------------------------------------------------------
+    'The starts and the repair put the in-grid icon in the workbook
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        M_GridIcon_PurgeAll
+        TST_DP_AssertTrue "No icon is tracked when the workbook closes", _
+            (gDP_GridIconShape Is Nothing)
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+SuiteExit:
+    'Never let restoration raise back into the suite handler
+        On Error Resume Next
+    'Close the picker, release the icon and only then close the workbook
+        DP_Close
+        Set ManagerBefore = Nothing
+        Set DateCell = Nothing
+        Set ProbeSheet = Nothing
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        M_GridIcon_PurgeAll
+        TST_DP_CloseProbeWorkbook ProbeWorkbook
+    'Take the registry entry back when a check stopped before it did
+        If VBA.LenB(RegistryText) <> 0 Then
+            TST_DP_WriteRegistryTextForTest RegistryText
+            M_Lease_Test_SetHostName vbNullString
+        End If
+    'Restore the settings and the event state
+        M_Settings_SetOpenOnDoubleClick WasDoubleClick
+        Excel.Application.EnableEvents = WasEvents
+    'Clear any suppressed restoration error
+        Err.Clear
+        On Error GoTo 0
+    'Exit after the suite completes
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+SuiteFail:
+    'Record the suite-level failure and clear the error
+        TST_DP_RecordFail "DoubleClick suite failed", _
+            "Error " & VBA.CStr(Err.Number) & " - " & Err.Description
+        Err.Clear
+    'Clean up regardless
+        Resume SuiteExit
+
+End Sub
+
+Private Sub TST_DP_DoubleClick_CheckCells(ByVal ProbeSheet As Excel.Worksheet)
+
+'
+'-------------------------------------------------------------------------------
+'                  CHECK A DOUBLE-CLICK ON EVERY KIND OF CELL
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks which cells and selections open the picker
+'
+' WHY THIS EXISTS
+'   The rules for the cell and for the selection are what keeps Excel's own
+'   double-click everywhere else
+'
+' INPUTS
+'   ProbeSheet
+'     Empty worksheet of a workbook the suite closes
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Checks ordinary cells, formulas, a dynamic array, a protected sheet, merged
+'   cells, selections of several cells, and a target that is not the selection
+'
+' ERROR POLICY
+'   Records assertion failures and continues. Lets other errors reach the suite
+'
+' DEPENDENCIES
+'   TST_DP_DoubleClick_Check
+'   TST_DP_RecordInfo
+'
+' NOTES
+'   A cell of the same kind that the user may change is checked next to each
+'   refused one, so that a refusal has only one possible reason
+'
+'   Excel before dynamic arrays has no Formula2, so that check is skipped there
+'   and the skip is recorded
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const DATE_FORMAT       As String = "yyyy-mm-dd"        'Date format of the cells
+    Const DATE_FORMULA      As String = "=DATE(2027,3,10)"  'Formula that returns a date
+
+    Dim CellDate            As Date             'Date of the cells
+    Dim LateBoundCell       As Object           'Cell that receives a dynamic array
+    Dim SplitCells          As Excel.Range      'Two cells that do not touch
+    Dim HasSpilled          As Boolean          'True when Excel filled the cells below it
+
+'-------------------------------------------------------------------------------
+' CHECK ORDINARY CELLS
+'-------------------------------------------------------------------------------
+    'Use one date everywhere
+        CellDate = VBA.DateSerial(2027, 3, 10)
+        ProbeSheet.Activate
+    'Open on an empty cell formatted for a date
+        ProbeSheet.Range("B4").NumberFormat = DATE_FORMAT
+        TST_DP_DoubleClick_Check "Empty cell with a date format", ProbeSheet.Range("B4"), True
+    'Leave cells without a date
+        TST_DP_DoubleClick_Check "Empty cell", ProbeSheet.Range("B5"), False
+        ProbeSheet.Range("B6").Value = "Text"
+        TST_DP_DoubleClick_Check "Text cell", ProbeSheet.Range("B6"), False
+        ProbeSheet.Range("B7").Value = 12.5
+        TST_DP_DoubleClick_Check "Number cell", ProbeSheet.Range("B7"), False
+
+'-------------------------------------------------------------------------------
+' CHECK FORMULAS
+'-------------------------------------------------------------------------------
+    'Leave a formula that returns a date
+        ProbeSheet.Range("D2").Formula = DATE_FORMULA
+        ProbeSheet.Range("D2").NumberFormat = DATE_FORMAT
+        TST_DP_DoubleClick_Check "Formula", ProbeSheet.Range("D2"), False
+    'Leave every cell of an array formula
+        ProbeSheet.Range("D4:D5").FormulaArray = DATE_FORMULA
+        ProbeSheet.Range("D4:D5").NumberFormat = DATE_FORMAT
+        TST_DP_DoubleClick_Check "Array formula", ProbeSheet.Range("D5"), False
+    'Fill two cells from one dynamic array, where Excel can
+        ProbeSheet.Range("D7:D8").NumberFormat = DATE_FORMAT
+        Set LateBoundCell = ProbeSheet.Range("D7")
+        On Error Resume Next
+        LateBoundCell.Formula2 = "=DATE(2027,3,ROW(10:11))"
+        HasSpilled = LateBoundCell.HasSpill
+        Err.Clear
+        On Error GoTo 0
+    'Leave the cell that only shows a value of that array
+        If HasSpilled Then
+            TST_DP_DoubleClick_Check "Cell of a dynamic array", ProbeSheet.Range("D8"), False
+        Else
+            TST_DP_RecordInfo "DoubleClick", "Double-click on a dynamic array was not checked", _
+                "This version of Excel has no dynamic arrays"
+        End If
+
+'-------------------------------------------------------------------------------
+' CHECK MERGED CELLS AND SELECTIONS
+'-------------------------------------------------------------------------------
+    'Open on a merged area, given as a whole or as its first cell
+        ProbeSheet.Range("F2").Value = CellDate
+        ProbeSheet.Range("F2:G3").Merge
+        ProbeSheet.Range("F2").Select
+        TST_DP_DoubleClick_Check "Merged area", ProbeSheet.Range("F2").MergeArea, True, False
+        TST_DP_DoubleClick_Check "First cell of a merged area", ProbeSheet.Range("F2"), True, False
+    'Leave a target of several cells
+        ProbeSheet.Range("F5:F8").Value = CellDate
+        TST_DP_DoubleClick_Check "Several cells", ProbeSheet.Range("F5:F6"), False
+        Set SplitCells = Excel.Application.Union(ProbeSheet.Range("F5"), ProbeSheet.Range("F8"))
+        TST_DP_DoubleClick_Check "Several areas", SplitCells, False
+    'Leave one cell while more are selected, because the picker would fill them all
+        ProbeSheet.Range("F5:F6").Select
+        TST_DP_DoubleClick_Check "One cell of a larger selection", ProbeSheet.Range("F5"), False, False
+        SplitCells.Select
+        TST_DP_DoubleClick_Check "One cell of several areas", ProbeSheet.Range("F8"), False, False
+    'Leave a target that is not the selection, whichever of the two holds a date
+        ProbeSheet.Range("B5").Select
+        TST_DP_DoubleClick_Check "Date cell that is not selected", ProbeSheet.Range("F5"), False, False
+        ProbeSheet.Range("F5").Select
+        TST_DP_DoubleClick_Check "Empty cell while a date cell is selected", _
+            ProbeSheet.Range("B5"), False, False
+        TST_DP_DoubleClick_Check "Another date cell", ProbeSheet.Range("F6"), False, False
+    'Leave a call without a target
+        TST_DP_DoubleClick_Check "No target", Nothing, False, False
+
+'-------------------------------------------------------------------------------
+' CHECK A PROTECTED SHEET
+'-------------------------------------------------------------------------------
+    'Keep one of two date cells unlocked
+        ProbeSheet.Range("I2:I3").Value = CellDate
+        ProbeSheet.Range("I3").Locked = False
+        TST_DP_DoubleClick_Check "Locked cell, sheet not protected", ProbeSheet.Range("I2"), True
+        ProbeSheet.Protect
+        TST_DP_DoubleClick_Check "Locked cell on a protected sheet", ProbeSheet.Range("I2"), False
+        TST_DP_DoubleClick_Check "Unlocked cell on a protected sheet", ProbeSheet.Range("I3"), True
+        ProbeSheet.Unprotect
+    'Release the object references
+        Set SplitCells = Nothing
+        Set LateBoundCell = Nothing
+
+End Sub
+
+Private Sub TST_DP_DoubleClick_CheckPivotTable(ByVal ProbeWorkbook As Excel.Workbook)
+
+'
+'-------------------------------------------------------------------------------
+'                     CHECK A DOUBLE-CLICK IN A PIVOTTABLE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that a double-click in a PivotTable stays with Excel
+'
+' WHY THIS EXISTS
+'   There a double-click shows the details of a value, and the picker could not
+'   write the cell anyway
+'
+' INPUTS
+'   ProbeWorkbook
+'     Workbook the suite closes
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Builds a PivotTable on a new worksheet and checks one of its values,
+'   formatted as a date. Then removes the PivotTable and checks the same cell
+'   with a date in it
+'
+' ERROR POLICY
+'   Records assertion failures and continues. Lets other errors reach the suite
+'
+' DEPENDENCIES
+'   TST_DP_DoubleClick_Check
+'   Excel.PivotCaches
+'   Excel.PivotTable
+'
+' NOTES
+'   The second check proves that only the PivotTable kept the picker closed
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const DATE_FORMAT       As String = "yyyy-mm-dd"    'Date format of the value
+
+    Dim PivotSheet          As Excel.Worksheet          'Worksheet with the data and the PivotTable
+    Dim ProbePivot          As Excel.PivotTable         'PivotTable under test
+    Dim ValueCell           As Excel.Range              'Cell with the first value
+
+'-------------------------------------------------------------------------------
+' BUILD THE PIVOTTABLE
+'-------------------------------------------------------------------------------
+    'Write a small table
+        Set PivotSheet = ProbeWorkbook.Worksheets.Add
+        PivotSheet.Range("A1:B1").Value = VBA.Array("Item", "Quantity")
+        PivotSheet.Range("A2:B2").Value = VBA.Array("First", 46456)
+        PivotSheet.Range("A3:B3").Value = VBA.Array("Second", 46457)
+    'Summarize it beside the data
+        Set ProbePivot = ProbeWorkbook.PivotCaches.Create( _
+            SourceType:=xlDatabase, _
+            SourceData:=PivotSheet.Range("A1:B3")).CreatePivotTable( _
+                TableDestination:=PivotSheet.Range("E2"))
+        ProbePivot.PivotFields("Item").Orientation = xlRowField
+        ProbePivot.AddDataField ProbePivot.PivotFields("Quantity"), "Total", xlSum
+    'Show the first value as a date
+        Set ValueCell = ProbePivot.DataBodyRange.Cells(1, 1)
+        ValueCell.NumberFormat = DATE_FORMAT
+
+'-------------------------------------------------------------------------------
+' CHECK THE VALUE
+'-------------------------------------------------------------------------------
+    'Leave the value to Excel
+        TST_DP_DoubleClick_Check "Value of a PivotTable", ValueCell, False
+    'Open on the same cell without the PivotTable
+        ProbePivot.TableRange2.Clear
+        Set ProbePivot = Nothing
+        ValueCell.Value = VBA.DateSerial(2027, 3, 10)
+        TST_DP_DoubleClick_Check "Same cell without the PivotTable", ValueCell, True
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Release the object references
+        Set ValueCell = Nothing
+        Set PivotSheet = Nothing
+
+End Sub
+
+Private Sub TST_DP_DoubleClick_CheckOpenPicker(ByVal ProbeSheet As Excel.Worksheet)
+
+'
+'-------------------------------------------------------------------------------
+'                 CHECK A DOUBLE-CLICK WHILE THE PICKER IS OPEN
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that a second double-click uses the picker that is already open
+'
+' WHY THIS EXISTS
+'   The picker is modeless, so a user can double-click the next date cell
+'   without closing it. A second form must never load
+'
+' INPUTS
+'   ProbeSheet
+'     Worksheet of a workbook the suite closes
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Double-clicks one date cell and then another without closing the picker.
+'   Checks both Cancel flags, the date the picker shows and the number of forms.
+'   Then double-clicks a cell without a date, with the picker still open
+'
+' ERROR POLICY
+'   Records assertion failures and continues. Lets other errors reach the suite
+'
+' DEPENDENCIES
+'   cDatePickerManager.Handle_SheetBeforeDoubleClick
+'   cDatePickerManager.PickerVisible
+'   gDP_SelectedDate
+'
+' NOTES
+'   No code of a user runs while the picker opens, so a test cannot start a
+'   double-click inside another one. The busy guard of the manager covers that
+'   case and has no check here
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim FirstCell       As Excel.Range      'Cell of the first double-click
+    Dim SecondCell      As Excel.Range      'Cell of the second double-click
+    Dim FirstCancel     As Boolean          'Cancel flag of the first double-click
+    Dim SecondCancel    As Boolean          'Cancel flag of the second double-click
+    Dim ThirdCancel     As Boolean          'Cancel flag on a cell without a date
+    Dim FormCount       As Long             'Loaded forms before the first double-click
+
+'-------------------------------------------------------------------------------
+' OPEN THE PICKER
+'-------------------------------------------------------------------------------
+    'Prepare two cells with different dates
+        ProbeSheet.Activate
+        Set FirstCell = ProbeSheet.Range("K2")
+        Set SecondCell = ProbeSheet.Range("K3")
+        FirstCell.Value = VBA.DateSerial(2027, 3, 10)
+        SecondCell.Value = VBA.DateSerial(2027, 8, 20)
+    'Double-click the first one with no picker loaded
+        DP_Close
+        FormCount = VBA.UserForms.Count
+        FirstCell.Select
+        gDP_Manager.Handle_SheetBeforeDoubleClick FirstCell, FirstCancel
+        DoEvents
+        TST_DP_AssertTrue "The first double-click opens the picker", _
+            (FirstCancel And gDP_Manager.PickerVisible)
+
+'-------------------------------------------------------------------------------
+' DOUBLE-CLICK AGAIN
+'-------------------------------------------------------------------------------
+    'Double-click the second cell without closing the picker
+        SecondCell.Select
+        gDP_Manager.Handle_SheetBeforeDoubleClick SecondCell, SecondCancel
+        DoEvents
+        TST_DP_AssertTrue "A second double-click keeps the picker open", _
+            (SecondCancel And gDP_Manager.PickerVisible)
+        TST_DP_AssertEqualsLong "Only one form is loaded", _
+            FormCount + 1, VBA.UserForms.Count
+        TST_DP_AssertDateEquals "The picker shows the date of the second cell", _
+            SecondCell.Value, gDP_SelectedDate
+    'Leave a cell without a date to Excel, although the picker is open
+        ProbeSheet.Range("K5").Select
+        gDP_Manager.Handle_SheetBeforeDoubleClick ProbeSheet.Range("K5"), ThirdCancel
+        TST_DP_AssertFalse "An open picker does not take a cell without a date", ThirdCancel
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Close the picker and release the object references
+        DP_Close
+        Set SecondCell = Nothing
+        Set FirstCell = Nothing
+
+End Sub
+
+Private Sub TST_DP_DoubleClick_Check( _
+    ByVal CaseName As String, _
+    ByVal Target As Excel.Range, _
+    ByVal ShouldOpen As Boolean, _
+    Optional ByVal SelectTarget As Boolean = True)
+'
+'-------------------------------------------------------------------------------
+'                            CHECK ONE DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Drives one double-click and checks the picker and the Cancel flag
+'
+' WHY THIS EXISTS
+'   Every case has the same two results: the picker is visible exactly when
+'   Excel's own action is cancelled
+'
+' INPUTS
+'   CaseName
+'     Name of the case, which starts the test name
+'
+'   Target
+'     Range under the double-click
+'
+'   ShouldOpen
+'     True when the picker has to open
+'
+'   SelectTarget
+'     True to select the target first, as Excel does; False to keep the
+'     selection of the caller
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Closes the picker, double-clicks, checks both results in one assertion and
+'   closes the picker again
+'
+' ERROR POLICY
+'   Records assertion failures and continues. Lets other errors reach the caller
+'
+' DEPENDENCIES
+'   cDatePickerManager.Handle_SheetBeforeDoubleClick
+'   cDatePickerManager.PickerVisible
+'   cDatePickerManager.Is_PickerLoaded
+'
+' NOTES
+'   A picker that has to stay closed must not even be loaded
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim CancelFlag      As Boolean      'Cancel flag handed to the manager
+
+'-------------------------------------------------------------------------------
+' DOUBLE-CLICK
+'-------------------------------------------------------------------------------
+    'Start without a picker
+        DP_Close
+        If SelectTarget Then
+            Target.Worksheet.Activate
+            Target.Select
+        End If
+    'Call what the event handler calls
+        gDP_Manager.Handle_SheetBeforeDoubleClick Target, CancelFlag
+        DoEvents
+
+'-------------------------------------------------------------------------------
+' CHECK THE RESULTS
+'-------------------------------------------------------------------------------
+    'Compare the flag and the picker with the expected result
+        If ShouldOpen Then
+            TST_DP_AssertTrue CaseName & ": the double-click opens the picker", _
+                (CancelFlag And gDP_Manager.PickerVisible)
+        Else
+            TST_DP_AssertTrue CaseName & ": the double-click is left to Excel", _
+                (Not CancelFlag And Not gDP_Manager.Is_PickerLoaded)
+        End If
+    'Close the picker again
+        DP_Close
 
 End Sub
 
