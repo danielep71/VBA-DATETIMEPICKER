@@ -1494,6 +1494,7 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 '   TST_DP_DoubleClick_CheckReentry
 '   TST_DP_DoubleClick_Check
 '   TST_DP_SetLeaseOwnerForTest
+'   M_GridIcon_PurgeAll
 '   TST_DP_CloseProbeWorkbook
 '
 ' NOTES
@@ -1503,6 +1504,10 @@ Public Sub TST_DP_RunSuite_DoubleClick()
 '
 '   The setting is changed through its setter, because a repair loads the saved
 '   settings
+'
+'   The workbook closes with events off, so the manager does not release an icon
+'   in it. A shape of a closed workbook must never stay tracked, so the suite
+'   purges the icons first
 '
 ' Author: Daniele Penza
 ' Updated: 2027-01-04
@@ -1625,20 +1630,29 @@ Public Sub TST_DP_RunSuite_DoubleClick()
         TST_DP_DoubleClick_Check "After a repair", DateCell, True
 
 '-------------------------------------------------------------------------------
+' RELEASE THE ICON
+'-------------------------------------------------------------------------------
+    'The starts and the repair put the in-grid icon in the workbook
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        M_GridIcon_PurgeAll
+        TST_DP_AssertTrue "No icon is tracked when the workbook closes", _
+            (gDP_GridIconShape Is Nothing)
+
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
 SuiteExit:
     'Never let restoration raise back into the suite handler
         On Error Resume Next
-    'Close the picker and the workbook
+    'Close the picker, release the icon and only then close the workbook
         Set mTST_DP_ReentryTarget = Nothing
         DP_Close
         Set ManagerBefore = Nothing
         Set DateCell = Nothing
         Set ProbeSheet = Nothing
-        Excel.Application.EnableEvents = False
-        TST_DP_CloseProbeWorkbook ProbeWorkbook
         TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        M_GridIcon_PurgeAll
+        TST_DP_CloseProbeWorkbook ProbeWorkbook
     'Take the registry entry back when a check stopped before it did
         If VBA.LenB(RegistryText) <> 0 Then
             TST_DP_WriteRegistryTextForTest RegistryText
