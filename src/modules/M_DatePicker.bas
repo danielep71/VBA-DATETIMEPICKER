@@ -2448,7 +2448,9 @@ Public Function DP_TryPickDate( _
 '
 '   InitialDate
 '     Date the calendar opens on. A text that VBA reads as a date is accepted.
-'     When the value is missing or is not a date, the calendar opens on today
+'     When the value is missing, is not a date or is in a month the calendar
+'     cannot show, the calendar opens on today. A number is not a date; convert
+'     it with CDate
 '
 '   IncludeTime
 '     False, the default, to return the date alone

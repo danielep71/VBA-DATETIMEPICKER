@@ -33,6 +33,7 @@ Option Private Module
 '   M_DP_FormBridge
 '     M_FormBridge_SetInitialDate, M_FormBridge_SetSelectedDate and the state
 '     they store
+'   M_DP_DateGrid (M_DateGrid_ValidateDisplayMonth)
 '   M_DP_Timer (M_Timer_EnsureHealthy)
 '   UF_DatePicker
 '
@@ -243,7 +244,7 @@ Private Function M_ModalPick_TryReadDate( _
 '     Receives the date without its time. Unchanged when the value is not a date
 '
 ' RETURNS
-'   True when the value is a date
+'   True when the value is a date the calendar can open on
 '
 ' BEHAVIOR
 '   Accepts what VBA.IsDate accepts and splits it into a date and a time. The
@@ -254,9 +255,14 @@ Private Function M_ModalPick_TryReadDate( _
 '
 ' DEPENDENCIES
 '   VBA.IsDate
+'   M_DateGrid_ValidateDisplayMonth
 '
 ' NOTES
-'   A time without a date is not a valid initial value
+'   A time without a date is not a valid initial value, and neither is a number
+'
+'   The calendar cannot show January 100 and December 9999, the first and the
+'   last month of all. Some workbooks use the last date as "no end", so it opens
+'   on today instead of failing
 '
 '   A text is read with the regional settings of Windows, as VBA always does
 '
@@ -295,6 +301,8 @@ Private Function M_ModalPick_TryReadDate( _
             VBA.Day(CandidateDate))
     'Leave when the value is only a time
         If CandidateDay = 0 Then Exit Function
+    'Raise, and so leave, when the calendar cannot show the month
+        M_DateGrid_ValidateDisplayMonth VBA.Year(CandidateDay), VBA.Month(CandidateDay)
 
 '-------------------------------------------------------------------------------
 ' RETURN VALUE

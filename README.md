@@ -1042,8 +1042,10 @@ DP_TryPickDate(ByRef SelectedDate As Date,
   closed the picker, or an error occurred; `SelectedDate` then keeps its value.
   The function never raises: an error is written to the Immediate window.
 - The calendar opens on `InitialDate`. When it is missing, empty or not a date,
-  the calendar opens on today. A text is read with the regional settings of
-  Windows, like every date text in VBA.
+  the calendar opens on today; so it does for January 100 and December 9999,
+  which the calendar cannot show. A text is read with the regional settings of
+  Windows, like every date text in VBA. A number, such as the value of
+  `Range.Value2`, is not a date: convert it with `CDate` first.
 - It writes to no worksheet and does not change the selection.
 - It works with and without `DP_Start`, and registers no shortcut, right-click
   entry, event or timer. A picker that is already open stays open and unchanged.

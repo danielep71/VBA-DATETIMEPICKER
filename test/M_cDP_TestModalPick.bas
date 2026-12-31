@@ -725,7 +725,8 @@ Private Sub TST_DP_Modal_CheckChoices()
 '
 ' BEHAVIOR
 '   Chooses with each of them and with every kind of initial value: a date, a
-'   text, no value and a text that is no date
+'   text, no value, a text that is no date, a number and a month the calendar
+'   cannot show
 '
 ' ERROR POLICY
 '   Lets errors reach the suite
@@ -809,6 +810,15 @@ Private Sub TST_DP_Modal_CheckChoices()
         TST_DP_AssertTrue "An invalid text is accepted", _
             TST_DP_Modal_Pick("DAY", PickedDate, VBA.Date, "not a date")
         TST_DP_AssertDateEquals "An invalid text opens the calendar on today", VBA.Date, PickedDate
+    'A number, and the last date of all, whose month the calendar cannot show
+        PickedDate = 0
+        TST_DP_AssertTrue "A number is accepted", _
+            TST_DP_Modal_Pick("DAY", PickedDate, VBA.Date, VBA.CDbl(FirstOfJuly))
+        TST_DP_AssertDateEquals "A number opens the calendar on today", VBA.Date, PickedDate
+        PickedDate = 0
+        TST_DP_AssertTrue "A date in December 9999 is accepted", _
+            TST_DP_Modal_Pick("DAY", PickedDate, VBA.Date, VBA.DateSerial(9999, 12, 31))
+        TST_DP_AssertDateEquals "It opens the calendar on today", VBA.Date, PickedDate
 
 End Sub
 
@@ -935,6 +945,7 @@ Private Sub TST_DP_Modal_CheckTime()
     Dim PickedDate      As Date         'Date the function returned
     Dim ChosenDay       As Date         'Day to choose
     Dim HalfPastNine    As Date         'Initial value with a time
+    Dim OldEvening      As Date         'Initial value with a time, before 1900
     Dim TimeBefore      As Date         'Clock before a pick
     Dim TimeAfter       As Date         'Clock after a pick
 
@@ -954,9 +965,10 @@ Private Sub TST_DP_Modal_CheckTime()
             (VBA.Abs(PickedDate - ChosenDay - VBA.TimeSerial(9, 30, 0)) < TST_DP_HALF_SECOND)
         TST_DP_Modal_Pick "DAY", PickedDate, ChosenDay, HalfPastNine
         TST_DP_AssertTrue "Without IncludeTime there is no time", (PickedDate = ChosenDay)
-    'Before 1900 the time counts away from zero
-        TST_DP_Modal_Pick "DAY", PickedDate, VBA.DateSerial(1850, 6, 20), _
-            VBA.DateSerial(1850, 6, 15) - VBA.TimeSerial(18, 0, 0), True
+    'Before 1900 the time counts away from zero. A date minus a time is a number,
+    'and only the variable makes it a date again
+        OldEvening = VBA.DateSerial(1850, 6, 15) - VBA.TimeSerial(18, 0, 0)
+        TST_DP_Modal_Pick "DAY", PickedDate, VBA.DateSerial(1850, 6, 20), OldEvening, True
         TST_DP_AssertEqualsString "A date before 1900 keeps its day and its time", _
             "1850-06-20 18:00:00", VBA.Format$(PickedDate, "yyyy-mm-dd hh:nn:ss")
 
