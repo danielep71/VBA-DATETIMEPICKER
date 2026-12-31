@@ -157,7 +157,7 @@ Attribute VB_Exposed = False
 '   form reads its controls, runs the command and owns every control (#60)
 '
 '   DP_TryPickDate shows a second instance of this form as a modal window.
-'   UF_DP_BeginModalPick marks that instance (#328)
+'   UserForm_Initialize marks that instance (#328)
 '
 '   This is UserForm code-behind. Paste it into UF_DatePicker
 '
@@ -546,6 +546,9 @@ Private Sub UserForm_Initialize()
 '   builds all runtime UI sections, populates the calendar grid, and applies
 '   borderless window styling when enabled and supported
 '
+'   An instance built while DP_TryPickDate runs belongs to that call and hides the
+'   settings icons
+'
 ' ERROR POLICY
 '   Raises a descriptive runtime error to the caller if initialization fails
 '
@@ -560,6 +563,8 @@ Private Sub UserForm_Initialize()
 '   UF_DayGrid_Build
 '   UF_PickerPanel_Build
 '   UF_Footer_Build
+'   M_ModalPick_IsActive
+'   UF_ModalPick_HideSettings
 '   UF_DayGrid_Populate
 '   M_Platform_ShouldUseWinAPI
 '   M_Window_RemoveTitleBar
@@ -571,7 +576,7 @@ Private Sub UserForm_Initialize()
 '   loaded only when not already available
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-03
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -587,6 +592,9 @@ Private Sub UserForm_Initialize()
 '-------------------------------------------------------------------------------
     'Enable controlled error handling
         On Error GoTo ErrorHandler
+    'Mark the instance of a modal pick first, so that it leaves the clock of an open
+    'picker alone even when the rest of this procedure fails
+        mIsModalPick = M_ModalPick_IsActive()
     'Reset the one-time activation guard
         mHasActivated = False
     'Use the configured startup position before the first paint
@@ -623,6 +631,8 @@ Private Sub UserForm_Initialize()
         UF_PickerPanel_Build
     'Create the footer banner and its labels
         UF_Footer_Build
+    'Leave no way into the settings from a modal pick
+        If mIsModalPick Then UF_ModalPick_HideSettings
 
 '-------------------------------------------------------------------------------
 ' POPULATE RUNTIME UI
@@ -6195,6 +6205,53 @@ Private Sub UF_Footer_Build()
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, "Footer creation failed: " & Err.Description
+
+End Sub
+
+Private Sub UF_ModalPick_HideSettings()
+
+'
+'-------------------------------------------------------------------------------
+'                       HIDE THE SETTINGS OF A MODAL PICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Hides the settings icons of the footer and the header
+'
+' WHY THIS EXISTS
+'   The modal instance lives next to a picker that may be open, and a change of
+'   the settings could rebuild or unload either form
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Leaves no way into the settings panel
+'
+' ERROR POLICY
+'   Lets errors reach UserForm_Initialize
+'
+' DEPENDENCIES
+'   Lbl_SettingsSeparator
+'   Lbl_SettingsIcon
+'   Lbl_HeaderSettings
+'
+' NOTES
+'   UserForm_Initialize calls it after it built the header and the footer
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' HIDE THE ICONS
+'-------------------------------------------------------------------------------
+    'Hide the icon of each layout; the hidden one may be hidden already
+        Me.Controls("Lbl_SettingsSeparator").Visible = False
+        Me.Controls("Lbl_SettingsIcon").Visible = False
+        Me.Controls("Lbl_HeaderSettings").Visible = False
 
 End Sub
 
@@ -12296,60 +12353,6 @@ End Function
 '
 '-------------------------------------------------------------------------------
 '
-
-Public Sub UF_DP_BeginModalPick()
-
-'
-'-------------------------------------------------------------------------------
-'                              BEGIN A MODAL PICK
-'-------------------------------------------------------------------------------
-' PURPOSE
-'   Turns this form instance into the one DP_TryPickDate shows
-'
-' WHY THIS EXISTS
-'   The modal instance lives next to a picker that may be open. It must not
-'   touch the clock of that picker, and a change of the settings could rebuild
-'   or unload either form
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Marks the instance and hides the settings icons of the footer and the header
-'
-' ERROR POLICY
-'   Lets errors reach DP_TryPickDate_Impl
-'
-' DEPENDENCIES
-'   Lbl_SettingsSeparator
-'   Lbl_SettingsIcon
-'   Lbl_HeaderSettings
-'
-' NOTES
-'   M_DP_ModalPick calls it after the form is built and before it is shown
-'
-' Author: Daniele Penza
-' Updated: 2027-01-03
-'-------------------------------------------------------------------------------
-
-'-------------------------------------------------------------------------------
-' MARK THE INSTANCE
-'-------------------------------------------------------------------------------
-    'Remember that this instance belongs to a modal pick
-        mIsModalPick = True
-
-'-------------------------------------------------------------------------------
-' HIDE THE SETTINGS
-'-------------------------------------------------------------------------------
-    'Leave no way into the settings panel
-        Me.Controls("Lbl_SettingsSeparator").Visible = False
-        Me.Controls("Lbl_SettingsIcon").Visible = False
-        Me.Controls("Lbl_HeaderSettings").Visible = False
-
-End Sub
 
 Public Sub UF_DP_AfterSuccessfulSelection(ByVal SelectedDate As Date)
 

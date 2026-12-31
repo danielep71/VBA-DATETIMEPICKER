@@ -41,6 +41,7 @@ Option Private Module
 '   M_DP_Picker
 '   M_DP_Settings
 '   M_DP_Timer
+'   M_DP_Window
 '   UF_DatePicker
 '   Excel object model
 '
@@ -140,6 +141,7 @@ Public Sub TST_DP_RunSuite_ModalPick()
     Dim SavedClockMode      As DP_ClockMode     'Clock mode on entry
     Dim SavedCloseAfter     As Boolean          'Close-after-selection setting on entry
     Dim SavedHoliday        As String           'Holiday callback on entry
+    Dim SavedUseWinAPI      As Boolean          'Window styling setting on entry
     Dim MarkedCell          As Excel.Range      'Selected cell that must keep its value
     Dim ListBefore          As String           'List of running copies before the picks
     Dim MenusBefore         As Long             'Right-click entries before the picks
@@ -157,6 +159,7 @@ Public Sub TST_DP_RunSuite_ModalPick()
         SavedClockMode = gDP_ClockMode
         SavedCloseAfter = gDP_CloseAfterSelection
         SavedHoliday = gDP_HolidayCallbackName
+        SavedUseWinAPI = gDP_UseWinAPI
     'Route failures to the suite handler and name the suite
         On Error GoTo SuiteFail
         gTST_DP_CurrentSuite = "ModalPick"
@@ -227,6 +230,7 @@ SuiteExit:
     'Close every picker and stop the runtime
         mTST_DP_FormCallArmed = False
         M_ModalPick_Test_SetProbe VBA.vbNullString
+        M_Window_Test_SetFaultInjection 0, 0
         DP_Close
         DP_Stop
     'Clear the marked cell
@@ -236,6 +240,7 @@ SuiteExit:
         gDP_ClockMode = SavedClockMode
         gDP_CloseAfterSelection = SavedCloseAfter
         gDP_HolidayCallbackName = SavedHoliday
+        gDP_UseWinAPI = SavedUseWinAPI
         Excel.Application.ScreenUpdating = SavedScreen
         Excel.Application.EnableEvents = SavedEvents
     'Recreate the manager so later suites have working infrastructure
@@ -321,7 +326,7 @@ Public Sub TST_DP_ModalPick_RunProbe()
 ' RECORD WHAT IS VISIBLE
 '-------------------------------------------------------------------------------
     'Count the pickers and look for a way into the settings
-        mTST_DP_VisiblePickers = TST_DP_Modal_CountVisiblePickers()
+        mTST_DP_VisiblePickers = TST_DP_Modal_CountPickers(True)
         mTST_DP_SettingsShown = _
             ModalForm.Controls("Lbl_SettingsIcon").Visible Or _
             ModalForm.Controls("Lbl_HeaderSettings").Visible
@@ -592,23 +597,25 @@ Private Function TST_DP_Modal_MacroName(ByVal ProcedureName As String) As String
 
 End Function
 
-Private Function TST_DP_Modal_CountVisiblePickers() As Long
+Private Function TST_DP_Modal_CountPickers(ByVal VisibleOnly As Boolean) As Long
 
 '
 '-------------------------------------------------------------------------------
-'                           COUNT THE VISIBLE PICKERS
+'                               COUNT THE PICKERS
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Counts the visible picker forms of this project
+'   Counts the loaded picker forms of this project
 '
 ' WHY THIS EXISTS
-'   An open picker has to stay visible behind the modal one
+'   An open picker has to stay visible behind the modal one, and no other form
+'   may stay loaded
 '
 ' INPUTS
-'   None
+'   VisibleOnly
+'     True to count only the visible forms
 '
 ' RETURNS
-'   Number of visible instances of UF_DatePicker
+'   Number of instances of UF_DatePicker
 '
 ' BEHAVIOR
 '   Looks at the forms that are loaded and loads none
@@ -630,7 +637,7 @@ Private Function TST_DP_Modal_CountVisiblePickers() As Long
 ' DECLARE
 '-------------------------------------------------------------------------------
     Dim LoadedForm      As Object       'Loaded form under inspection
-    Dim VisibleCount    As Long         'Visible pickers found so far
+    Dim PickerCount     As Long         'Pickers found so far
 
 '-------------------------------------------------------------------------------
 ' COUNT THE FORMS
@@ -638,7 +645,7 @@ Private Function TST_DP_Modal_CountVisiblePickers() As Long
     'Count by name, because every instance has the same one
         For Each LoadedForm In VBA.UserForms
             If VBA.StrComp(LoadedForm.Name, DP_FORM_NAME, vbTextCompare) = 0 Then
-                If LoadedForm.Visible Then VisibleCount = VisibleCount + 1
+                If LoadedForm.Visible Or Not VisibleOnly Then PickerCount = PickerCount + 1
             End If
         Next LoadedForm
 
@@ -646,7 +653,7 @@ Private Function TST_DP_Modal_CountVisiblePickers() As Long
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Return the number
-        TST_DP_Modal_CountVisiblePickers = VisibleCount
+        TST_DP_Modal_CountPickers = PickerCount
 
 End Function
 
@@ -1014,9 +1021,9 @@ Private Sub TST_DP_Modal_CheckOpenPicker(ByVal MarkedCell As Excel.Range)
 '
 ' BEHAVIOR
 '   Opens the picker on the cell with the live clock, makes one pick with a
-'   choice and one without, and compares the open picker before and after. Then
-'   writes today's date with the open picker, which proves the normal route is
-'   back
+'   choice and one without, and compares the open picker before and after.
+'   Repeats this with a form that fails while it is built. Then writes today's
+'   date with the open picker, which proves the normal route is back
 '
 ' ERROR POLICY
 '   Lets errors reach the suite
@@ -1024,6 +1031,7 @@ Private Sub TST_DP_Modal_CheckOpenPicker(ByVal MarkedCell As Excel.Range)
 ' DEPENDENCIES
 '   DP_Show
 '   M_FormBridge_GetLoadedForm
+'   M_Window_Test_SetFaultInjection
 '   M_Timer_Test_IsRunning
 '   TST_DP_Modal_Pick
 '
@@ -1038,6 +1046,9 @@ Private Sub TST_DP_Modal_CheckOpenPicker(ByVal MarkedCell As Excel.Range)
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const FAULT_SET_WINDOW_POS  As Long = 3     'Fail the native refresh
+    Const FAULT_ROLLBACK_STYLE  As Long = 1     'Fail the rollback of the style
+
     Dim OpenForm        As Object       'Picker that is open
     Dim OpenLeft        As Single       'Its left position
     Dim OpenTop         As Single       'Its top position
@@ -1069,7 +1080,7 @@ Private Sub TST_DP_Modal_CheckOpenPicker(ByVal MarkedCell As Excel.Range)
         TST_DP_AssertEqualsLong "Both pickers are visible during the pick", 2, mTST_DP_VisiblePickers
     'The open picker did not change
         TST_DP_AssertEqualsLong "Only the open picker stays visible", _
-            1, TST_DP_Modal_CountVisiblePickers()
+            1, TST_DP_Modal_CountPickers(True)
         TST_DP_AssertTrue "It is the same form", _
             (M_FormBridge_GetLoadedForm(DP_FORM_NAME) Is OpenForm)
         TST_DP_AssertTrue "It did not move", _
@@ -1087,6 +1098,28 @@ Private Sub TST_DP_Modal_CheckOpenPicker(ByVal MarkedCell As Excel.Range)
             TST_DP_Modal_Pick("CLOSE", PickedDate, VBA.DateSerial(2031, 7, 14), VBA.DateSerial(2031, 7, 1))
         TST_DP_AssertTrue "The open picker stays open", OpenForm.Visible
         TST_DP_AssertTrue "Its live clock runs after that too", M_Timer_Test_IsRunning()
+
+'-------------------------------------------------------------------------------
+' FAIL WHILE THE FORM IS BUILT
+'-------------------------------------------------------------------------------
+    'Make the window styling fail beyond repair, which stops UserForm_Initialize.
+    'The probe closes the form if it is shown after all
+        mTST_DP_ActionName = "CLOSE"
+        mTST_DP_ProbeRan = False
+        M_ModalPick_Test_SetProbe TST_DP_Modal_MacroName("TST_DP_ModalProbe")
+        gDP_UseWinAPI = True
+        M_Window_Test_SetFaultInjection FAULT_SET_WINDOW_POS, FAULT_ROLLBACK_STYLE
+        PickedDate = CellDate
+        TST_DP_AssertFalse "A form that cannot be built returns False", _
+            DP_TryPickDate(PickedDate, VBA.DateSerial(2031, 7, 1))
+        M_Window_Test_SetFaultInjection 0, 0
+        TST_DP_AssertFalse "That form was never shown", mTST_DP_ProbeRan
+        TST_DP_AssertDateEquals "The caller's date stays", CellDate, PickedDate
+        TST_DP_AssertEqualsLong "Only the open picker stays loaded", _
+            1, TST_DP_Modal_CountPickers(False)
+        TST_DP_AssertTrue "The failed form is gone, not the open one", _
+            (M_FormBridge_GetLoadedForm(DP_FORM_NAME) Is OpenForm)
+        TST_DP_AssertTrue "The failed form leaves the live clock running", M_Timer_Test_IsRunning()
 
 '-------------------------------------------------------------------------------
 ' WRITE WITH THE OPEN PICKER

@@ -34,6 +34,7 @@ Option Private Module
 '     M_FormBridge_SetInitialDate, M_FormBridge_SetSelectedDate and the state
 '     they store
 '   M_DP_DateGrid (M_DateGrid_ValidateDisplayMonth)
+'   M_DP_Shared (DP_FORM_NAME)
 '   M_DP_Timer (M_Timer_EnsureHealthy)
 '   UF_DatePicker
 '
@@ -96,7 +97,8 @@ Public Function DP_TryPickDate_Impl( _
 '
 ' DEPENDENCIES
 '   M_ModalPick_TryReadDate
-'   M_ModalPick_IsLoaded
+'   M_ModalPick_GetLoadedPickers
+'   M_ModalPick_UnloadNewPickers
 '   M_FormBridge_SetInitialDate
 '   M_FormBridge_SetSelectedDate
 '   M_Timer_EnsureHealthy
@@ -123,6 +125,7 @@ Public Function DP_TryPickDate_Impl( _
     Const PROC_NAME         As String = "DP_TryPickDate"
 
     Dim StartDate           As Date         'Date the calendar opens on
+    Dim PickersBefore       As Collection   'Picker forms loaded on entry
     Dim OldInitialDate      As Date         'Pending initial date on entry
     Dim OldHasInitialDate   As Boolean      'Pending initial-date flag on entry
     Dim OldSelectedDate     As Date         'Selected date on entry
@@ -170,8 +173,8 @@ Public Function DP_TryPickDate_Impl( _
 ' SHOW THE FORM AND WAIT
 '-------------------------------------------------------------------------------
     'Open a separate instance, so an open picker keeps its own
+        Set PickersBefore = M_ModalPick_GetLoadedPickers()
         Set mDP_ModalForm = New UF_DatePicker
-        mDP_ModalForm.UF_DP_BeginModalPick
         mDP_ModalForm.Show vbModal
 
 '-------------------------------------------------------------------------------
@@ -189,8 +192,9 @@ Public Function DP_TryPickDate_Impl( _
 CleanExit:
     'Never let the cleanup raise into the caller
         On Error Resume Next
-    'Unload the instance unless its close button already did
-        If M_ModalPick_IsLoaded() Then Unload mDP_ModalForm
+    'Unload the instance, also one that failed while it was built
+        M_ModalPick_UnloadNewPickers PickersBefore
+        Set PickersBefore = Nothing
         Set mDP_ModalForm = Nothing
     'Forget this pick
         mDP_ModalIsActive = False
@@ -331,34 +335,34 @@ NotADate:
 
 End Function
 
-Private Function M_ModalPick_IsLoaded() As Boolean
+Private Function M_ModalPick_GetLoadedPickers() As Collection
 
 '
 '-------------------------------------------------------------------------------
-'                           IS THE FORM STILL LOADED
+'                            LIST THE LOADED PICKERS
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Tells whether the form instance of this pick is still loaded
+'   Lists the picker forms that are loaded before a pick
 '
 ' WHY THIS EXISTS
-'   The native close button unloads the form, and a call to an unloaded form
-'   loads it again
+'   The cleanup must unload the form of this pick and never one that was there
+'   before
 '
 ' INPUTS
 '   None
 '
 ' RETURNS
-'   True when the instance is in the list of loaded forms
+'   The loaded instances of UF_DatePicker. Empty when there is none
 '
 ' BEHAVIOR
-'   Looks for the instance itself, not for its name, because an open picker has
-'   the same name
+'   Looks at the forms that are loaded and loads none
 '
 ' ERROR POLICY
-'   Lets errors reach the caller
+'   Lets errors reach the caller, which has not built a form yet
 '
 ' DEPENDENCIES
 '   VBA.UserForms
+'   DP_FORM_NAME
 '
 ' NOTES
 '   None
@@ -371,22 +375,110 @@ Private Function M_ModalPick_IsLoaded() As Boolean
 ' DECLARE
 '-------------------------------------------------------------------------------
     Dim LoadedForm      As Object       'Loaded form under inspection
+    Dim Pickers         As Collection   'Pickers found so far
 
 '-------------------------------------------------------------------------------
-' SEARCH THE LOADED FORMS
+' LIST THE FORMS
 '-------------------------------------------------------------------------------
-    'Assume the instance is gone
-        M_ModalPick_IsLoaded = False
-        If mDP_ModalForm Is Nothing Then Exit Function
-    'Compare references only, which loads nothing
+    'Every instance of the picker has the same name
+        Set Pickers = New Collection
         For Each LoadedForm In VBA.UserForms
-            If LoadedForm Is mDP_ModalForm Then
-                M_ModalPick_IsLoaded = True
-                Exit For
+            If VBA.StrComp(LoadedForm.Name, DP_FORM_NAME, vbTextCompare) = 0 Then
+                Pickers.Add LoadedForm
             End If
         Next LoadedForm
 
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the list
+        Set M_ModalPick_GetLoadedPickers = Pickers
+        Set Pickers = Nothing
+
 End Function
+
+Private Sub M_ModalPick_UnloadNewPickers(ByVal PickersBefore As Collection)
+
+'
+'-------------------------------------------------------------------------------
+'                         UNLOAD THE FORM OF THIS PICK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Unloads each picker form that was not loaded before the pick
+'
+' WHY THIS EXISTS
+'   A form that fails while it is built never reaches the variable of the
+'   caller, but VBA keeps it loaded. The other procedures would then find it and
+'   take it for the normal picker
+'
+' INPUTS
+'   PickersBefore
+'     Pickers that were loaded before the pick. Nothing when the pick failed
+'     before it built a form
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Compares the instances themselves, because their names are the same. Does
+'   nothing for a form that its close button already unloaded
+'
+' ERROR POLICY
+'   Never raises. A form that cannot be read stays as it is
+'
+' DEPENDENCIES
+'   VBA.UserForms
+'   DP_FORM_NAME
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-03
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim FormIndex       As Long         'Position in the list of loaded forms
+    Dim LoadedForm      As Object       'Loaded form under inspection
+    Dim OldPicker       As Object       'Picker that was there before
+    Dim FormName        As String       'Name of the loaded form
+    Dim MustUnload      As Boolean      'True for a form of this pick
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Leave when no form was built
+        If PickersBefore Is Nothing Then Exit Sub
+    'Never let the cleanup raise
+        On Error Resume Next
+
+'-------------------------------------------------------------------------------
+' UNLOAD THE NEW FORMS
+'-------------------------------------------------------------------------------
+    'Go backwards, because unloading shortens the list
+        For FormIndex = VBA.UserForms.Count - 1 To 0 Step -1
+            Set LoadedForm = VBA.UserForms(FormIndex)
+            FormName = VBA.vbNullString
+            FormName = LoadedForm.Name
+            MustUnload = (VBA.StrComp(FormName, DP_FORM_NAME, vbTextCompare) = 0)
+            For Each OldPicker In PickersBefore
+                If OldPicker Is LoadedForm Then MustUnload = False
+            Next OldPicker
+            If MustUnload Then Unload LoadedForm
+        Next FormIndex
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Release the references and clear any suppressed error
+        Set OldPicker = Nothing
+        Set LoadedForm = Nothing
+        Err.Clear
+        On Error GoTo 0
+
+End Sub
 
 Public Function M_ModalPick_IsActive() As Boolean
 
