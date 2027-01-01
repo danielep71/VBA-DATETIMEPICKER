@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       evidence_json:
-        description: Completed release-evidence.json contents, including both hosts and disclosed gaps
+        description: Completed release-evidence.json contents, including every package and disclosed gaps
         required: true
         type: string
 permissions:
@@ -107,11 +107,14 @@ jobs:
           # release-manifest.json (#16) binds the published files to the commit
           # from v1.3.0; check_release.py refuses a v1.3.0 or later release
           # without it. Its evidence hash is of the published record's bytes.
-          # Earlier releases have no manifest, so only the files a release has
-          # are downloaded.
+          # The starter workbook (#338) is published from v1.4.0, and
+          # check_release.py refuses a v1.4.0 or later release without it.
+          # Earlier releases have neither, so only the files a release has are
+          # downloaded.
           names="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.assets[].name')"
           patterns=()
-          for name in release-evidence.json "DATETIMEPICKER-user-manual-${RELEASE_TAG}.pdf" release-manifest.json; do
+          for name in release-evidence.json "DATETIMEPICKER-user-manual-${RELEASE_TAG}.pdf" release-manifest.json \
+              "DATETIMEPICKER-starter-${RELEASE_TAG}.xlsm"; do
             if grep -qxF "$name" <<< "$names"; then patterns+=(--pattern "$name"); fi
           done
           if (( ${#patterns[@]} )); then

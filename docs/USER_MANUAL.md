@@ -9,13 +9,23 @@
 ---
 
 This manual is for people who **use** the Date / Time Picker in Excel. You do
-not need to know VBA. It covers two cases:
+not need to know VBA. It covers these cases:
 
 - you installed the published add-in (`DATETIMEPICKER.vX.Y.Z.xlam`) from
   [GitHub Releases](https://github.com/danielep71/VBA-DATETIMEPICKER/releases);
-- you received a workbook that already contains the picker.
+- you received a workbook that already contains the picker;
+- you start a new workbook from the starter workbook, published from `v1.4.0`.
 
-If you build or integrate the picker yourself, read [README.md](../README.md)
+Each release publishes these files:
+
+| File | Use it when |
+|---|---|
+| Add-in, `DATETIMEPICKER.vX.Y.Z.xlam` | You want the picker in every workbook you open. Each person who needs the picker installs it. |
+| Starter workbook, `DATETIMEPICKER-starter-vX.Y.Z.xlsm` (from `v1.4.0`) | You begin a new workbook that must contain the picker, so that the people who receive it install nothing. |
+| Demo workbook, `DATETIMEPICKER-demo-vX.Y.Z.xlsm` | You want to try the picker on ready-made examples. Do not build your own workbook on it. |
+
+If you add the picker to an existing workbook, or build it yourself, read the
+source instructions in [README.md](../README.md)
 and [INSTALLATION.md](../INSTALLATION.md) instead.
 
 > [!NOTE]
@@ -62,7 +72,9 @@ enabled.
 
 ## 📦 Install the published add-in
 
-Skip this section if you received a workbook that already contains the picker.
+Skip this section if you received a workbook that already contains the picker, or
+if you use the starter workbook. Open that one, allow its macros, and follow its
+**Start here** sheet.
 The full steps are in
 [INSTALLATION.md](../INSTALLATION.md#-published-add-in-installation). In short:
 
@@ -115,6 +127,8 @@ cell**, next to the mouse pointer.
 | Double-click | Double-click a date cell. | **Off** | Yes. Turn it on in [Settings](#settings) (**Open on double-click**) |
 | Keyboard | Press `Ctrl + Shift + D`. | On | Only by a macro. The settings panel has no option for it. |
 | Ribbon | **Home** tab, group **Date / Time Picker**, button **Show Picker**. | Present when the add-in or workbook includes the Ribbon | No |
+
+The starter workbook has no Ribbon group. The other entry points work in it.
 
 <p align="center">
   <img width="60%"

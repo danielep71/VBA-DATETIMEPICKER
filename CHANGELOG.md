@@ -164,6 +164,20 @@ Use only the categories needed by a release.
   workbook answers. The new `DoubleClick` suite checks the rules; Excel raises
   the event only for a real double-click, so the event itself is a manual check.
 
+- Each release publishes a starter workbook,
+  `DATETIMEPICKER-starter-vX.Y.Z.xlsm`, next to the add-in and the demo
+  ([#338](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/338)): a clean
+  macro-enabled workbook with every runtime component, the documented
+  `ThisWorkbook` start and stop code and one **Start here** sheet. Open it,
+  select a date cell and the picker is there; build your own application in it
+  instead of importing twenty-eight components by hand. It has no demo, no test
+  module and no Ribbon group. `tools/Build-Starter.cmd` builds it from the same
+  commit as the other packages and checks that the picker starts with the
+  workbook, opens and closes, and leaves nothing registered in Excel when the
+  workbook closes. The release record, `release-manifest.json` and the
+  verification after publication cover it, and `check_release.py` refuses a
+  release from `v1.4.0` on without it.
+
 ### Changed
 
 - The provider lease no longer locks a second copy out, so its message changed
@@ -288,6 +302,9 @@ Use only the categories needed by a release.
   The tool test that compares the Dependabot target with CONTRIBUTING no
   longer names a release branch of its own, so it needs no edit at the next
   cycle.
+- README no longer says that the classification of the public surface is
+  outstanding, and its certification environment includes `v1.3.0`
+  ([#25](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/25)).
 - The documentation says what the holiday callback does today
   ([#365](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/365)).
   `M_Settings_SetHolidayCallback` saves the name of the callback, but the

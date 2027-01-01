@@ -49,7 +49,7 @@ class DemoBuildTests(unittest.TestCase):
         self.demo = DEMO.read_text(encoding="ascii").replace("\r\n", "\n")
         self.runtime = RUNTIME.read_text(encoding="cp1252").replace("\r\n", "\n")
         start = self.code.index("    if ($Demo) {\n        $caption =")
-        self.content = self.code[start:self.code.index("    $workbook.SaveAs(", start)]
+        self.content = self.code[start:self.code.index("    if ($Starter) {", start)]
 
     def test_entry_point_exists_and_never_raises(self) -> None:
         self.assertIn('$excel.Run($qualified + "DP_Demo_PrepareReleaseWorkbook", $caption, $version, $sha)',
@@ -183,9 +183,9 @@ class DemoBuildTests(unittest.TestCase):
 
     def test_demo_is_saved_as_a_macro_enabled_workbook(self) -> None:
         self.assertIn("$xlOpenXMLWorkbookMacroEnabled = 52", self.code)
-        self.assertIn("$workbook.SaveAs($packagePath, $(if ($Demo) { $xlOpenXMLWorkbookMacroEnabled } "
+        self.assertIn("$workbook.SaveAs($packagePath, $(if ($Demo -or $Starter) { $xlOpenXMLWorkbookMacroEnabled } "
                       "else { $xlOpenXMLAddIn }))", self.code)
-        self.assertIn('$extension = $(if ($Demo) { ".xlsm" } else { ".xlam" })', self.code)
+        self.assertIn('$extension = $(if ($Demo -or $Starter) { ".xlsm" } else { ".xlam" })', self.code)
 
     def test_reopen_enables_macros_for_this_instance_only(self) -> None:
         enable = self.code.index("$excel.AutomationSecurity = $msoAutomationSecurityLow")
@@ -289,14 +289,14 @@ class DemoBuildTests(unittest.TestCase):
                         self.assertTrue(guarded or stripped.startswith("if defined PAUSE_AT_END "), line)
 
     def test_summary_names_the_kind(self) -> None:
-        self.assertIn('$kind = $(if ($Demo) { "demo" } else { "addin" })', self.code)
+        self.assertIn('$kind = $(if ($Demo) { "demo" } elseif ($Starter) { "starter" } else { "addin" })', self.code)
         self.assertIn("    kind               = $kind", self.code)
 
     def test_kinds_match_what_the_assembler_reads(self) -> None:
         self.assertEqual(assemble_release.BUILDER, "tools/Build-Addin.ps1")
         self.assertIn(f'tool               = "{assemble_release.BUILDER}"', self.code)
-        self.assertEqual(assemble_release.KINDS, {"xlam": "addin", "xlsm": "demo"})
-        self.assertIn('$kind = $(if ($Demo) { "demo" } else { "addin" })', self.code)
+        self.assertEqual(assemble_release.KINDS, {"xlam": "addin", "xlsm": "demo", "starter": "starter"})
+        self.assertIn('$kind = $(if ($Demo) { "demo" } elseif ($Starter) { "starter" } else { "addin" })', self.code)
 
     def test_package_is_stamped_after_sanitizing_and_before_hashing(self) -> None:
         sanitize = self.code.index('$sanitizer = Join-Path $RepoRoot "tools\\sanitize_package.py"')

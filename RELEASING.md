@@ -118,10 +118,11 @@ It stops at the first failure and runs, in order:
    locally, with its output kept (section 5);
 3. both source runs, `tools/Certify-Excel.ps1` standard and `-WithUISmoke`
    (section 6);
-4. the add-in and demo builds with the release file names; they ask nothing
-   and check each reopened package by automation (section 7, step 9);
-5. both packs inside each package, `Certify-Excel.ps1 -Package` (section 7,
-   step 10);
+4. the add-in, demo and starter builds with the release file names; they ask
+   nothing and check each reopened package by automation (section 7, step 9);
+5. both packs inside the add-in and the demo workbook, `Certify-Excel.ps1
+   -Package` (section 7, step 10). The starter workbook carries no regression
+   harness;
 6. the user manual PDF that the **User manual PDF** workflow rendered for this
    commit on its push run on `main`, downloaded from CI and checked against the
    commit;
@@ -132,7 +133,7 @@ It stops at the first failure and runs, in order:
    `check_release.py`, the tag message and the release notes (sections 8 and
    9);
 9. a final confirmation: you type the tag;
-10. the annotated tag, pushed, and the GitHub Release with the two packages, the
+10. the annotated tag, pushed, and the GitHub Release with the packages, the
     PDF, `release-evidence.json` and `release-manifest.json` (sections 9 and
     10). The published files
     are downloaded again and validated with `--require-tag`, and the
@@ -415,15 +416,24 @@ For each artifact:
    `tools/Build-Demo.cmd` builds the demo workbook the same way, with the demo
    sheet very hidden behind a Start sheet
    ([tools/README.md](tools/README.md#build-the-demo-workbook)).
+   From v1.4.0 `tools/Build-Starter.cmd` builds the starter workbook
+   ([#338](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/338)): the
+   production modules alone, the `ThisWorkbook` code of
+   `src/starter/ThisWorkbook.cls`, one **Start here** sheet and no Ribbon
+   ([tools/README.md](tools/README.md#build-the-starter-workbook)).
 5. Fail the build if a required Ribbon part or referenced custom resource cannot
    be resolved from the candidate-controlled inputs.
 6. Compile the VBA project before saving; remember that compilation validates
    VBA, **not** Open XML package completeness.
 7. Include the packaged harness required by `tools/vba-projects.json`, including
-   the ten `test/M_cDP_Test*.bas` modules and `demo/test/M_DEMO_TEST.bas`, in both packages. Removing it or substituting another
+   the ten `test/M_cDP_Test*.bas` modules and `demo/test/M_DEMO_TEST.bas`, in the add-in and the demo workbook. Removing it or substituting another
    smoke test breaks the certification rule. `check_release.py` cannot detect
    it: the validator checks package names, sizes, hashes, build-machine
    metadata and the recorded results, not the VBA inside the package.
+   The starter workbook is the exception by design: it is the clean base for a
+   user's own workbook, so it holds no harness. Its evidence is the build's
+   checks (step 9), and the same production source runs both packs in the other
+   two packages.
 8. Remove the build machine's metadata: the save folder, author, sensitivity
    label, document-library and printer data that Excel records on save
    ([#221](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/221)).
@@ -449,7 +459,11 @@ For each artifact:
    renders the icons cannot be read by automation: steps 4 and 5 check the image
    parts and relationships, and the build evidence says the rendering was not
    observed. `-RibbonCheck` adds the operator's visual check.
-10. Run both `TST_DP_RunAll` and `TST_DP_RunAll_WithUISmoke` on each package.
+   `Build-Starter.cmd` checks that opening the starter starts the picker with no
+   extra step, that the picker opens and closes, and that closing the workbook
+   leaves no running copy, right-click entry or grid icon in the Excel session.
+10. Run both `TST_DP_RunAll` and `TST_DP_RunAll_WithUISmoke` on the add-in and
+    the demo workbook.
     Record expected and actual run/suite totals, failures and cleanup failures.
     The harness writes the suites dispatched and completed to `K9:K10` of
     `TST_DP_RESULTS`. `tools/Certify-Excel.cmd -Package <file>` runs both packs
@@ -475,7 +489,8 @@ python tools/render_manual.py --html test-results/USER_MANUAL.html --pdf release
 
 Open the PDF and check every page before you hash it. Record its filename, size
 and SHA-256 in the certification record (section 3 of the template).
-`check_release.py` validates the two packages only, not the manual.
+`check_release.py` validates the packages and the recorded hash, not the
+manual's pages.
 
 The Ribbon source above was recovered from the published `v1.2.2` add-in
 ([#90](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/90)). Before that, the repository tracked an Office 2010 `customUI14.xml`
@@ -590,8 +605,10 @@ Retain at least:
 - all six named manual records: `provider-ownership`, `clock-lifecycle`,
   `grid-ownership`, `application-state`, `packaged-entry-paths`,
   `ribbon-image-provenance`; status, detail and accepting reviewer for every gap
-- all seven environment fields for each package host: `excel`, `windows`,
-  `bitness`, `scaling`, `monitors`, `load_mode`, `other_addins`
+- all seven environment fields for the add-in and the demo workbook: `excel`,
+  `windows`, `bitness`, `scaling`, `monitors`, `load_mode`, `other_addins`; for
+  the starter workbook `excel`, `windows`, `bitness` and `load_mode`
+- from v1.4.0, the six package checks of the starter workbook
 - supported Excel versions and bitness
 - core and UI-smoke results
 - artifact SHA-256 hashes
@@ -618,16 +635,16 @@ recomputes it and refuses any difference. Schema version 1:
 | `schema_version` | `1` |
 | `hash_algorithm` | `sha256`: every `sha256` below is a lowercase hexadecimal SHA-256 of the exact bytes |
 | `candidate_sha`, `version`, `tag` | The certified commit, `VERSION` at that commit, and `vX.Y.Z`; equal to `release-evidence.json` |
-| `configuration` | `packaged-hosts`, the `tools/vba-projects.json` configuration both packages are built from |
+| `configuration` | `packaged-hosts`, the `tools/vba-projects.json` configuration the add-in and the demo workbook are built from. The starter workbook uses the `starter` configuration, which must list exactly the `src/` modules of `packaged-hosts` |
 | `inputs` | One entry per tracked file under `src/`, `demo/`, `test/` and `tools/`, plus `.gitattributes`, `VERSION` and `.github/scripts/check-ribbon-resources.py`, sorted by `path` |
-| `assets` | One entry per published file but the manifest itself: the add-in, the demo workbook, the user manual PDF and `release-evidence.json`, sorted by `filename` |
+| `assets` | One entry per published file but the manifest itself: the add-in, the demo workbook, from v1.4.0 the starter workbook, the user manual PDF and `release-evidence.json`, sorted by `filename` |
 
 Each `inputs` entry has `path`, `size`, `sha256` and a `role`:
 
 | Role | Files |
 | --- | --- |
 | `vbe-import` | The modules, classes and forms the configuration imports through the VBE, with each form's `.frx` |
-| `document-module` | `src/addin/ThisWorkbook.cls`, written into the workbook's own module, never imported |
+| `document-module` | `src/addin/ThisWorkbook.cls` and, from v1.4.0, `src/starter/ThisWorkbook.cls`, each written into its package's own workbook module, never imported |
 | `package-part` | `src/ribbon/`, copied into the package as Open XML parts; `part` names the part (`customUI/...`) |
 | `tooling` | `tools/` and the Ribbon resource check: the build, certification and release tools |
 | `other` | Everything else, such as `VERSION`, `.gitattributes` and `src/public-surface.json` |
@@ -635,13 +652,14 @@ Each `inputs` entry has `path`, `size`, `sha256` and a `role`:
 An input's bytes are those of a fresh checkout of the candidate: line endings
 as its `.gitattributes` sets them (CRLF for VBA source, Windows scripts and the
 Ribbon XML). That is what the builds read, and what a clone at the tag gives a
-user on any platform. The validator also opens both packages and requires
-their `customUI/` parts to be exactly the `package-part` inputs, and their
+user on any platform. The validator also opens the packages. It requires the
+`customUI/` parts of the add-in and the demo workbook to be exactly the
+`package-part` inputs, the starter workbook to have none, and every package's
 build stamp (`docProps/custom.xml`, written by `tools/stamp_package.py`) to
 name `candidate_sha` and `version`. The stamp is diagnostic: it lets anyone
 holding a file see which build it came from, but only the hashes bind bytes.
 
-Each `assets` entry has `role` (`addin`, `demo`, `user-manual`, `evidence`),
+Each `assets` entry has `role` (`addin`, `demo`, `starter`, `user-manual`, `evidence`),
 `filename`, `size` and `sha256`. The manifest's own SHA-256 is in the
 release notes' download table. These hashes bind the recorded evidence to
 exact bytes. They do not prove that a binary was built from the source (Office
@@ -665,13 +683,13 @@ Create the release from the annotated tag and include:
 Upload the already-hashed artifacts, `release-evidence.json` and
 `release-manifest.json`. Do not rebuild between tagging and upload. `tools/assemble_release.py` writes the notes
 (`release-notes.md`): the dated CHANGELOG section, the downloads with SHA-256,
-both packs on both packages, the environment, the manual checks and the
-deviations. Add any upgrade notes or highlights by editing the CHANGELOG section
+both packs on the add-in and the demo workbook, the starter workbook's checks,
+the environment, the manual checks and the deviations. Add any upgrade notes or highlights by editing the CHANGELOG section
 before the candidate is frozen, not the generated file.
 
 Publishing the release starts `release-check.yml` on its own. It takes the
 candidate from the tag and the record from the `release-evidence.json` asset,
-retrieves the successful main push-run static report, both published
+retrieves the successful main push-run static report, the published
 packages, the PDF and the published manifest, then validates the annotated
 tag, the downloaded hashes and the manifest. It can also be
 dispatched by hand with `candidate_sha` and the completed JSON. Retain its

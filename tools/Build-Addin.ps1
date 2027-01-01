@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
 Build the add-in package of the checked-out commit with its Ribbon (or, with
--Demo, the demo workbook), reopen it in Excel to check the Ribbon, and write an
-evidence folder that names the commit, the package hash and the host.
+-Demo, the demo workbook, or, with -Starter, the starter workbook), reopen it in
+Excel to check it, and write an evidence folder that names the commit, the
+package hash and the host.
 
 .DESCRIPTION
 For the commit checked out in this repository:
@@ -18,24 +19,30 @@ For the commit checked out in this repository:
    changes any of them;
 5. starts a visible Excel instance of its own, adds a new workbook and imports
    the components of one configuration of tools\vba-projects.json
-   (packaged-hosts by default, which includes the regression harness, step 7)
-   in their listed order. Each component must keep its repository name;
+   (packaged-hosts by default, which includes the regression harness, step 7;
+   starter with -Starter, which is production source alone) in their listed
+   order. Each component must keep its repository name;
 6. writes the configuration's tracked ThisWorkbook code (document_modules in
-   tools\vba-projects.json, src\addin\ThisWorkbook.cls) into the workbook's
-   own ThisWorkbook module. A document module cannot be imported as a
+   tools\vba-projects.json, src\addin\ThisWorkbook.cls, or
+   src\starter\ThisWorkbook.cls with -Starter) into the workbook's own
+   ThisWorkbook module. A document module cannot be imported as a
    component, so its code is copied in, and the file's SHA-256 is recorded;
 7. compiles the project with Debug > Compile VBAProject and saves it as an
    .xlam add-in in the evidence folder. With -Demo it first builds the demo
    workbook's content with demo\M_DP_DEMO.bas DP_Demo_PrepareReleaseWorkbook
    (the demo sheet, very hidden, and a Start sheet in front), removes the new
-   workbook's empty default sheets, and saves an .xlsm instead (#222);
+   workbook's empty default sheets, and saves an .xlsm instead (#222). With
+   -Starter it writes a short note and the documentation links on one sheet,
+   "Start here", removes the other empty default sheets, and saves an .xlsm
+   (#338);
 8. injects src/ribbon/ into the package's customUI/ folder with
    tools\build_ribbon_package.py, which also adds the root relationship and
    verifies the result, then removes the save folder, author, sensitivity
    label, document-library and printer metadata that Excel recorded, with
    tools\sanitize_package.py (#221), and stamps the build's commit, version
    and UTC time as custom document properties with tools\stamp_package.py
-   (#16);
+   (#16). A configuration without a Ribbon, such as starter, gets no customUI/
+   folder;
 9. records the package's size and SHA-256, and runs
    tools\inspect_vba_package.py on it (advisory; its verdict is recorded but
    does not decide the build);
@@ -51,7 +58,13 @@ For the commit checked out in this repository:
       M_FormBridge_GetLoadedForm reports (it never loads the form itself);
     - with -Demo: the workbook opened on its Start sheet, the demo sheet can
       be shown by name, and its Fill Table Column button runs a public
-      procedure of this package.
+      procedure of this package;
+    - with -Starter: no Ribbon callback is checked; opening the workbook alone
+      started the picker, the workbook opened on its only sheet, and closing
+      the workbook left nothing behind in the same Excel instance: no entry in
+      the list of running copies, no right-click entry and no grid icon in the
+      workbook that stays open. Whether the keyboard shortcut is free again
+      cannot be read by automation (#338).
     Whether Excel renders the Ribbon icons cannot be read by automation:
     check-ribbon-resources.py (step 3) and the injection verifier (step 8)
     check the image parts and relationships, and the evidence says the
@@ -60,8 +73,9 @@ For the commit checked out in this repository:
     Demo), whether Show Picker opens the picker, whether Insert Today and
     Insert Now write and, with -Demo, whether the workbook opens on its Start
     sheet and whether Demo shows the demo sheet with a working Fill Table
-    Column button. It closes without saving and checks that the package hash
-    has not changed. Each Excel instance is closed with
+    Column button. It cannot be combined with -Starter, which has no Ribbon.
+    The check closes without saving and verifies that the package hash has not
+    changed. Each Excel instance is closed with
     tools\ExcelCleanup.psm1: every close step is tried even when an earlier
     one fails, and each failure is recorded;
 11. writes summary.json and build.txt, and opens the folder (not with
@@ -79,6 +93,8 @@ tree was clean. Everything else exits 1, and the evidence says why.
 This automates the package build and the Ribbon check of RELEASING.md
 section 7, for the add-in and, with -Demo, for the demo workbook. It does not
 run the regression pack on the package: tools\Certify-Excel.cmd -Package does.
+The starter workbook carries no regression pack, so the checks of step 10 are
+its only package evidence; the same source runs the pack in the other packages.
 
 .REQUIREMENTS
 - Windows with desktop Excel, Git and Python 3.11 or later on the PATH
@@ -98,6 +114,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Addin.ps1 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Addin.ps1 -Demo -PackageName DATETIMEPICKER-demo-v1.2.3.xlsm
 
 .EXAMPLE
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Addin.ps1 -Starter -PackageName DATETIMEPICKER-starter-v1.4.0.xlsm
+
+.EXAMPLE
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Build-Addin.ps1 -RibbonCheck
 #>
 [CmdletBinding()]
@@ -105,7 +124,7 @@ param(
     [Parameter(Mandatory = $false)]
     [string]$BundleDir,
     [Parameter(Mandatory = $false)]
-    [string]$Configuration = "packaged-hosts",
+    [string]$Configuration,
     [Parameter(Mandatory = $false)]
     [string]$PackageName,
     [Parameter(Mandatory = $false)]
@@ -113,6 +132,7 @@ param(
     [Parameter(Mandatory = $false)]
     [string]$RepoRoot,
     [switch]$Demo,
+    [switch]$Starter,
     [switch]$AllowDirty,
     [switch]$NoOpen,
     [switch]$RibbonCheck
@@ -126,18 +146,32 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     $RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 }
 $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
+if ($Demo -and $Starter) {
+    throw "-Demo and -Starter build different packages; run the script once for each."
+}
+if ($RibbonCheck -and $Starter) {
+    throw "-RibbonCheck asks about the Ribbon, and the starter workbook has none."
+}
+if ([string]::IsNullOrWhiteSpace($Configuration)) {
+    $Configuration = $(if ($Starter) { "starter" } else { "packaged-hosts" })
+}
 
 $compileControlId = 578
 $xlOpenXMLAddIn = 55
 $xlOpenXMLWorkbookMacroEnabled = 52
 $xlSheetVeryHidden = 2
+$xlLeft = -4131
 $msoAutomationSecurityLow = 1
 $demoSheetName = "DATE PICKER DEMO"
 $startSheetName = "Start"
 $fillButtonName = "Btn_FillTableColumn"
+$starterSheetName = "Start here"
+$contextMenuTag = "VBA_DATETIMEPICKER"
+$projectUrl = "https://github.com/danielep71/VBA-DATETIMEPICKER"
 $pickerFormName = "UF_DatePicker"
-$kind = $(if ($Demo) { "demo" } else { "addin" })
-$extension = $(if ($Demo) { ".xlsm" } else { ".xlam" })
+$kind = $(if ($Demo) { "demo" } elseif ($Starter) { "starter" } else { "addin" })
+$kindTitle = $(if ($Demo) { "Demo workbook" } elseif ($Starter) { "Starter workbook" } else { "Add-in" })
+$extension = $(if ($Demo -or $Starter) { ".xlsm" } else { ".xlam" })
 $vbextStdModule = 1
 $vbextDocument = 100
 $compileWaitSeconds = 10
@@ -145,6 +179,9 @@ $compileWaitSeconds = 10
 $expectedChecks = @("ribbon_callbacks", "macros_run", "picker_opens", "picker_closes")
 if ($Demo) {
     $expectedChecks += @("opens_on_start", "demo_sheet_shown", "fill_button_macro")
+}
+if ($Starter) {
+    $expectedChecks = @("starts_on_open", "opens_on_start", "macros_run", "picker_opens", "picker_closes", "stops_on_close")
 }
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $script:sessionLog = $null
@@ -391,6 +428,56 @@ function Get-PickerState {
     return $(if ($visible) { "visible" } else { "hidden" })
 }
 
+function Write-StarterSheet {
+    # The one sheet of the starter workbook (-Starter): a short note, a date
+    # cell to try the picker on, and the documentation links. It is written
+    # here because the package carries no code that is not production source.
+    param([object]$Sheet, [string]$Caption)
+    $Sheet.Name = $script:starterSheetName
+    $Sheet.Columns.Item(1).ColumnWidth = 3
+    $Sheet.Columns.Item(2).ColumnWidth = 18
+    $lines = @(
+        @(2, "Date / Time Picker - starter workbook"),
+        @(3, $Caption),
+        @(5, "Try it"),
+        @(6, "Select the yellow cell: the calendar icon appears beside it. A right-click on a cell or Ctrl+Shift+D also opens the picker."),
+        @(9, "Build your application here"),
+        @(10, "The picker is already part of this workbook and starts with it. There is nothing to install or to import."),
+        @(11, "Add your own sheets and your own code. Delete this sheet when you no longer need it: the picker does not use it."),
+        @(12, "The code that starts and stops the picker is in the ThisWorkbook module (Alt+F11)."),
+        @(13, "This workbook can be open together with the picker add-in or with other workbooks that contain the picker, from v1.4.0 on."),
+        @(15, "If nothing happens"),
+        @(16, "Macros are blocked. Close the workbook, allow macros for this file as your organization's policy permits, and open it again."),
+        @(18, "Documentation"))
+    foreach ($line in $lines) {
+        $Sheet.Cells.Item($line[0], 2).Value2 = [string]$line[1]
+    }
+    foreach ($row in @(2, 5, 9, 15, 18)) {
+        $Sheet.Cells.Item($row, 2).Font.Bold = $true
+    }
+    $Sheet.Cells.Item(2, 2).Font.Size = 16
+    # The format codes of some Excel languages are not the English ones, so the
+    # date format is tried on a known date before the cell is left empty.
+    $dateCell = $Sheet.Cells.Item(7, 2)
+    $dateCell.NumberFormat = "yyyy-mm-dd"
+    $dateCell.Value2 = 46023
+    if ([string]$dateCell.Text -ne "2026-01-01") {
+        throw "The date cell of '$($script:starterSheetName)' shows '$($dateCell.Text)' for 2026-01-01: its date format was not understood"
+    }
+    [void]$dateCell.ClearContents()
+    $dateCell.HorizontalAlignment = $script:xlLeft
+    $dateCell.Interior.Color = 0xCCF2FF
+    $links = @(
+        @(19, "User manual", "/blob/main/docs/USER_MANUAL.md"),
+        @(20, "VBA reference and integration guide", "/blob/main/README.md"),
+        @(21, "Changelog", "/blob/main/CHANGELOG.md"),
+        @(22, "Releases and downloads", "/releases"))
+    foreach ($link in $links) {
+        $url = $script:projectUrl + $link[2]
+        [void]$Sheet.Hyperlinks.Add($Sheet.Cells.Item($link[0], 2), $url, "", $url, $link[1])
+    }
+}
+
 function Set-PackageCheck {
     param([string]$Name, [bool]$Passed, [string]$Detail)
     $status = $(if ($Passed) { "PASS" } else { "FAIL" })
@@ -461,8 +548,13 @@ foreach ($component in $components) {
     }
 }
 $ribbonRoot = Join-Path $RepoRoot "src\ribbon"
+# A configuration that names no Ribbon part is built without a Ribbon.
+$hasRibbon = ($null -ne ($configurationNode.Value.PSObject.Properties | Where-Object { $_.Name -eq "ribbon" }))
+if (-not $hasRibbon) {
+    $expectedChecks = @($expectedChecks | Where-Object { $_ -ne "ribbon_callbacks" })
+}
 
-# The add-in's ThisWorkbook code is tracked as an exported document module and
+# The package's ThisWorkbook code is tracked as an exported document module and
 # listed under document_modules; it is copied into the workbook, not imported.
 $documentModules = @()
 $documentNode = $configurationNode.Value.PSObject.Properties | Where-Object { $_.Name -eq "document_modules" }
@@ -496,7 +588,7 @@ if ($workbookCode -notmatch '(?m)^\s*Private Sub Workbook_Open\(\)') {
 $workbookSourceHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $workbookSourceFile).Hash.ToLowerInvariant()
 
 if ([string]::IsNullOrWhiteSpace($PackageName)) {
-    $PackageName = $(if ($Demo) { "DATETIMEPICKER-demo-build-" } else { "DATETIMEPICKER-build-" }) + $sha.Substring(0, 12) + $extension
+    $PackageName = $(if ($Demo -or $Starter) { "DATETIMEPICKER-$kind-build-" } else { "DATETIMEPICKER-build-" }) + $sha.Substring(0, 12) + $extension
 }
 if ($PackageName -notmatch ('^[A-Za-z0-9._-]+' + [regex]::Escape($extension) + '$')) {
     throw "-PackageName must be a plain file name ending in ${extension}: $PackageName"
@@ -522,7 +614,7 @@ if ($BundleDir.StartsWith($RepoRoot + [System.IO.Path]::DirectorySeparatorChar, 
 $script:sessionLog = Join-Path $BundleDir "session.log"
 $packagePath = Join-Path $BundleDir $PackageName
 $startedAt = Get-Timestamp
-Write-Session "$(if ($Demo) { 'Demo workbook' } else { 'Add-in' }) build of $sha ($branch)"
+Write-Session "$kindTitle build of $sha ($branch)"
 Write-Session "Checkout $RepoRoot; evidence $BundleDir; configuration $Configuration; package $PackageName"
 if ($dirty) {
     Write-Session "The working tree has changes (-AllowDirty): this build is not release-grade"
@@ -569,15 +661,16 @@ $summary = [ordered]@{
     lifecycle_hooks    = [ordered]@{ status = "NOT_RUN"; module = $null; source = $workbookSource; source_sha256 = $workbookSourceHash }
     compile            = [ordered]@{ status = "NOT_RUN"; detail = "Not run" }
     demo_content       = [ordered]@{ status = $(if ($Demo) { "NOT_RUN" } else { "NOT_APPLICABLE" }); result = $null; caption = $null; removed = @(); sheets = @() }
+    starter_content    = [ordered]@{ status = $(if ($Starter) { "NOT_RUN" } else { "NOT_APPLICABLE" }); caption = $null; removed = @(); sheets = @() }
     save               = [ordered]@{ status = "NOT_RUN" }
-    ribbon_injection   = [ordered]@{ status = "NOT_RUN"; output = @() }
+    ribbon_injection   = [ordered]@{ status = $(if ($hasRibbon) { "NOT_RUN" } else { "NOT_APPLICABLE" }); output = @() }
     metadata           = [ordered]@{ status = "NOT_RUN"; output = @() }
     stamp              = [ordered]@{ status = "NOT_RUN"; output = @() }
     package            = [ordered]@{ file = $PackageName; bytes = $null; sha256 = $null; sha256_after_reopen = $null }
     package_inspection = [ordered]@{ status = "NOT_RUN"; exit_code = $null }
     package_checks     = [ordered]@{
         status         = "NOT_RUN"
-        icon_rendering = $(if ($RibbonCheck) { "Asked of the operator (-RibbonCheck); see ribbon_check" } else {
+        icon_rendering = $(if (-not $hasRibbon) { "Not applicable: this package has no Ribbon" } elseif ($RibbonCheck) { "Asked of the operator (-RibbonCheck); see ribbon_check" } else {
                 "Not observed. check-ribbon-resources.py and the injection verifier check the image parts and " +
                 "relationships; -RibbonCheck asks the operator to look at the icons" })
         checks         = [ordered]@{}
@@ -795,9 +888,50 @@ try {
     }
 
     # ------------------------------------------------------------------------
+    # Starter workbook content (-Starter)
+    # ------------------------------------------------------------------------
+    if ($Starter) {
+        $caption = "Version $version, built from commit $($sha.Substring(0, 12))."
+        $summary.starter_content.caption = $caption
+        $summary.starter_content.status = "FAIL"
+        # A new workbook has one or more empty default sheets with localized
+        # names: the first becomes the note, the others are removed.
+        $remove = @()
+        foreach ($sheet in $workbook.Worksheets) {
+            if ([int]$excel.WorksheetFunction.CountA($sheet.Cells) -ne 0 -or [int]$sheet.Shapes.Count -ne 0) {
+                throw "The new workbook has a sheet that is not empty: $($sheet.Name)"
+            }
+            if ([int]$sheet.Index -gt 1) {
+                $remove += $sheet
+            }
+        }
+        foreach ($sheet in $remove) {
+            $summary.starter_content.removed += [string]$sheet.Name
+            [void]$sheet.Delete()
+        }
+        $note = $workbook.Worksheets.Item(1)
+        Write-StarterSheet -Sheet $note -Caption $caption
+        $workbook.Activate()
+        [void]$note.Activate()
+        [void]$note.Range("A1").Select()
+        $note = $null
+        $sheets = @()
+        foreach ($sheet in $workbook.Worksheets) {
+            $sheets += [ordered]@{ name = [string]$sheet.Name; visible = [int]$sheet.Visible }
+        }
+        $summary.starter_content.sheets = $sheets
+        if ($sheets.Count -ne 1 -or $sheets[0].name -ne $starterSheetName -or $sheets[0].visible -ne -1) {
+            throw ("The starter workbook must hold one visible sheet, '$starterSheetName'; found: " +
+                   (($sheets | ForEach-Object { "$($_.name) ($($_.visible))" }) -join ", "))
+        }
+        $summary.starter_content.status = "PASS"
+        Write-Session "Starter content: $starterSheetName (visible); removed $($summary.starter_content.removed.Count) empty default sheet(s)"
+    }
+
+    # ------------------------------------------------------------------------
     # Save the package and close the build instance
     # ------------------------------------------------------------------------
-    $workbook.SaveAs($packagePath, $(if ($Demo) { $xlOpenXMLWorkbookMacroEnabled } else { $xlOpenXMLAddIn }))
+    $workbook.SaveAs($packagePath, $(if ($Demo -or $Starter) { $xlOpenXMLWorkbookMacroEnabled } else { $xlOpenXMLAddIn }))
     $summary.save = [ordered]@{ status = "PASS" }
     Write-Session "Saved as $packagePath"
     # Workbook_BeforeClose would call DP_Stop on a runtime this instance never
@@ -810,16 +944,21 @@ try {
     # ------------------------------------------------------------------------
     # Inject the Ribbon and identify the package
     # ------------------------------------------------------------------------
-    $injector = Join-Path $RepoRoot "tools\build_ribbon_package.py"
-    $injection = Invoke-Python -Python $python -Arguments @(
-        $injector, "--package", $packagePath, "--ribbon-root", $ribbonRoot,
-        "--report", (Join-Path $BundleDir "ribbon-injection.json"))
-    $summary.ribbon_injection = [ordered]@{ status = $(if ($injection.Code -eq 0) { "PASS" } else { "FAIL" }); output = $injection.Output }
-    foreach ($line in $injection.Output) {
-        Write-Session "  $line"
+    if ($hasRibbon) {
+        $injector = Join-Path $RepoRoot "tools\build_ribbon_package.py"
+        $injection = Invoke-Python -Python $python -Arguments @(
+            $injector, "--package", $packagePath, "--ribbon-root", $ribbonRoot,
+            "--report", (Join-Path $BundleDir "ribbon-injection.json"))
+        $summary.ribbon_injection = [ordered]@{ status = $(if ($injection.Code -eq 0) { "PASS" } else { "FAIL" }); output = $injection.Output }
+        foreach ($line in $injection.Output) {
+            Write-Session "  $line"
+        }
+        if ($injection.Code -ne 0) {
+            throw "The Ribbon could not be injected; see build_ribbon_package.py above."
+        }
     }
-    if ($injection.Code -ne 0) {
-        throw "The Ribbon could not be injected; see build_ribbon_package.py above."
+    else {
+        Write-Session "Configuration $Configuration names no Ribbon: none was added"
     }
 
     # Excel records the save folder, author, sensitivity label and printer in
@@ -866,8 +1005,11 @@ try {
     Write-Session "Package inspection (advisory): $($summary.package_inspection.status), exit code $($inspection.Code); see package-inspection.md"
 
     # The callbacks are read from the package itself, before Excel opens it.
-    $callbacks = @(Get-RibbonCallbacks -Package $packagePath)
-    Write-Session "Ribbon callbacks in customUI.xml: $($callbacks -join ', ')"
+    $callbacks = @()
+    if ($hasRibbon) {
+        $callbacks = @(Get-RibbonCallbacks -Package $packagePath)
+        Write-Session "Ribbon callbacks in customUI.xml: $($callbacks -join ', ')"
+    }
 
     # ------------------------------------------------------------------------
     # Reopen the package and check it
@@ -890,12 +1032,17 @@ try {
             "Enabled for files this Excel instance opens (AutomationSecurity=1)" } else {
             "AutomationSecurity=$([int]$excel.AutomationSecurity); Excel asks before running the package's macros" })
     Write-Session "Package macros: $($summary.host.package_macros)"
-    $addin = $excel.Workbooks.Open($packagePath, 0, $true)
-    # The sheet the demo workbook opened on, read before anything else runs.
-    # An add-in shows no sheet.
-    $openedOn = $(if ($Demo) { [string]$addin.ActiveSheet.Name } else { "" })
+    # The starter is closed again while this instance runs, so another workbook
+    # is open before it and stays open after it.
     $blank = $null
-    if (-not $Demo) {
+    if ($Starter) {
+        $blank = $excel.Workbooks.Add()
+    }
+    $addin = $excel.Workbooks.Open($packagePath, 0, $true)
+    # The sheet the workbook opened on, read before anything else runs. An
+    # add-in shows no sheet.
+    $openedOn = $(if ($Demo -or $Starter) { [string]$addin.ActiveSheet.Name } else { "" })
+    if (-not $Demo -and -not $Starter) {
         $blank = $excel.Workbooks.Add()
     }
     try {
@@ -928,12 +1075,31 @@ try {
                                "; demo sheet works=" + $summary.ribbon_check.demo_sheet_works } else { "" }))
     }
 
+    if ($Starter) {
+        # Nothing but the opening has run: Workbook_Open alone must have put
+        # this workbook on the list of running copies, which DP_Start does only
+        # when the runtime started.
+        try {
+            $running = [string]$excel.Run($qualifiedPackage + "M_Registry_ReadText")
+            $listed = ($running -match ('\|workbook\|' + [regex]::Escape([string]$addin.Name) + '(/|$)'))
+            Set-PackageCheck "starts_on_open" $listed $(if ($listed) { "Opening the workbook started the picker" } else {
+                    "The picker did not start with the workbook; running copies: '$running'" })
+        }
+        catch {
+            Set-PackageCheck "starts_on_open" $false ("Stopped: " + $_.Exception.Message)
+        }
+        Set-PackageCheck "opens_on_start" ($openedOn -eq $starterSheetName) "The workbook opened on the '$openedOn' sheet"
+    }
+
     # Every Ribbon callback must be a procedure the package can run.
     $procedures = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
     try {
         $procedures = Get-PublicProcedures -Workbook $addin
         $missing = @($callbacks | Where-Object { -not $procedures.Contains($_) })
-        if ($callbacks.Count -eq 0) {
+        if (-not $hasRibbon) {
+            Write-Session "Ribbon callbacks: not applicable, the package has no Ribbon"
+        }
+        elseif ($callbacks.Count -eq 0) {
             Set-PackageCheck "ribbon_callbacks" $false "customUI.xml names no callback"
         }
         elseif ($missing.Count -gt 0) {
@@ -993,6 +1159,44 @@ try {
         $demoSheet = $null
     }
 
+    if ($Starter) {
+        # The other workbook is brought to the front first, as a user who moves
+        # on to another file does, and the starter closes with events on, so its
+        # own Workbook_BeforeClose has to clean up.
+        $probe = $null
+        try {
+            [void]$blank.Activate()
+            [void]$addin.Close($false)
+            $addin = $null
+            $left = @()
+            if ($null -ne $excel.CommandBars.FindControl([Type]::Missing, [Type]::Missing, $contextMenuTag)) {
+                $left += "a right-click entry"
+            }
+            if ([int]$blank.ActiveSheet.Shapes.Count -ne 0) {
+                $left += "a grid icon"
+            }
+            # The list of running copies belongs to the Excel process and only
+            # VBA can read it: the same file is opened once more with events
+            # off, so that nothing starts, and asked for the text.
+            $excel.EnableEvents = $false
+            $probe = $excel.Workbooks.Open($packagePath, 0, $true)
+            $running = [string]$excel.Run($qualifiedPackage + "M_Registry_ReadText")
+            if ($running.Length -ne 0) {
+                $left += "running copies '$running'"
+            }
+            Set-PackageCheck "stops_on_close" ($left.Count -eq 0) $(if ($left.Count -eq 0) {
+                    "Closing the workbook left no running copy, no right-click entry and no grid icon" } else {
+                    "Closing the workbook left " + ($left -join ", ") })
+        }
+        catch {
+            Set-PackageCheck "stops_on_close" $false ("Stopped: " + $_.Exception.Message)
+        }
+        if ($null -ne $probe) {
+            $addin = $probe
+            $probe = $null
+        }
+    }
+
     $procedures = $null
     Close-Excel -Excel $excel -Workbooks @($blank, $addin) -Label "Check"
     $excel = $null
@@ -1032,8 +1236,9 @@ if ($summary.import.status -ne "PASS") { $summary.reasons += "Import: $($summary
 if ($summary.lifecycle_hooks.status -ne "PASS") { $summary.reasons += "ThisWorkbook code: $($summary.lifecycle_hooks.status)" }
 if ($summary.compile.status -ne "PASS") { $summary.reasons += "Compile: $($summary.compile.status)" }
 if ($Demo -and $summary.demo_content.status -ne "PASS") { $summary.reasons += "Demo content: $($summary.demo_content.status)" }
+if ($Starter -and $summary.starter_content.status -ne "PASS") { $summary.reasons += "Starter content: $($summary.starter_content.status)" }
 if ($summary.save.status -ne "PASS") { $summary.reasons += "Save as ${extension}: $($summary.save.status)" }
-if ($summary.ribbon_injection.status -ne "PASS") { $summary.reasons += "Ribbon injection: $($summary.ribbon_injection.status)" }
+if ($hasRibbon -and $summary.ribbon_injection.status -ne "PASS") { $summary.reasons += "Ribbon injection: $($summary.ribbon_injection.status)" }
 if ($summary.metadata.status -ne "PASS") { $summary.reasons += "Metadata removal: $($summary.metadata.status)" }
 if ($summary.stamp.status -ne "PASS") { $summary.reasons += "Build stamp: $($summary.stamp.status)" }
 $recorded = @($expectedChecks | Where-Object { $summary.package_checks.checks.Contains($_) })
@@ -1096,7 +1301,7 @@ foreach ($name in $expectedChecks) {
 }
 
 $report = @(
-    $(if ($Demo) { "Demo workbook build and package check" } else { "Add-in build and package check" }),
+    "$kindTitle build and package check",
     "",
     "Result:          $($summary.result)",
     "Candidate:       $sha ($branch)",
@@ -1112,6 +1317,7 @@ $report = @(
     "                 source SHA-256 $workbookSourceHash",
     "Compile:         $($summary.compile.status) - $($summary.compile.detail)",
     "Demo content:    $($summary.demo_content.status)$(if ($Demo) { ' - ' + $summary.demo_content.result } else { '' })",
+    "Starter content: $($summary.starter_content.status)",
     "Save as ${extension}:   $($summary.save.status)",
     "Ribbon inject:   $($summary.ribbon_injection.status)",
     "Metadata:        $($summary.metadata.status) - save folder, author, label and printer removed",

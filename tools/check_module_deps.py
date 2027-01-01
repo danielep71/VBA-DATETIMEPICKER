@@ -28,7 +28,8 @@ from check_vba_conditionals import strip_vba
 
 MANIFEST = "src/public-surface.json"
 MODULES = "src/modules/"
-PRODUCTION = ("src/modules/", "src/classes/", "src/forms/", "src/addin/")
+PRODUCTION = ("src/modules/", "src/classes/", "src/forms/", "src/addin/",
+              "src/starter/")
 SUFFIXES = (".bas", ".cls", ".frm")
 
 # A standard-module Sub, Function, Property, Declare, Enum or Type without a

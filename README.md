@@ -72,8 +72,8 @@
 
 > [!NOTE]
 > The ready-to-run demo workbook is **not versioned as a binary in the repository**.
-> Demo `.xlsm` files are generated from reviewable VBA source and distributed as
-> GitHub Release assets.
+> Demo `.xlsm` files, and from `v1.4.0` the starter workbook, are generated from
+> reviewable VBA source and distributed as GitHub Release assets.
 
 ## ✨ What this project is
 
@@ -158,6 +158,10 @@ It is especially useful when:
 <a id="quick-start"></a>
 
 # ⚡ Quick start
+
+To skip steps 1 and 2, start from the
+[starter workbook](#option-2--start-from-the-starter-workbook): it already holds
+the modules and the `ThisWorkbook` code below.
 
 ## 1. Import the production source
 
@@ -316,7 +320,14 @@ Result = DP_FillTableColumn( _
 
 # 🛠️ Installation
 
-The three options below are the short form. For step-by-step import instructions,
+| You want to | Use | Notes |
+|---|---|---|
+| Pick dates in any workbook you open | The add-in `.xlam` | Installed once per user; your workbooks stay as they are. People you send them to need the add-in too |
+| See what the picker does | The demo workbook | Examples to try; not a base for your own work |
+| Build a new workbook that contains the picker | The starter workbook (from `v1.4.0`) | Nothing to import; the picker travels with the file |
+| Add the picker to a workbook you already have, or review every line first | The VBA source | Import the modules and add the `ThisWorkbook` code |
+
+The four options below are the short form. For step-by-step import instructions,
 general upgrade steps, deployment-model comparison and troubleshooting, see
 **[INSTALLATION.md](INSTALLATION.md)**. Version-specific upgrade effects are in the
 **Compatibility** notes of [CHANGELOG.md](CHANGELOG.md) (from `1.1.1` onward).
@@ -344,7 +355,34 @@ Steps:
 
 No installer or admin rights are required merely to embed the VBA source.
 
-## Option 2 — use the demo workbook
+## Option 2 — start from the starter workbook
+
+From `v1.4.0`, download:
+
+```text
+DATETIMEPICKER-starter-vx.y.z.xlsm
+```
+
+from the repository's [Releases](https://github.com/danielep71/VBA-DATETIMEPICKER/releases) page,
+check its SHA-256 against the one published there, and build your application in
+it ([#338](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/338)).
+It is a macro-enabled workbook with every module of the list above, the
+`ThisWorkbook` code of the quick start and one sheet, **Start here**, with a date
+cell to try the picker on. The picker starts when the workbook opens and stops
+when it closes. Delete the sheet when you no longer need it.
+
+It has no demo, no test module and no Ribbon group: open the picker with the
+in-grid icon, a right-click or `Ctrl + Shift + D`. To add the Ribbon group, see
+[Import the production source](#1-import-the-production-source). Give your
+application its own settings with `M_Settings_SetNamespace` before `DP_Start`.
+
+It can be open together with the add-in and with other workbooks that contain the
+picker; see [Several copies in one Excel process](#-several-copies-in-one-excel-process).
+To move to a later release, replace the modules as
+[INSTALLATION.md](INSTALLATION.md#upgrade) describes: your workbook does not
+update itself.
+
+## Option 3 — use the demo workbook
 
 Download:
 
@@ -380,7 +418,7 @@ picker needs them. With macros enabled, the cover is zoomed to fill the
 window. Its demo sheet is hidden until you choose
 **Home → Date / Time Picker → Demo** (the drop-down part of **Show Picker**).
 
-## Option 3 — install the `.xlam`
+## Option 4 — install the `.xlam`
 
 Download the add-in asset from
 [GitHub Releases](https://github.com/danielep71/VBA-DATETIMEPICKER/releases). At
@@ -1815,6 +1853,8 @@ VBA-DATETIMEPICKER/
 ├─ src/
 │  ├─ addin/
 │  │  └─ ThisWorkbook.cls   (add-in workbook code; copied in by tools/Build-Addin, not imported)
+│  ├─ starter/
+│  │  └─ ThisWorkbook.cls   (starter workbook code; copied in by tools/Build-Starter, not imported)
 │  ├─ classes/
 │  │  ├─ cDatePickerManager.cls
 │  │  └─ cDatePickerLabelHook.cls
@@ -2098,11 +2138,13 @@ High-DPI, high-contrast and accessibility behavior should be validated in the ta
 
 ### Release evidence is procedural, not automated
 
-No CI runs the regression pack — the workflows run static checks, CodeQL, Ribbon-resource, label and link checks, release-evidence validation and repository analytics, never Excel ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)). Artifact hashes establish file identity, not cryptographic source-to-binary provenance ([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)). The `Public` surface is larger than the supported API, and formal classification is outstanding ([#25](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/25)).
+No CI runs the regression pack — the workflows run static checks, CodeQL, Ribbon-resource, label and link checks, release-evidence validation and repository analytics, never Excel ([#15](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/15)). Artifact hashes establish file identity, not cryptographic source-to-binary provenance ([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)). The `Public` surface is larger than the supported API; from `v1.3.0` [`src/public-surface.json`](src/public-surface.json) classifies every public declaration, and CI refuses a change that does not update it ([#25](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/25)).
 
 ### Certification environment
 
-`v1.2.1` certification and the `v1.2.2` release runs were performed on a developer workstation with other add-ins loaded in the same Excel process, not in a clean VM. The `v1.2.2` runs used Excel for Microsoft 365 Version 2608 (Build 16.0.20326.20072, 64-bit) on Windows 11 Enterprise 25H2 (build 26200.9457); no 32-bit run is recorded. Recorded rather than implied.
+`v1.2.1` certification and the `v1.2.2` release runs were performed on a developer workstation with other add-ins loaded in the same Excel process, not in a clean VM. The `v1.2.2` runs used Excel for Microsoft 365 Version 2608 (Build 16.0.20326.20072, 64-bit) on Windows 11 Enterprise 25H2 (build 26200.9457); no 32-bit run is recorded.
+
+The `v1.3.0` packages were certified on Excel 16.0.20625.20254 (64-bit) and Windows 11 Enterprise (build 26200), with one monitor at 100% scaling. No 32-bit run and no manual check matrix is recorded for that release either; its [release notes](https://github.com/danielep71/VBA-DATETIMEPICKER/releases/tag/v1.3.0) list them as accepted gaps.
 
 ---
 
@@ -2151,7 +2193,7 @@ The Wiki covers installation, API, manager/events, settings, testing/demo guidan
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development workflow, coding rules and architecture decisions |
 | [SECURITY.md](SECURITY.md) | Security reporting and safe-use guidance |
 | [Regression tests](test/M_cDP_Test.bas) | Executable behavioral verification |
-| [GitHub Releases](https://github.com/danielep71/VBA-DATETIMEPICKER/releases) | Published `.xlam`, demo workbook, user manual PDF and release notes |
+| [GitHub Releases](https://github.com/danielep71/VBA-DATETIMEPICKER/releases) | Published `.xlam`, demo workbook, starter workbook (from `v1.4.0`), user manual PDF and release notes |
 
 For source changes after the recorded Wiki baseline, the branch source and README remain the immediate reference until the next Wiki verification pass.
 

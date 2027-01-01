@@ -3,7 +3,9 @@
 A workbook ``Close`` or an Excel ``Quit`` that fails must count against the
 verdict (issue #196). Both scripts close Excel only through
 ``tools/ExcelCleanup.psm1``, record its result with ``Add-CleanupResult``
-before the verdict, and pass only when no reason is listed.
+before the verdict, and pass only when no reason is listed. One ``Close`` is
+not cleanup but the action under test: the starter workbook's
+``stops_on_close`` check (issue #338), which fails when the call fails.
 
 PowerShell does not run in CI, so the scripts are read as text here.
 ``tools/Test-ExcelCleanup.ps1`` exercises the module itself on Windows.
@@ -16,6 +18,7 @@ TOOLS = Path(__file__).resolve().parent
 SCRIPTS = ("Certify-Excel.ps1", "Build-Addin.ps1")
 MODULE = TOOLS / "ExcelCleanup.psm1"
 IMPORT = 'Import-Module (Join-Path $PSScriptRoot "ExcelCleanup.psm1") -Force'
+TESTED_CLOSE = "[void]$addin.Close($false)"
 VERDICT = "if ($summary.reasons.Count -eq 0) {"
 
 
@@ -39,9 +42,17 @@ class ScriptTests(unittest.TestCase):
             code = "\n".join(code_lines(text))
             with self.subTest(script=name):
                 self.assertNotRegex(code, r"\.Quit\(")
-                self.assertNotRegex(code, r"\.Close\(")
+                self.assertNotRegex(code.replace(TESTED_CLOSE, ""), r"\.Close\(")
                 self.assertNotIn("ReleaseComObject", code)
                 self.assertIn("Close-ExcelInstance", code)
+
+    def test_the_tested_close_counts_against_its_check(self) -> None:
+        self.assertNotIn(TESTED_CLOSE, self.scripts["Certify-Excel.ps1"])
+        code = "\n".join(code_lines(self.scripts["Build-Addin.ps1"]))
+        self.assertEqual(code.count(TESTED_CLOSE), 1)
+        after = code[code.index(TESTED_CLOSE):]
+        handler = after[after.index("catch {"):]
+        self.assertTrue(handler.splitlines()[1].strip().startswith('Set-PackageCheck "stops_on_close" $false'))
 
     def test_cleanup_is_recorded_before_the_verdict(self) -> None:
         for name, text in self.scripts.items():

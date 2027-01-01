@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
 Run the whole release procedure of RELEASING.md from one command on the
-Windows host: certify the exact main commit, build and test both packages,
+Windows host: certify the exact main commit, build and test the packages,
 assemble the evidence, then tag and publish (#222).
 
 .DESCRIPTION
@@ -17,10 +17,12 @@ first failure:
     thirteen gates are those CI ran on this exact commit; and the Ribbon check
     (.github/scripts/check-ribbon-resources.py), run here;
  3. the source runs: tools/Certify-Excel.ps1, standard and -WithUISmoke;
- 4. the add-in and demo builds: tools/Build-Addin.ps1 and -Demo, with the
-    release file names: nothing is asked, and each reopened package is
-    checked by automation (#257);
- 5. both package runs: tools/Certify-Excel.ps1 -Package on each package;
+ 4. the add-in, demo and starter builds: tools/Build-Addin.ps1, -Demo and
+    -Starter, with the release file names: nothing is asked, and each reopened
+    package is checked by automation (#257, #338);
+ 5. both package runs: tools/Certify-Excel.ps1 -Package on the add-in and the
+    demo workbook. The starter workbook carries no regression pack, so step 4
+    is its evidence;
  6. the user manual PDF: the artifact the User manual PDF workflow
     (.github/workflows/user-manual.yml) rendered for this commit on its push
     run on main, downloaded with GitHub CLI and checked against the commit. The
@@ -282,6 +284,7 @@ New-Item -ItemType Directory -Path $assetsDir -Force | Out-Null
 $script:sessionLog = Join-Path $releaseDir "session.log"
 $addinName = "DATETIMEPICKER.$tag.xlam"
 $demoName = "DATETIMEPICKER-demo-$tag.xlsm"
+$starterName = "DATETIMEPICKER-starter-$tag.xlsm"
 $pdfName = "DATETIMEPICKER-user-manual-$tag.pdf"
 $manualPath = Join-Path $releaseDir "manual-checks.json"
 $pdfPath = Join-Path $assetsDir $pdfName
@@ -291,6 +294,7 @@ $folders = [ordered]@{
     source_ui_smoke = Join-Path $releaseDir "source-ui_smoke"
     addin_build     = Join-Path $releaseDir "addin-build"
     demo_build      = Join-Path $releaseDir "demo-build"
+    starter_build   = Join-Path $releaseDir "starter-build"
     addin_run       = Join-Path $releaseDir "addin-run"
     demo_run        = Join-Path $releaseDir "demo-run"
     manual          = Join-Path $releaseDir "manual"
@@ -299,11 +303,12 @@ $folders = [ordered]@{
 }
 $addinPath = Join-Path $folders.addin_build $addinName
 $demoPath = Join-Path $folders.demo_build $demoName
+$starterPath = Join-Path $folders.starter_build $starterName
 # What each step writes; a step that runs again on -Resume moves these aside.
 $stepOutputs = @{
     2 = @($folders.static)
     3 = @($folders.source_standard, $folders.source_ui_smoke)
-    4 = @($folders.addin_build, $folders.demo_build)
+    4 = @($folders.addin_build, $folders.demo_build, $folders.starter_build)
     5 = @($folders.addin_run, $folders.demo_run)
     6 = @($folders.manual, $pdfPath)
     7 = @($manualPath)
@@ -486,15 +491,18 @@ try {
     # ------------------------------------------------------------------------
     # 4. Package builds
     # ------------------------------------------------------------------------
-    if (-not (Skip-Step 4 "4. Add-in and demo builds")) {
-        $step = Start-Step "4. Add-in and demo builds"
+    if (-not (Skip-Step 4 "4. Add-in, demo and starter builds")) {
+        $step = Start-Step "4. Add-in, demo and starter builds"
         if ((Invoke-ToolScript "Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen")) -ne 0) {
             Stop-Release $step "The add-in build failed; see $($folders.addin_build)."
         }
         if ((Invoke-ToolScript "Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen")) -ne 0) {
             Stop-Release $step "The demo build failed; see $($folders.demo_build)."
         }
-        Complete-Step $step "$addinName $(Get-Sha256 $addinPath), $demoName $(Get-Sha256 $demoPath)"
+        if ((Invoke-ToolScript "Build-Addin.ps1" @("-Starter", "-PackageName", $starterName, "-BundleDir", $folders.starter_build, "-NoOpen")) -ne 0) {
+            Stop-Release $step "The starter build failed; see $($folders.starter_build)."
+        }
+        Complete-Step $step "$addinName $(Get-Sha256 $addinPath), $demoName $(Get-Sha256 $demoPath), $starterName $(Get-Sha256 $starterPath)"
     }
 
     # ------------------------------------------------------------------------
@@ -508,7 +516,7 @@ try {
         if ((Invoke-ToolScript "Certify-Excel.ps1" @("-Package", $demoPath, "-BundleDir", $folders.demo_run, "-NoOpen")) -ne 0) {
             Stop-Release $step "The demo package run failed; see $($folders.demo_run)."
         }
-        Complete-Step $step "both packs PASS in both packages"
+        Complete-Step $step "both packs PASS in the add-in and the demo workbook"
     }
 
     # ------------------------------------------------------------------------
@@ -561,7 +569,7 @@ try {
         foreach ($name in $manualChecks.Keys) {
             $manual[$name] = [ordered]@{
                 status      = "NOT RUN"
-                detail      = "Not run for this release ($($manualChecks[$name])); the automated packs ran in both packages"
+                detail      = "Not run for this release ($($manualChecks[$name])); the automated packs ran in the add-in and the demo workbook"
                 accepted_by = $maintainer
             }
         }
@@ -582,7 +590,7 @@ try {
     # ------------------------------------------------------------------------
     if (-not (Skip-Step 8 "8. Evidence, tag message and release notes")) {
         $step = Start-Step "8. Evidence, tag message and release notes"
-        foreach ($pair in @(@($addinPath, $addinName), @($demoPath, $demoName))) {
+        foreach ($pair in @(@($addinPath, $addinName), @($demoPath, $demoName), @($starterPath, $starterName))) {
             $target = Join-Path $assetsDir $pair[1]
             Copy-Item -LiteralPath $pair[0] -Destination $target
             if ((Get-Sha256 $target) -ne (Get-Sha256 $pair[0])) { Stop-Release $step "$($pair[1]) changed while it was copied." }
@@ -592,6 +600,7 @@ try {
             "--source-standard", $folders.source_standard, "--source-ui-smoke", $folders.source_ui_smoke,
             "--addin-build", $folders.addin_build, "--addin-run", $folders.addin_run,
             "--demo-build", $folders.demo_build, "--demo-run", $folders.demo_run,
+            "--starter-build", $folders.starter_build,
             "--manual", $manualPath, "--title", $Title, "--evidence-issue", [string]$EvidenceIssue,
             "--output-dir", $folders.evidence)
         if ($refNumbers.Count -gt 0) { $assemble += @("--refs") + @($refNumbers | ForEach-Object { [string]$_ }) }
@@ -667,7 +676,8 @@ try {
         $pushed = Invoke-Native -Program "git" -Arguments @("-C", $RepoRoot, "push", "origin", "refs/tags/$tag")
         if ($pushed.Code -ne 0) { Stop-Release $step "git push of $tag failed: $($pushed.Output -join ' ')" }
         Write-Session "Pushed the annotated tag $tag"
-        $assets = @((Join-Path $assetsDir $addinName), (Join-Path $assetsDir $demoName), $pdfPath,
+        $assets = @((Join-Path $assetsDir $addinName), (Join-Path $assetsDir $demoName),
+            (Join-Path $assetsDir $starterName), $pdfPath,
             (Join-Path $assetsDir "release-evidence.json"), $manifestPath)
         $created = Invoke-Native -Program "gh" -Arguments (@("release", "create", $tag, "--repo", $Repository,
                 "--verify-tag", "--title", "$tag $([char]0x2014) $Title", "--notes-file", $notesPath) + $assets)

@@ -1148,21 +1148,34 @@ def scheduled_health_findings(workflows: dict[str, str]) -> list[str]:
     return findings
 
 
+# Each package host has its own workbook module, and Excel fixes its name. It is
+# copied into the host and never imported beside another.
+DOCUMENT_MODULE = "ThisWorkbook"
+
+
+def duplicate_component_findings(paths: list[str]) -> list[str]:
+    """Report every component file whose name an earlier one already uses."""
+    findings: list[str] = []
+    names: set[str] = set()
+    for path in paths:
+        name = Path(path).stem
+        if name != DOCUMENT_MODULE and name.casefold() in names:
+            findings.append(f"{path}: duplicate component name")
+        names.add(name.casefold())
+    return findings
+
+
 def run_check(root: Path) -> dict[str, Any]:
     tracked = tracked_files(root)
     findings = [f"Missing tracked source: {p}" for p in sorted(REQUIRED - tracked)]
-    names: dict[str, str] = {}
     public_procedures: set[str] = set()
     paths = sorted(p for p in tracked if Path(p).suffix.lower() in {".bas", ".cls", ".frm"})
+    findings += duplicate_component_findings(paths)
     for path in paths:
         text = (root / path).read_bytes().decode("cp1252")
         matches = re.findall(r'^Attribute VB_Name = "([^"]+)"\s*$', text, re.M)
         if matches != [Path(path).stem]:
             findings.append(f"{path}: VB_Name must match the filename exactly")
-        elif matches[0].casefold() in names:
-            findings.append(f"{path}: duplicate component name")
-        else:
-            names[matches[0].casefold()] = path
         if not any(re.fullmatch(r"\s*Option Explicit\s*", strip_vba(line), re.I)
                    for line in text.splitlines()):
             findings.append(f"{path}: missing Option Explicit")

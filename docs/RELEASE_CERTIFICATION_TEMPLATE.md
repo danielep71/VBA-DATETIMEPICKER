@@ -30,8 +30,8 @@ blocker, not evidence of success.
 - [ ] Integrate into main; record the resulting main commit as the candidate.
 - [ ] Run static checks on the clean exact candidate; retain its successful main push run.
 - [ ] Compile and exercise embedded candidate source in Excel.
-- [ ] Build both packages from that SHA; include the required packaged harness.
-- [ ] Reopen and compile each final package; run standard and UI-smoke packs.
+- [ ] Build the add-in, the demo and the starter workbook from that SHA; include the required packaged harness in the first two.
+- [ ] Reopen and compile each final package; run standard and UI-smoke packs in the add-in and the demo workbook.
 - [ ] Complete the manual records; compute final sizes and hashes.
 - [ ] Prepare and complete JSON; validate before tagging.
 - [ ] Tag that exact certified commit; upload those same bytes without rebuilding.
@@ -81,23 +81,24 @@ Exit code and output:
 
 ## 3. Assets and per-host environments
 
-Both records are required in `assets`; store final files in `release-assets/`.
+All three records are required in `assets` (the starter from v1.4.0); store final
+files in `release-assets/`.
 
-| Field | Add-in | Demo |
-| --- | --- | --- |
-| `host` | `xlam` | `xlsm` |
-| `filename` | `DATETIMEPICKER.vX.Y.Z.xlam` | `DATETIMEPICKER-demo-vX.Y.Z.xlsm` |
-| `candidate_sha` | <!-- same candidate --> | <!-- same candidate --> |
-| `size` | <!-- integer bytes > 0 --> | <!-- integer bytes > 0 --> |
-| `sha256` | <!-- final file digest --> | <!-- final file digest --> |
-| `compile` | <!-- PASS required --> | <!-- PASS required --> |
-| `environment.excel` | <!-- product/version/build --> | <!-- --> |
-| `environment.windows` | <!-- edition/version/build --> | <!-- --> |
-| `environment.bitness` | <!-- --> | <!-- --> |
-| `environment.scaling` | <!-- --> | <!-- --> |
-| `environment.monitors` | <!-- --> | <!-- --> |
-| `environment.load_mode` | <!-- actual load/startup route --> | <!-- --> |
-| `environment.other_addins` | <!-- explicit none or list --> | <!-- --> |
+| Field | Add-in | Demo | Starter |
+| --- | --- | --- | --- |
+| `host` | `xlam` | `xlsm` | `starter` |
+| `filename` | `DATETIMEPICKER.vX.Y.Z.xlam` | `DATETIMEPICKER-demo-vX.Y.Z.xlsm` | `DATETIMEPICKER-starter-vX.Y.Z.xlsm` |
+| `candidate_sha` | <!-- same candidate --> | <!-- same candidate --> | <!-- same candidate --> |
+| `size` | <!-- integer bytes > 0 --> | <!-- integer bytes > 0 --> | <!-- integer bytes > 0 --> |
+| `sha256` | <!-- final file digest --> | <!-- final file digest --> | <!-- final file digest --> |
+| `compile` | <!-- PASS required --> | <!-- PASS required --> | <!-- PASS required --> |
+| `environment.excel` | <!-- product/version/build --> | <!-- --> | <!-- --> |
+| `environment.windows` | <!-- edition/version/build --> | <!-- --> | <!-- --> |
+| `environment.bitness` | <!-- --> | <!-- --> | <!-- --> |
+| `environment.scaling` | <!-- --> | <!-- --> | not recorded |
+| `environment.monitors` | <!-- --> | <!-- --> | not recorded |
+| `environment.load_mode` | <!-- actual load/startup route --> | <!-- --> | <!-- --> |
+| `environment.other_addins` | <!-- explicit none or list --> | <!-- --> | not recorded |
 
 User manual PDF, rendered by `tools/render_manual.py` from `docs/USER_MANUAL.md`
 at the candidate. This record is not validated by `check_release.py`:
@@ -115,6 +116,10 @@ pair, Ribbon XML, relationships and custom images. The packaged harness includes
 the ten `test/M_cDP_Test*.bas` modules and `demo/test/M_DEMO_TEST.bas` as specified in
 `tools/vba-projects.json`; their absence
 cannot be replaced by a different smoke test. Remove no harness after testing.
+The starter workbook has no harness: its record holds `package_checks` instead of
+the two packs, each `PASS`, from `tools/Build-Starter.cmd`: `starts_on_open`,
+`opens_on_start`, `macros_run`, `picker_opens`, `picker_closes` and
+`stops_on_close`.
 
 ## 4. Packaged regression evidence
 
@@ -188,7 +193,7 @@ Retain source/build logs and disclose these boundaries in the release notes.
 
 ## 7. Sign-off
 
-- [ ] All required JSON fields are filled from evidence; both hosts are present.
+- [ ] All required JSON fields are filled from evidence; every package is present.
 - [ ] The static report and separate Ribbon check describe the exact candidate.
 - [ ] Every manual gap has an explicit acceptance and is disclosed.
 - [ ] Tag target, tested sources, packages and evidence have one candidate identity.
