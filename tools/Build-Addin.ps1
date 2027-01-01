@@ -161,6 +161,9 @@ $xlOpenXMLAddIn = 55
 $xlOpenXMLWorkbookMacroEnabled = 52
 $xlSheetVeryHidden = 2
 $xlLeft = -4131
+$xlYearCode = 19
+$xlMonthCode = 20
+$xlDayCode = 21
 $msoAutomationSecurityLow = 1
 $demoSheetName = "DATE PICKER DEMO"
 $startSheetName = "Start"
@@ -456,13 +459,18 @@ function Write-StarterSheet {
         $Sheet.Cells.Item($row, 2).Font.Bold = $true
     }
     $Sheet.Cells.Item(2, 2).Font.Size = 16
-    # The format codes of some Excel languages are not the English ones, so the
-    # date format is tried on a known date before the cell is left empty.
+    # The letters of a date format depend on the regional settings (Italian uses
+    # a and g for year and day), and "yyyy-mm-dd" is not understood everywhere.
+    # Excel is asked for its letters, and the format is tried on a known date
+    # before the cell is left empty. The file stores a language-neutral format.
     $dateCell = $Sheet.Cells.Item(7, 2)
-    $dateCell.NumberFormat = "yyyy-mm-dd"
+    $letters = @($script:xlYearCode, $script:xlMonthCode, $script:xlDayCode |
+        ForEach-Object { [string]$Sheet.Application.International($_) })
+    $dateFormat = ($letters[0] * 4) + "-" + ($letters[1] * 2) + "-" + ($letters[2] * 2)
+    $dateCell.NumberFormatLocal = $dateFormat
     $dateCell.Value2 = 46023
     if ([string]$dateCell.Text -ne "2026-01-01") {
-        throw "The date cell of '$($script:starterSheetName)' shows '$($dateCell.Text)' for 2026-01-01: its date format was not understood"
+        throw "The date cell of '$($script:starterSheetName)' shows '$($dateCell.Text)' for 2026-01-01 with the format '$dateFormat'"
     }
     [void]$dateCell.ClearContents()
     $dateCell.HorizontalAlignment = $script:xlLeft

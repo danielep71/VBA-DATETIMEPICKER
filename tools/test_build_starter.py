@@ -80,6 +80,16 @@ class StarterBuildTests(unittest.TestCase):
         self.assertIn('if ([string]$dateCell.Text -ne "2026-01-01") {', note)
         self.assertLess(note.index("$dateCell.Text -ne"), note.index("$dateCell.ClearContents()"))
 
+    def test_date_format_uses_the_letters_of_the_running_excel(self) -> None:
+        start = self.code.index("function Write-StarterSheet {")
+        note = self.code[start:self.code.index("function Set-PackageCheck {", start)]
+        for name, value in (("xlYearCode", 19), ("xlMonthCode", 20), ("xlDayCode", 21)):
+            self.assertIn(f"${name} = {value}\n", self.code)
+            self.assertIn(f"$script:{name}", note)
+        self.assertIn("$Sheet.Application.International($_)", note)
+        self.assertIn("$dateCell.NumberFormatLocal = $dateFormat", note)
+        self.assertNotRegex(note, r"\.NumberFormat\s*=")
+
     def test_checks_are_those_the_release_requires(self) -> None:
         expected = ", ".join(f'"{name}"' for name in check_release.STARTER_CHECKS)
         self.assertIn(f"    $expectedChecks = @({expected})", self.code)
