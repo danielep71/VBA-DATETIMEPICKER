@@ -524,3 +524,7 @@ snapshot_date,rank,referrer,count,uniques
 2026-12-31,1,Google,18,13
 2026-12-31,2,github.com,8,8
 2026-12-31,3,danielep71.github.io,6,5
+2027-01-01,1,Google,16,11
+2027-01-01,2,github.com,9,9
+2027-01-01,3,danielep71.github.io,8,7
+2027-01-01,4,chatgpt.com,1,1
