@@ -345,6 +345,12 @@ Use only the categories needed by a release.
   The tool test that compares the Dependabot target with CONTRIBUTING no
   longer names a release branch of its own, so it needs no edit at the next
   cycle.
+- README names `v1.3.0` as the published release, with its certified figures. It
+  still said that the release was in preparation. The user manual now describes
+  `v1.4.0` and lists what differs in `v1.3.0`, INSTALLATION names the components
+  that an upgrade adds, and README explains why `v1.3.0` can report another copy
+  when only one is open
+  ([#220](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/220)).
 - README no longer says that the classification of the public surface is
   outstanding, and its certification environment includes `v1.3.0`
   ([#25](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/25)).
