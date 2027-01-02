@@ -268,7 +268,10 @@ Use only the categories needed by a release.
   ([#29](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/29)). The day
   numbers, the footer, the month and year views and the settings took their text
   color from Windows while their background was always white, so the text turned
-  white on white. The text is now black in every theme; in a normal theme nothing
+  white on white. In such a theme Excel also fills transparent labels with their
+  background color, which was white, so the header arrows, the year, the weekday
+  names and the selected day disappeared. The text is now black in every theme
+  and each label has the color of what it covers; in a normal theme nothing
   changes. The days outside the month are slightly darker, for a contrast of at
   least 4.5 : 1.
 - The cover of the demo workbook fills the window

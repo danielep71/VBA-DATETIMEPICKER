@@ -16,7 +16,7 @@ This is not a claim of conformance with WCAG or any other standard.
 | Keyboard only | Every command of the picker, except moving its window | Regression suites `FormKeys` and `UISmoke`; real key presses by hand |
 | Visible focus | The highlighted day, month or year; the focus Windows draws in the settings | By hand |
 | States without color | Today, selected, outside-month, disabled and weekend days | By hand |
-| Windows High Contrast | The picker stays readable and keeps its own colors. It does not take the colors of the theme | `UISmoke` checks that no text depends on a Windows color; the result by hand |
+| Windows High Contrast | The picker stays readable and keeps its own colors. It does not take the colors of the theme | `UISmoke` checks that no color depends on Windows and that every text can be told from its own background; the result by hand |
 | Display scale | 100%, 125%, 150% and 200% | By hand |
 | Monitors with different scales | Opening the picker on each monitor | By hand |
 | Screen readers | Not supported. See [Screen readers](#screen-readers) | Not tested |
@@ -120,8 +120,13 @@ Disabled days are not in the list: Windows chooses their colors.
 
 The picker keeps its own colors in a High Contrast theme: dark text on white, and
 white text on blue. Text and background are both fixed, so neither can
-disappear. Before `v1.4.0` the text followed Windows while the background stayed
-white, so in a dark theme the day numbers could not be read.
+disappear. Before `v1.4.0` parts of the picker could not be read in a dark theme:
+
+- the day numbers followed Windows and turned white on a white background;
+- in such a theme Excel fills every transparent label with its background color.
+  That color was white, so the arrows, the year, the weekday names and the
+  selected day were white on white. Each label now has the color of what it
+  covers.
 
 Windows still draws the square of a check box, the arrow of the first-day list
 and the disabled days. Colors that follow the theme are planned with the color

@@ -1611,11 +1611,13 @@ Private Sub TST_DP_UISmoke_AssertFixedColors()
 '                   ASSERT THE PICKER TEXT USES FIXED COLORS
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Checks that no text of the open picker takes its color from Windows
+'   Checks that the text of the open picker can be read in any Windows theme
 '
 ' WHY THIS EXISTS
-'   The backgrounds are fixed. A text color taken from Windows turns white in a
-'   dark High Contrast theme and disappears on the white calendar (#29)
+'   A text color taken from Windows turns white in a dark High Contrast theme
+'   and disappears on the white calendar. In such a theme Excel also fills a
+'   transparent label with its own BackColor, so white text on a label that
+'   kept a white BackColor disappears too (#29)
 '
 ' INPUTS
 '   None
@@ -1624,18 +1626,21 @@ Private Sub TST_DP_UISmoke_AssertFixedColors()
 '   Nothing
 '
 ' BEHAVIOR
-'   Reads the text color of every check box, ComboBox and label with a caption
-'   and records the names of those that use a system color
+'   Reads the text color and the background color of every check box, ComboBox
+'   and label with a caption. Records the names of those that use a system
+'   color, and of those whose two colors differ too little
 '
 ' ERROR POLICY
 '   Errors reach the calling suite
 '
 ' DEPENDENCIES
 '   M_FormBridge_GetLoadedForm
+'   TST_DP_UISmoke_ContrastRatio
 '
 ' NOTES
 '   MSForms marks a system color with the high bit, so its value is negative.
-'   The settings panel must have been opened once, which creates its controls
+'   The settings panel must have been opened once, which creates its controls.
+'   Three to one is the WCAG limit for icons and large text
 '
 ' Author: Daniele Penza
 ' Updated: 2027-01-02
@@ -1644,19 +1649,22 @@ Private Sub TST_DP_UISmoke_AssertFixedColors()
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const MIN_CONTRAST      As Double = 3       'Lowest accepted contrast ratio
+
     Dim PickerForm          As Object           'Open picker
     Dim FormControl         As Object           'Control of the picker
-    Dim SystemColorNames    As String           'Controls that use a system text color
+    Dim SystemColorNames    As String           'Controls that use a system color
+    Dim LowContrastNames    As String           'Controls with too little contrast
     Dim ShowsText           As Boolean          'True when the control shows text
     Dim TextControlCount    As Long             'Controls checked
 
 '-------------------------------------------------------------------------------
-' COLLECT SYSTEM COLORS
+' CHECK COLORS
 '-------------------------------------------------------------------------------
     'Get the open picker
         Set PickerForm = M_FormBridge_GetLoadedForm("UF_DatePicker")
         If PickerForm Is Nothing Then Exit Sub
-    'Collect the controls whose text color follows Windows
+    'Check both colors of every control that shows text
         For Each FormControl In PickerForm.Controls
             Select Case VBA.TypeName(FormControl)
                 Case "Label", "CheckBox"
@@ -1669,8 +1677,11 @@ Private Sub TST_DP_UISmoke_AssertFixedColors()
             End Select
             If ShowsText Then
                 TextControlCount = TextControlCount + 1
-                If FormControl.ForeColor < 0 Then
+                If FormControl.ForeColor < 0 Or FormControl.BackColor < 0 Then
                     SystemColorNames = SystemColorNames & " " & FormControl.Name
+                ElseIf TST_DP_UISmoke_ContrastRatio(FormControl.ForeColor, FormControl.BackColor) _
+                    < MIN_CONTRAST Then
+                    LowContrastNames = LowContrastNames & " " & FormControl.Name
                 End If
             End If
         Next FormControl
@@ -1678,12 +1689,135 @@ Private Sub TST_DP_UISmoke_AssertFixedColors()
 '-------------------------------------------------------------------------------
 ' ASSERT RESULT
 '-------------------------------------------------------------------------------
-    'Prove that the controls were visited and that none uses a system color
+    'Prove that the controls were visited and that every one can be read
         TST_DP_AssertTrue "The picker text controls are visited", TextControlCount > DP_DAY_LABEL_COUNT
         TST_DP_AssertEqualsString "No picker text depends on a Windows color", _
             VBA.vbNullString, VBA.Trim$(SystemColorNames)
+        TST_DP_AssertEqualsString "Every picker text differs from its own background", _
+            VBA.vbNullString, VBA.Trim$(LowContrastNames)
 
 End Sub
+
+Private Function TST_DP_UISmoke_ContrastRatio( _
+    ByVal FirstColor As Long, _
+    ByVal SecondColor As Long) As Double
+'
+'-------------------------------------------------------------------------------
+'                            GET THE CONTRAST RATIO
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the WCAG 2 contrast ratio of two fixed colors
+'
+' WHY THIS EXISTS
+'   Two colors can differ and still be unreadable together
+'
+' INPUTS
+'   FirstColor, SecondColor
+'     RGB colors; not system colors
+'
+' RETURNS
+'   A value from 1, no contrast, to 21, black on white
+'
+' BEHAVIOR
+'   Compares the relative luminance of the two colors
+'
+' ERROR POLICY
+'   Errors reach the caller
+'
+' DEPENDENCIES
+'   TST_DP_UISmoke_Luminance
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim FirstLuminance      As Double           'Relative luminance of FirstColor
+    Dim SecondLuminance     As Double           'Relative luminance of SecondColor
+
+'-------------------------------------------------------------------------------
+' RETURN RATIO
+'-------------------------------------------------------------------------------
+    'Divide the lighter color by the darker one
+        FirstLuminance = TST_DP_UISmoke_Luminance(FirstColor)
+        SecondLuminance = TST_DP_UISmoke_Luminance(SecondColor)
+        If FirstLuminance >= SecondLuminance Then
+            TST_DP_UISmoke_ContrastRatio = (FirstLuminance + 0.05) / (SecondLuminance + 0.05)
+        Else
+            TST_DP_UISmoke_ContrastRatio = (SecondLuminance + 0.05) / (FirstLuminance + 0.05)
+        End If
+
+End Function
+
+Private Function TST_DP_UISmoke_Luminance(ByVal RgbColor As Long) As Double
+
+'
+'-------------------------------------------------------------------------------
+'                          GET THE RELATIVE LUMINANCE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the WCAG 2 relative luminance of one fixed color
+'
+' WHY THIS EXISTS
+'   The contrast ratio is defined on it
+'
+' INPUTS
+'   RgbColor
+'     RGB color; not a system color
+'
+' RETURNS
+'   A value from 0, black, to 1, white
+'
+' BEHAVIOR
+'   Converts the red, green and blue parts to linear light and adds them with
+'   their weights
+'
+' ERROR POLICY
+'   Errors reach the caller
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim PartIndex           As Long             '0 red, 1 green, 2 blue
+    Dim PartValue           As Double           'Color part from 0 to 1
+    Dim Luminance           As Double           'Weighted sum of the parts
+
+'-------------------------------------------------------------------------------
+' ADD PARTS
+'-------------------------------------------------------------------------------
+    'Read red, green and blue from the low byte up
+        For PartIndex = 0 To 2
+            PartValue = ((RgbColor \ VBA.CLng(256 ^ PartIndex)) Mod 256) / 255
+            If PartValue <= 0.03928 Then
+                PartValue = PartValue / 12.92
+            Else
+                PartValue = ((PartValue + 0.055) / 1.055) ^ 2.4
+            End If
+            Luminance = Luminance + PartValue * VBA.Choose(PartIndex + 1, 0.2126, 0.7152, 0.0722)
+        Next PartIndex
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the weighted sum
+        TST_DP_UISmoke_Luminance = Luminance
+
+End Function
 
 '
 '-------------------------------------------------------------------------------

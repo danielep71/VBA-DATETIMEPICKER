@@ -164,6 +164,10 @@ Attribute VB_Exposed = False
 '
 '   This is UserForm code-behind. Paste it into UF_DatePicker
 '
+'   In a Windows High Contrast theme Excel fills a transparent label with its
+'   BackColor. Every transparent label and check box therefore carries the color
+'   of what it covers, and a change of that color changes both (#29)
+'
 ' UPDATED
 '   2027-01-05
 '-------------------------------------------------------------------------------
@@ -3108,7 +3112,7 @@ Private Sub UF_Header_BuildLabels()
 '   Font properties
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3187,6 +3191,7 @@ Private Sub UF_Header_BuildLabels()
             .Width = DP_HEADER_MONTH_WIDTH
             .Height = DP_HEADER_MONTH_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_HEADER_BACK_COLOR
             .ForeColor = DP_HEADER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -3232,6 +3237,7 @@ Private Sub UF_Header_BuildLabels()
             .Width = DP_HEADER_YEAR_WIDTH
             .Height = DP_HEADER_YEAR_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_HEADER_BACK_COLOR
             .ForeColor = DP_HEADER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -3284,6 +3290,7 @@ Private Sub UF_Header_BuildLabels()
             .Width = DP_HEADER_YEAR_ARROW_WIDTH
             .Height = DP_HEADER_YEAR_ARROW_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_HEADER_BACK_COLOR
             .ForeColor = DP_HEADER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -3336,6 +3343,7 @@ Private Sub UF_Header_BuildLabels()
             .Width = DP_HEADER_YEAR_ARROW_WIDTH
             .Height = DP_HEADER_YEAR_ARROW_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_HEADER_BACK_COLOR
             .ForeColor = DP_HEADER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -3388,6 +3396,7 @@ Private Sub UF_Header_BuildLabels()
             .Width = DP_HEADER_MONTH_ARROW_WIDTH
             .Height = DP_HEADER_MONTH_ARROW_HEIGHT - 5
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_HEADER_BACK_COLOR
             .ForeColor = DP_HEADER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -3440,6 +3449,7 @@ Private Sub UF_Header_BuildLabels()
             .Width = DP_HEADER_MONTH_ARROW_WIDTH
             .Height = DP_HEADER_MONTH_ARROW_HEIGHT - 5
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_HEADER_BACK_COLOR
             .ForeColor = DP_HEADER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -3492,6 +3502,7 @@ Private Sub UF_Header_BuildLabels()
             .Width = DP_HEADER_SETTINGS_ICON_WIDTH
             .Height = DP_HEADER_SETTINGS_ICON_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_HEADER_BACK_COLOR
             .ForeColor = DP_HEADER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -4350,7 +4361,7 @@ Public Sub UF_WeekdayRow_Build()
 '   without the form (#60)
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4425,6 +4436,7 @@ Public Sub UF_WeekdayRow_Build()
                 .Width = DP_DOW_LABEL_WIDTH
                 .Height = DP_DOW_LABEL_HEIGHT
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_HEADER_BACK_COLOR
                 .ForeColor = DP_HEADER_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -5591,7 +5603,7 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
 '   built and should not be repeated during high-frequency hover handling
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -5732,6 +5744,7 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
                 .SpecialEffect = fmSpecialEffectFlat
             End With
             'Apply selected text formatting
+            TextLabel.BackColor = DP_DAY_SELECTED_BACK_COLOR
             TextLabel.ForeColor = DP_DAY_SELECTED_FORE_COLOR
             'Store the current hovered day-cell index
             mHoveredDayCellIndex = DayIndex
@@ -5750,6 +5763,8 @@ Public Sub UF_DayCell_HoverApply(ByVal LabelName As String)
             .BorderColor = DP_DAY_HOVER_BORDER_COLOR
             .SpecialEffect = fmSpecialEffectFlat
         End With
+    'Give the text the color of the hover background
+        TextLabel.BackColor = DP_DAY_HOVER_BACK_COLOR
     'Restore readable text color on light hover background
         If CellState.IsOutsideMonth Then
             TextLabel.ForeColor = DP_DAY_OUTSIDE_MONTH_FORE_COLOR
@@ -5862,7 +5877,7 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
 '   checks it without the form (#60)
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -5962,6 +5977,8 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
                 .BorderStyle = fmBorderStyleSingle
                 .BorderColor = DP_DAY_TODAY_BORDER_COLOR
             End With
+            'Give the text the color of the cell
+            Lbl_Text.BackColor = DP_DAY_TODAY_BACK_COLOR
         End If
 
 '-------------------------------------------------------------------------------
@@ -5975,6 +5992,7 @@ Private Sub UF_DayCell_ApplyDateStateFast( _
                 .BorderColor = DP_DAY_SELECTED_BACK_COLOR
             End With
             'Apply selected text formatting
+            Lbl_Text.BackColor = DP_DAY_SELECTED_BACK_COLOR
             Lbl_Text.ForeColor = DP_DAY_SELECTED_FORE_COLOR
         End If
 
@@ -6036,7 +6054,7 @@ Private Sub UF_DayCell_HoverReset()
 '   missing
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6153,6 +6171,7 @@ Private Sub UF_DayCell_HoverReset()
         If Not TextLabel Is Nothing Then
             With TextLabel
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_DAY_NORMAL_BACK_COLOR
                 .ForeColor = DP_DAY_NORMAL_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .BorderColor = DP_DAY_NORMAL_BACK_COLOR
@@ -6695,7 +6714,7 @@ Private Sub UF_Footer_BuildLabels()
 '   should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6836,6 +6855,7 @@ Private Sub UF_Footer_BuildLabels()
             .Width = DP_FOOTER_ICON_WIDTH
             .Height = DP_FOOTER_ICON_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_FOOTER_BACK_COLOR
             .ForeColor = DP_FOOTER_ICON_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -6871,6 +6891,7 @@ Private Sub UF_Footer_BuildLabels()
             .Width = DP_FOOTER_TODAY_CAPTION_WIDTH
             .Height = DP_FOOTER_TODAY_CAPTION_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_FOOTER_BACK_COLOR
             .ForeColor = DP_FOOTER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -6906,6 +6927,7 @@ Private Sub UF_Footer_BuildLabels()
             .Width = DP_FOOTER_TODAY_VALUE_WIDTH
             .Height = DP_FOOTER_TODAY_VALUE_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_FOOTER_BACK_COLOR
             .ForeColor = DP_FOOTER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -6921,6 +6943,8 @@ Private Sub UF_Footer_BuildLabels()
         TodayLabel.Caption = M_Caption_GetDate(VBA.Date, gDP_UseLocalNames)
     'Move the Today value label to the front
         TodayLabel.ZOrder 0
+    'Keep the Today icon above the text labels, which overlap its right edge
+        TodayIconLabel.ZOrder 0
     'Create the Today value click / hover hook
         Set LabelHook = New cDatePickerLabelHook
     'Connect the Today value to the write-today action
@@ -6941,6 +6965,7 @@ Private Sub UF_Footer_BuildLabels()
             .Width = DP_FOOTER_ICON_WIDTH
             .Height = DP_FOOTER_ICON_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_FOOTER_BACK_COLOR
             .ForeColor = DP_FOOTER_ICON_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -6976,6 +7001,7 @@ Private Sub UF_Footer_BuildLabels()
             .Width = DP_FOOTER_TIME_CAPTION_WIDTH
             .Height = DP_FOOTER_TIME_CAPTION_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_FOOTER_BACK_COLOR
             .ForeColor = DP_FOOTER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -7013,6 +7039,7 @@ Private Sub UF_Footer_BuildLabels()
             .Width = DP_FOOTER_TIME_VALUE_WIDTH
             .Height = DP_FOOTER_TIME_VALUE_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_FOOTER_BACK_COLOR
             .ForeColor = DP_FOOTER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -7028,6 +7055,8 @@ Private Sub UF_Footer_BuildLabels()
         TimeLabel.Caption = VBA.Format$(VBA.Time, "hh:nn:ss")
     'Move the Time value label to the front
         TimeLabel.ZOrder 0
+    'Keep the Time icon above the text labels, which overlap its right edge
+        TimeIconLabel.ZOrder 0
     'Create the Time value click / hover hook
         Set LabelHook = New cDatePickerLabelHook
     'Connect the Time value to the write-now action
@@ -7105,7 +7134,7 @@ Private Sub UF_Footer_BuildSettingsArea()
 '   should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -7193,6 +7222,7 @@ Private Sub UF_Footer_BuildSettingsArea()
             .Width = DP_FOOTER_SETTINGS_ICON_WIDTH
             .Height = DP_FOOTER_SETTINGS_ICON_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_FOOTER_BACK_COLOR
             .ForeColor = DP_FOOTER_ICON_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -7319,7 +7349,7 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
 '   Caption and value labels are required for Today and Time only
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -7486,6 +7516,7 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
     'Apply hover formatting to the footer icon
         With IconLabel
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_FOOTER_HALO_BACK_COLOR
             .ForeColor = DP_FOOTER_HOVER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -7498,6 +7529,7 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
         If Not CaptionLabel Is Nothing Then
             With CaptionLabel
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_FOOTER_HALO_BACK_COLOR
                 .ForeColor = DP_FOOTER_HOVER_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -7511,6 +7543,7 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
         If Not ValueLabel Is Nothing Then
             With ValueLabel
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_FOOTER_HALO_BACK_COLOR
                 .ForeColor = DP_FOOTER_HOVER_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -7520,8 +7553,6 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
 '-------------------------------------------------------------------------------
 ' RESTORE FRONT LAYER
 '-------------------------------------------------------------------------------
-    'Move the footer icon above the halo
-        IconLabel.ZOrder 0
     'Move the footer caption above the halo when present
         If Not CaptionLabel Is Nothing Then
             CaptionLabel.ZOrder 0
@@ -7530,6 +7561,8 @@ Public Sub UF_Footer_HoverApply(ByVal LabelName As String)
         If Not ValueLabel Is Nothing Then
             ValueLabel.ZOrder 0
         End If
+    'Move the footer icon above the text labels, which overlap its right edge
+        IconLabel.ZOrder 0
 
 '-------------------------------------------------------------------------------
 ' STORE HOVER STATE
@@ -7607,7 +7640,7 @@ Private Sub UF_Footer_HoverReset()
 '   called from high-frequency mouse movement paths
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -7693,6 +7726,7 @@ Private Sub UF_Footer_HoverReset()
         If Not IconLabel Is Nothing Then
             With IconLabel
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_FOOTER_BACK_COLOR
                 .ForeColor = DP_FOOTER_ICON_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -7706,6 +7740,7 @@ Private Sub UF_Footer_HoverReset()
         If Not CaptionLabel Is Nothing Then
             With CaptionLabel
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_FOOTER_BACK_COLOR
                 .ForeColor = DP_FOOTER_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -7719,6 +7754,7 @@ Private Sub UF_Footer_HoverReset()
         If Not ValueLabel Is Nothing Then
             With ValueLabel
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_FOOTER_BACK_COLOR
                 .ForeColor = DP_FOOTER_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -8040,6 +8076,7 @@ Private Sub UF_PickerPanel_Build()
                 .Width = ItemBgLabel.Width
                 .Height = DP_PICKER_ITEM_TEXT_HEIGHT
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_PICKER_ITEM_BACK_COLOR
                 .ForeColor = DP_PICKER_ITEM_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -8493,6 +8530,7 @@ Private Sub UF_PickerPanel_ShowMonths()
                 .Width = ItemBgLabel.Width
                 .Height = DP_PICKER_ITEM_TEXT_HEIGHT
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_PICKER_ITEM_BACK_COLOR
                 .ForeColor = DP_PICKER_ITEM_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -8528,6 +8566,7 @@ Private Sub UF_PickerPanel_ShowMonths()
                     .BorderColor = DP_DAY_SELECTED_BACK_COLOR
                 End With
                 'Apply selected-month text formatting
+                ItemLabel.BackColor = DP_DAY_SELECTED_BACK_COLOR
                 ItemLabel.ForeColor = DP_DAY_SELECTED_FORE_COLOR
             End If
         Next Index
@@ -8840,6 +8879,7 @@ Private Sub UF_PickerPanel_PopulateYears()
                 .Width = ItemBgLabel.Width
                 .Height = DP_PICKER_ITEM_TEXT_HEIGHT
                 .BackStyle = fmBackStyleTransparent
+                .BackColor = DP_PICKER_ITEM_BACK_COLOR
                 .ForeColor = DP_PICKER_ITEM_FORE_COLOR
                 .BorderStyle = fmBorderStyleNone
                 .SpecialEffect = fmSpecialEffectFlat
@@ -8876,6 +8916,7 @@ Private Sub UF_PickerPanel_PopulateYears()
                     .BorderColor = DP_DAY_SELECTED_BACK_COLOR
                 End With
                 'Apply selected-year text formatting
+                ItemLabel.BackColor = DP_DAY_SELECTED_BACK_COLOR
                 ItemLabel.ForeColor = DP_DAY_SELECTED_FORE_COLOR
             End If
 
@@ -9088,6 +9129,7 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
                 .SpecialEffect = fmSpecialEffectFlat
             End With
             'Apply selected picker-item text formatting
+            ItemLabel.BackColor = DP_DAY_SELECTED_BACK_COLOR
             ItemLabel.ForeColor = DP_DAY_SELECTED_FORE_COLOR
             'Store the current hovered picker item index
             mHoveredPickerItemIndex = ItemIndex
@@ -9105,6 +9147,7 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
             .SpecialEffect = fmSpecialEffectFlat
         End With
     'Apply normal picker item text color
+        ItemLabel.BackColor = DP_PICKER_ITEM_HOVER_BACK_COLOR
         ItemLabel.ForeColor = DP_PICKER_ITEM_FORE_COLOR
 
 '-------------------------------------------------------------------------------
@@ -9286,6 +9329,7 @@ Private Sub UF_PickerPanel_HoverReset()
     'Restore the normal picker-item text state
         With ItemLabel
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_PICKER_ITEM_BACK_COLOR
             .ForeColor = DP_PICKER_ITEM_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -9303,6 +9347,7 @@ Private Sub UF_PickerPanel_HoverReset()
                 .BorderColor = DP_DAY_SELECTED_BACK_COLOR
             End With
             'Apply selected picker-item text formatting
+            ItemLabel.BackColor = DP_DAY_SELECTED_BACK_COLOR
             ItemLabel.ForeColor = DP_DAY_SELECTED_FORE_COLOR
         End If
 
@@ -9626,10 +9671,12 @@ Private Sub UF_PickerCursor_Paint()
             If mPickerTextLabels(Index).Tag = VBA.CStr(mPickerCursorValue) Then
                 mPickerBackLabels(Index).BackColor = DP_DAY_SELECTED_BACK_COLOR
                 mPickerBackLabels(Index).BorderColor = DP_DAY_SELECTED_BACK_COLOR
+                mPickerTextLabels(Index).BackColor = DP_DAY_SELECTED_BACK_COLOR
                 mPickerTextLabels(Index).ForeColor = DP_DAY_SELECTED_FORE_COLOR
             Else
                 mPickerBackLabels(Index).BackColor = DP_PICKER_ITEM_BACK_COLOR
                 mPickerBackLabels(Index).BorderColor = DP_PICKER_ITEM_BORDER_COLOR
+                mPickerTextLabels(Index).BackColor = DP_PICKER_ITEM_BACK_COLOR
                 mPickerTextLabels(Index).ForeColor = DP_PICKER_ITEM_FORE_COLOR
             End If
         Next Index
@@ -10066,6 +10113,7 @@ Private Sub UF_SettingsPanel_Build()
             .Width = DP_SETTINGS_TITLE_WIDTH
             .Height = DP_SETTINGS_TITLE_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_SETTINGS_PANEL_BACK_COLOR
             .ForeColor = DP_HEADER_BACK_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -10098,6 +10146,7 @@ Private Sub UF_SettingsPanel_Build()
             .Width = DP_SETTINGS_SAVE_WIDTH
             .Height = DP_SETTINGS_SAVE_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_SETTINGS_PANEL_BACK_COLOR
             .ForeColor = DP_SETTINGS_HEADER_ICON_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -10144,6 +10193,7 @@ Private Sub UF_SettingsPanel_Build()
             .Width = DP_SETTINGS_HEADER_ICON_WIDTH
             .Height = DP_SETTINGS_HEADER_ICON_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_SETTINGS_PANEL_BACK_COLOR
             .ForeColor = DP_SETTINGS_HEADER_ICON_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -10270,6 +10320,7 @@ Private Sub UF_SettingsPanel_Build()
             .Width = DP_SETTINGS_FIRSTDAY_LABEL_WIDTH
             .Height = DP_SETTINGS_FIRSTDAY_LABEL_HEIGHT
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_SETTINGS_PAGE_BACK_COLOR
             .ForeColor = DP_FOOTER_FORE_COLOR
             .BorderStyle = fmBorderStyleNone
             .SpecialEffect = fmSpecialEffectFlat
@@ -12843,6 +12894,7 @@ Private Sub UF_SettingsCheckBox_Format( _
             .Height = DP_SETTINGS_CHECKBOX_HEIGHT
             .AutoSize = False
             .BackStyle = fmBackStyleTransparent
+            .BackColor = DP_SETTINGS_PAGE_BACK_COLOR
             .ForeColor = DP_FOOTER_FORE_COLOR
             .TripleState = False
             .SpecialEffect = fmSpecialEffectFlat
