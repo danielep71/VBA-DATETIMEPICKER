@@ -414,8 +414,9 @@ DP_Demo_CreateDemoSheet
 The released demo workbook opens on a **Start** sheet: a cover with the
 version and source commit of the build, links to the project, its Releases page
 and the user manual, and, when macros are disabled, a line saying that the
-picker needs them. With macros enabled, the cover is zoomed to fill the
-window. Its demo sheet is hidden until you choose
+picker needs them. The cover fills the window at any size and proportions, and
+with macros enabled its text is zoomed to the window. Its demo sheet is hidden
+until you choose
 **Home → Date / Time Picker → Demo** (the drop-down part of **Show Picker**).
 
 ## Option 4 — install the `.xlam`
