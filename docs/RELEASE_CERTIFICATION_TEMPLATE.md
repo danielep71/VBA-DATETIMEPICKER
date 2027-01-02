@@ -166,6 +166,14 @@ never recast a failed test as NOT RUN. Accepted gaps yield `pass_with_limitation
 | `packaged-entry-paths` | keyboard, context menu, grid, Ribbon, startup; visuals/images and callbacks in both packages | <!-- --> | <!-- --> | <!-- --> |
 | `ribbon-image-provenance` | tracked image sources and redistribution evidence, distinct from visual rendering | <!-- --> | <!-- --> | <!-- --> |
 
+From `v1.4.0`, also repeat the manual record of
+[ACCESSIBILITY.md](ACCESSIBILITY.md#manual-record) on the candidate packages and
+paste it here. It is not one of the six names and the validator does not read it.
+
+```text
+Accessibility and display-scaling record:
+```
+
 ## 6. Validation and publication
 
 ```sh

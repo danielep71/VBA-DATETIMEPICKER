@@ -145,6 +145,32 @@ class LabelHookBindingTests(unittest.TestCase):
                                     "must be UF_PickerPanel_HandleAction"])
 
 
+class KeyHookBindingTests(unittest.TestCase):
+    """The form declares the member the key hook calls by name (#29)."""
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def findings(self, old: str = "", new: str = "") -> list[str]:
+        texts = {path: (self.ROOT / path).read_bytes().decode("cp1252")
+                 for path in (check_source.KEY_HOOK, check_source.LABEL_FORM)}
+        if old:
+            self.assertIn(old, texts[check_source.LABEL_FORM])
+            texts[check_source.LABEL_FORM] = texts[check_source.LABEL_FORM].replace(old, new, 1)
+        return check_source.key_hook_binding_findings(texts)
+
+    def test_repository_binding_passes(self) -> None:
+        self.assertEqual(self.findings(), [])
+
+    def test_private_member_is_reported(self) -> None:
+        self.assertEqual(
+            self.findings("Public Function UF_Form_HandleKey(", "Private Function UF_Form_HandleKey("),
+            [f"{check_source.LABEL_FORM}: the key member UF_Form_HandleKey must be a Public Function "
+             "As Boolean with 3 parameters"])
+
+    def test_missing_parameter_is_reported(self) -> None:
+        self.assertEqual(len(self.findings("    ByVal Shift As Integer, _\r\n    Optional ByVal ControlName",
+                                           "    Optional ByVal ControlName")), 1)
+
+
 class FormResourceTests(unittest.TestCase):
     """check_source rejects each UserForm resource defect it claims to detect (#15)."""
     FORM = "src/forms/UF_X.frm"

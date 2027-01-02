@@ -3687,7 +3687,13 @@
         "DP_FormKey_ShowMonths = 9",
         "DP_FormKey_ShowYears = 10",
         "DP_FormKey_Today = 11",
-        "DP_FormKey_Now = 12"
+        "DP_FormKey_Now = 12",
+        "DP_FormKey_ShowSettings = 13",
+        "DP_FormKey_MovePickerItem = 14",
+        "DP_FormKey_ChoosePickerItem = 15",
+        "DP_FormKey_MoveSettingsFocus = 16",
+        "DP_FormKey_MoveSettingsPage = 17",
+        "DP_FormKey_SaveSettings = 18"
       ]
     },
     {
@@ -3701,6 +3707,19 @@
       ],
       "signatures": [
         "Function M_FormKeys_Resolve(ByVal KeyCode As Long, ByVal Shift As Integer, ByVal SettingsPanelVisible As Boolean, ByVal PickerPanelVisible As Boolean, ByRef Amount As Long) As DP_FormKeyCommand"
+      ]
+    },
+    {
+      "name": "M_FormKeys_GetSettingsFocusName",
+      "module": "M_DP_FormKeys",
+      "kind": "Function",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Function M_FormKeys_GetSettingsFocusName(ByVal PageIndex As Long, ByVal CurrentName As String, ByVal Amount As Long) As String"
       ]
     },
     {
@@ -3812,6 +3831,18 @@
       ],
       "signatures": [
         "Const DP_PICKER_ITEM_COUNT As Long = 12"
+      ]
+    },
+    {
+      "name": "DP_PICKER_ITEMS_PER_ROW",
+      "module": "M_DP_FormLayout",
+      "kind": "Const",
+      "classification": "internal",
+      "channels": [
+        "project-internal"
+      ],
+      "signatures": [
+        "Const DP_PICKER_ITEMS_PER_ROW As Long = 3"
       ]
     },
     {

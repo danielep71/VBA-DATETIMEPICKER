@@ -195,6 +195,7 @@ src/modules/M_DP_FormLayout.bas
 src/modules/M_DP_SettingsPanel.bas
 src/classes/cDatePickerManager.cls
 src/classes/cDatePickerLabelHook.cls
+src/classes/cDatePickerKeyHook.cls
 src/forms/UF_DatePicker.frm      (keep UF_DatePicker.frx beside it)
 ```
 
@@ -700,9 +701,18 @@ takes effect at once in the copy that runs the Date / Time Picker. Set before
 | `Enter` / `Space` | Select highlighted date |
 | `M` | Open month picker |
 | `Y` | Open year picker |
+| `S` | Open settings |
 | `T` | Write Today |
 | `N` | Write Now |
 | `Esc` | Dismiss overlay or close picker |
+
+In the month and year pickers the arrows move the highlight, `PageUp` /
+`PageDown` move by twelve years and `Enter` or `Space` chooses. In the settings
+`Tab` and `Shift + Tab` move between the controls, `Space` toggles a check box,
+`Ctrl + PageUp` / `Ctrl + PageDown` change tab, `Enter` saves and `Esc` closes
+without saving. `S` does nothing in the modal picker of `DP_TryPickDate`, which
+has no settings. [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) has the full list
+and the focus order.
 
 Letter shortcuts are ignored when Ctrl or Alt is pressed so the form does not unnecessarily steal broader Excel/add-in key combinations.
 
@@ -1453,7 +1463,7 @@ flowchart TD
     INTEGRATIONS[M_DP_Timer · M_DP_ContextMenu · M_DP_Keyboard<br/>M_DP_GridIcon · M_DP_GridIconAsset]
     FORM[UF_DatePicker<br/>runtime UI and interaction]
     FORMSERVICES[M_DP_DateGrid · M_DP_FormKeys<br/>M_DP_FormLayout · M_DP_SettingsPanel]
-    HOOKS[cDatePickerLabelHook<br/>runtime label events]
+    HOOKS[cDatePickerLabelHook · cDatePickerKeyHook<br/>runtime label and key events]
     SETTINGS[Registry-backed settings<br/>optional namespace]
     SURFACES[Excel shared surfaces<br/>OnKey · CommandBars · Shapes · OnTime]
     LEASE[Provider list of the Excel process<br/>one entry for each running copy]
@@ -1522,6 +1532,7 @@ flowchart TD
 | `cDatePickerManager.cls` | Application-level Excel events, selection refresh, workbook/worksheet lifecycle orchestration |
 | `UF_DatePicker.frm/.frx` | Picker UI, modeless on the worksheet and modal for `DP_TryPickDate`: calendar rendering, settings overlay, keyboard interaction, footer actions |
 | `cDatePickerLabelHook.cls` | `WithEvents` routing for runtime-created MSForms labels; checks click bindings at initialization |
+| `cDatePickerKeyHook.cls` | `WithEvents` routing of the keys pressed in the settings controls and the panels to the form |
 | `customUI.xml` | Optional RibbonX layout, with its relationship part and images |
 | `M_cDP_Test*.bas` | Regression harness: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and eight suite modules; needs the production source only |
 | `M_DP_DEMO.bas` | Source-built demo workbook/worksheet: composes the demo from the builder modules |
@@ -1847,6 +1858,7 @@ VBA-DATETIMEPICKER/
 ├─ dist/
 │  └─ README.md
 ├─ docs/
+│  ├─ ACCESSIBILITY.md
 │  ├─ BUG_REPORT_DETAILS.md
 │  ├─ FEATURE_REQUEST_DETAILS.md
 │  ├─ RELEASE_CERTIFICATION_TEMPLATE.md
@@ -1858,7 +1870,8 @@ VBA-DATETIMEPICKER/
 │  │  └─ ThisWorkbook.cls   (starter workbook code; copied in by tools/Build-Starter, not imported)
 │  ├─ classes/
 │  │  ├─ cDatePickerManager.cls
-│  │  └─ cDatePickerLabelHook.cls
+│  │  ├─ cDatePickerLabelHook.cls
+│  │  └─ cDatePickerKeyHook.cls
 │  ├─ forms/
 │  │  ├─ UF_DatePicker.frm
 │  │  └─ UF_DatePicker.frx
@@ -2138,7 +2151,13 @@ the DatePicker had closed made Excel open its workbook again.
 
 ### Accessibility / DPI
 
-High-DPI, high-contrast and accessibility behavior should be validated in the target deployment environment; they are not yet treated as fully certified across all Office/display configurations. Tracked as [#29](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/29).
+From `v1.4.0` every command of the picker has a key and the text stays readable in
+Windows High Contrast, where the picker keeps its own colors. Screen readers are
+not supported: MSForms labels never take the focus and have no accessible name.
+Display scales and High Contrast are checked by hand.
+[docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) has the supported matrix, the
+limits and the record of what was checked
+([#29](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/29)).
 
 ### Release evidence is procedural, not automated
 

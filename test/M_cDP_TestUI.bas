@@ -52,7 +52,7 @@ Option Private Module
 '   Run one suite on its own with TST_DP_RunSuites of M_cDP_Test
 '
 ' UPDATED
-'   2027-01-04
+'   2027-01-05
 '-------------------------------------------------------------------------------
 
 
@@ -320,7 +320,7 @@ Public Sub TST_DP_RunSuite_FormKeys()
 ' WHY THIS EXISTS
 '   UserForm_KeyDown now runs the command M_FormKeys_Resolve returns. The map,
 '   its modifiers and the panel rules are checked here without opening the
-'   form (#60)
+'   form (#60). So is the focus order of the settings pages (#29)
 '
 ' INPUTS
 '   None
@@ -329,20 +329,22 @@ Public Sub TST_DP_RunSuite_FormKeys()
 '   Nothing
 '
 ' BEHAVIOR
-'   Checks every handled key, the Shift, Ctrl and Alt rules, the panel rules
-'   and that an unknown key resolves to no command
+'   Checks every handled key, the Shift, Ctrl and Alt rules, the panel rules,
+'   that an unknown key resolves to no command, and the order, the wrap and the
+'   entry of the settings focus
 '
 ' ERROR POLICY
 '   Records suite-level failures and continues
 '
 ' DEPENDENCIES
 '   TST_DP_AssertFormKey
+'   M_FormKeys_GetSettingsFocusName
 '
 ' NOTES
 '   MSForms reports Shift as 1, Ctrl as 2 and Alt as 4
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-05
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -378,6 +380,55 @@ Public Sub TST_DP_RunSuite_FormKeys()
             vbKeyLeft, NO_MODIFIER, True, False, DP_FormKey_None, 0
         TST_DP_AssertFormKey "M is ignored under the picker panel", _
             vbKeyM, NO_MODIFIER, False, True, DP_FormKey_None, 0
+
+'-------------------------------------------------------------------------------
+' SETTINGS PANEL KEYS
+'-------------------------------------------------------------------------------
+    'Save, move the focus and change page
+        TST_DP_AssertFormKey "Enter saves the settings", _
+            vbKeyReturn, NO_MODIFIER, True, False, DP_FormKey_SaveSettings, 0
+        TST_DP_AssertFormKey "Tab moves to the next setting", _
+            vbKeyTab, NO_MODIFIER, True, False, DP_FormKey_MoveSettingsFocus, 1
+        TST_DP_AssertFormKey "Shift+Tab moves to the previous setting", _
+            vbKeyTab, SHIFT_MASK, True, False, DP_FormKey_MoveSettingsFocus, -1
+        TST_DP_AssertFormKey "Down moves to the next setting", _
+            vbKeyDown, NO_MODIFIER, True, False, DP_FormKey_MoveSettingsFocus, 1
+        TST_DP_AssertFormKey "Up moves to the previous setting", _
+            vbKeyUp, NO_MODIFIER, True, False, DP_FormKey_MoveSettingsFocus, -1
+        TST_DP_AssertFormKey "Ctrl+PageDown opens the next settings page", _
+            vbKeyPageDown, CTRL_MASK, True, False, DP_FormKey_MoveSettingsPage, 1
+        TST_DP_AssertFormKey "Ctrl+PageUp opens the previous settings page", _
+            vbKeyPageUp, CTRL_MASK, True, False, DP_FormKey_MoveSettingsPage, -1
+    'Leave Space to the focused check box and Alt+Down to the ComboBox
+        TST_DP_AssertFormKey "Space is left to the focused setting", _
+            vbKeySpace, NO_MODIFIER, True, False, DP_FormKey_None, 0
+        TST_DP_AssertFormKey "Alt+Down is left to the ComboBox", _
+            vbKeyDown, ALT_MASK, True, False, DP_FormKey_None, 0
+        TST_DP_AssertFormKey "PageDown without Ctrl is ignored in the settings", _
+            vbKeyPageDown, NO_MODIFIER, True, False, DP_FormKey_None, 0
+
+'-------------------------------------------------------------------------------
+' PICKER PANEL KEYS
+'-------------------------------------------------------------------------------
+    'Move through the months or the years and choose one
+        TST_DP_AssertFormKey "Right moves one picker item", _
+            vbKeyRight, NO_MODIFIER, False, True, DP_FormKey_MovePickerItem, 1
+        TST_DP_AssertFormKey "Left moves back one picker item", _
+            vbKeyLeft, NO_MODIFIER, False, True, DP_FormKey_MovePickerItem, -1
+        TST_DP_AssertFormKey "Down moves one picker row", _
+            vbKeyDown, NO_MODIFIER, False, True, DP_FormKey_MovePickerItem, 3
+        TST_DP_AssertFormKey "Up moves back one picker row", _
+            vbKeyUp, NO_MODIFIER, False, True, DP_FormKey_MovePickerItem, -3
+        TST_DP_AssertFormKey "PageDown moves one picker page", _
+            vbKeyPageDown, NO_MODIFIER, False, True, DP_FormKey_MovePickerItem, 12
+        TST_DP_AssertFormKey "PageUp moves back one picker page", _
+            vbKeyPageUp, NO_MODIFIER, False, True, DP_FormKey_MovePickerItem, -12
+        TST_DP_AssertFormKey "Enter chooses the picker item", _
+            vbKeyReturn, NO_MODIFIER, False, True, DP_FormKey_ChoosePickerItem, 0
+        TST_DP_AssertFormKey "Space chooses the picker item", _
+            vbKeySpace, NO_MODIFIER, False, True, DP_FormKey_ChoosePickerItem, 0
+        TST_DP_AssertFormKey "Alt+Right is ignored in the picker panel", _
+            vbKeyRight, ALT_MASK, False, True, DP_FormKey_None, 0
 
 '-------------------------------------------------------------------------------
 ' CLOSE AND SELECT
@@ -442,6 +493,10 @@ Public Sub TST_DP_RunSuite_FormKeys()
             vbKeyM, NO_MODIFIER, False, False, DP_FormKey_ShowMonths, 0
         TST_DP_AssertFormKey "Y opens the year picker", _
             vbKeyY, NO_MODIFIER, False, False, DP_FormKey_ShowYears, 0
+        TST_DP_AssertFormKey "S opens the settings", _
+            vbKeyS, NO_MODIFIER, False, False, DP_FormKey_ShowSettings, 0
+        TST_DP_AssertFormKey "Ctrl+S is not handled", _
+            vbKeyS, CTRL_MASK, False, False, DP_FormKey_None, 0
         TST_DP_AssertFormKey "T runs Today", _
             vbKeyT, NO_MODIFIER, False, False, DP_FormKey_Today, 0
         TST_DP_AssertFormKey "N runs Now", _
@@ -453,6 +508,27 @@ Public Sub TST_DP_RunSuite_FormKeys()
             vbKeyT, CTRL_MASK, False, False, DP_FormKey_None, 0
         TST_DP_AssertFormKey "Alt+N is not handled", _
             vbKeyN, ALT_MASK, False, False, DP_FormKey_None, 0
+
+'-------------------------------------------------------------------------------
+' SETTINGS FOCUS ORDER
+'-------------------------------------------------------------------------------
+    'Enter a page at its near end
+        TST_DP_AssertEqualsString "The settings focus starts on the first control", _
+            "Cbo_SettingsFirstDay", M_FormKeys_GetSettingsFocusName(0, VBA.vbNullString, 1)
+        TST_DP_AssertEqualsString "The settings focus starts on the last control when it goes back", _
+            "Chk_SettingsWinAPIStyling", M_FormKeys_GetSettingsFocusName(2, VBA.vbNullString, -1)
+        TST_DP_AssertEqualsString "A control of another page starts the order again", _
+            "Chk_SettingsAllowOutsideMonth", M_FormKeys_GetSettingsFocusName(1, "Cbo_SettingsFirstDay", 1)
+    'Move and wrap at both ends
+        TST_DP_AssertEqualsString "The settings focus moves forward", _
+            "Chk_SettingsLiveClock", M_FormKeys_GetSettingsFocusName(0, "Chk_SettingsUseLocalNames", 1)
+        TST_DP_AssertEqualsString "The settings focus wraps after the last control", _
+            "Cbo_SettingsFirstDay", M_FormKeys_GetSettingsFocusName(0, "Chk_SettingsHighlightWeekends", 1)
+        TST_DP_AssertEqualsString "The settings focus wraps before the first control", _
+            "Chk_SettingsHighlightWeekends", M_FormKeys_GetSettingsFocusName(0, "Cbo_SettingsFirstDay", -1)
+    'Return nothing for a page that does not exist
+        TST_DP_AssertEqualsString "An unknown settings page has no focus order", _
+            VBA.vbNullString, M_FormKeys_GetSettingsFocusName(3, VBA.vbNullString, 1)
 
 '-------------------------------------------------------------------------------
 ' UNKNOWN KEYS
@@ -1156,7 +1232,8 @@ Public Sub TST_DP_RunSuite_UISmoke()
 '
 ' BEHAVIOR
 '   Activates a date cell on the scratch sheet, opens the picker through
-'   DP_Show, validates loaded and visible predicates, closes the picker through
+'   DP_Show, validates loaded and visible predicates, works the open picker from
+'   the keyboard and checks its colors (#29), closes the picker through
 '   DP_Close, and validates that the picker is no longer visible
 '
 '   Then opens and hides the picker with DP_Hide and checks that a selection
@@ -1175,6 +1252,8 @@ Public Sub TST_DP_RunSuite_UISmoke()
 '   DP_Close
 '   M_Picker_EnsureManager
 '   M_Timer_Test_IsRunning
+'   TST_DP_UISmoke_AssertKeyboard
+'   TST_DP_UISmoke_AssertFixedColors
 '   gDP_Manager
 '   gDP_CloseAfterSelection
 '
@@ -1183,7 +1262,7 @@ Public Sub TST_DP_RunSuite_UISmoke()
 '   release rather than on every development edit
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-27
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1227,6 +1306,14 @@ Public Sub TST_DP_RunSuite_UISmoke()
     'Assert the picker is visible
         TST_DP_AssertTrue "DP_Show makes the picker visible", _
             gDP_Manager.PickerVisible
+
+'-------------------------------------------------------------------------------
+' KEYBOARD AND COLORS
+'-------------------------------------------------------------------------------
+    'Choose a month and a year, and walk the settings, without the mouse
+        TST_DP_UISmoke_AssertKeyboard
+    'Check that no text depends on a Windows color
+        TST_DP_UISmoke_AssertFixedColors
 
 '-------------------------------------------------------------------------------
 ' CLOSE FORM
@@ -1313,6 +1400,288 @@ SuiteFail:
         TST_DP_RecordFail "UISmoke suite failed", _
             "Error " & VBA.CStr(ErrorNumber) & " - " & ErrorDescription
         Err.Clear
+
+End Sub
+
+Private Sub TST_DP_UISmoke_AssertKeyboard()
+
+'
+'-------------------------------------------------------------------------------
+'                ASSERT THE OPEN PICKER WORKS FROM THE KEYBOARD
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Sends keys to the open picker and checks what they do
+'
+' WHY THIS EXISTS
+'   A month, a year and the settings could be reached only with the mouse. The
+'   key map is checked without the form; this checks that the form runs it
+'   (#29)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Chooses June from May, then 2029 from 2026, and leaves the year panel with
+'   Escape after a page move. Opens the settings, compares the input controls
+'   of each page with the focus order, follows the focus, and closes them with
+'   Escape. Saves nothing
+'
+' ERROR POLICY
+'   Errors reach the calling suite
+'
+' DEPENDENCIES
+'   UF_DatePicker.UF_Form_HandleKey
+'   M_FormBridge_GetLoadedForm
+'   M_FormKeys_GetSettingsFocusName
+'   M_Caption_GetMonth
+'
+' NOTES
+'   The picker must be open on 3 May 2026. The keys go to the handler that the
+'   form and its key hooks call; that Windows delivers a pressed key to them is
+'   a manual check
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const CTRL_MASK         As Integer = 2      'MSForms Ctrl mask
+
+    Dim PickerForm          As Object           'Open picker
+    Dim SettingsPages       As Object           'Settings MultiPage
+    Dim PageControl         As Object           'Control of a settings page
+    Dim FocusName           As String           'Control in the focus order
+    Dim PageIndex           As Long             'Settings page
+    Dim InputCount          As Long             'Input controls on the page
+    Dim OrderCount          As Long             'Input controls reached in the focus order
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Get the open picker
+        Set PickerForm = M_FormBridge_GetLoadedForm("UF_DatePicker")
+        TST_DP_AssertFalse "The open picker is found", PickerForm Is Nothing
+        If PickerForm Is Nothing Then Exit Sub
+
+'-------------------------------------------------------------------------------
+' CHOOSE A MONTH
+'-------------------------------------------------------------------------------
+    'Open the month panel, move to June and choose it
+        TST_DP_AssertTrue "M is handled", PickerForm.UF_Form_HandleKey(vbKeyM, 0)
+        TST_DP_AssertTrue "M shows the month panel", PickerForm.Controls("Fra_PickerPanel").Visible
+        PickerForm.UF_Form_HandleKey vbKeyRight, 0
+        PickerForm.UF_Form_HandleKey vbKeyReturn, 0
+        TST_DP_AssertFalse "Enter closes the month panel", PickerForm.Controls("Fra_PickerPanel").Visible
+        TST_DP_AssertEqualsString "Right and Enter choose the next month", _
+            M_Caption_GetMonth(6, gDP_UseLocalNames), PickerForm.Controls("Lbl_HeaderMonth").Caption
+    'Ignore a move past December
+        PickerForm.UF_Form_HandleKey vbKeyM, 0
+        PickerForm.UF_Form_HandleKey vbKeyPageDown, 0
+        PickerForm.UF_Form_HandleKey vbKeySpace, 0
+        TST_DP_AssertEqualsString "A move past December is ignored", _
+            M_Caption_GetMonth(6, gDP_UseLocalNames), PickerForm.Controls("Lbl_HeaderMonth").Caption
+
+'-------------------------------------------------------------------------------
+' CHOOSE A YEAR
+'-------------------------------------------------------------------------------
+    'Open the year panel, move down one row and choose 2029
+        PickerForm.UF_Form_HandleKey vbKeyY, 0
+        PickerForm.UF_Form_HandleKey vbKeyDown, 0
+        PickerForm.UF_Form_HandleKey vbKeyReturn, 0
+        TST_DP_AssertEqualsString "Down and Enter choose a year", _
+            "2029", PickerForm.Controls("Lbl_HeaderYear").Caption
+    'Scroll one page of years and choose 2017
+        PickerForm.UF_Form_HandleKey vbKeyY, 0
+        PickerForm.UF_Form_HandleKey vbKeyPageUp, 0
+        PickerForm.UF_Form_HandleKey vbKeyReturn, 0
+        TST_DP_AssertEqualsString "PageUp and Enter choose a year of the previous page", _
+            "2017", PickerForm.Controls("Lbl_HeaderYear").Caption
+    'Leave the panel without a choice
+        PickerForm.UF_Form_HandleKey vbKeyY, 0
+        PickerForm.UF_Form_HandleKey vbKeyPageDown, 0
+        PickerForm.UF_Form_HandleKey vbKeyEscape, 0
+        TST_DP_AssertFalse "Escape closes the year panel", PickerForm.Controls("Fra_PickerPanel").Visible
+        TST_DP_AssertEqualsString "Escape keeps the year", _
+            "2017", PickerForm.Controls("Lbl_HeaderYear").Caption
+
+'-------------------------------------------------------------------------------
+' WALK THE SETTINGS
+'-------------------------------------------------------------------------------
+    'Open the settings
+        TST_DP_AssertTrue "S is handled", PickerForm.UF_Form_HandleKey(vbKeyS, 0)
+        TST_DP_AssertTrue "S shows the settings panel", PickerForm.Controls("Fra_Settings").Visible
+        Set SettingsPages = PickerForm.Controls("Fra_Settings").Controls("Mp_Settings")
+        For PageIndex = 0 To SettingsPages.Pages.Count - 1
+            TST_DP_AssertEqualsLong "Settings page " & VBA.CStr(PageIndex) & " is open", _
+                PageIndex, SettingsPages.Value
+        'Count the controls of the page that take input
+            InputCount = 0
+            For Each PageControl In SettingsPages.Pages(PageIndex).Controls
+                Select Case VBA.TypeName(PageControl)
+                    Case "CheckBox", "ComboBox"
+                        InputCount = InputCount + 1
+                    Case Else
+                        'Labels take no input
+                End Select
+            Next PageControl
+        'Follow the focus through the whole page and back to its first control
+            OrderCount = 0
+            FocusName = M_FormKeys_GetSettingsFocusName(PageIndex, VBA.vbNullString, 1)
+            Do
+                OrderCount = OrderCount + 1
+                TST_DP_AssertEqualsString "The focus is on " & FocusName, _
+                    FocusName, TST_DP_UISmoke_FocusedSetting(SettingsPages.Pages(PageIndex))
+                FocusName = M_FormKeys_GetSettingsFocusName(PageIndex, FocusName, 1)
+                PickerForm.UF_Form_HandleKey vbKeyTab, 0
+            Loop Until FocusName = M_FormKeys_GetSettingsFocusName(PageIndex, VBA.vbNullString, 1) _
+                Or OrderCount > InputCount
+            TST_DP_AssertEqualsLong "The focus order has every control of page " & VBA.CStr(PageIndex), _
+                InputCount, OrderCount
+        'Open the next page
+            PickerForm.UF_Form_HandleKey vbKeyPageDown, CTRL_MASK
+        Next PageIndex
+        TST_DP_AssertEqualsLong "Ctrl+PageDown wraps to the first settings page", 0, SettingsPages.Value
+    'Leave the arrows to the ComboBox
+        TST_DP_AssertFalse "Down is left to the settings ComboBox", _
+            PickerForm.UF_Form_HandleKey(vbKeyDown, 0, "Cbo_SettingsFirstDay")
+    'Close the settings without saving, as from a check box that has the focus
+        TST_DP_AssertTrue "Escape is handled in a settings check box", _
+            PickerForm.UF_Form_HandleKey(vbKeyEscape, 0, "Chk_SettingsLiveClock")
+        TST_DP_AssertFalse "Escape closes the settings panel", PickerForm.Controls("Fra_Settings").Visible
+
+End Sub
+
+Private Function TST_DP_UISmoke_FocusedSetting(ByVal SettingsPage As Object) As String
+
+'
+'-------------------------------------------------------------------------------
+'                            GET THE FOCUSED SETTING
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the name of the control that has the focus on a settings page
+'
+' WHY THIS EXISTS
+'   ActiveControl raises an error or returns Nothing when no control has the
+'   focus; the keyboard check must record that as a failure and go on
+'
+' INPUTS
+'   SettingsPage
+'     Page of the settings MultiPage
+'
+' RETURNS
+'   The control name, or (none)
+'
+' BEHAVIOR
+'   Reads ActiveControl of the page
+'
+' ERROR POLICY
+'   Suppresses the lookup error
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' READ ACTIVE CONTROL
+'-------------------------------------------------------------------------------
+    'Return the name of the focused control
+        TST_DP_UISmoke_FocusedSetting = "(none)"
+        On Error Resume Next
+        TST_DP_UISmoke_FocusedSetting = SettingsPage.ActiveControl.Name
+        Err.Clear
+        On Error GoTo 0
+
+End Function
+
+Private Sub TST_DP_UISmoke_AssertFixedColors()
+
+'
+'-------------------------------------------------------------------------------
+'                   ASSERT THE PICKER TEXT USES FIXED COLORS
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that no text of the open picker takes its color from Windows
+'
+' WHY THIS EXISTS
+'   The backgrounds are fixed. A text color taken from Windows turns white in a
+'   dark High Contrast theme and disappears on the white calendar (#29)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Reads the text color of every check box, ComboBox and label with a caption
+'   and records the names of those that use a system color
+'
+' ERROR POLICY
+'   Errors reach the calling suite
+'
+' DEPENDENCIES
+'   M_FormBridge_GetLoadedForm
+'
+' NOTES
+'   MSForms marks a system color with the high bit, so its value is negative.
+'   The settings panel must have been opened once, which creates its controls
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim PickerForm          As Object           'Open picker
+    Dim FormControl         As Object           'Control of the picker
+    Dim SystemColorNames    As String           'Controls that use a system text color
+    Dim ShowsText           As Boolean          'True when the control shows text
+    Dim TextControlCount    As Long             'Controls checked
+
+'-------------------------------------------------------------------------------
+' COLLECT SYSTEM COLORS
+'-------------------------------------------------------------------------------
+    'Get the open picker
+        Set PickerForm = M_FormBridge_GetLoadedForm("UF_DatePicker")
+        If PickerForm Is Nothing Then Exit Sub
+    'Collect the controls whose text color follows Windows
+        For Each FormControl In PickerForm.Controls
+            Select Case VBA.TypeName(FormControl)
+                Case "Label", "CheckBox"
+                    ShowsText = (VBA.Len(FormControl.Caption) > 0)
+                Case "ComboBox"
+                    ShowsText = True
+                Case Else
+                    'Panels show no text of their own
+                    ShowsText = False
+            End Select
+            If ShowsText Then
+                TextControlCount = TextControlCount + 1
+                If FormControl.ForeColor < 0 Then
+                    SystemColorNames = SystemColorNames & " " & FormControl.Name
+                End If
+            End If
+        Next FormControl
+
+'-------------------------------------------------------------------------------
+' ASSERT RESULT
+'-------------------------------------------------------------------------------
+    'Prove that the controls were visited and that none uses a system color
+        TST_DP_AssertTrue "The picker text controls are visited", TextControlCount > DP_DAY_LABEL_COUNT
+        TST_DP_AssertEqualsString "No picker text depends on a Windows color", _
+            VBA.vbNullString, VBA.Trim$(SystemColorNames)
 
 End Sub
 

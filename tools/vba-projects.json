@@ -45,6 +45,7 @@
         "src/modules/M_DP_SettingsPanel.bas",
         "src/classes/cDatePickerManager.cls",
         "src/classes/cDatePickerLabelHook.cls",
+        "src/classes/cDatePickerKeyHook.cls",
         "src/forms/UF_DatePicker.frm",
         "demo/M_DP_DEMO.bas",
         "demo/M_DEMO_BUILDER.bas",
@@ -106,6 +107,7 @@
         "src/modules/M_DP_SettingsPanel.bas",
         "src/classes/cDatePickerManager.cls",
         "src/classes/cDatePickerLabelHook.cls",
+        "src/classes/cDatePickerKeyHook.cls",
         "src/forms/UF_DatePicker.frm",
         "test/M_cDP_Test.bas",
         "test/M_cDP_TestSupport.bas",
@@ -154,6 +156,7 @@
         "src/modules/M_DP_SettingsPanel.bas",
         "src/classes/cDatePickerManager.cls",
         "src/classes/cDatePickerLabelHook.cls",
+        "src/classes/cDatePickerKeyHook.cls",
         "src/forms/UF_DatePicker.frm"
       ]
     },
@@ -188,6 +191,7 @@
         "src/modules/M_DP_SettingsPanel.bas",
         "src/classes/cDatePickerManager.cls",
         "src/classes/cDatePickerLabelHook.cls",
+        "src/classes/cDatePickerKeyHook.cls",
         "src/forms/UF_DatePicker.frm",
         "demo/M_DP_DEMO.bas",
         "demo/M_DEMO_BUILDER.bas",
@@ -232,6 +236,7 @@
         "src/modules/M_DP_SettingsPanel.bas",
         "src/classes/cDatePickerManager.cls",
         "src/classes/cDatePickerLabelHook.cls",
+        "src/classes/cDatePickerKeyHook.cls",
         "src/forms/UF_DatePicker.frm"
       ],
       "document_modules": [
@@ -274,6 +279,7 @@
         "src/modules/M_DP_SettingsPanel.bas",
         "src/classes/cDatePickerManager.cls",
         "src/classes/cDatePickerLabelHook.cls",
+        "src/classes/cDatePickerKeyHook.cls",
         "src/forms/UF_DatePicker.frm"
       ],
       "document_modules": [

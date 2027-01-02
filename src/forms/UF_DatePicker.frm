@@ -68,6 +68,7 @@ Attribute VB_Exposed = False
 '   StdFont
 '
 '   cDatePickerLabelHook
+'   cDatePickerKeyHook
 '
 '   M_Settings_EnsureLoaded
 '   M_Settings_IsValidFirstDayOfWeek
@@ -86,6 +87,7 @@ Attribute VB_Exposed = False
 '   M_Timer_Stop
 '
 '   M_FormKeys_Resolve
+'   M_FormKeys_GetSettingsFocusName
 '
 '   M_DateGrid_ValidateDisplayMonth
 '   M_DateGrid_ShiftDisplayMonth
@@ -96,7 +98,7 @@ Attribute VB_Exposed = False
 '   M_FormLayout_GetCalendarGridWidth
 '   M_FormLayout_GetCalendarGridBottom
 '   DP_DOW_* and DP_DAY_* grid constants (M_DP_FormLayout)
-'   DP_PICKER_ITEM_COUNT (M_DP_FormLayout)
+'   DP_PICKER_ITEM_COUNT, DP_PICKER_ITEMS_PER_ROW (M_DP_FormLayout)
 '
 '   M_SettingsPanel_ResolveFirstDay
 '   M_SettingsPanel_Commit
@@ -163,7 +165,7 @@ Attribute VB_Exposed = False
 '   This is UserForm code-behind. Paste it into UF_DatePicker
 '
 ' UPDATED
-'   2027-01-04
+'   2027-01-05
 '-------------------------------------------------------------------------------
 
 Option Explicit
@@ -179,7 +181,7 @@ Option Explicit
     Private Const DP_FORM_NATIVE_WIDTH_COMPENSATION     As Single = 6                    'Additional width when native title bar is visible
     Private Const DP_FORM_NATIVE_HEIGHT_COMPENSATION    As Single = 18                   'Additional height when native title bar is visible
     Private Const DP_FORM_BACK_COLOR                    As Long = vbWhite                'UserForm background color
-    Private Const DP_FORM_FORE_COLOR                    As Long = vbButtonText           'UserForm foreground color
+    Private Const DP_FORM_FORE_COLOR                    As Long = vbBlack                'UserForm foreground color
     Private Const DP_FORM_FONT_NAME                     As String = "Segoe UI"           'UserForm font name
     Private Const DP_FORM_FONT_SIZE                     As Single = 9                    'UserForm font size
     Private Const DP_FORM_ZOOM                          As Single = 100                  'UserForm zoom percentage
@@ -231,9 +233,9 @@ Option Explicit
     '--------------------------------DAYS--------------------------------------
     'Grid geometry (DP_DOW_* and DP_DAY_* sizes) lives in M_DP_FormLayout
     Private Const DP_DAY_NORMAL_BACK_COLOR              As Long = vbWhite                'Normal day background
-    Private Const DP_DAY_NORMAL_FORE_COLOR              As Long = vbButtonText           'Normal day foreground
-    Private Const DP_DAY_CURRENT_MONTH_FORE_COLOR       As Long = vbButtonText           'Current-month day foreground
-    Private Const DP_DAY_OUTSIDE_MONTH_FORE_COLOR       As Long = &H808080               'Outside-month day foreground
+    Private Const DP_DAY_NORMAL_FORE_COLOR              As Long = vbBlack                'Normal day foreground
+    Private Const DP_DAY_CURRENT_MONTH_FORE_COLOR       As Long = vbBlack                'Current-month day foreground
+    Private Const DP_DAY_OUTSIDE_MONTH_FORE_COLOR       As Long = &H6E6E6E               'Outside-month day foreground
 
     Private Const DP_DAY_HOVER_BACK_COLOR               As Long = &HF2F2F2               'Day hover background
     Private Const DP_DAY_HOVER_BORDER_COLOR             As Long = &HC8C8C8               'Day hover border
@@ -254,7 +256,7 @@ Option Explicit
     Private Const DP_FOOTER_HEIGHT                      As Single = 50                   'Footer height
     Private Const DP_FOOTER_SIDE_PADDING                As Single = 8                    'Footer side padding
     Private Const DP_FOOTER_BACK_COLOR                  As Long = &HF7F7F7               'Footer background color
-    Private Const DP_FOOTER_FORE_COLOR                  As Long = vbButtonText           'Footer foreground color
+    Private Const DP_FOOTER_FORE_COLOR                  As Long = vbBlack                'Footer foreground color
 
     '--------------------------FOOTER GROUPS-----------------------------------
     Private Const DP_FOOTER_GROUP_WIDTH                 As Single = 100                  'Footer shortcut group width
@@ -338,8 +340,7 @@ Option Explicit
     Private Const DP_PICKER_PANEL_MODE_MONTHS           As Long = 1                      'Month picker panel mode
     Private Const DP_PICKER_PANEL_MODE_YEARS            As Long = 2                      'Year picker panel mode
 
-    'The picker item count, DP_PICKER_ITEM_COUNT, lives in M_DP_FormLayout
-    Private Const DP_PICKER_ITEMS_PER_ROW               As Long = 3                      'Picker items per row
+    'DP_PICKER_ITEM_COUNT and DP_PICKER_ITEMS_PER_ROW live in M_DP_FormLayout
     Private Const DP_PICKER_ITEM_TOP                    As Single = 9                    'Picker item first top
     Private Const DP_PICKER_ITEM_WIDTH                  As Single = 58                   'Picker item width
     Private Const DP_PICKER_ITEM_HEIGHT                 As Single = 28                   'Picker item height
@@ -349,7 +350,7 @@ Option Explicit
     Private Const DP_PICKER_ITEM_TEXT_HEIGHT            As Single = 16                   'Picker item text height
     Private Const DP_PICKER_ITEM_BACK_COLOR             As Long = vbWhite                'Picker item background
     Private Const DP_PICKER_ITEM_BORDER_COLOR           As Long = &HE6E6E6               'Picker item border
-    Private Const DP_PICKER_ITEM_FORE_COLOR             As Long = vbButtonText           'Picker item foreground
+    Private Const DP_PICKER_ITEM_FORE_COLOR             As Long = vbBlack                'Picker item foreground
     Private Const DP_PICKER_ITEM_HOVER_BACK_COLOR       As Long = &HF2F2F2               'Picker item hover background
     Private Const DP_PICKER_ITEM_HOVER_BORDER_COLOR     As Long = &HC8C8C8               'Picker item hover border
 
@@ -423,7 +424,7 @@ Option Explicit
     Private Const DP_SETTINGS_TAB_NORMAL_BACK_COLOR     As Long = &HF2F2F2                          'Inactive tab background
     Private Const DP_SETTINGS_TAB_SELECTED_BACK_COLOR   As Long = vbWhite                           'Active tab background
     Private Const DP_SETTINGS_TAB_BORDER_COLOR          As Long = &HD9D9D9                          'Tab border
-    Private Const DP_SETTINGS_TAB_NORMAL_FORE_COLOR     As Long = vbButtonText                      'Inactive tab foreground
+    Private Const DP_SETTINGS_TAB_NORMAL_FORE_COLOR     As Long = vbBlack                           'Inactive tab foreground
     Private Const DP_SETTINGS_TAB_SELECTED_FORE_COLOR   As Long = DP_HEADER_BACK_COLOR              'Active tab foreground
 
     '----------------------SETTINGS DISPLAY PAGE CONTROLS----------------------
@@ -432,6 +433,7 @@ Option Explicit
     Private Const DP_SETTINGS_FIRSTDAY_LABEL_WIDTH      As Single = 82                      'First-day label width
     Private Const DP_SETTINGS_FIRSTDAY_LABEL_HEIGHT     As Single = 14                      'First-day label height
     Private Const DP_SETTINGS_FIRSTDAY_LABEL_CAPTION    As String = "First day of the week" 'First-day label caption
+    Private Const DP_SETTINGS_FIRSTDAY_COMBO_NAME       As String = "Cbo_SettingsFirstDay"  'First-day ComboBox name
     Private Const DP_SETTINGS_FIRSTDAY_COMBO_LEFT       As Single = 96                      'First-day ComboBox left
     Private Const DP_SETTINGS_FIRSTDAY_COMBO_TOP        As Single = 3                       'First-day ComboBox top
     Private Const DP_SETTINGS_FIRSTDAY_COMBO_WIDTH      As Single = 84                      'First-day ComboBox width
@@ -471,6 +473,7 @@ Option Explicit
     Private mPickerPanelHooks                           As Collection                   'Runtime picker-panel event hooks
     Private mFooterLabelHooks                           As Collection                   'Runtime footer-label event hooks
     Private mSettingsPanelHooks                         As Collection                   'Runtime settings-panel event hooks
+    Private mKeyHooks                                   As Collection                   'Key hooks of the controls that can take the focus
 
     '-----------------------------HOVER STATE----------------------------------
     Private mHoveredDayCellIndex                        As Long                         'Currently hovered day-cell index
@@ -499,6 +502,8 @@ Option Explicit
     '-----------------------------OVERLAY STATE--------------------------------
     Private mPickerPanelMode                            As Long                         'Current picker panel mode
     Private mYearPanelStart                             As Long                         'First visible year in year panel
+    Private mPickerCursorValue                          As Long                         'Month or year highlighted in the picker panel
+    Private mSettingsFocusName                          As String                       'Settings control the keyboard last moved to
 
     '-----------------------------LIFECYCLE STATE------------------------------
     Private mHasActivated                               As Boolean                      'True after one-time activation logic has run
@@ -871,15 +876,15 @@ Private Sub UserForm_KeyDown( _
 '                               USERFORM KEY DOWN
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Handles DatePicker keyboard navigation and shortcuts
+'   Handles a key pressed while the form itself has the focus
 '
 ' WHY THIS EXISTS
-'   Users should be able to navigate, select, and invoke common DatePicker
-'   actions without using the mouse
+'   Users should be able to navigate, select, and invoke DatePicker actions
+'   without using the mouse
 '
 ' INPUTS
 '   KeyCode
-'     Pressed key code
+'     Pressed key code; set to 0 when the form handled the key
 '
 '   Shift
 '     Standard MSForms keyboard modifier state
@@ -888,12 +893,67 @@ Private Sub UserForm_KeyDown( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Reads which overlay panel is visible, asks M_FormKeys_Resolve for the
-'   command the key runs and runs it. A handled key is consumed; a key that
-'   resolves to no command is left to Excel
+'   Passes the key to UF_Form_HandleKey. A handled key is consumed; any other
+'   key is left to Excel
 '
-'   When an overlay panel is visible, Esc hides the overlay first instead of
-'   closing the full DatePicker form
+' ERROR POLICY
+'   Errors of UF_Form_HandleKey reach MSForms
+'
+' DEPENDENCIES
+'   UF_Form_HandleKey
+'
+' NOTES
+'   MSForms raises this event only while no control has the focus. The keys
+'   pressed in a control come through cDatePickerKeyHook (#29)
+'
+' Author: Daniele Penza
+' Updated: 2027-01-04
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' HANDLE KEY
+'-------------------------------------------------------------------------------
+    'Consume the key when the form handled it
+        If UF_Form_HandleKey(KeyCode.Value, Shift) Then KeyCode = 0
+
+End Sub
+
+Public Function UF_Form_HandleKey( _
+    ByVal KeyCode As Long, _
+    ByVal Shift As Integer, _
+    Optional ByVal ControlName As String = vbNullString) As Boolean
+'
+'-------------------------------------------------------------------------------
+'                                HANDLE FORM KEY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Runs the command of one key press and reports whether there was one
+'
+' WHY THIS EXISTS
+'   The key may arrive in the form or in the control that has the focus. Both
+'   must do the same, or Escape stops working after a click on a check box
+'   (#29)
+'
+' INPUTS
+'   KeyCode
+'     Pressed key code
+'
+'   Shift
+'     Standard MSForms keyboard modifier state
+'
+'   ControlName
+'     Control that received the key; empty when it was the form
+'
+' RETURNS
+'   True when the key ran a command and must be consumed
+'
+' BEHAVIOR
+'   Reads which overlay panel is visible, asks M_FormKeys_Resolve for the
+'   command the key runs and runs it
+'
+'   Leaves Up and Down to the settings ComboBox while it has the focus, where
+'   they change its value. Leaves S unhandled in a modal pick, which offers no
+'   settings
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if keyboard routing fails. In a modal
@@ -904,6 +964,13 @@ Private Sub UserForm_KeyDown( _
 '   UF_KeyboardDate_MoveDays
 '   UF_KeyboardDate_MoveMonths
 '   UF_KeyboardDate_Set
+'   UF_PickerCursor_Move
+'   UF_PickerCursor_Choose
+'   UF_Settings_Show
+'   UF_SettingsFocus_Move
+'   UF_SettingsFocus_MovePage
+'   UF_SettingsPanel_Save
+'   UF_SettingsPanel_Hide
 '   M_DatePolicy_CanSelectDate
 '   M_Picker_SelectDate
 '   DP_Today_Impl
@@ -918,14 +985,19 @@ Private Sub UserForm_KeyDown( _
 '   M_DP_FormKeys (#60). This handler only reads the panels and runs the
 '   command
 '
+'   Public because cDatePickerKeyHook calls it late-bound
+'
+'   Close, Save and a selection may unload the form. Nothing of the form is
+'   read after the command ran
+'
 ' Author: Daniele Penza
-' Updated: 2027-01-03
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "UF_DatePicker.UserForm_KeyDown"
+    Const PROC_NAME             As String = "UF_DatePicker.UF_Form_HandleKey"
 
     Dim SettingsPanel           As MSForms.control      'Settings panel control reference
     Dim PickerPanel             As MSForms.control      'Picker panel control reference
@@ -967,9 +1039,17 @@ Private Sub UserForm_KeyDown( _
 '-------------------------------------------------------------------------------
     'Translate the key into a command
         Command = M_FormKeys_Resolve( _
-            KeyCode.Value, Shift, SettingsPanelVisible, PickerPanelVisible, Amount)
-    'Leave an unhandled key to Excel
-        If Command = DP_FormKey_None Then Exit Sub
+            KeyCode, Shift, SettingsPanelVisible, PickerPanelVisible, Amount)
+    'Leave an unhandled key to Excel or to the focused control
+        If Command = DP_FormKey_None Then Exit Function
+    'Leave the arrows to the ComboBox, where they change its value
+        If Command = DP_FormKey_MoveSettingsFocus And KeyCode <> vbKeyTab Then
+            If VBA.StrComp(ControlName, DP_SETTINGS_FIRSTDAY_COMBO_NAME, vbTextCompare) = 0 Then
+                Exit Function
+            End If
+        End If
+    'Offer no settings in a modal pick
+        If Command = DP_FormKey_ShowSettings And mIsModalPick Then Exit Function
 
 '-------------------------------------------------------------------------------
 ' RUN COMMAND
@@ -977,7 +1057,7 @@ Private Sub UserForm_KeyDown( _
     'Run the command
         Select Case Command
             Case DP_FormKey_HideSettings
-                SettingsPanel.Visible = False
+                UF_SettingsPanel_Hide
             Case DP_FormKey_HidePicker
                 PickerPanel.Visible = False
             Case DP_FormKey_Close
@@ -1004,17 +1084,29 @@ Private Sub UserForm_KeyDown( _
                 DP_Today_Impl
             Case DP_FormKey_Now
                 DP_Now_Impl
+            Case DP_FormKey_ShowSettings
+                UF_Settings_Show
+            Case DP_FormKey_MovePickerItem
+                UF_PickerCursor_Move Amount
+            Case DP_FormKey_ChoosePickerItem
+                UF_PickerCursor_Choose
+            Case DP_FormKey_MoveSettingsFocus
+                UF_SettingsFocus_Move Amount, ControlName
+            Case DP_FormKey_MoveSettingsPage
+                UF_SettingsFocus_MovePage Amount
+            Case DP_FormKey_SaveSettings
+                UF_SettingsPanel_Save
             Case Else
-                Exit Sub
+                Exit Function
         End Select
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
-    'Consume the handled key
-        KeyCode = 0
+    'Report the handled key
+        UF_Form_HandleKey = True
     'Exit after the command ran
-        Exit Sub
+        Exit Function
 
 '-------------------------------------------------------------------------------
 ' ERROR HANDLER
@@ -1023,10 +1115,91 @@ ErrorHandler:
     'End a modal pick, because an error in an event has no caller to reach
         If mIsModalPick Then
             M_ModalPick_Fail PROC_NAME, Err.Number, Err.Description
-            Exit Sub
+            UF_Form_HandleKey = True
+            Exit Function
         End If
     'Raise a descriptive keyboard routing error
         Err.Raise Err.Number, PROC_NAME, Err.Description
+
+End Function
+
+Private Sub UF_KeyHook_Add(ByVal TargetControl As Object)
+
+'
+'-------------------------------------------------------------------------------
+'                                 ADD KEY HOOK
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Sends the keys pressed in one control to the form
+'
+' WHY THIS EXISTS
+'   A control that has the focus keeps the keys from UserForm_KeyDown, so each
+'   control that can take it needs a hook (#29)
+'
+' INPUTS
+'   TargetControl
+'     CheckBox, ComboBox, Frame or MultiPage to hook
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Creates the hook and stores it, replacing the one an earlier build of the
+'   same control left
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error if the hook cannot be created
+'
+' DEPENDENCIES
+'   cDatePickerKeyHook
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "UF_DatePicker.UF_KeyHook_Add"
+
+    Dim KeyHook             As cDatePickerKeyHook   'New key hook
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Create the collection on first use
+        If mKeyHooks Is Nothing Then Set mKeyHooks = New Collection
+    'Remove the hook of an earlier build of this control
+        On Error Resume Next
+        mKeyHooks.Remove TargetControl.Name
+        Err.Clear
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' ADD HOOK
+'-------------------------------------------------------------------------------
+    'Connect the control to the form
+        Set KeyHook = New cDatePickerKeyHook
+        KeyHook.Initialize Me, TargetControl
+    'Store the hook so that its events remain alive
+        mKeyHooks.Add KeyHook, TargetControl.Name
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Raise a descriptive error to the caller
+        Err.Raise Err.Number, PROC_NAME, "Key hook creation failed: " & Err.Description
 
 End Sub
 
@@ -1197,7 +1370,7 @@ Private Sub UserForm_Terminate()
 '   This routine should not call DP_Close or unload the form again
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-03
+' Updated: 2027-01-04
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1226,6 +1399,8 @@ Private Sub UserForm_Terminate()
         Set mFooterLabelHooks = Nothing
     'Release settings-panel event hooks
         Set mSettingsPanelHooks = Nothing
+    'Release key hooks
+        Set mKeyHooks = Nothing
 
 '-------------------------------------------------------------------------------
 ' CLEAR CONTROL CACHES
@@ -1268,6 +1443,10 @@ Private Sub UserForm_Terminate()
         mPickerPanelMode = 0
     'Clear the year-panel start
         mYearPanelStart = 0
+    'Clear the picker-panel cursor
+        mPickerCursorValue = 0
+    'Clear the settings focus
+        mSettingsFocusName = vbNullString
 
 '-------------------------------------------------------------------------------
 ' CLEAR KEYBOARD STATE
@@ -7705,7 +7884,7 @@ Private Sub UF_PickerPanel_Build()
 '   They should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -7904,6 +8083,8 @@ Private Sub UF_PickerPanel_Build()
 '-------------------------------------------------------------------------------
 ' MOVE PANEL TO FRONT
 '-------------------------------------------------------------------------------
+    'Keep the keys working when a click gives the panel the focus
+        UF_KeyHook_Add PickerPanelFrame
     'Move the picker panel in front of the day grid
         PickerPanelFrame.ZOrder 0
 
@@ -8201,7 +8382,7 @@ Private Sub UF_PickerPanel_ShowMonths()
 '   does not repeat item-level ZOrder calls inside the population loop
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -8275,6 +8456,8 @@ Private Sub UF_PickerPanel_ShowMonths()
 '-------------------------------------------------------------------------------
     'Store month-panel mode
         mPickerPanelMode = 1
+    'Start the keyboard cursor on the displayed month
+        mPickerCursorValue = mDisplayMonth
 
 '-------------------------------------------------------------------------------
 ' POPULATE MONTHS
@@ -8338,8 +8521,8 @@ Private Sub UF_PickerPanel_ShowMonths()
 '-------------------------------------------------------------------------------
 ' APPLY SELECTED MONTH STATE
 '-------------------------------------------------------------------------------
-            'Highlight the currently displayed month
-            If Index = mDisplayMonth Then
+            'Highlight the month under the keyboard cursor
+            If Index = mPickerCursorValue Then
                 With ItemBgLabel
                     .BackColor = DP_DAY_SELECTED_BACK_COLOR
                     .BorderColor = DP_DAY_SELECTED_BACK_COLOR
@@ -8419,7 +8602,7 @@ Private Sub UF_PickerPanel_ShowYears()
 '   The current displayed year is highlighted by UF_PickerPanel_PopulateYears
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -8497,6 +8680,8 @@ Private Sub UF_PickerPanel_ShowYears()
 '-------------------------------------------------------------------------------
     'Store year-panel mode
         mPickerPanelMode = 2
+    'Start the keyboard cursor on the displayed year
+        mPickerCursorValue = mDisplayYear
     'Initialize the first visible year around the displayed year
         mYearPanelStart = mDisplayYear - 5
     'Clamp the lower year-panel boundary
@@ -8583,7 +8768,7 @@ Private Sub UF_PickerPanel_PopulateYears()
 '   They should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -8684,8 +8869,8 @@ Private Sub UF_PickerPanel_PopulateYears()
 '-------------------------------------------------------------------------------
 ' APPLY SELECTED YEAR STATE
 '-------------------------------------------------------------------------------
-            'Highlight the currently displayed year
-            If DisplayYear = mDisplayYear Then
+            'Highlight the year under the keyboard cursor
+            If DisplayYear = mPickerCursorValue Then
                 With ItemBgLabel
                     .BackColor = DP_DAY_SELECTED_BACK_COLOR
                     .BorderColor = DP_DAY_SELECTED_BACK_COLOR
@@ -8758,7 +8943,7 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
 '   is missing
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -8877,7 +9062,7 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
 '-------------------------------------------------------------------------------
     'Resolve whether the hovered month item is currently selected
         If mPickerPanelMode = PICKER_MODE_MONTHS Then
-            IsSelected = (ItemIndex = mDisplayMonth)
+            IsSelected = (ItemIndex = mPickerCursorValue)
         End If
     'Resolve whether the hovered year item is currently selected
         If mPickerPanelMode = PICKER_MODE_YEARS Then
@@ -8886,7 +9071,7 @@ Public Sub UF_PickerPanel_HoverApply(ByVal LabelName As String)
             'Evaluate numeric year tags only
             If VBA.Len(RawTagValue) <> 0 Then
                 If Not RawTagValue Like "*[!0-9]*" Then
-                    IsSelected = (VBA.CLng(RawTagValue) = mDisplayYear)
+                    IsSelected = (VBA.CLng(RawTagValue) = mPickerCursorValue)
                 End If
             End If
         End If
@@ -8982,7 +9167,7 @@ Private Sub UF_PickerPanel_HoverReset()
 '   is missing
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -9065,7 +9250,7 @@ Private Sub UF_PickerPanel_HoverReset()
 '-------------------------------------------------------------------------------
     'Resolve whether the hovered month item is currently selected
         If mPickerPanelMode = PICKER_MODE_MONTHS Then
-            IsSelected = (HoveredIndex = mDisplayMonth)
+            IsSelected = (HoveredIndex = mPickerCursorValue)
         End If
     'Resolve whether the hovered year item is currently selected
         If mPickerPanelMode = PICKER_MODE_YEARS Then
@@ -9074,7 +9259,7 @@ Private Sub UF_PickerPanel_HoverReset()
             'Evaluate numeric year tags only
             If VBA.Len(RawTagValue) <> 0 Then
                 If Not RawTagValue Like "*[!0-9]*" Then
-                    IsSelected = (VBA.CLng(RawTagValue) = mDisplayYear)
+                    IsSelected = (VBA.CLng(RawTagValue) = mPickerCursorValue)
                 End If
             End If
         End If
@@ -9281,6 +9466,254 @@ SafeExit:
 
 End Function
 
+Private Sub UF_PickerCursor_Move(ByVal ItemOffset As Long)
+
+'
+'-------------------------------------------------------------------------------
+'                              MOVE PICKER CURSOR
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Moves the highlight of the month/year picker panel by a number of items
+'
+' WHY THIS EXISTS
+'   The panel opened from the keyboard but a month or a year could be chosen
+'   only with the mouse (#29)
+'
+' INPUTS
+'   ItemOffset
+'     Months or years to move, negative to go back; 0 only brings the
+'     highlighted year into view
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Ignores a move past January, December or the supported years. Scrolls the
+'   year panel by whole pages when the new year is not in view, then repaints
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error if the panel cannot be repainted
+'
+' DEPENDENCIES
+'   UF_PickerPanel_HoverReset
+'   UF_PickerPanel_PopulateYears
+'   UF_PickerCursor_Paint
+'
+' NOTES
+'   The year header arrows scroll the panel without moving the highlight, so
+'   it can be out of view before the move
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "UF_DatePicker.UF_PickerCursor_Move"
+
+    Dim NewValue            As Long         'Month or year after the move
+    Dim PageOffset          As Long         'Year pages to scroll
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+    'Clear the mouse hover, so that one item is highlighted
+        If mHoveredPickerItemIndex <> 0 Then UF_PickerPanel_HoverReset
+    'Resolve the new value
+        NewValue = mPickerCursorValue + ItemOffset
+
+'-------------------------------------------------------------------------------
+' MOVE CURSOR
+'-------------------------------------------------------------------------------
+    'Move within the twelve months or within the supported years
+        Select Case mPickerPanelMode
+            Case DP_PICKER_PANEL_MODE_MONTHS
+                If NewValue < 1 Or NewValue > DP_PICKER_ITEM_COUNT Then Exit Sub
+                mPickerCursorValue = NewValue
+                UF_PickerCursor_Paint
+            Case DP_PICKER_PANEL_MODE_YEARS
+                If NewValue < DP_MIN_YEAR Or NewValue > DP_MAX_YEAR Then Exit Sub
+                mPickerCursorValue = NewValue
+                'Count the pages from the first visible year; Int rounds down below it
+                PageOffset = VBA.Int((NewValue - mYearPanelStart) / DP_PICKER_ITEM_COUNT)
+                If PageOffset = 0 Then
+                    UF_PickerCursor_Paint
+                Else
+                    'Scroll; the panel clamps its first year to the supported range
+                    mYearPanelStart = mYearPanelStart + PageOffset * DP_PICKER_ITEM_COUNT
+                    UF_PickerPanel_PopulateYears
+                End If
+            Case Else
+                'Ignore a key that arrives after the panel was closed
+                Exit Sub
+        End Select
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Raise a descriptive error to the caller
+        Err.Raise Err.Number, PROC_NAME, "Picker cursor movement failed: " & Err.Description
+
+End Sub
+
+Private Sub UF_PickerCursor_Paint()
+
+'
+'-------------------------------------------------------------------------------
+'                              PAINT PICKER CURSOR
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Repaints the twelve picker items so that only the cursor is highlighted
+'
+' WHY THIS EXISTS
+'   A keyboard move changes two items without changing the captions
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Compares the value in the Tag of each item with the cursor and applies the
+'   selected or the normal colors
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error if an item cannot be repainted
+'
+' DEPENDENCIES
+'   UF_PickerPanel_EnsureCache
+'   mPickerBackLabels
+'   mPickerTextLabels
+'
+' NOTES
+'   The Tag holds the month number or the year, as the panel was filled
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "UF_DatePicker.UF_PickerCursor_Paint"
+
+    Dim Index               As Long         'Picker item index
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+    'Ensure cached picker-panel references are available
+        UF_PickerPanel_EnsureCache
+
+'-------------------------------------------------------------------------------
+' PAINT ITEMS
+'-------------------------------------------------------------------------------
+    'Highlight the item under the cursor and restore the others
+        For Index = 1 To DP_PICKER_ITEM_COUNT
+            If mPickerTextLabels(Index).Tag = VBA.CStr(mPickerCursorValue) Then
+                mPickerBackLabels(Index).BackColor = DP_DAY_SELECTED_BACK_COLOR
+                mPickerBackLabels(Index).BorderColor = DP_DAY_SELECTED_BACK_COLOR
+                mPickerTextLabels(Index).ForeColor = DP_DAY_SELECTED_FORE_COLOR
+            Else
+                mPickerBackLabels(Index).BackColor = DP_PICKER_ITEM_BACK_COLOR
+                mPickerBackLabels(Index).BorderColor = DP_PICKER_ITEM_BORDER_COLOR
+                mPickerTextLabels(Index).ForeColor = DP_PICKER_ITEM_FORE_COLOR
+            End If
+        Next Index
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Raise a descriptive error to the caller
+        Err.Raise Err.Number, PROC_NAME, "Picker cursor painting failed: " & Err.Description
+
+End Sub
+
+Private Sub UF_PickerCursor_Choose()
+
+'
+'-------------------------------------------------------------------------------
+'                             CHOOSE PICKER CURSOR
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Chooses the month or the year under the keyboard cursor
+'
+' WHY THIS EXISTS
+'   Enter and Space do what a click on the item does (#29)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs the click action of the item. When the highlighted year is scrolled
+'   out of view, brings it into view instead and chooses nothing
+'
+' ERROR POLICY
+'   Raises the error of the click action
+'
+' DEPENDENCIES
+'   UF_PickerPanel_HandleAction
+'   UF_PickerCursor_Move
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "UF_DatePicker.UF_PickerCursor_Choose"
+
+    Dim ItemIndex           As Long         'Panel item under the cursor
+
+'-------------------------------------------------------------------------------
+' RESOLVE ITEM
+'-------------------------------------------------------------------------------
+    'Read the position of the cursor in the panel
+        ItemIndex = mPickerCursorValue
+        If mPickerPanelMode = DP_PICKER_PANEL_MODE_YEARS Then
+            ItemIndex = mPickerCursorValue - mYearPanelStart + 1
+        End If
+    'Show a year that is out of view before it can be chosen
+        If ItemIndex < 1 Or ItemIndex > DP_PICKER_ITEM_COUNT Then
+            UF_PickerCursor_Move 0
+            Exit Sub
+        End If
+
+'-------------------------------------------------------------------------------
+' CHOOSE ITEM
+'-------------------------------------------------------------------------------
+    'Do what a click on the item does
+        UF_PickerPanel_HandleAction "PICKER_ITEM_" & VBA.CStr(ItemIndex)
+
+End Sub
+
 '
 '-------------------------------------------------------------------------------
 '
@@ -9469,7 +9902,7 @@ Private Sub UF_SettingsPanel_Build()
 '   here. They should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-04
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -9505,6 +9938,8 @@ Private Sub UF_SettingsPanel_Build()
     Dim WinAPIStyleCheckBox     As MSForms.CheckBox                                 'WinAPI styling checkbox
 
     Dim LabelHook               As cDatePickerLabelHook                             'Runtime label hook
+    Dim PageIndex               As Long                                             'Settings page being hooked
+    Dim PageControl             As MSForms.control                                  'Control of the page being hooked
 
     Dim TitleFont               As Object                                           'Clean title font object
     Dim BodyFont                As Object                                           'Clean body font object
@@ -9850,7 +10285,7 @@ Private Sub UF_SettingsPanel_Build()
 ' CREATE / FORMAT FIRST-DAY COMBOBOX
 '-------------------------------------------------------------------------------
     'Create or retrieve the first-day ComboBox
-        Set FirstDayComboBox = UF_Ensure_PageComboBox(DisplayPage, "Cbo_SettingsFirstDay")
+        Set FirstDayComboBox = UF_Ensure_PageComboBox(DisplayPage, DP_SETTINGS_FIRSTDAY_COMBO_NAME)
     'Apply layout and visual properties to the first-day ComboBox
         With FirstDayComboBox
             .Left = DP_SETTINGS_FIRSTDAY_COMBO_LEFT
@@ -9993,6 +10428,23 @@ Private Sub UF_SettingsPanel_Build()
         SettingsFrame.Visible = False
 
 '-------------------------------------------------------------------------------
+' CREATE KEY HOOKS
+'-------------------------------------------------------------------------------
+    'Send the keys of every control that can take the focus to the form
+        UF_KeyHook_Add SettingsFrame
+        UF_KeyHook_Add SettingsMultiPage
+        For PageIndex = 0 To SettingsMultiPage.Pages.Count - 1
+            For Each PageControl In SettingsMultiPage.Pages(PageIndex).Controls
+                Select Case VBA.TypeName(PageControl)
+                    Case "CheckBox", "ComboBox"
+                        UF_KeyHook_Add PageControl
+                    Case Else
+                        'A label cannot take the focus
+                End Select
+            Next PageControl
+        Next PageIndex
+
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
     'Exit before the error handler
@@ -10052,7 +10504,7 @@ Private Sub UF_SettingsPanel_Show()
 '   directly or through UF_Settings_Show
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -10184,6 +10636,9 @@ Private Sub UF_SettingsPanel_Show()
         SettingsFrame.Visible = True
     'Move the settings panel in front of the day grid
         SettingsFrame.ZOrder 0
+    'Give the focus to the first control of the page
+        mSettingsFocusName = vbNullString
+        UF_SettingsFocus_Move 0
 
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -10254,7 +10709,7 @@ Private Sub UF_SettingsPanel_Save()
 '   configuration (#42)
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-04
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -10376,7 +10831,7 @@ Private Sub UF_SettingsPanel_Save()
     'Track the current handler step
         HandlerStep = "Resolve Display Settings controls"
     'Retrieve the first-day ComboBox
-        Set FirstDayComboBox = DisplayPage.Controls("Cbo_SettingsFirstDay")
+        Set FirstDayComboBox = DisplayPage.Controls(DP_SETTINGS_FIRSTDAY_COMBO_NAME)
     'Retrieve the local-names checkbox
         Set LocalNamesCheckBox = DisplayPage.Controls("Chk_SettingsUseLocalNames")
     'Retrieve the live-clock checkbox
@@ -10558,7 +11013,7 @@ Private Sub UF_SettingsPanel_Hide()
 '   panel should never interrupt DatePicker interaction
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -10600,6 +11055,8 @@ Private Sub UF_SettingsPanel_Hide()
         If Not SettingsFrame Is Nothing Then
             SettingsFrame.Visible = False
         End If
+    'Forget the settings focus
+        mSettingsFocusName = vbNullString
 
 '-------------------------------------------------------------------------------
 ' CLEAN EXIT
@@ -10969,7 +11426,7 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
 '   here. They should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-04
+' Updated: 2027-01-05
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -11098,7 +11555,7 @@ Private Sub UF_SettingsPanel_RefreshCaptions()
         HandlerStep = "Resolve Display Settings controls"
 
     'Retrieve display controls
-        Set FirstDayComboBox = DisplayPage.Controls("Cbo_SettingsFirstDay")
+        Set FirstDayComboBox = DisplayPage.Controls(DP_SETTINGS_FIRSTDAY_COMBO_NAME)
         Set LocalNamesCheckBox = DisplayPage.Controls("Chk_SettingsUseLocalNames")
         Set LiveClockCheckBox = DisplayPage.Controls("Chk_SettingsLiveClock")
         Set CompactCheckBox = DisplayPage.Controls("Chk_SettingsCompactLayout")
@@ -11474,8 +11931,9 @@ Private Sub UF_SettingsPanel_SelectPage(ByVal PageIndex As Long)
 '
 ' BEHAVIOR
 '   Validates the requested page, resolves Fra_Settings and Mp_Settings safely,
-'   changes the selected MultiPage page, clears settings-header hover state, and
-'   refreshes the visual state of the fake tabs
+'   changes the selected MultiPage page, clears settings-header hover state,
+'   refreshes the visual state of the fake tabs and gives the focus to the
+'   first control of the page
 '
 ' ERROR POLICY
 '   Raises a descriptive runtime error if the settings panel, MultiPage, or page
@@ -11484,6 +11942,7 @@ Private Sub UF_SettingsPanel_SelectPage(ByVal PageIndex As Long)
 ' DEPENDENCIES
 '   UF_SettingsPanel_HoverReset
 '   UF_SettingsTabs_RefreshVisualState
+'   UF_SettingsFocus_Move
 '
 ' NOTES
 '   This routine does not rebuild the settings panel
@@ -11494,7 +11953,7 @@ Private Sub UF_SettingsPanel_SelectPage(ByVal PageIndex As Long)
 '     - 2 Integration Settings
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -11603,6 +12062,13 @@ Private Sub UF_SettingsPanel_SelectPage(ByVal PageIndex As Long)
         UF_SettingsTabs_RefreshVisualState PageIndex
 
 '-------------------------------------------------------------------------------
+' MOVE FOCUS
+'-------------------------------------------------------------------------------
+    'Give the focus to the first control of the new page
+        mSettingsFocusName = vbNullString
+        UF_SettingsFocus_Move 0
+
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
     'Exit before the error handler
@@ -11614,6 +12080,171 @@ Private Sub UF_SettingsPanel_SelectPage(ByVal PageIndex As Long)
 ErrorHandler:
     'Raise a descriptive error to the caller
         Err.Raise Err.Number, PROC_NAME, "Settings page selection failed: " & Err.Description
+
+End Sub
+
+Private Sub UF_SettingsFocus_Move( _
+    ByVal Amount As Long, _
+    Optional ByVal FromName As String = vbNullString)
+'
+'-------------------------------------------------------------------------------
+'                              MOVE SETTINGS FOCUS
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Gives the focus to another control of the open settings page
+'
+' WHY THIS EXISTS
+'   The settings could be changed only with the mouse. The focus goes to the
+'   native check box or ComboBox, so Space and the arrows work in it, Windows
+'   draws the focus and assistive tools can follow it (#29)
+'
+' INPUTS
+'   Amount
+'     Controls to move, negative to go back
+'
+'   FromName
+'     Control that received the key; the last one reached from the keyboard is
+'     used when it is empty or not an input control of the page
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Takes the next control from M_FormKeys_GetSettingsFocusName, sets the focus
+'   and stores the name
+'
+' ERROR POLICY
+'   Best-effort. MSForms refuses the focus while the form is not visible; the
+'   stored name then still moves and the panel stays usable with the mouse
+'
+' DEPENDENCIES
+'   M_FormKeys_GetSettingsFocusName
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "UF_DatePicker.UF_SettingsFocus_Move"
+
+    Dim SettingsMultiPage   As Object       'Settings MultiPage
+    Dim StartName           As String       'Control to start from
+    Dim TargetName          As String       'Control that takes the focus
+
+'-------------------------------------------------------------------------------
+' RESOLVE TARGET
+'-------------------------------------------------------------------------------
+    'Suppress focus errors
+        On Error Resume Next
+    'Retrieve the settings MultiPage
+        Set SettingsMultiPage = Me.Controls(DP_SETTINGS_PANEL_NAME).Controls(DP_SETTINGS_MULTIPAGE_NAME)
+        If SettingsMultiPage Is Nothing Then GoTo CleanExit
+    'Start from the control that received the key, unless it is a panel
+        StartName = mSettingsFocusName
+        Select Case VBA.Left$(FromName, 4)
+            Case "Chk_", "Cbo_"
+                StartName = FromName
+            Case Else
+                'Keep the last control reached from the keyboard
+        End Select
+    'Resolve the next control
+        TargetName = M_FormKeys_GetSettingsFocusName(SettingsMultiPage.Value, StartName, Amount)
+        If VBA.Len(TargetName) = 0 Then GoTo CleanExit
+
+'-------------------------------------------------------------------------------
+' SET FOCUS
+'-------------------------------------------------------------------------------
+    'Store the target first, because MSForms can refuse the focus
+        mSettingsFocusName = TargetName
+    'Give it the focus
+        SettingsMultiPage.Pages(SettingsMultiPage.Value).Controls(TargetName).SetFocus
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+CleanExit:
+    'Clear a suppressed focus error
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
+
+Private Sub UF_SettingsFocus_MovePage(ByVal Amount As Long)
+
+'
+'-------------------------------------------------------------------------------
+'                              MOVE SETTINGS PAGE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Opens the next or the previous settings page
+'
+' WHY THIS EXISTS
+'   The settings tabs are labels, which cannot take the focus (#29)
+'
+' INPUTS
+'   Amount
+'     1 for the next page, -1 for the previous one
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Wraps from the last page to the first and back
+'
+' ERROR POLICY
+'   Raises a descriptive runtime error if the page cannot be selected
+'
+' DEPENDENCIES
+'   UF_SettingsPanel_SelectPage
+'
+' NOTES
+'   None
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME         As String = "UF_DatePicker.UF_SettingsFocus_MovePage"
+
+    Dim SettingsMultiPage   As Object       'Settings MultiPage
+    Dim PageCount           As Long         'Number of settings pages
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo ErrorHandler
+    'Retrieve the settings MultiPage
+        Set SettingsMultiPage = Me.Controls(DP_SETTINGS_PANEL_NAME).Controls(DP_SETTINGS_MULTIPAGE_NAME)
+        PageCount = SettingsMultiPage.Pages.Count
+
+'-------------------------------------------------------------------------------
+' SELECT PAGE
+'-------------------------------------------------------------------------------
+    'Move and wrap at both ends
+        UF_SettingsPanel_SelectPage (SettingsMultiPage.Value + Amount + PageCount) Mod PageCount
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Raise a descriptive error to the caller
+        Err.Raise Err.Number, PROC_NAME, "Settings page movement failed: " & Err.Description
 
 End Sub
 
@@ -12170,7 +12801,7 @@ Private Sub UF_SettingsCheckBox_Format( _
 '   here. They should be checked by a dedicated debug or regression routine
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-02
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -12215,7 +12846,7 @@ Private Sub UF_SettingsCheckBox_Format( _
             .ForeColor = DP_FOOTER_FORE_COLOR
             .TripleState = False
             .SpecialEffect = fmSpecialEffectFlat
-            .TabStop = False
+            .TabStop = True
             .Enabled = True
             .Visible = True
             .ControlTipText = CaptionText
