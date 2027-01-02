@@ -252,6 +252,16 @@ Use only the categories needed by a release.
 
 ### Fixed
 
+- The cover of the demo workbook fills the window
+  ([#368](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/368)). Before,
+  a grey area stayed beside it on a window wider than the cover, with or without
+  macros, because the rows and columns around the cover were hidden. Now none is
+  hidden, and the mosaic starts beside the text, reaches the top edge and runs
+  past the right and bottom edges, also on a 4K screen. Its tiles are larger and
+  fade into the white of the text block. The two thin bands at the top are gone,
+  and the line about disabled macros runs across the mosaic. The cover that the
+  add-in's **Demo** command creates changes in the same way. The text, the links
+  and the printed page keep their places. Existing demo files do not change.
 - A VBA project reset, or a workbook closed without `DP_Stop`, no longer locks
   the DatePicker out until Excel restarts
   ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).

@@ -1154,7 +1154,8 @@ Private Sub DEMO_TST_Case_StartCover()
 ' BEHAVIOR
 '   - Adds a scratch workbook and builds the release cover into it with a fixed
 '     version, commit and caption; checks the label, the build block, the
-'     caption, the links, the hidden rows, the mosaic and the notice
+'     caption, the links, that no row or column is hidden, the mosaic and the
+'     notice
 '   - Checks the cover area name and the saved zoom, fits the zoom through
 '     M_DemoSheet_FitStartSheet and checks the zoom range, the saved state, the
 '     selection and the active sheet
@@ -1188,7 +1189,7 @@ Private Sub DEMO_TST_Case_StartCover()
 '   that range too
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1243,9 +1244,13 @@ Private Sub DEMO_TST_Case_StartCover()
             VBA.InStr(1, Cover.Range("C18").Hyperlinks(1).Address, "/releases", vbTextCompare) > 0
         TST_DP_AssertTrue "The third link opens the user manual", _
             VBA.InStr(1, Cover.Range("C19").Hyperlinks(1).Address, "USER_MANUAL.md", vbTextCompare) > 0
-    'The cover ends at row 26
-        TST_DP_AssertFalse "Row 26 of the cover is visible", Cover.Rows(26).Hidden
-        TST_DP_AssertTrue "The rows below the cover are hidden", Cover.Rows(27).Hidden
+    'No row or column is hidden, so the window shows no grey area (#368)
+        TST_DP_AssertFalse "The row below the text block is visible", Cover.Rows(27).Hidden
+        TST_DP_AssertFalse "The row below the mosaic is visible", Cover.Rows(73).Hidden
+        TST_DP_AssertFalse "The last row is visible", Cover.Rows(Cover.Rows.Count).Hidden
+        TST_DP_AssertFalse "The column beside the cover area is visible", Cover.Columns(42).Hidden
+        TST_DP_AssertFalse "The column beside the mosaic is visible", Cover.Columns(131).Hidden
+        TST_DP_AssertFalse "The last column is visible", Cover.Columns(Cover.Columns.Count).Hidden
     'The mosaic is the fixed pattern
         DEMO_TST_AssertCoverMosaic Cover, "release cover"
 
@@ -1282,6 +1287,8 @@ Private Sub DEMO_TST_Case_StartCover()
         TST_DP_AssertTrue "The notice is written in C4", _
             VBA.LenB(VBA.CStr(Cover.Range("C4").Value)) > 0
         TST_DP_AssertFalse "A new cover shows the notice", Cover.Rows(4).Hidden
+        TST_DP_AssertEqualsLong "The notice runs across the mosaic", _
+            49407, VBA.CLng(Cover.Range("C4:DZ4").Interior.Color)
     'Hiding and showing the notice keeps a saved workbook saved
         CoverBook.Saved = True
         M_DemoSheet_SetMacroNotice CoverBook, False
@@ -1316,8 +1323,10 @@ Private Sub DEMO_TST_Case_StartCover()
         TST_DP_AssertEqualsLong "A cover without a notice has no notice name", 0, NameCount
         TST_DP_AssertTrue "A cover without a notice leaves C4 empty", _
             VBA.IsEmpty(Cover.Range("C4").Value)
-        TST_DP_AssertEqualsLong "A cover without a notice leaves row 4 unfilled", _
-            xlNone, Cover.Range("C4").Interior.Pattern
+        TST_DP_AssertEqualsLong "A cover without a notice leaves the text block of row 4 unfilled", _
+            xlNone, Cover.Range("C4:V4").Interior.Pattern
+        TST_DP_AssertEqualsLong "A cover without a notice shows the mosaic in row 4", _
+            VBA.CLng(Cover.Range("BA3").Interior.Color), VBA.CLng(Cover.Range("BA4").Interior.Color)
     'Without a notice name, the notice routine changes nothing
         M_DemoSheet_SetMacroNotice CoverBook, False
         TST_DP_AssertFalse "Without a notice name, row 4 stays visible", Cover.Rows(4).Hidden
@@ -1673,8 +1682,8 @@ Private Sub DEMO_TST_AssertCoverMosaic( _
 '
 ' WHY THIS EXISTS
 '   The mosaic is generated from a fixed seed (#312). Any change to the hash,
-'   the fades, the palette or the area shows up here as a changed count, sum
-'   or sample cell
+'   the fades, the palette or the area shows up here as a changed count, sum,
+'   checksum or sample cell
 '
 ' INPUTS
 '   Cover
@@ -1687,9 +1696,12 @@ Private Sub DEMO_TST_AssertCoverMosaic( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Reads every cell of rows 5 to 25 and columns W to AN. Checks the number of
-'   filled cells, the sum of Row * 64 + Column over them, the number of cells
-'   of each of the six colours, no other colour, and nine sample cells
+'   Reads every cell of rows 1 to 72 and columns W to DZ except row 4, which
+'   holds the macro notice in the release cover. Checks the number of filled
+'   cells, the sum of Row * 256 + Column over them, and a checksum of their
+'   colours in reading order. Then checks sample cells from pale to darkest, an
+'   empty cell, and that the text block and the cells past the mosaic have no
+'   fill
 '
 ' ERROR POLICY
 '   Raises errors to the calling case, which records them
@@ -1699,11 +1711,15 @@ Private Sub DEMO_TST_AssertCoverMosaic( _
 '
 ' NOTES
 '   The expected values were computed by an independent reimplementation of
-'   the rule in DP_Demo_CoverTone. A deliberate change to the pattern changes
-'   them; update them from a build whose cover has been looked at
+'   the rule in DP_Demo_CoverStep and DP_Demo_CoverColor. A deliberate change
+'   to the pattern changes them; update them from a build whose cover has been
+'   looked at
+'
+'   The checksum is Checksum * 31 + Color modulo 1000003, which stays below the
+'   limit of a Long
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1714,74 +1730,65 @@ Private Sub DEMO_TST_AssertCoverMosaic( _
     Dim RowIndex                As Long     'Mosaic row
     Dim ColumnIndex             As Long     'Mosaic column
     Dim FilledCount             As Long     'Filled cells
-    Dim PositionSum             As Long     'Sum of Row * 64 + Column over filled cells
-    Dim ToneCounts(0 To 6)      As Long     'Cells per palette colour; 6 counts other colours
-    Dim ToneIndex               As Long     'Palette index of a cell colour
+    Dim PositionSum             As Long     'Sum of Row * 256 + Column over filled cells
+    Dim ColorChecksum           As Long     'Checksum of the fills in reading order
 
 '-------------------------------------------------------------------------------
 ' READ MOSAIC
 '-------------------------------------------------------------------------------
     'Count the filled cells, their positions and their colours
-        For RowIndex = 5 To 25
-            For ColumnIndex = 23 To 40
-                With Cover.Cells(RowIndex, ColumnIndex).Interior
-                    If .Pattern <> xlNone Then
-                        FilledCount = FilledCount + 1
-                        PositionSum = PositionSum + RowIndex * 64 + ColumnIndex
-                        Select Case VBA.CLng(.Color)
-                            Case 16116190
-                                ToneIndex = 0
-                            Case 14993066
-                                ToneIndex = 1
-                            Case 13079142
-                                ToneIndex = 2
-                            Case 9855028
-                                ToneIndex = 3
-                            Case 6568980
-                                ToneIndex = 4
-                            Case 3415564
-                                ToneIndex = 5
-                            Case Else
-                                ToneIndex = 6
-                        End Select
-                        ToneCounts(ToneIndex) = ToneCounts(ToneIndex) + 1
-                    End If
-                End With
-            Next ColumnIndex
+        For RowIndex = 1 To 72
+            'Skip the row of the macro notice
+            If RowIndex <> 4 Then
+                For ColumnIndex = 23 To 130
+                    With Cover.Cells(RowIndex, ColumnIndex).Interior
+                        If .Pattern <> xlNone Then
+                            FilledCount = FilledCount + 1
+                            PositionSum = PositionSum + RowIndex * 256 + ColumnIndex
+                            ColorChecksum = (ColorChecksum * 31 + VBA.CLng(.Color)) Mod 1000003
+                        End If
+                    End With
+                Next ColumnIndex
+            End If
         Next RowIndex
 
 '-------------------------------------------------------------------------------
 ' ASSERT PATTERN
 '-------------------------------------------------------------------------------
-    'The filled cells and their positions
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic fills 169 cells", 169, FilledCount
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic fills the fixed positions", 166007, PositionSum
-    'The cells of each colour, from lightest to darkest, and no other colour
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 11 cells of tone 0", 11, ToneCounts(0)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 13 cells of tone 1", 13, ToneCounts(1)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 33 cells of tone 2", 33, ToneCounts(2)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 39 cells of tone 3", 39, ToneCounts(3)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 37 cells of tone 4", 37, ToneCounts(4)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic has 36 cells of tone 5", 36, ToneCounts(5)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic uses only the palette", 0, ToneCounts(6)
-    'Sample cells of each tone, and empty cells at the edges
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints Z7 in tone 0", _
-            16116190, VBA.CLng(Cover.Range("Z7").Interior.Color)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AA7 in tone 1", _
-            14993066, VBA.CLng(Cover.Range("AA7").Interior.Color)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AB8 in tone 2", _
-            13079142, VBA.CLng(Cover.Range("AB8").Interior.Color)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AE6 in tone 3", _
-            9855028, VBA.CLng(Cover.Range("AE6").Interior.Color)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AH8 in tone 4", _
-            6568980, VBA.CLng(Cover.Range("AH8").Interior.Color)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AJ8 in tone 5", _
-            3415564, VBA.CLng(Cover.Range("AJ8").Interior.Color)
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic leaves Z25 empty", _
-            xlNone, Cover.Range("Z25").Interior.Pattern
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic leaves W18 empty", _
-            xlNone, Cover.Range("W18").Interior.Pattern
-        TST_DP_AssertEqualsLong "The " & Label & " mosaic leaves AN5 empty", _
-            xlNone, Cover.Range("AN5").Interior.Pattern
+    'The filled cells, their positions and their colours
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic fills 7445 cells", 7445, FilledCount
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic fills the fixed positions", 70796514, PositionSum
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic has the fixed colours", 881098, ColorChecksum
+    'Sample cells from the pale edge to the darkest step
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints Z7 at step 1", _
+            16645112, VBA.CLng(Cover.Range("Z7").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AF7 at step 7", _
+            15653833, VBA.CLng(Cover.Range("AF7").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AJ9 at step 16", _
+            12421212, VBA.CLng(Cover.Range("AJ9").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AO13 at step 20", _
+            9855028, VBA.CLng(Cover.Range("AO13").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints AU13 at step 26", _
+            5912082, VBA.CLng(Cover.Range("AU13").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints BA7 at step 21", _
+            9197870, VBA.CLng(Cover.Range("BA7").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints CV20 at step 26", _
+            5912082, VBA.CLng(Cover.Range("CV20").Interior.Color)
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic paints BG5 at step 30", _
+            3415564, VBA.CLng(Cover.Range("BG5").Interior.Color)
+    'Cells without a fill: in the fade, in the text block and past the mosaic
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic leaves W5 empty", _
+            xlNone, Cover.Range("W5").Interior.Pattern
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic stays out of the text block", _
+            xlNone, Cover.Range("V12").Interior.Pattern
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic ends at column DZ", _
+            xlNone, Cover.Range("EA12").Interior.Pattern
+        TST_DP_AssertEqualsLong "The " & Label & " mosaic ends at row 72", _
+            xlNone, Cover.Range("BA73").Interior.Pattern
+    'The title bands of the template are gone
+        TST_DP_AssertEqualsLong "The " & Label & " has no title band", _
+            xlNone, Cover.Range("B1:V2").Interior.Pattern
+        TST_DP_AssertEqualsLong "The " & Label & " has no title band border", _
+            xlNone, Cover.Range("C2").Borders(xlEdgeBottom).LineStyle
 
 End Sub

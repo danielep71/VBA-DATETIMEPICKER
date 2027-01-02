@@ -113,6 +113,16 @@ class DemoBuildTests(unittest.TestCase):
         self.assertLess(fit.index("WasSaved = HostBook.Saved"), fit.index("FitWindow.Zoom = True"))
         self.assertLess(fit.index("FitWindow.Zoom = True"), fit.index("HostBook.Saved = WasSaved"))
 
+    def test_cover_runs_past_the_window(self) -> None:
+        # #368: hidden rows or columns appear as a grey area beside the cover.
+        start = vba_procedure(self.demo, "Public Sub DP_Demo_CreateStartSheet(")
+        template = start.index("DEMO_Sheet_BuildTemplate _")
+        for statement in ("WS.Rows.Hidden = False", "WS.Columns.Hidden = False"):
+            with self.subTest(statement=statement):
+                self.assertLess(template, start.index(statement))
+        # The notice covers row 4 of the mosaic, so the mosaic is painted first.
+        self.assertLess(start.index("DP_Demo_PaintCoverMosaic WS"), start.index("DP_Demo_WriteCoverNotice WS"))
+
     def test_every_private_demo_test_procedure_is_called(self) -> None:
         # A private case that no suite calls never runs, and the run still passes (#312).
         text = DEMO_TESTS.read_text(encoding="ascii").replace("\r\n", "\n")

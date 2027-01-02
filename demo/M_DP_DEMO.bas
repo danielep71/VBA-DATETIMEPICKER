@@ -40,7 +40,8 @@ Option Explicit
 '   links, lines on how to start, a macro notice in the release workbook, and a
 '   mosaic of cell fills generated from a fixed seed. The add-in's Demo command
 '   gets the same cover, without the notice, in the workbook it creates. The
-'   cover is zoomed to fill the window when macros run
+'   mosaic runs past the edges of the window, so no grey area shows beside it
+'   (#368), and the text block is zoomed to the window when macros run
 '
 ' ERROR POLICY
 '   The builders raise a descriptive runtime error to the caller.
@@ -136,20 +137,25 @@ Option Explicit
     Private Const START_NOTICE_TEXT             As String = _
         "Macros are disabled: this sheet and its links work, but the picker, its Ribbon group and the demo need macros."   'Macro notice
 
-    Private Const COVER_CONTENT_COLUMNS         As String = "C:AN"              'Cover content columns
+    Private Const COVER_CONTENT_COLUMNS         As String = "C:DZ"              'Square columns: text block and mosaic
     Private Const COVER_CELL_WIDTH              As Double = 2.71                'Column width giving square cells
     Private Const COVER_ROW_HEIGHT              As Double = 18                  'Body row height
-    Private Const COVER_BAND_HEIGHT             As Double = 6                   'Height of the two top bands
-    Private Const COVER_LAST_ROW                As Long = 26                    'Last row of the cover
-    Private Const COVER_PRINT_AREA              As String = "$A$1:$AO$26"       'Cover and its margins
+    Private Const COVER_BAND_HEIGHT             As Double = 6                   'Height of the two rows at the top
+    Private Const COVER_PRINT_AREA              As String = "$A$1:$AO$26"       'Area printed and fitted to the window
     Private Const COVER_ZOOM_PERCENT            As Long = 115                   'Zoom saved in the file, used without macros
-    Private Const COVER_NOTICE_RANGE            As String = "C4:AN4"            'Macro notice row
+    Private Const COVER_NOTICE_RANGE            As String = "C4:DZ4"            'Macro notice row
     Private Const COVER_TITLE_RANGE             As String = "C7:V8"             'Title, merged
 
-    Private Const COVER_MOSAIC_FIRST_ROW        As Long = 5                     'Mosaic top row
-    Private Const COVER_MOSAIC_LAST_ROW         As Long = 25                    'Mosaic bottom row
+    Private Const COVER_MOSAIC_LAST_ROW         As Long = 72                    'Mosaic bottom row, past a 4K window
     Private Const COVER_MOSAIC_FIRST_COLUMN     As Long = 23                    'Mosaic left column (W)
-    Private Const COVER_MOSAIC_LAST_COLUMN      As Long = 40                    'Mosaic right column (AN)
+    Private Const COVER_MOSAIC_LAST_COLUMN      As Long = 130                   'Mosaic right column (DZ), past a 4K window
+    Private Const COVER_MOSAIC_LAST_BAND        As Long = 34                    'Last band of tiles; 0 is rows 1 to 4, then two rows each
+    Private Const COVER_MOSAIC_TILE_COLUMNS     As Long = 3                     'Columns of one tile
+    Private Const COVER_MOSAIC_DARK_COLUMNS     As Double = 34                  'Columns over which the mosaic darkens
+    Private Const COVER_MOSAIC_FADE_LEFT        As Double = 14                  'Columns of the fade beside the text block
+    Private Const COVER_MOSAIC_FADE_RIGHT       As Double = 9                   'Columns of the fade at the far right
+    Private Const COVER_MOSAIC_FADE_BOTTOM      As Double = 5                   'Bands of the fade at the far bottom
+    Private Const COVER_MOSAIC_LAST_STEP        As Long = 30                    'Darkest step; 0 is white
     Private Const COVER_MOSAIC_SEED             As Double = 312                 'Fixed seed of the pattern
     Private Const COVER_HASH_MODULUS            As Double = 2147483647#         'Prime modulus, 2^31 - 1
 
@@ -687,14 +693,15 @@ Public Sub DP_Demo_CreateStartSheet( _
 '   Nothing
 '
 ' BEHAVIOR
-'   - Builds the Start sheet on the demo template with two thin bands, square
-'     cells, no gridlines and no headings, and hides the rows below the cover
+'   - Builds the Start sheet on the demo template with square cells, no
+'     gridlines and no headings, clears the template's two title bands and
+'     shows every row and column
 '   - Writes the text block: version label, title, subtitle, scope line, build
 '     block, three links, three lines on how to start and the build caption
-'   - In the release workbook, writes the macro notice and names its cell
-'     StartMacroNotice; otherwise removes that name
-'   - Paints the mosaic, names the cover area StartCoverArea and sets the
-'     print layout
+'   - Paints the mosaic
+'   - In the release workbook, writes the macro notice over it and names its
+'     cell StartMacroNotice; otherwise removes that name
+'   - Names the cover area StartCoverArea and sets the print layout
 '   - Moves the sheet before every other worksheet
 '   An existing Start sheet is rebuilt in place rather than duplicated
 '
@@ -720,11 +727,17 @@ Public Sub DP_Demo_CreateStartSheet( _
 '   M_DP_Core, which shares the StartMacroNotice name with this module, so the
 '   notice is seen only when macros do not run
 '
+'   The cover and the window rarely have the same proportions, so no zoom fills
+'   both directions. Until #368 the rows and columns outside the cover were
+'   hidden, and Excel showed its grey background there. Now they are shown and
+'   the mosaic runs past the cover area, down to row 72 and right to column DZ,
+'   which is past the edge of a 4K window at the saved zoom
+'
 '   #312 only added optional parameters, so a call with a workbook and a
 '   caption still works
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -760,19 +773,24 @@ Public Sub DP_Demo_CreateStartSheet( _
 '-------------------------------------------------------------------------------
 ' BUILD TEMPLATE
 '-------------------------------------------------------------------------------
-    'Build or rebuild the Start sheet: thin bands, square cells, one screen
+    'Build or rebuild the Start sheet with square cells over the whole mosaic
         DEMO_Sheet_BuildTemplate _
             WS_Name:=START_SHEET_NAME, Title:=vbNullString, SubTitle:=vbNullString, _
             IsFrozenPane:=False, TargetWorkbook:=Wb, _
             ContentColumns:=COVER_CONTENT_COLUMNS, ContentColumnWidth:=COVER_CELL_WIDTH, _
             TitleRowHeight:=COVER_BAND_HEIGHT, SubTitleRowHeight:=COVER_BAND_HEIGHT, _
-            BodyRowTo:=COVER_LAST_ROW, BodyRowHeight:=COVER_ROW_HEIGHT, _
-            HideRowsFrom:=COVER_LAST_ROW + 1, ShowHeadings:=False, _
+            BodyRowTo:=COVER_MOSAIC_LAST_ROW, BodyRowHeight:=COVER_ROW_HEIGHT, _
+            HideRowsFrom:=COVER_MOSAIC_LAST_ROW + 1, ShowHeadings:=False, _
             ZoomPercent:=COVER_ZOOM_PERCENT
     'Resolve the Start sheet after template preparation
         Set WS = Wb.Worksheets(START_SHEET_NAME)
     'Remove the links of a previous build before writing new ones
         WS.Hyperlinks.Delete
+    'Clear the template's title bands; the mosaic reaches the top edge instead
+        WS.Rows("1:2").Clear
+    'Show the rows and columns the template hid, which would appear grey
+        WS.Rows.Hidden = False
+        WS.Columns.Hidden = False
 
 '-------------------------------------------------------------------------------
 ' WRITE COVER
@@ -780,10 +798,10 @@ Public Sub DP_Demo_CreateStartSheet( _
     'Write the text block, the build block, the links and the start lines
         DP_Demo_WriteCoverText WS, ShownVersion, ShownCommit, BuildCaption, _
             IsReleaseWorkbook
-    'Write the macro notice in the release workbook, or remove its name
-        DP_Demo_WriteCoverNotice WS, IsReleaseWorkbook
-    'Paint the mosaic beside the text block
+    'Paint the mosaic beside the text block and past the window edges
         DP_Demo_PaintCoverMosaic WS
+    'Write the macro notice over it in the release workbook, or remove its name
+        DP_Demo_WriteCoverNotice WS, IsReleaseWorkbook
     'Name the cover area at sheet level, so the zoom can be fitted to it
         QuotedSheet = "'" & VBA.Replace(WS.Name, "'", "''") & "'"
         Wb.Names.Add Name:=QuotedSheet & "!" & START_COVER_AREA_NAME, _
@@ -1243,15 +1261,15 @@ Private Sub DP_Demo_WriteCoverNotice( _
 '     Start worksheet
 '
 '   IsReleaseWorkbook
-'     True to write the notice; False to leave row 4 empty
+'     True to write the notice; False to leave row 4 as it is
 '
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
 '   Deletes every worksheet-level StartMacroNotice name of WS. For the release
-'   workbook, fills C4:AN4 in amber, writes the notice in C4 and defines
-'   StartMacroNotice as a worksheet-level name for C4
+'   workbook, fills C4:DZ4 in amber, over the mosaic, writes the notice in C4
+'   and defines StartMacroNotice as a worksheet-level name for C4
 '
 ' ERROR POLICY
 '   Raises errors to the caller
@@ -1268,7 +1286,7 @@ Private Sub DP_Demo_WriteCoverNotice( _
 '   so names are matched on the part after the "!"
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1295,7 +1313,7 @@ Private Sub DP_Demo_WriteCoverNotice( _
 '-------------------------------------------------------------------------------
 ' WRITE NOTICE
 '-------------------------------------------------------------------------------
-    'Leave row 4 empty when the workbook needs no notice
+    'Leave row 4 as it is when the workbook needs no notice
         If Not IsReleaseWorkbook Then Exit Sub
     'Fill the notice row in amber
         WS.Range(COVER_NOTICE_RANGE).Interior.Color = COVER_COLOR_NOTICE
@@ -1324,12 +1342,14 @@ Private Sub DP_Demo_PaintCoverMosaic(ByVal WS As Worksheet)
 '                              PAINT COVER MOSAIC
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Paints the decorative mosaic on the right of the cover
+'   Paints the decorative mosaic beside the cover's text block and past the
+'   right and bottom edges of the window
 '
 ' WHY THIS EXISTS
 '   The cover pairs its text block with a mosaic in the demo palette (#312). It
 '   is made of cell fills only, so the workbook carries no picture, shape or
-'   external asset
+'   external asset. It is larger than the window, so the cover fills a window of
+'   any proportions (#368)
 '
 ' INPUTS
 '   WS
@@ -1339,82 +1359,97 @@ Private Sub DP_Demo_PaintCoverMosaic(ByVal WS As Worksheet)
 '   Nothing
 '
 ' BEHAVIOR
-'   For every cell of rows 5 to 25 and columns W to AN, asks
-'   DP_Demo_CoverTone for a tone and fills the cell with that tone's colour.
-'   A cell without a tone keeps no fill
+'   Walks the bands of tiles from row 1 to row 72. Band 0 is rows 1 to 4, which
+'   hold the two thin rows at the top and the macro notice; every later band is
+'   two rows. In each band, asks DP_Demo_CoverStep for the step of every column
+'   from W to DZ and fills the rows of the band in that column with the colour
+'   of the step. Cells of step 0 keep no fill
 '
 ' ERROR POLICY
 '   Raises errors to the caller
 '
 ' DEPENDENCIES
-'   DP_Demo_CoverTone
+'   DP_Demo_CoverStep
 '   DP_Demo_CoverColor
 '
 ' NOTES
-'   About 170 of the 378 cells are filled. The pattern depends only on the
-'   mosaic constants, so every build paints the same cells
+'   The pattern depends only on the mosaic constants, so every build paints the
+'   same cells
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Dim RowIndex        As Long         'Mosaic row
+    Dim BandIndex       As Long         'Band of tiles, from 0 at the top
+    Dim FirstRow        As Long         'First row of the band
+    Dim LastRow         As Long         'Last row of the band
     Dim ColumnIndex     As Long         'Mosaic column
-    Dim ToneIndex       As Long         'Tone of the cell, -1 for none
+    Dim StepIndex       As Long         'Darkness step of the column, 0 for white
 
 '-------------------------------------------------------------------------------
-' PAINT CELLS
+' PAINT BANDS
 '-------------------------------------------------------------------------------
-    'Fill each cell that has a tone
-        For RowIndex = COVER_MOSAIC_FIRST_ROW To COVER_MOSAIC_LAST_ROW
+    'Fill each band column by column
+        For BandIndex = 0 To COVER_MOSAIC_LAST_BAND
+            'Locate the rows of the band
+            If BandIndex = 0 Then
+                FirstRow = 1
+                LastRow = 4
+            Else
+                FirstRow = BandIndex * 2 + 3
+                LastRow = FirstRow + 1
+            End If
+            'Fill the columns that are not white
             For ColumnIndex = COVER_MOSAIC_FIRST_COLUMN To COVER_MOSAIC_LAST_COLUMN
-                ToneIndex = DP_Demo_CoverTone(RowIndex, ColumnIndex)
-                If ToneIndex >= 0 Then
-                    WS.Cells(RowIndex, ColumnIndex).Interior.Color = _
-                        DP_Demo_CoverColor(ToneIndex)
+                StepIndex = DP_Demo_CoverStep(BandIndex, ColumnIndex)
+                If StepIndex > 0 Then
+                    WS.Range(WS.Cells(FirstRow, ColumnIndex), _
+                        WS.Cells(LastRow, ColumnIndex)).Interior.Color = _
+                        DP_Demo_CoverColor(StepIndex)
                 End If
             Next ColumnIndex
-        Next RowIndex
+        Next BandIndex
 
 End Sub
 
-Private Function DP_Demo_CoverTone( _
-    ByVal RowIndex As Long, _
+Private Function DP_Demo_CoverStep( _
+    ByVal BandIndex As Long, _
     ByVal ColumnIndex As Long) _
     As Long
 '
 '-------------------------------------------------------------------------------
-'                             RESOLVE A MOSAIC TONE
+'                             RESOLVE A MOSAIC STEP
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the tone of one mosaic cell, or -1 when the cell stays empty
+'   Returns how dark the mosaic is in one column of one band, as a step
 '
 ' WHY THIS EXISTS
-'   The mosaic darkens from left to right and fades out at its edges, so that
-'   it opens behind the text block. This routine is the whole rule
+'   The mosaic darkens from left to right in tiles and fades into the white of
+'   the text block. This routine is the whole rule
 '
 ' INPUTS
-'   RowIndex
-'     Worksheet row, from COVER_MOSAIC_FIRST_ROW to COVER_MOSAIC_LAST_ROW
+'   BandIndex
+'     Band of tiles, from 0 at the top to COVER_MOSAIC_LAST_BAND
 '
 '   ColumnIndex
 '     Worksheet column, from COVER_MOSAIC_FIRST_COLUMN to
 '     COVER_MOSAIC_LAST_COLUMN
 '
 ' RETURNS
-'   -1 for an empty cell, otherwise a tone from 0 (lightest) to 5 (darkest)
+'   0 for white, otherwise a step up to COVER_MOSAIC_LAST_STEP, the darkest
 '
 ' BEHAVIOR
-'   - X runs from 0 at the left column to 1 at the right column, Y from 0 at
-'     the top row to 1 at the bottom row
-'   - The fill density is the product of three ramps: rising over the left
-'     55% of the width, falling over the right 6%, and rising over 30% from
-'     the top and from the bottom
-'   - The cell is empty when its first hash is at or above the density
-'   - Otherwise the tone is X plus a jitter of up to a quarter, in six steps
+'   - A tile is three columns wide. Its darkness rises with its distance from
+'     the left column over COVER_MOSAIC_DARK_COLUMNS columns, then stays
+'   - A jitter of up to a quarter of the scale either way is added: half of it
+'     belongs to the tile, half to the whole band. It is smaller near the text
+'     block
+'   - The result is multiplied by three fades: column by column from the left,
+'     column by column at the far right, and band by band at the far bottom
+'   - The product is rounded to a whole step
 '
 ' ERROR POLICY
 '   None
@@ -1424,78 +1459,73 @@ Private Function DP_Demo_CoverTone( _
 '   DP_Demo_CoverRamp
 '
 ' NOTES
-'   Pure arithmetic on Doubles, with every operation exact or rounded the same
-'   way on every Excel version, so the pattern cannot drift between builds
+'   Plain arithmetic on Doubles. No result is closer than 0.0002 to the point
+'   where it would round to another step, so the pattern cannot drift between
+'   Excel versions or bitness
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "M_DP_DEMO.DP_Demo_CoverTone"
-
-    Dim PositionX       As Double       'Horizontal position, 0 to 1
-    Dim PositionY       As Double       'Vertical position, 0 to 1
-    Dim EdgeDistance    As Double       'Distance to the nearer of top and bottom
-    Dim Density         As Double       'Probability that the cell is filled
-    Dim Level           As Double       'Darkness before it is cut into steps
-    Dim ToneIndex       As Long         'Tone step
+    Dim TileIndex       As Long         'Tile of the column, from 0 at the left
+    Dim Progress        As Double       'Position on the dark ramp, 0 to 1
+    Dim Jitter          As Double       'Shift of the tile, -0.25 to 0.25
+    Dim JitterScale     As Double       'Share of the jitter applied
+    Dim Level           As Double       'Darkness, 0 to about 1
+    Dim StepIndex       As Long         'Darkness rounded to a step
 
 '-------------------------------------------------------------------------------
-' LOCATE CELL
+' LOCATE TILE
 '-------------------------------------------------------------------------------
-    'Place the cell in the mosaic, from 0 to 1 on each axis
-        PositionX = (ColumnIndex - COVER_MOSAIC_FIRST_COLUMN) / _
-            (COVER_MOSAIC_LAST_COLUMN - COVER_MOSAIC_FIRST_COLUMN)
-        PositionY = (RowIndex - COVER_MOSAIC_FIRST_ROW) / _
-            (COVER_MOSAIC_LAST_ROW - COVER_MOSAIC_FIRST_ROW)
-    'Measure the distance to the nearer horizontal edge
-        If PositionY < 1# - PositionY Then
-            EdgeDistance = PositionY
-        Else
-            EdgeDistance = 1# - PositionY
-        End If
+    'Find the tile that holds the column
+        TileIndex = (ColumnIndex - COVER_MOSAIC_FIRST_COLUMN) \ COVER_MOSAIC_TILE_COLUMNS
+    'Place the middle of the tile on the dark ramp
+        Progress = (TileIndex * COVER_MOSAIC_TILE_COLUMNS + 1) / COVER_MOSAIC_DARK_COLUMNS
+        If Progress > 1# Then Progress = 1#
 
 '-------------------------------------------------------------------------------
-' DECIDE FILL
+' DECIDE DARKNESS
 '-------------------------------------------------------------------------------
-    'Fade in from the left, out at the right, and in from the top and bottom
-        Density = DP_Demo_CoverRamp(PositionX, 0.55) * _
-            DP_Demo_CoverRamp(1# - PositionX, 0.06) * _
-            DP_Demo_CoverRamp(EdgeDistance, 0.3)
-    'Leave the cell empty when its first hash is not below the density
-        If DP_Demo_CoverHash(RowIndex, ColumnIndex, 1) >= Density Then
-            DP_Demo_CoverTone = -1
-            Exit Function
-        End If
+    'Shift the tile by its own hash and by the hash of its band
+        Jitter = (DP_Demo_CoverHash(BandIndex, TileIndex, 1) - 0.5) * 0.5 + _
+            (DP_Demo_CoverHash(BandIndex, 0, 2) - 0.5) * 0.5
+    'Keep the shift small near the text block
+        JitterScale = 0.3 + 1.5 * Progress
+        If JitterScale > 1# Then JitterScale = 1#
+    'Darken from left to right
+        Level = 0.08 + 0.86 * Progress + Jitter * 0.5 * JitterScale
+    'Fade in beside the text block, and out at the far right and far bottom
+        Level = Level * _
+            DP_Demo_CoverRamp(ColumnIndex - COVER_MOSAIC_FIRST_COLUMN + 1, COVER_MOSAIC_FADE_LEFT) * _
+            DP_Demo_CoverRamp(COVER_MOSAIC_LAST_COLUMN + 1 - ColumnIndex, COVER_MOSAIC_FADE_RIGHT) * _
+            DP_Demo_CoverRamp(COVER_MOSAIC_LAST_BAND + 1 - BandIndex, COVER_MOSAIC_FADE_BOTTOM)
 
 '-------------------------------------------------------------------------------
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
-    'Darken from left to right with a jitter from the second hash
-        Level = PositionX + (DP_Demo_CoverHash(RowIndex, ColumnIndex, 2) - 0.5) * 0.5
-    'Cut the darkness into six tones
-        ToneIndex = VBA.Int(Level * 6#)
-        If ToneIndex < 0 Then ToneIndex = 0
-        If ToneIndex > 5 Then ToneIndex = 5
-    'Return the tone
-        DP_Demo_CoverTone = ToneIndex
+    'Round the darkness to a step within the palette
+        StepIndex = VBA.Int(Level * COVER_MOSAIC_LAST_STEP + 0.5)
+        If StepIndex < 0 Then StepIndex = 0
+        If StepIndex > COVER_MOSAIC_LAST_STEP Then StepIndex = COVER_MOSAIC_LAST_STEP
+    'Return the step
+        DP_Demo_CoverStep = StepIndex
 
 End Function
 
 Private Function DP_Demo_CoverHash( _
-    ByVal RowIndex As Long, _
-    ByVal ColumnIndex As Long, _
+    ByVal BandIndex As Long, _
+    ByVal TileIndex As Long, _
     ByVal Salt As Long) _
     As Double
 '
 '-------------------------------------------------------------------------------
-'                              HASH A MOSAIC CELL
+'                              HASH A MOSAIC TILE
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns a fixed pseudo-random number in [0, 1) for one cell and salt
+'   Returns a fixed pseudo-random number in [0, 1) for one tile and salt
 '
 ' WHY THIS EXISTS
 '   VBA's Rnd sequence is not specified across versions and depends on call
@@ -1503,20 +1533,20 @@ Private Function DP_Demo_CoverHash( _
 '   integer hash
 '
 ' INPUTS
-'   RowIndex
-'     Worksheet row
+'   BandIndex
+'     Band of tiles
 '
-'   ColumnIndex
-'     Worksheet column
+'   TileIndex
+'     Tile in the band, 0 for a value that the whole band shares
 '
 '   Salt
-'     1 for the fill decision, 2 for the tone jitter
+'     1 for the jitter of a tile, 2 for the jitter of a band
 '
 ' RETURNS
 '   A Double from 0 up to, but not including, 1
 '
 ' BEHAVIOR
-'   Combines row, column, COVER_MOSAIC_SEED and salt into one integer modulo
+'   Combines band, tile, COVER_MOSAIC_SEED and salt into one integer modulo
 '   2^31 - 1, then runs four rounds of a multiplication by 48271 modulo 2^31 - 1
 '   followed by an exclusive or with the value shifted right by 13 bits
 '
@@ -1534,7 +1564,7 @@ Private Function DP_Demo_CoverHash( _
 '   without it, the mosaic showed diagonal stripes
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1547,8 +1577,8 @@ Private Function DP_Demo_CoverHash( _
 '-------------------------------------------------------------------------------
 ' COMBINE INPUTS
 '-------------------------------------------------------------------------------
-    'Combine row, column, seed and salt, then reduce modulo 2^31 - 1
-        HashValue = RowIndex * 7919# + ColumnIndex * 104729# + _
+    'Combine band, tile, seed and salt, then reduce modulo 2^31 - 1
+        HashValue = BandIndex * 7919# + TileIndex * 104729# + _
             COVER_MOSAIC_SEED * 15485863# + Salt * 49979687#
         HashValue = HashValue - VBA.Int(HashValue / COVER_HASH_MODULUS) * COVER_HASH_MODULUS
 
@@ -1587,10 +1617,10 @@ Private Function DP_Demo_CoverRamp( _
 '
 ' INPUTS
 '   Distance
-'     Distance from the edge, as a fraction of the mosaic
+'     Distance from the edge, in columns or bands
 '
 '   RampWidth
-'     Distance at which the fade is complete
+'     Distance at which the fade is complete, in the same unit
 '
 ' RETURNS
 '   0 at or before the edge, 1 at or beyond RampWidth, and
@@ -1610,7 +1640,7 @@ Private Function DP_Demo_CoverRamp( _
 '   None
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1634,28 +1664,100 @@ Private Function DP_Demo_CoverRamp( _
 
 End Function
 
-Private Function DP_Demo_CoverColor(ByVal ToneIndex As Long) As Long
+Private Function DP_Demo_CoverColor(ByVal StepIndex As Long) As Long
 
 '
 '-------------------------------------------------------------------------------
-'                             RESOLVE A TONE COLOUR
+'                             RESOLVE A STEP COLOUR
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the fill colour of a mosaic tone
+'   Returns the fill colour of a mosaic step
 '
 ' WHY THIS EXISTS
-'   The mosaic runs from a pale blue through the demo accent to near black
+'   The mosaic runs from white through a pale blue and the demo accent to near
+'   black. Six palette colours alone leave visible jumps in the fade beside the
+'   text block, so the steps between them are blended (#368)
 '
 ' INPUTS
-'   ToneIndex
-'     Tone from 0 (lightest) to 5 (darkest)
+'   StepIndex
+'     Step from 0 (white) to COVER_MOSAIC_LAST_STEP (darkest)
 '
 ' RETURNS
-'   The colour as an Excel colour value. A tone outside 0 to 5 returns the
-'   darkest colour
+'   The colour as an Excel colour value
 '
 ' BEHAVIOR
-'   Looks the tone up in the six palette constants
+'   Every fifth step is white or a palette colour. A step in between blends the
+'   two colours around it, channel by channel, in fifths
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   DP_Demo_CoverPaletteColor
+'
+' NOTES
+'   Whole-number arithmetic, so the colours are exact on every Excel version
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Dim LightColor      As Long         'Palette colour at or below the step
+    Dim DarkColor       As Long         'Next palette colour
+    Dim Share           As Long         'Fifths of the darker colour, 0 to 4
+    Dim RedPart         As Long         'Blended red channel
+    Dim GreenPart       As Long         'Blended green channel
+    Dim BluePart        As Long         'Blended blue channel
+
+'-------------------------------------------------------------------------------
+' LOCATE STEP
+'-------------------------------------------------------------------------------
+    'Find the palette colours around the step
+        LightColor = DP_Demo_CoverPaletteColor(StepIndex \ 5)
+        DarkColor = DP_Demo_CoverPaletteColor(StepIndex \ 5 + 1)
+    'Find the share of the darker one
+        Share = StepIndex Mod 5
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Blend each channel in fifths, rounded to the nearest whole value
+        RedPart = ((LightColor And 255) * (5 - Share) + _
+            (DarkColor And 255) * Share + 2) \ 5
+        GreenPart = ((LightColor \ 256 And 255) * (5 - Share) + _
+            (DarkColor \ 256 And 255) * Share + 2) \ 5
+        BluePart = ((LightColor \ 65536 And 255) * (5 - Share) + _
+            (DarkColor \ 65536 And 255) * Share + 2) \ 5
+    'Return the colour
+        DP_Demo_CoverColor = VBA.RGB(RedPart, GreenPart, BluePart)
+
+End Function
+
+Private Function DP_Demo_CoverPaletteColor(ByVal PaletteIndex As Long) As Long
+
+'
+'-------------------------------------------------------------------------------
+'                           RESOLVE A PALETTE COLOUR
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns one of the seven colours the mosaic is blended from
+'
+' WHY THIS EXISTS
+'   DP_Demo_CoverColor needs the palette in order, from white to darkest
+'
+' INPUTS
+'   PaletteIndex
+'     0 for white, 1 to 6 for the palette from lightest to darkest
+'
+' RETURNS
+'   The colour as an Excel colour value. An index above 6 returns the darkest
+'   colour
+'
+' BEHAVIOR
+'   Looks the index up in the six palette constants
 '
 ' ERROR POLICY
 '   None
@@ -1664,29 +1766,32 @@ Private Function DP_Demo_CoverColor(ByVal ToneIndex As Long) As Long
 '   COVER_COLOR_TONE_0 to COVER_COLOR_TONE_5
 '
 ' NOTES
-'   DP_Demo_CoverTone never returns a tone outside 0 to 5
+'   DP_Demo_CoverColor asks for index 7 with the darkest step and gives it no
+'   share of the blend
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-19
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
-    'Map the tone to its colour
-        Select Case ToneIndex
+    'Map the index to its colour
+        Select Case PaletteIndex
             Case 0
-                DP_Demo_CoverColor = COVER_COLOR_TONE_0
+                DP_Demo_CoverPaletteColor = vbWhite
             Case 1
-                DP_Demo_CoverColor = COVER_COLOR_TONE_1
+                DP_Demo_CoverPaletteColor = COVER_COLOR_TONE_0
             Case 2
-                DP_Demo_CoverColor = COVER_COLOR_TONE_2
+                DP_Demo_CoverPaletteColor = COVER_COLOR_TONE_1
             Case 3
-                DP_Demo_CoverColor = COVER_COLOR_TONE_3
+                DP_Demo_CoverPaletteColor = COVER_COLOR_TONE_2
             Case 4
-                DP_Demo_CoverColor = COVER_COLOR_TONE_4
+                DP_Demo_CoverPaletteColor = COVER_COLOR_TONE_3
+            Case 5
+                DP_Demo_CoverPaletteColor = COVER_COLOR_TONE_4
             Case Else
-                DP_Demo_CoverColor = COVER_COLOR_TONE_5
+                DP_Demo_CoverPaletteColor = COVER_COLOR_TONE_5
         End Select
 
 End Function
