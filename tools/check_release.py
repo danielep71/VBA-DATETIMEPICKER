@@ -45,6 +45,15 @@ MANIFEST_SINCE = (1, 3, 0)
 HASH_ALGORITHM = "sha256"
 RELEASE_CONFIGURATION = "packaged-hosts"  # tools/vba-projects.json, built by tools/Build-Addin.ps1
 PROJECTS = "tools/vba-projects.json"
+# The starter workbook (#338) holds production source alone: it cannot run the regression packs, so its
+# record carries the automated package checks of tools/Build-Addin.ps1 -Starter instead.
+STARTER = "starter"
+STARTER_CONFIGURATION = "starter"
+STARTER_SINCE = (1, 4, 0)
+STARTER_CHECKS = ("starts_on_open", "opens_on_start", "macros_run", "picker_opens", "picker_closes", "stops_on_close")
+ROLES = {"xlam": "addin", "xlsm": "demo", STARTER: "starter"}  # "host" of a package record -> manifest role
+PACK_ENVIRONMENT = ("excel", "windows", "bitness", "scaling", "monitors", "load_mode", "other_addins")
+STARTER_ENVIRONMENT = ("excel", "windows", "bitness", "load_mode")
 # Every tracked file under these paths is a build or test input of the packages.
 INPUT_PATHS = (".gitattributes", "VERSION", "src", "demo", "test", "tools",
                ".github/scripts/check-ribbon-resources.py")
@@ -79,6 +88,14 @@ def version_tuple(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
 
+def package_names(version: str) -> dict[str, str]:
+    """The packages a release of this version publishes: record host -> file name."""
+    names = {"xlam": f"DATETIMEPICKER.v{version}.xlam", "xlsm": f"DATETIMEPICKER-demo-v{version}.xlsm"}
+    if version_tuple(version) >= STARTER_SINCE:
+        names[STARTER] = f"DATETIMEPICKER-starter-v{version}.xlsm"
+    return names
+
+
 def checkout_options(root: Path, sha: str) -> list[str]:
     """Read attributes from the candidate when the working tree has others."""
     wanted = git_text(root, "rev-parse", "--verify", "--quiet", f"{sha}:.gitattributes").stdout.strip()
@@ -87,18 +104,23 @@ def checkout_options(root: Path, sha: str) -> list[str]:
     return [] if wanted == present else [f"--attr-source={sha}"]
 
 
-def candidate_inputs(root: Path, sha: str) -> list[dict[str, Any]]:
+def project_configuration(projects: dict[str, Any], name: str) -> dict[str, Any]:
+    configurations = as_dict(projects.get("configurations"), PROJECTS)
+    return as_dict(configurations.get(name), f"{PROJECTS} {name}")
+
+
+def candidate_inputs(root: Path, sha: str, starter: bool = False) -> list[dict[str, Any]]:
     """Every build and test input at the candidate, hashed as a checkout writes it.
 
     The bytes are those of a fresh checkout of the candidate (line endings as
     its .gitattributes say), which is what the builds and the source runs read.
+    With starter, the candidate's starter configuration counts as well.
     """
     listed = git_bytes(root, "ls-tree", "-r", "-z", "--name-only", sha, "--", *INPUT_PATHS, check=True).stdout
     paths = sorted(item.decode("utf-8") for item in listed.split(b"\0") if item)
     require(paths, f"No build inputs at {sha[:12]}")
-    projects = json.loads(git_text(root, "show", f"{sha}:{PROJECTS}", check=True).stdout)
-    configuration = as_dict(as_dict(projects, PROJECTS).get("configurations"), PROJECTS).get(RELEASE_CONFIGURATION)
-    configuration = as_dict(configuration, f"{PROJECTS} {RELEASE_CONFIGURATION}")
+    projects = as_dict(json.loads(git_text(root, "show", f"{sha}:{PROJECTS}", check=True).stdout), PROJECTS)
+    configuration = project_configuration(projects, RELEASE_CONFIGURATION)
     modules = set(configuration.get("modules") or [])
     documents = set(configuration.get("document_modules") or [])
     companions = {name[:-4] + ".frx" for name in modules if name.endswith(".frm")}
@@ -106,6 +128,17 @@ def candidate_inputs(root: Path, sha: str) -> list[dict[str, Any]]:
     missing = sorted((modules | documents | companions | {ribbon}) - set(paths), key=str)
     require(modules and isinstance(ribbon, str) and not missing,
             f"{PROJECTS} {RELEASE_CONFIGURATION} names files that are not build inputs: {missing}")
+    if starter:
+        embedded = project_configuration(projects, STARTER_CONFIGURATION)
+        own = set(embedded.get("modules") or [])
+        own_documents = set(embedded.get("document_modules") or [])
+        production = {name for name in modules if name.startswith("src/")}
+        require(own == production and "ribbon" not in embedded,
+                f"{PROJECTS} {STARTER_CONFIGURATION} must list exactly the src/ modules of "
+                f"{RELEASE_CONFIGURATION} and no Ribbon; different: {sorted(own ^ production)}")
+        require(own_documents and own_documents <= set(paths),
+                f"{PROJECTS} {STARTER_CONFIGURATION} needs a tracked document module")
+        documents |= own_documents
     options = checkout_options(root, sha)
     inputs = []
     for path in paths:
@@ -144,8 +177,7 @@ def release_manifest(root: Path, record: dict[str, Any], assets_dir: Path, evide
             f"{pdf_path.name}: the user manual PDF is missing or a symlink")
     require(pdf.get("size") == pdf_path.stat().st_size and pdf.get("sha256") == sha256_file(pdf_path),
             f"{pdf_path.name}: differs from the PDF in the record")
-    roles = {"xlam": "addin", "xlsm": "demo"}
-    assets = [{"role": roles[asset["host"]], "filename": asset["filename"], "size": asset["size"],
+    assets = [{"role": ROLES[asset["host"]], "filename": asset["filename"], "size": asset["size"],
                "sha256": asset["sha256"]} for asset in record["assets"]]
     assets.append({"role": "user-manual", "filename": pdf["filename"], "size": pdf["size"],
                    "sha256": pdf["sha256"]})
@@ -153,12 +185,12 @@ def release_manifest(root: Path, record: dict[str, Any], assets_dir: Path, evide
                    "sha256": sha256_bytes(evidence)})
     return {"schema_version": MANIFEST_SCHEMA, "hash_algorithm": HASH_ALGORITHM, "candidate_sha": sha,
             "version": record["version"], "tag": record["tag"], "configuration": RELEASE_CONFIGURATION,
-            "inputs": candidate_inputs(root, sha),
+            "inputs": candidate_inputs(root, sha, version_tuple(record["version"]) >= STARTER_SINCE),
             "assets": sorted(assets, key=lambda item: item["filename"])}
 
 
 def check_ribbon_parts(inputs: list[dict[str, Any]], assets_dir: Path, filenames: list[str]) -> None:
-    """Each package carries exactly the Ribbon source parts, byte for byte."""
+    """Each of these packages carries exactly the Ribbon source parts, byte for byte."""
     wanted = {item["part"]: item["sha256"] for item in inputs if item["role"] == "package-part"}
     require(wanted, "The manifest has no Ribbon parts")
     for filename in filenames:
@@ -172,6 +204,16 @@ def check_ribbon_parts(inputs: list[dict[str, Any]], assets_dir: Path, filenames
                 f"{filename}: Ribbon parts {sorted(set(found) ^ set(wanted))} differ from {RIBBON_SOURCE}")
         changed = sorted(part for part, digest in found.items() if wanted[part] != digest)
         require(not changed, f"{filename}: Ribbon parts {changed} differ from {RIBBON_SOURCE}")
+
+
+def check_no_ribbon(assets_dir: Path, filename: str) -> None:
+    """The starter workbook has no Ribbon part, so its project needs no Ribbon callback."""
+    try:
+        with zipfile.ZipFile(assets_dir / filename) as archive:
+            found = sorted(name for name in archive.namelist() if name.lower().startswith(RIBBON_PART.lower()))
+    except (OSError, zipfile.BadZipFile) as error:
+        raise ValueError(f"{filename}: cannot be read as a package ({error})") from error
+    require(not found, f"{filename}: the starter workbook must have no Ribbon part: {found}")
 
 
 def validate_manifest(root: Path, record: dict[str, Any], assets_dir: Path, manifest: dict[str, Any],
@@ -195,7 +237,11 @@ def validate_manifest(root: Path, record: dict[str, Any], assets_dir: Path, mani
             f"Manifest assets differ from the evidence, the PDF or the {EVIDENCE} bytes")
     require(manifest == expected, "The manifest has fields that differ from the recomputed manifest")
     filenames = [asset["filename"] for asset in record["assets"]]
-    check_ribbon_parts(expected["inputs"], assets_dir, filenames)
+    check_ribbon_parts(expected["inputs"], assets_dir,
+                       [asset["filename"] for asset in record["assets"] if asset["host"] != STARTER])
+    for asset in record["assets"]:
+        if asset["host"] == STARTER:
+            check_no_ribbon(assets_dir, asset["filename"])
     check_stamps(assets_dir, filenames, record["candidate_sha"], record["version"])
 
 
@@ -208,6 +254,32 @@ def check_stamps(assets_dir: Path, filenames: list[str], sha: str, version: str)
             raise ValueError(f"{filename}: build stamp: {error}") from error
         require(found[COMMIT] == sha and found[VERSION] == version,
                 f"{filename}: stamped {found[COMMIT][:12]} {found[VERSION]}, not {sha[:12]} {version}")
+
+
+def check_packs(asset: dict[str, Any], host: str) -> None:
+    """Both regression packs ran completely inside the package."""
+    for pack in ("standard", "ui_smoke"):
+        result = asset.get(pack)
+        require(isinstance(result, dict), f"{host}: {pack} result required")
+        result = cast(dict[str, Any], result)
+        require(result.get("state") == "PASS", f"{host}: {pack} did not PASS")
+        for count in ("run", "passed", "failed", "cleanup_failures", "expected_run", "suites", "expected_suites"):
+            require(type(result.get(count)) is int, f"{host}: {pack}.{count} must be an integer")
+        require(result["run"] == result["passed"] == result["expected_run"] > 0
+                and result["failed"] == result["cleanup_failures"] == 0
+                and result["suites"] == result["expected_suites"] > 0,
+                f"{host}: {pack} is failed, incomplete or has cleanup failures")
+
+
+def check_starter(asset: dict[str, Any], host: str) -> None:
+    """Every automated package check of the starter build passed, and the record claims no regression pack."""
+    require("standard" not in asset and "ui_smoke" not in asset,
+            f"{host}: the starter workbook has no regression harness, so it cannot record a pack")
+    checks = asset.get("package_checks")
+    require(isinstance(checks, dict) and set(checks) == set(STARTER_CHECKS),
+            f"{host}: package_checks must record exactly {', '.join(STARTER_CHECKS)}")
+    failed = [name for name in STARTER_CHECKS if cast(dict[str, Any], checks)[name] != "PASS"]
+    require(not failed, f"{host}: package checks did not PASS: {', '.join(failed)}")
 
 
 def validate(root: Path, record: dict[str, Any], assets_dir: Path, static: dict[str, Any],
@@ -246,13 +318,13 @@ def validate(root: Path, record: dict[str, Any], assets_dir: Path, static: dict[
     require(len(checks) == len(STATIC_CHECKS) and {c.get("name") for c in checks} == STATIC_CHECKS,
             "Static report is incomplete or contains duplicate checks")
     assets = record.get("assets")
-    require(isinstance(assets, list) and len(assets) == 2, "Exactly two package records required")
+    expected = package_names(version)
+    require(isinstance(assets, list) and len(assets) == len(expected),
+            f"Exactly {len(expected)} package records required")
     assets = cast(list[object], assets)
-    expected = {"xlam": f"DATETIMEPICKER.v{version}.xlam",
-                "xlsm": f"DATETIMEPICKER-demo-v{version}.xlsm"}
     require(all(isinstance(a, dict) for a in assets), "Invalid package records")
     assets = cast(list[dict[str, Any]], assets)
-    require({a.get("host") for a in assets} == set(expected), "Both xlsm and xlam hosts required")
+    require({a.get("host") for a in assets} == set(expected), f"Package hosts required: {', '.join(expected)}")
     for asset in assets:
         host = asset["host"]
         require(asset.get("filename") == expected[host], f"Unexpected {host} package name")
@@ -276,20 +348,10 @@ def validate(root: Path, record: dict[str, Any], assets_dir: Path, static: dict[
         environment = asset.get("environment")
         require(isinstance(environment, dict), f"{host}: environment required")
         environment = cast(dict[str, Any], environment)
-        for field in ("excel", "windows", "bitness", "scaling", "monitors", "load_mode", "other_addins"):
+        for field in STARTER_ENVIRONMENT if host == STARTER else PACK_ENVIRONMENT:
             require(isinstance(environment.get(field), str) and environment[field].strip(),
                     f"{host}: environment.{field} required")
-        for pack in ("standard", "ui_smoke"):
-            result = asset.get(pack)
-            require(isinstance(result, dict), f"{host}: {pack} result required")
-            result = cast(dict[str, Any], result)
-            require(result.get("state") == "PASS", f"{host}: {pack} did not PASS")
-            for count in ("run", "passed", "failed", "cleanup_failures", "expected_run", "suites", "expected_suites"):
-                require(type(result.get(count)) is int, f"{host}: {pack}.{count} must be an integer")
-            require(result["run"] == result["passed"] == result["expected_run"] > 0
-                    and result["failed"] == result["cleanup_failures"] == 0
-                    and result["suites"] == result["expected_suites"] > 0,
-                    f"{host}: {pack} is failed, incomplete or has cleanup failures")
+        (check_starter if host == STARTER else check_packs)(asset, host)
     manual = record.get("manual")
     require(isinstance(manual, dict) and set(manual) == set(MANUAL), "All manual matrix records required")
     manual = cast(dict[str, Any], manual)
@@ -323,20 +385,20 @@ def prepare(root: Path, candidate: str, assets_dir: Path) -> dict[str, Any]:
     version = git_text(root, "show", f"{candidate}:VERSION", check=True).stdout.strip()
     require(re.fullmatch(r"\d+\.\d+\.\d+", version), "Invalid candidate VERSION")
     assets = []
-    for host, filename in (("xlam", f"DATETIMEPICKER.v{version}.xlam"),
-                           ("xlsm", f"DATETIMEPICKER-demo-v{version}.xlsm")):
+    for host, filename in package_names(version).items():
         path = assets_dir / filename
         digest = hashlib.sha256()
         with path.open("rb") as handle:
             for block in iter(lambda: handle.read(1024 * 1024), b""):
                 digest.update(block)
+        fields = STARTER_ENVIRONMENT if host == STARTER else PACK_ENVIRONMENT
+        results: dict[str, Any] = (
+            {"package_checks": {name: "NOT RUN" for name in STARTER_CHECKS}} if host == STARTER else
+            {pack: {"state": "NOT RUN", "run": 0, "passed": 0, "failed": 0, "cleanup_failures": 0,
+                    "expected_run": 0, "suites": 0, "expected_suites": 0} for pack in ("standard", "ui_smoke")})
         assets.append({"host": host, "filename": filename, "size": path.stat().st_size,
                        "sha256": digest.hexdigest(), "candidate_sha": candidate,
-                       "compile": "NOT RUN", "environment": {field: "" for field in
-                       ("excel", "windows", "bitness", "scaling", "monitors", "load_mode", "other_addins")},
-                       **{pack: {"state": "NOT RUN", "run": 0, "passed": 0, "failed": 0,
-                                 "cleanup_failures": 0, "expected_run": 0, "suites": 0,
-                                 "expected_suites": 0} for pack in ("standard", "ui_smoke")}})
+                       "compile": "NOT RUN", "environment": {field: "" for field in fields}, **results})
     return {"schema_version": 1, "candidate_sha": candidate, "version": version,
             "tag": f"v{version}", "assets": assets,
             "manual": {name: {"status": "NOT RUN", "detail": "", "accepted_by": ""} for name in MANUAL}}

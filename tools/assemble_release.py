@@ -3,8 +3,9 @@
 
 Every value comes from a recorded file, never from typed numbers:
 
-- the evidence folders of tools/Certify-Excel.ps1 (two source runs and one
-  package run per package) and of the package builds;
+- the evidence folders of tools/Certify-Excel.ps1 (two source runs, and one
+  package run each for the add-in and the demo workbook) and of the package
+  builds;
 - the candidate's own VERSION, CHANGELOG.md and regression harness, read from
   Git at the candidate SHA;
 - the exact-candidate static-checks.json;
@@ -17,7 +18,9 @@ The tool cross-checks them: one candidate SHA everywhere, clean working trees,
 every run PASS, each package's hash equal across its build, its package run and
 the asset, and each pack's totals equal to the source run of the same commit;
 the demo package adds the assertions that only the packaged demo workbook can
-run, counted from the candidate's source (#350).
+run, counted from the candidate's source (#350). The starter workbook carries
+no regression pack (#338): its evidence is the build and the automated package
+checks that the build ran on it.
 It then validates the record and the manifest with check_release.validate and
 writes five files into a new output folder. It changes nothing else and never publishes.
 """
@@ -37,7 +40,8 @@ from _gatelib import git_text, write_text
 REPOSITORY_URL = "https://github.com/danielep71/VBA-DATETIMEPICKER"
 CERTIFY = "tools/Certify-Excel.ps1"
 BUILDER = "tools/Build-Addin.ps1"
-KINDS = {"xlam": "addin", "xlsm": "demo"}  # Build-Addin.ps1, and with -Demo (Build-Demo.cmd)
+# Build-Addin.ps1, with -Demo (Build-Demo.cmd) and with -Starter (Build-Starter.cmd)
+KINDS = {"xlam": "addin", "xlsm": "demo", check_release.STARTER: "starter"}
 PACKS = {"standard": "TST_DP_RunAll", "ui_smoke": "TST_DP_RunAll_WithUISmoke"}
 UI_SMOKE_SUITE = "UISmoke"
 SUITE_REGISTRY = "test/M_cDP_TestSupport.bas"  # TST_DP_SuiteRegistry (#61)
@@ -173,11 +177,10 @@ def source_totals(folders: dict[str, Path], sha: str, suites: dict[str, int]) ->
     return totals
 
 
-def package_asset(host: str, build_dir: Path, run_dir: Path, assets_dir: Path, version: str, sha: str,
-                  suites: dict[str, int], totals: dict[str, int]) -> dict[str, Any]:
-    """One asset record of release-evidence.json, checked against its build and package run."""
-    filename = (f"DATETIMEPICKER.v{version}.xlam" if host == "xlam"
-                else f"DATETIMEPICKER-demo-v{version}.xlsm")
+def built_asset(host: str, build_dir: Path, assets_dir: Path, version: str, sha: str,
+                configuration: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The identity fields of one asset record, checked against its build, and the build's summary."""
+    filename = check_release.package_names(version)[host]
     path = assets_dir / filename
     require(path.is_file() and not path.is_symlink(), f"{host}: {path} is missing or a symlink")
     digest, size = sha256_of(path), path.stat().st_size
@@ -186,8 +189,8 @@ def package_asset(host: str, build_dir: Path, run_dir: Path, assets_dir: Path, v
     build = load_summary(build_dir, label)
     check_common(build, label, BUILDER, sha)
     require(build.get("kind") == KINDS[host], f"{label}: built a {build.get('kind')!r} package, not {KINDS[host]}")
-    require(build.get("configuration") == check_release.RELEASE_CONFIGURATION,
-            f"{label}: configuration {build.get('configuration')!r}, not {check_release.RELEASE_CONFIGURATION}")
+    require(build.get("configuration") == configuration,
+            f"{label}: configuration {build.get('configuration')!r}, not {configuration}")
     built = as_object(build.get("package"), label)
     require(built.get("sha256") == digest and built.get("bytes") == size,
             f"{label}: the built package is not {filename} in {assets_dir}")
@@ -196,6 +199,42 @@ def package_asset(host: str, build_dir: Path, run_dir: Path, assets_dir: Path, v
             f"{label}: build-machine metadata was not removed")
     require(as_object(build.get("stamp"), label).get("status") == "PASS",
             f"{label}: the build stamp was not added")
+    return {"host": host, "filename": filename, "size": size, "sha256": digest, "candidate_sha": sha}, build
+
+
+def checked_environment(values: dict[str, Any], label: str) -> dict[str, Any]:
+    """The environment of a run, with no empty value and the host itself known."""
+    for field, value in values.items():
+        require(isinstance(value, str) and value.strip(), f"{label}: host has no {field}")
+        if field in REQUIRED_KNOWN:
+            require(value != "unknown", f"{label}: {field} is unknown")
+    return values
+
+
+def starter_asset(build_dir: Path, assets_dir: Path, version: str, sha: str) -> dict[str, Any]:
+    """The asset record of the starter workbook: its build, and the package checks the build ran (#338)."""
+    host = check_release.STARTER
+    record, build = built_asset(host, build_dir, assets_dir, version, sha, check_release.STARTER_CONFIGURATION)
+    label = f"{host} build"
+    require(as_object(build.get("compile"), label).get("status") == "PASS", f"{label}: compile did not pass")
+    checks = as_object(as_object(build.get("package_checks"), label).get("checks"), label)
+    require(set(checks) == set(check_release.STARTER_CHECKS),
+            f"{label}: package checks {sorted(checks)}, not {sorted(check_release.STARTER_CHECKS)}")
+    record["package_checks"] = {name: as_object(checks[name], f"{label}, {name}").get("status")
+                                for name in check_release.STARTER_CHECKS}
+    record["compile"] = "PASS"
+    found = as_object(build.get("host"), label)
+    record["environment"] = checked_environment({
+        "excel": found.get("excel_build"), "windows": found.get("os"), "bitness": found.get("office_bitness"),
+        "load_mode": "xlsm opened read-only by tools/Build-Addin.ps1 -Starter"}, label)
+    return record
+
+
+def package_asset(host: str, build_dir: Path, run_dir: Path, assets_dir: Path, version: str, sha: str,
+                  suites: dict[str, int], totals: dict[str, int]) -> dict[str, Any]:
+    """One asset record of release-evidence.json, checked against its build and package run."""
+    record, _ = built_asset(host, build_dir, assets_dir, version, sha, check_release.RELEASE_CONFIGURATION)
+    filename, digest, size = record["filename"], record["sha256"], record["size"]
 
     label = f"{host} package run"
     run = load_summary(run_dir, label)
@@ -206,8 +245,6 @@ def package_asset(host: str, build_dir: Path, run_dir: Path, assets_dir: Path, v
     require(tested.get("sha256") == digest and tested.get("bytes") == size,
             f"{label}: the tested package is not {filename}")
     packs = as_object(run.get("packs"), label)
-    record: dict[str, Any] = {"host": host, "filename": filename, "size": size, "sha256": digest,
-                              "candidate_sha": sha}
     for pack, entry in PACKS.items():
         pack_label = f"{label}, {pack}"
         result = as_object(packs.get(pack), pack_label)
@@ -222,15 +259,10 @@ def package_asset(host: str, build_dir: Path, run_dir: Path, assets_dir: Path, v
                         "expected_suites": suites[pack]}
     record["compile"] = "PASS"
     found = as_object(run.get("host"), label)
-    environment = {"excel": found.get("excel_build"), "windows": found.get("os"),
-                   "bitness": found.get("office_bitness"), "scaling": found.get("scaling"),
-                   "monitors": found.get("monitors"), "load_mode": found.get("load_mode"),
-                   "other_addins": found.get("other_addins")}
-    for field, value in environment.items():
-        require(isinstance(value, str) and value.strip(), f"{label}: host has no {field}")
-        if field in REQUIRED_KNOWN:
-            require(value != "unknown", f"{label}: {field} is unknown")
-    record["environment"] = environment
+    record["environment"] = checked_environment({
+        "excel": found.get("excel_build"), "windows": found.get("os"), "bitness": found.get("office_bitness"),
+        "scaling": found.get("scaling"), "monitors": found.get("monitors"), "load_mode": found.get("load_mode"),
+        "other_addins": found.get("other_addins")}, label)
     return record
 
 
@@ -288,6 +320,9 @@ def tag_message(record: dict[str, Any], title: str, refs: list[int], evidence_is
         lines.append(f"{label}: standard {asset['standard']['passed']}/{asset['standard']['run']}, "
                      f"UI smoke {asset['ui_smoke']['passed']}/{asset['ui_smoke']['run']}, "
                      "Failed=0, CleanupFailures=0.")
+    if check_release.STARTER in hosts:
+        checks = hosts[check_release.STARTER]["package_checks"]
+        lines.append(f"Starter .xlsm: package checks {len(checks)}/{len(checks)}.")
     if refs:
         lines.append("Refs " + ", ".join(f"#{n}" for n in refs) + ".")
     found = deviations(record["manual"])
@@ -308,6 +343,15 @@ def environment_lines(hosts: dict[str, dict[str, Any]]) -> list[str]:
             f"Environment of the `.xlsm` run: {shown['xlsm']}."]
 
 
+def starter_lines(starter: dict[str, Any] | None) -> list[str]:
+    """What was checked on the starter workbook, which carries no regression pack."""
+    if starter is None:
+        return []
+    return ["The starter workbook holds the same production source without the regression harness, so the packs "
+            f"do not run in it. It was compiled, reopened read-only and passed {len(starter['package_checks'])} "
+            "automated checks: " + ", ".join(f"`{name}`" for name in starter["package_checks"]) + ".", ""]
+
+
 def release_notes(root: Path, record: dict[str, Any], title: str, evidence_issue: int,
                   manual_pdf: dict[str, Any], manifest: dict[str, Any], manifest_text: str) -> str:
     """The GitHub Release body: changes, assets with SHA-256, and certification."""
@@ -322,14 +366,16 @@ def release_notes(root: Path, record: dict[str, Any], title: str, evidence_issue
              "| File | Bytes | SHA-256 |", "| --- | ---: | --- |"]
     evidence = next(item for item in manifest["assets"] if item["role"] == "evidence")
     manifest_bytes = manifest_text.encode("utf-8")
-    for item in (hosts["xlam"], hosts["xlsm"], manual_pdf, evidence,
+    starter = hosts.get(check_release.STARTER)
+    for item in (hosts["xlam"], hosts["xlsm"], *([starter] if starter else []), manual_pdf, evidence,
                  {"filename": check_release.MANIFEST, "size": len(manifest_bytes),
                   "sha256": check_release.sha256_bytes(manifest_bytes)}):
         lines.append(f"| `{item['filename']}` | {item['size']} | `{item['sha256']}` |")
     lines += ["", "`release-evidence.json` is the machine-readable certification record. "
               "`release-manifest.json` binds this release together: the commit, the SHA-256 of every "
               f"one of its {len(manifest['inputs'])} source, test and build-tool files, of the Ribbon parts "
-              "inside both packages, and of every file above but itself. A workflow checks both against the "
+              f"inside {'the add-in and the demo workbook' if starter else 'both packages'}, "
+              "and of every file above but itself. A workflow checks both against the "
               "published files after publication. [SECURITY.md]"
               f"({REPOSITORY_URL}/blob/{tag}/SECURITY.md#verify-a-download) shows how to check a download.", "",
               "The `.xlam` and `.xlsm` files contain VBA macros. Download them only from this page and "
@@ -346,7 +392,7 @@ def release_notes(root: Path, record: dict[str, Any], title: str, evidence_issue
                          f"{result['cleanup_failures']} |")
     lines += ["", "Each package was compiled and tested after its build, opened read-only, and its "
               "SHA-256 was unchanged after every run. Each pack's totals equal the source run of the same "
-              "commit.", "",
+              "commit.", "", *starter_lines(starter),
               *environment_lines(hosts), "",
               "| Manual check | Result | Detail |", "| --- | --- | --- |"]
     for name in check_release.MANUAL:
@@ -380,6 +426,11 @@ def assemble(args: argparse.Namespace) -> dict[str, str]:
                                      ("xlsm", args.demo_build, args.demo_run)):
         expected = {pack: total + extra[host] for pack, total in totals.items()}
         assets.append(package_asset(host, build_dir, run_dir, args.assets_dir, version, sha, suites, expected))
+    if check_release.STARTER in check_release.package_names(version):
+        require(args.starter_build is not None, f"v{version} publishes a starter workbook: --starter-build is required")
+        assets.append(starter_asset(args.starter_build, args.assets_dir, version, sha))
+    else:
+        require(args.starter_build is None, f"v{version} publishes no starter workbook: --starter-build is refused")
     pdf = args.assets_dir / f"DATETIMEPICKER-user-manual-v{version}.pdf"
     require(pdf.is_file() and not pdf.is_symlink(), f"{pdf} is missing or a symlink")
     manual_pdf = {"filename": pdf.name, "size": pdf.stat().st_size, "sha256": sha256_of(pdf)}
@@ -412,6 +463,7 @@ def main() -> int:
     parser.add_argument("--addin-run", type=Path, required=True)
     parser.add_argument("--demo-build", type=Path, required=True)
     parser.add_argument("--demo-run", type=Path, required=True)
+    parser.add_argument("--starter-build", type=Path, help="Build-Starter folder; required from v1.4.0")
     parser.add_argument("--manual", type=Path, required=True, help="manual-checks.json with the six records")
     parser.add_argument("--title", required=True, help="Short release title for the tag and the notes")
     parser.add_argument("--refs", type=int, nargs="*", default=[], help="Issue numbers for the tag message")

@@ -71,7 +71,8 @@ contents, and fails when:
 - a production component writes a public variable that another standard
   module declares.
 
-Forms, classes and `src/addin/ThisWorkbook.cls` are the UI and event layer:
+Forms, classes and the two `ThisWorkbook.cls` files (`src/addin/`,
+`src/starter/`) are the UI and event layer:
 their writes are checked, but they are not part of the graph. The JSON report
 lists each module's dependencies.
 
@@ -109,8 +110,8 @@ member list differs between variants records each list under
 - the facade declares anything other than public enums, public types and
   wrappers, or a wrapper is not one statement delegating to
   `<private module>.<Name>_Impl`;
-- a production component other than the facade and the add-in host
-  (`src/addin/`) calls a facade wrapper instead of its `_Impl` procedure;
+- a production component other than the facade and the package hosts
+  (`src/addin/`, `src/starter/`) calls a facade wrapper instead of its `_Impl` procedure;
 - the `public-surface:supported` or `public-surface:callback` list in
   `README.md` differs from the manifest.
 - a tracked Markdown file other than `CHANGELOG.md` names a project symbol
@@ -185,14 +186,15 @@ page. Its fixtures (`test_vba_calls.py`) do run inside `tool-tests`. It exists t
 catch broken calls while the large modules are split (#24).
 
 **What is analyzed.** `tools/vba-projects.json` declares each real VBA project
-separately, never merged: `packaged-hosts` (both release packages),
+separately, never merged: `packaged-hosts` (the add-in and the demo workbook),
 `core-harness` (production source and the ten `test/M_cDP_Test*.bas` modules, without `demo/`;
 `tools/Certify-Excel.cmd -Configuration core-harness` runs it to prove the #35
 boundary in Excel), `embedded-minimum` (production source alone, the smallest compilable import in
 INSTALLATION.md), `embedded-with-demo` (production and demo source, without
-the harness) and `addin-without-demo` (production source with the add-in's
+the harness), `addin-without-demo` (production source with the add-in's
 `ThisWorkbook` and Ribbon; `tools/Build-Addin.cmd -Configuration
-addin-without-demo` builds it to prove the #86 boundary in Excel). A configuration may list `optional_macro_targets`: names it lacks
+addin-without-demo` builds it to prove the #86 boundary in Excel) and `starter`
+(the starter workbook, `embedded-minimum` with its `ThisWorkbook` code). A configuration may list `optional_macro_targets`: names it lacks
 on purpose because production runs them by name and reports their absence at
 run time; only `VBA-CALL-030` is lifted for them. `embedded-minimum` lists the
 two demo macros production runs by name (#86); `core-harness` adds the two
@@ -461,7 +463,7 @@ The run:
    missing Ribbon part or image stops the build;
 3. imports the `packaged-hosts` modules of `tools/vba-projects.json` into a new
    workbook, as Certify-Excel does. The harness is included, as RELEASING §7
-   requires for both packages;
+   requires for the add-in and the demo workbook;
 4. writes the add-in's tracked `ThisWorkbook` code into the workbook's own
    `ThisWorkbook` module. The code lives in `src/addin/ThisWorkbook.cls`,
    listed under `document_modules` in `tools/vba-projects.json`, and the file's
@@ -567,6 +569,46 @@ The Start sheet says how to open the demo sheet and the picker, and names the
 version and commit it was built from. `summary.json` records `"kind": "demo"`
 and the sheets under `demo_content`; an add-in build records `"kind": "addin"`.
 
+### Build the starter workbook
+
+`tools/Build-Starter.cmd` runs the same script with `-Starter`
+([#338](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/338)):
+
+```powershell
+.\tools\Build-Starter.cmd
+```
+
+The starter workbook is the clean base for a user's own workbook. The
+differences from the add-in:
+
+- it is built from the `starter` configuration: the production modules alone,
+  with the `ThisWorkbook` code of `src/starter/ThisWorkbook.cls`, which is the
+  start and stop code that README documents. There is no demo module, no test
+  module and no Ribbon, because its **Demo** button would only report that the
+  demo is not installed;
+- after compiling, the script writes one sheet, **Start here**: a short note, a
+  cell in date format to try the picker on, and links to the documentation. The
+  other empty default sheets are removed, and a sheet that is not empty stops
+  the build;
+- it saves an `.xlsm` (`DATETIMEPICKER-starter-build-<sha12>.xlsm`, or
+  `-PackageName`) into `DATETIMEPICKER-starter-<sha12>-<yyyyMMdd-HHmmss>`;
+- it is reopened beside an empty workbook, and the package checks are:
+
+| Check | What it proves |
+| --- | --- |
+| `starts_on_open` | Opening the workbook, and nothing else, put it on the list of running copies |
+| `opens_on_start` | The workbook opened on its **Start here** sheet |
+| `macros_run`, `picker_opens`, `picker_closes` | `DP_Show` shows the form and `DP_Close` unloads it |
+| `stops_on_close` | After the workbook closed in a running Excel, the list of running copies is empty, and the empty workbook has no right-click entry and no grid icon |
+
+The list of running copies belongs to the Excel process and only VBA can read
+it, so the script opens the same file once more with events off and asks it.
+Automation cannot read whether `Ctrl + Shift + D` is free again.
+`-RibbonCheck` is refused, because there is no Ribbon to look at. The starter has
+no regression harness, so `Certify-Excel.cmd -Package` cannot run on it: these
+checks are its release evidence, and the same source runs both packs in the
+other two packages.
+
 ## Closing Excel
 
 Both tools close the Excel instances they start through
@@ -596,6 +638,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Test-ExcelCleanu
 It prints one line per case and exits 0 only when every case passes.
 `tools/test_excel_cleanup.py`, run by `tools/check.py`, checks that both tools
 close Excel only through the module and record its result before the verdict.
+The one other `Close` is the action that the starter's `stops_on_close` check
+tests; that check fails when the call fails.
 
 ## Remove build-machine metadata from a package
 
@@ -777,7 +821,7 @@ hold the fixtures.
 
 ## Prepare and check one release record
 
-After building the two packages from the exact candidate, prepare one record:
+After building the packages from the exact candidate, prepare one record:
 
 ```sh
 python tools/check_release.py --prepare --candidate-sha <full-sha> \
@@ -786,8 +830,10 @@ python tools/check_release.py --prepare --candidate-sha <full-sha> \
 
 The command captures package names, sizes and hashes. Every Excel result starts
 as `NOT RUN`; it never infers a pass. Existing evidence is never overwritten by
-preparation. Fill this JSON with both hosts' compile results, environment,
-standard and UI-smoke results, and the six manual matrix records. Set expected
+preparation. Fill this JSON with each package's compile result and environment,
+the standard and UI-smoke results of the add-in and the demo workbook, the
+starter workbook's `package_checks` (from v1.4.0), and the six manual matrix
+records. Set expected
 test/suite totals from the frozen candidate's harness, not from a previous
 release or the observed count alone. Record subcase coverage in `detail`; a
 partially exercised matrix remains `NOT RUN`, with the passed subset described.
@@ -809,7 +855,7 @@ From v1.3.0 validation also needs `--manifest release-assets/release-manifest.js
 ([format](../RELEASING.md#release-manifest)). The validator recomputes the
 manifest from Git at the candidate, the record, the PDF and the exact
 `--evidence` bytes, refuses any difference, and requires the `customUI/` parts
-of both packages to be the `src/ribbon/` inputs byte for byte and their
+of the add-in and the demo workbook to be the `src/ribbon/` inputs byte for byte and their
 [build stamp](#stamp-a-package-with-its-build) to name the candidate and its
 version. For a record
 filled by hand, `--write-manifest <new file>` with `--evidence` and
@@ -846,10 +892,12 @@ hand ([#222](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/222)). It
 reads:
 
 - two source runs of `tools/Certify-Excel.cmd`, standard and `-WithUISmoke`;
-- for each package, its build folder (`tools/Build-Addin.cmd` for the add-in,
-  `tools/Build-Demo.cmd` for the demo; both write `"kind"`) and its
+- for the add-in and the demo workbook, the build folder
+  (`tools/Build-Addin.cmd`, `tools/Build-Demo.cmd`; each writes `"kind"`) and the
   `Certify-Excel.cmd -Package` run;
-- `release-assets/` with the two packages and the user manual PDF;
+- from v1.4.0, the build folder of the starter workbook
+  (`tools/Build-Starter.cmd`), whose package checks are its evidence;
+- `release-assets/` with the packages and the user manual PDF;
 - the exact-candidate `static-checks.json`;
 - `manual-checks.json`, the six manual records (from `Release.cmd`: NOT RUN,
   accepted by the Git `user.name`)
@@ -860,6 +908,7 @@ python tools/assemble_release.py --candidate-sha <full-sha> \
   --assets-dir release-assets --static-report test-results/static-checks.json \
   --source-standard <folder> --source-ui-smoke <folder> \
   --addin-build <folder> --addin-run <folder> --demo-build <folder> --demo-run <folder> \
+  --starter-build <folder> \
   --manual manual-checks.json --title "<short title>" --refs 88 89 \
   --evidence-issue 122 --output-dir release-out
 ```
@@ -874,7 +923,8 @@ expected total is the source run's total for the same commit, so a package that
 runs fewer assertions than its source fails. The record is then validated with
 `check_release.py`.
 
-It also refuses a build of any configuration but `packaged-hosts`. It writes
+It also refuses a build of any configuration but `packaged-hosts`, or `starter`
+for the starter workbook. It writes
 five files into a new or empty `--output-dir` and never overwrites one:
 
 | File | Content |
@@ -883,7 +933,7 @@ five files into a new or empty `--output-dir` and never overwrites one:
 | `release-manifest.json` | The [release manifest](../RELEASING.md#release-manifest) (#16): the SHA-256 of every build and test input at the candidate, of the published files and of `release-evidence.json` as written |
 | `release-check.json` | `check_release.py`'s result: `pass` or `pass_with_limitations` |
 | `tag-message.txt` | The annotated tag's message in the RELEASING §9 template |
-| `release-notes.md` | The candidate's dated CHANGELOG section with links resolved at the tag, the downloads with SHA-256 (the manifest's included), the results of both packs on both packages, the environment, the manual checks and the deviations |
+| `release-notes.md` | The candidate's dated CHANGELOG section with links resolved at the tag, the downloads with SHA-256 (the manifest's included), the results of both packs on the add-in and the demo workbook, the starter workbook's checks, the environment, the manual checks and the deviations |
 
 A manual check `NOT RUN` with a named `accepted_by` becomes a deviation in the
 tag message and the notes. The tool tags nothing and publishes nothing.
@@ -921,10 +971,10 @@ holds:
 | --- | --- |
 | `static/` | The CI static report of the commit (`static-checks.json` and its logs), and `ribbon-resources.txt` |
 | `source-standard/`, `source-ui_smoke/` | The two source runs of `Certify-Excel.ps1` |
-| `addin-build/`, `demo-build/` | The builds, with the release file names |
+| `addin-build/`, `demo-build/`, `starter-build/` | The builds, with the release file names |
 | `addin-run/`, `demo-run/` | The package runs of `Certify-Excel.ps1 -Package` |
 | `manual/`, `manual-checks.json` | The PDF as downloaded from CI with the commit it was rendered from, and the six manual records |
-| `release-assets/` | The two packages, the PDF, `release-evidence.json` and `release-manifest.json`, as published |
+| `release-assets/` | The three packages, the PDF, `release-evidence.json` and `release-manifest.json`, as published |
 | `evidence/` | The output of `tools/assemble_release.py` |
 | `assets-check-<stamp>.json` | The check of `release-assets/` against the evidence before the confirmation |
 | `published/`, `published-check.json` | The release downloaded again, and its validation with the tag |

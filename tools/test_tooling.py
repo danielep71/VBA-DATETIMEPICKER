@@ -36,6 +36,12 @@ class DemoBuilderSurfaceTests(unittest.TestCase):
         self.assertEqual(check_source.run_check(Path(__file__).resolve().parents[1])["findings"],
                          [])
 
+    def test_only_the_document_module_name_may_repeat(self) -> None:
+        paths = ["src/addin/ThisWorkbook.cls", "src/modules/M_Same.bas",
+                 "src/starter/ThisWorkbook.cls", "test/m_same.bas"]
+        self.assertEqual(check_source.duplicate_component_findings(paths),
+                         ["test/m_same.bas: duplicate component name"])
+
 
 class DemoBuilderLayoutTests(unittest.TestCase):
     FAST = "Option Explicit\nOption Private Module\nPublic Sub DEMO_FastMode_Begin()\n" \

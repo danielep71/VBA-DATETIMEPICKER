@@ -61,8 +61,8 @@ Facade rules (#55):
   a production module with ``Option Private Module``.
 - No other production component calls a facade wrapper. Internal code calls
   the ``_Impl`` procedure; callback names reach Excel only as strings. The
-  add-in's own workbook module (``src/addin/``) is a host and may call the
-  supported API.
+  workbook modules of the packages (``src/addin/``, ``src/starter/``) are hosts
+  and may call the supported API.
 """
 from __future__ import annotations
 
@@ -88,8 +88,8 @@ CALLBACK_CHANNELS = ("ribbon-onaction", *BY_NAME)
 COMPUTED = ("macro-dialog", "ribbon-onaction", "project-internal", "test-harness", "demo")
 DECLARED = ("direct-vba", "operator", *BY_NAME)
 CHANNELS = (*COMPUTED, *DECLARED)
-# Production components that host the add-in and consume the supported API.
-HOSTS = ("src/addin/",)
+# Production components that host a copy of the picker and consume the supported API.
+HOSTS = ("src/addin/", "src/starter/")
 # Production helpers that qualify a procedure name before Excel resolves it.
 QUALIFIERS = ("M_GetQualifiedMacroName",)
 README_BLOCKS = ("supported", "callback")

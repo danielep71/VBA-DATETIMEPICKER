@@ -54,6 +54,7 @@ Choose one supported model and keep its source identity explicit:
 | Model | Use when | Trust boundary |
 |---|---|---|
 | Embedded source | The component must travel with a workbook or add-in | Destination project contains the reviewed source |
+| Starter workbook | You begin a new workbook that contains the picker (from `v1.4.0`) | Published binary built from the tagged source: hash, tag binding and package checks |
 | Tagged source | You build or integrate the component yourself | Tag/commit and exported files define identity |
 | Published binary | The project explicitly ships a workbook/add-in asset | Hash, tag binding, and package smoke evidence are required |
 | Development source | Focused testing or contribution work | Not a supported release unless the project says otherwise |
@@ -109,6 +110,7 @@ components above:
 |---|---|
 | `src/ribbon/customUI.xml`, `_rels/`, `images/` | Optional RibbonX package parts; not VBE modules. Copy into the package's `customUI/` folder, and point the package's root relationship at `customUI/customUI.xml` with the Office 2007 extensibility type (see [RELEASING.md](RELEASING.md#7-build-release-artifacts)) |
 | `src/addin/ThisWorkbook.cls` | The published add-in's `ThisWorkbook` code: hides the demo sheet, starts and preloads the picker on open, stops it before close, and clears the picker and grid icons before printing. A build input for the add-in package, copied into the workbook's own `ThisWorkbook` module by `tools/Build-Addin.cmd`. Do not import it: **File → Import** would create a class named `ThisWorkbook1`. For your own workbook, use the lifecycle hooks shown in README instead |
+| `src/starter/ThisWorkbook.cls` | The published starter workbook's `ThisWorkbook` code: the lifecycle hooks shown in README, without the demo sheet. A build input, copied in by `tools/Build-Starter.cmd`. Do not import it either |
 | `test/M_cDP_Test*.bas` | Regression harness, ten modules imported together: the runner `M_cDP_Test`, the run engine `M_cDP_TestSupport` and eight suite modules. Needs the production source only |
 | `demo/M_DP_DEMO.bas` | Demonstration sheet. Optional: needed only for the Ribbon **Demo** command |
 | `demo/M_DEMO_BUILDER.bas`, `demo/M_DEMO_FASTMODE.bas`, `demo/M_DEMO_FORMAT.bas`, `demo/M_DEMO_TABLE.bas`, `demo/M_DEMO_BUTTONS.bas` | Demonstration builder, five private modules imported together: sheet template, fast-mode transaction, formatting, tables and buttons. Required by `M_DP_DEMO` |
@@ -179,6 +181,30 @@ components above:
 Do not paste source into arbitrarily named modules when an exported component is
 available. VBE attributes, component identity, form resources, and line endings
 are part of a reproducible source installation.
+
+---
+
+## 🧱 Starter workbook
+
+From `v1.4.0` each release publishes `DATETIMEPICKER-starter-vX.Y.Z.xlsm`
+([#338](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/338)), a clean workbook that already
+contains the twenty-eight `src/` components and the `ThisWorkbook` code. Use it
+to begin a new workbook; to add the picker to an existing one, import the source
+as above.
+
+1. Download it from the
+   [Releases page](https://github.com/danielep71/VBA-DATETIMEPICKER/releases) and
+   verify its SHA-256 as for the add-in ([Download and verify](#download-and-verify)).
+2. Right-click the file, open **Properties**, and unblock it if Windows marked it
+   as having come from another computer.
+3. Open it and allow its macros if your policy permits. Select the yellow cell of
+   the **Start here** sheet: the calendar icon appears beside it.
+4. Save it under your own name, add your sheets and code, and delete the sheet
+   when you no longer need it.
+
+The starter holds no demo, no regression harness and no Ribbon group. To upgrade
+a workbook made from it, follow [Upgrade](#upgrade); to take the picker out,
+follow [Removal](#removal).
 
 ---
 
@@ -294,6 +320,8 @@ certified. Static checks and source review do not replace execution in Excel.
 
 ---
 
+<a id="upgrade"></a>
+
 ## ⬆️ Upgrade
 
 Before upgrading:
@@ -339,6 +367,8 @@ session, and reproduce with a minimal sanitized workbook before changing code.
 Report suspected vulnerabilities privately under [SECURITY.md](SECURITY.md).
 
 ---
+
+<a id="removal"></a>
 
 ## 🗑️ Removal
 

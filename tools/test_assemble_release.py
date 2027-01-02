@@ -31,6 +31,8 @@ REGISTRY = (
 CHANGELOG = (
     "# Changelog\n\n"
     "## [Unreleased]\n\n"
+    "## [1.4.0] - 2027-03-20\n\n"
+    "- A starter workbook.\n\n"
     '<a id="v123"></a>\n\n'
     "## [1.2.3] - 2026-11-24\n\n"
     "### Fixed\n\n"
@@ -41,15 +43,20 @@ CHANGELOG = (
 )
 ATTRIBUTES = ("* text=auto eol=lf\n*.bas text eol=crlf\n*.cls text eol=crlf\n*.frm text eol=crlf\n"
               "*.frx binary\n*.png binary\nsrc/ribbon/*.xml text eol=crlf\n")
-PROJECTS = {"configurations": {"packaged-hosts": {
-    "modules": ["src/modules/M_DatePicker.bas", "src/forms/UF_DatePicker.frm", "test/M_cDP_TestSupport.bas"],
-    "document_modules": ["src/addin/ThisWorkbook.cls"], "ribbon": "src/ribbon/customUI.xml"}}}
+PROJECTS: dict[str, Any] = {"configurations": {
+    "packaged-hosts": {
+        "modules": ["src/modules/M_DatePicker.bas", "src/forms/UF_DatePicker.frm", "test/M_cDP_TestSupport.bas"],
+        "document_modules": ["src/addin/ThisWorkbook.cls"], "ribbon": "src/ribbon/customUI.xml"},
+    "starter": {
+        "modules": ["src/modules/M_DatePicker.bas", "src/forms/UF_DatePicker.frm"],
+        "document_modules": ["src/starter/ThisWorkbook.cls"]}}}
 # Checkout bytes: CRLF where .gitattributes asks for it, so the working tree is what a checkout writes.
 SOURCES = {
     "src/modules/M_DatePicker.bas": b'Attribute VB_Name = "M_DatePicker"\r\nOption Explicit\r\n',
     "src/forms/UF_DatePicker.frm": b"VERSION 5.00\r\n",
     "src/forms/UF_DatePicker.frx": b"\x00\x01\r\n\x02",
     "src/addin/ThisWorkbook.cls": b"VERSION 1.0 CLASS\r\n",
+    "src/starter/ThisWorkbook.cls": b"VERSION 1.0 CLASS\r\n' starter\r\n",
     "src/public-surface.json": b"{}\n",
     "src/ribbon/customUI.xml": b"<customUI/>\r\n",
     "src/ribbon/_rels/customUI.xml.rels": b"<Relationships/>\n",
@@ -93,7 +100,11 @@ def host() -> dict[str, Any]:
             "load_mode": "xlam opened read-only by tools/Certify-Excel.ps1"}
 
 
-class AssembleTests(unittest.TestCase):
+class AssembleFixture(unittest.TestCase):
+    """A candidate commit of one version with complete evidence for it."""
+
+    version = "1.2.3"
+
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -107,7 +118,7 @@ class AssembleTests(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-qm", "previous release")
         self.git("tag", "-a", "v1.2.2", "-m", "previous")
-        (self.root / "VERSION").write_text("1.2.3\n")
+        (self.root / "VERSION").write_text(f"{self.version}\n")
         (self.root / "CHANGELOG.md").write_text(CHANGELOG)
         (self.root / "test").mkdir()
         (self.root / "test" / "M_cDP_TestSupport.bas").write_bytes(REGISTRY.encode("ascii"))
@@ -124,11 +135,11 @@ class AssembleTests(unittest.TestCase):
         self.assets = base / "release-assets"
         self.assets.mkdir()
         self.hashes: dict[str, tuple[str, int]] = {}
-        for host_name, name in (("xlam", "DATETIMEPICKER.v1.2.3.xlam"), ("xlsm", "DATETIMEPICKER-demo-v1.2.3.xlsm")):
-            self.write_package(self.assets / name)
+        for host_name, name in check_release.package_names(self.version).items():
+            self.write_package(self.assets / name, ribbon=host_name != check_release.STARTER)
             data = (self.assets / name).read_bytes()
             self.hashes[host_name] = (hashlib.sha256(data).hexdigest(), len(data))
-        (self.assets / "DATETIMEPICKER-user-manual-v1.2.3.pdf").write_bytes(b"%PDF-1.7 fixture")
+        (self.assets / f"DATETIMEPICKER-user-manual-v{self.version}.pdf").write_bytes(b"%PDF-1.7 fixture")
 
         self.evidence = base / "evidence"
         self.summaries: dict[str, dict[str, Any]] = {}
@@ -147,6 +158,16 @@ class AssembleTests(unittest.TestCase):
                 "packs": {pack: {"entry_point": entry, "compile": {"status": "PASS"},
                                  "harness": harness(pack, run=TOTALS[pack] + (DEMO_ONLY if host_name == "xlsm" else 0)),
                                  "sha256_after": digest} for pack, entry in assemble_release.PACKS.items()}}
+        if check_release.STARTER in self.hashes:
+            digest, size = self.hashes[check_release.STARTER]
+            self.summaries["starter-build"] = self.common(assemble_release.BUILDER) | {
+                "kind": "starter", "configuration": "starter", "compile": {"status": "PASS"},
+                "package": {"file": "built", "bytes": size, "sha256": digest, "sha256_after_reopen": digest},
+                "metadata": {"status": "PASS"}, "stamp": {"status": "PASS"},
+                "host": {"os": "Windows 11 (fixture)", "excel_build": "Version 2611 (build 1)",
+                         "office_bitness": "64-bit"},
+                "package_checks": {"status": "PASS", "checks": {
+                    name: {"status": "PASS", "detail": "Fixture"} for name in check_release.STARTER_CHECKS}}}
         self.manual = {name: {"status": "PASS", "detail": "Fixture check"} for name in check_release.MANUAL}
         self.static = {"schema_version": 1, "status": "pass", "candidate_sha": self.sha, "dirty": False,
                        "mode": "committed",
@@ -156,7 +177,8 @@ class AssembleTests(unittest.TestCase):
         return {"tool": tool, "candidate_sha": self.sha, "working_tree_clean": True, "result": "PASS",
                 "reasons": []}
 
-    def write_package(self, package: Path, changed: str = "", stamp: dict[str, str] | None = None) -> None:
+    def write_package(self, package: Path, changed: str = "", stamp: dict[str, str] | None = None,
+                      ribbon: bool = True) -> None:
         """A minimal package as tools/Build-Addin.ps1 leaves it: the Ribbon parts as
         tools/build_ribbon_package.py copies them (optionally one changed), then the build stamp."""
         with zipfile.ZipFile(package, "w") as archive:
@@ -167,10 +189,10 @@ class AssembleTests(unittest.TestCase):
             archive.writestr("xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/'
                              'spreadsheetml/2006/main"/>')
             for name, data in SOURCES.items():
-                if name.startswith("src/ribbon/"):
+                if ribbon and name.startswith("src/ribbon/"):
                     part = "customUI/" + name[len("src/ribbon/"):]
                     archive.writestr(part, data + (b"changed" if part == changed else b""))
-        values = {stamp_package.COMMIT: self.sha, stamp_package.VERSION: "1.2.3",
+        values = {stamp_package.COMMIT: self.sha, stamp_package.VERSION: self.version,
                   stamp_package.BUILD_TIME: "2026-11-24T10:00:00Z"} | (stamp or {})
         stamp_package.stamp(package, values)
 
@@ -193,13 +215,28 @@ class AssembleTests(unittest.TestCase):
             root=self.root, candidate_sha=self.sha, assets_dir=self.assets, static_report=static,
             source_standard=folders["source-standard"], source_ui_smoke=folders["source-ui_smoke"],
             addin_build=folders["xlam-build"], addin_run=folders["xlam-run"],
-            demo_build=folders["xlsm-build"], demo_run=folders["xlsm-run"], manual=manual,
+            demo_build=folders["xlsm-build"], demo_run=folders["xlsm-run"],
+            starter_build=folders.get("starter-build"), manual=manual,
             title="Fixture release", refs=[9, 7, 9], evidence_issue=122,
             output_dir=self.evidence / "out")
 
     def assemble(self) -> dict[str, str]:
         return assemble_release.assemble(self.args())
 
+    def rehash(self, host_name: str, name: str) -> None:
+        """Record a rewritten package as built and tested, so only its content can fail."""
+        data = (self.assets / name).read_bytes()
+        digest, size = hashlib.sha256(data).hexdigest(), len(data)
+        self.summaries[f"{host_name}-build"]["package"] |= {"bytes": size, "sha256": digest,
+                                                            "sha256_after_reopen": digest}
+        run = self.summaries.get(f"{host_name}-run")
+        if run is not None:
+            run["package"] |= {"bytes": size, "sha256": digest}
+            for pack in run["packs"].values():
+                pack["sha256_after"] = digest
+
+
+class AssembleTests(AssembleFixture):
     # Complete input -----------------------------------------------------------
 
     def test_complete_input_gives_a_valid_record(self) -> None:
@@ -333,16 +370,6 @@ class AssembleTests(unittest.TestCase):
                 self.rehash(host_name, name)
                 with self.assertRaisesRegex(ValueError, rf"{name}: Ribbon parts \['customUI/images/dp_today.png'\]"):
                     self.assemble()
-
-    def rehash(self, host_name: str, name: str) -> None:
-        """Record a rewritten package as built and tested, so only its content can fail."""
-        data = (self.assets / name).read_bytes()
-        digest, size = hashlib.sha256(data).hexdigest(), len(data)
-        self.summaries[f"{host_name}-build"]["package"] |= {"bytes": size, "sha256": digest,
-                                                            "sha256_after_reopen": digest}
-        self.summaries[f"{host_name}-run"]["package"] |= {"bytes": size, "sha256": digest}
-        for pack in self.summaries[f"{host_name}-run"]["packs"].values():
-            pack["sha256_after"] = digest
 
     def test_packages_must_carry_the_release_stamp(self) -> None:
         name = "DATETIMEPICKER-demo-v1.2.3.xlsm"
@@ -648,6 +675,131 @@ class AssembleTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(script), *argv], capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(sorted(p.name for p in args.output_dir.iterdir()), sorted(assemble_release.OUTPUTS))
+
+
+class StarterReleaseTests(AssembleFixture):
+    """The starter workbook of #338, published from v1.4.0."""
+
+    version = "1.4.0"
+    name = "DATETIMEPICKER-starter-v1.4.0.xlsm"
+
+    def validate_record(self, files: dict[str, str], record: dict[str, Any]) -> dict[str, Any]:
+        with mock.patch.object(check_release, "MANIFEST_SINCE", (9, 0, 0)):
+            return check_release.validate(self.root, record, self.assets, self.static)
+
+    def test_the_record_carries_the_starter_checks(self) -> None:
+        files = self.assemble()
+        record = json.loads(files["release-evidence.json"])
+        starter = next(asset for asset in record["assets"] if asset["host"] == "starter")
+        self.assertEqual(starter["filename"], self.name)
+        self.assertEqual((starter["sha256"], starter["size"]), self.hashes["starter"])
+        self.assertEqual(starter["package_checks"], {name: "PASS" for name in check_release.STARTER_CHECKS})
+        self.assertEqual(set(starter["environment"]), set(check_release.STARTER_ENVIRONMENT))
+        self.assertNotIn("standard", starter)
+        self.assertEqual(json.loads(files["release-check.json"])["status"], "pass")
+        self.assertIn("Starter .xlsm: package checks 6/6.\n", files["tag-message.txt"])
+        notes = files["release-notes.md"]
+        self.assertIn(f"| `{self.name}` | {starter['size']} | `{starter['sha256']}` |", notes)
+        self.assertIn("passed 6 automated checks: `starts_on_open`, ", notes)
+        self.assertIn("of the Ribbon parts inside the add-in and the demo workbook, and of every file", notes)
+
+    def test_the_manifest_binds_the_starter(self) -> None:
+        manifest = json.loads(self.assemble()["release-manifest.json"])
+        asset = next(item for item in manifest["assets"] if item["role"] == "starter")
+        self.assertEqual((asset["filename"], asset["sha256"]), (self.name, self.hashes["starter"][0]))
+        roles = {item["path"]: item["role"] for item in manifest["inputs"]}
+        self.assertEqual(roles["src/starter/ThisWorkbook.cls"], "document-module")
+        self.assertEqual(roles["src/addin/ThisWorkbook.cls"], "document-module")
+        earlier = {item["path"]: item["role"] for item in check_release.candidate_inputs(self.root, self.sha)}
+        self.assertEqual(earlier["src/starter/ThisWorkbook.cls"], "other")
+
+    def test_a_release_without_the_starter_fails(self) -> None:
+        files = self.assemble()
+        args = self.args()
+        args.starter_build = None
+        with self.assertRaisesRegex(ValueError, "v1.4.0 publishes a starter workbook"):
+            assemble_release.assemble(args)
+        record = json.loads(files["release-evidence.json"])
+        record["assets"] = [asset for asset in record["assets"] if asset["host"] != "starter"]
+        with self.assertRaisesRegex(ValueError, "Exactly 3 package records"):
+            self.validate_record(files, record)
+        (self.assets / self.name).unlink()
+        with self.assertRaisesRegex(ValueError, "starter: .* is missing or a symlink"):
+            self.assemble()
+
+    def test_earlier_versions_have_no_starter(self) -> None:
+        self.assertEqual(set(check_release.package_names("1.3.9")), {"xlam", "xlsm"})
+        self.assertEqual(check_release.package_names("1.4.0")["starter"], self.name)
+
+    def test_every_starter_check_must_pass(self) -> None:
+        files = self.assemble()
+        for name in check_release.STARTER_CHECKS:
+            with self.subTest(check=name):
+                checks = self.summaries["starter-build"]["package_checks"]["checks"]
+                checks[name]["status"] = "FAIL"
+                with self.assertRaisesRegex(ValueError, f"starter: package checks did not PASS: {name}"):
+                    self.assemble()
+                removed = checks.pop(name)
+                with self.assertRaisesRegex(ValueError, "starter build: package checks"):
+                    self.assemble()
+                checks[name] = removed | {"status": "PASS"}
+                record = json.loads(files["release-evidence.json"])
+                starter = next(asset for asset in record["assets"] if asset["host"] == "starter")
+                del starter["package_checks"][name]
+                with self.assertRaisesRegex(ValueError, "must record exactly"):
+                    self.validate_record(files, record)
+
+    def test_the_starter_cannot_claim_a_regression_pack(self) -> None:
+        files = self.assemble()
+        record = json.loads(files["release-evidence.json"])
+        starter = next(asset for asset in record["assets"] if asset["host"] == "starter")
+        starter["standard"] = record["assets"][0]["standard"]
+        with self.assertRaisesRegex(ValueError, "cannot record a pack"):
+            self.validate_record(files, record)
+
+    def test_the_starter_must_be_the_build_of_its_configuration(self) -> None:
+        for field, value, message in (("configuration", "packaged-hosts",
+                                       "configuration 'packaged-hosts', not starter"),
+                                      ("kind", "demo", "built a 'demo' package, not starter"),
+                                      ("compile", {"status": "FAIL"}, "compile did not pass"),
+                                      ("result", "FAIL", "result 'FAIL'")):
+            with self.subTest(field=field):
+                original = self.summaries["starter-build"][field]
+                self.summaries["starter-build"][field] = value
+                with self.assertRaisesRegex(ValueError, f"starter build: {message}"):
+                    self.assemble()
+                self.summaries["starter-build"][field] = original
+
+    def test_the_starter_has_no_ribbon_part(self) -> None:
+        self.write_package(self.assets / self.name)
+        self.rehash("starter", self.name)
+        with self.assertRaisesRegex(ValueError, f"{self.name}: the starter workbook must have no Ribbon part"):
+            self.assemble()
+
+    def test_the_starter_carries_the_release_stamp(self) -> None:
+        self.write_package(self.assets / self.name, stamp={stamp_package.COMMIT: "0" * 40}, ribbon=False)
+        self.rehash("starter", self.name)
+        with self.assertRaisesRegex(ValueError, f"{self.name}: stamped 000000000000"):
+            self.assemble()
+
+    def test_the_starter_configuration_is_production_source_alone(self) -> None:
+        for change, message in (({"modules": PROJECTS["configurations"]["packaged-hosts"]["modules"]},
+                                 "must list exactly the src/ modules"),
+                                ({"ribbon": "src/ribbon/customUI.xml"}, "and no Ribbon"),
+                                ({"document_modules": []}, "needs a tracked document module")):
+            with self.subTest(change=change):
+                projects = copy.deepcopy(PROJECTS)
+                projects["configurations"]["starter"] |= change
+                (self.root / "tools/vba-projects.json").write_text(json.dumps(projects))
+                self.git("commit", "-qam", "configuration")
+                with self.assertRaisesRegex(ValueError, message):
+                    check_release.candidate_inputs(self.root, self.git("rev-parse", "HEAD").strip(), starter=True)
+
+    def test_a_prepared_record_lists_the_starter_as_not_run(self) -> None:
+        record = check_release.prepare(self.root, self.sha, self.assets)
+        starter = next(asset for asset in record["assets"] if asset["host"] == "starter")
+        self.assertEqual(starter["package_checks"], {name: "NOT RUN" for name in check_release.STARTER_CHECKS})
+        self.assertNotIn("standard", starter)
 
 
 if __name__ == "__main__":

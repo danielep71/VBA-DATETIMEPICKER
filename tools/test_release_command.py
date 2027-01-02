@@ -92,10 +92,13 @@ class ReleaseScriptTests(unittest.TestCase):
             '"Certify-Excel.ps1" @("-WithUISmoke", "-BundleDir", $folders.source_ui_smoke, "-NoOpen")',
             '"Build-Addin.ps1" @("-PackageName", $addinName, "-BundleDir", $folders.addin_build, "-NoOpen")',
             '"Build-Addin.ps1" @("-Demo", "-PackageName", $demoName, "-BundleDir", $folders.demo_build, "-NoOpen")',
+            '"Build-Addin.ps1" @("-Starter", "-PackageName", $starterName, "-BundleDir", $folders.starter_build, '
+            '"-NoOpen")',
             '"Certify-Excel.ps1" @("-Package", $addinPath, "-BundleDir", $folders.addin_run, "-NoOpen")',
             '"Certify-Excel.ps1" @("-Package", $demoPath, "-BundleDir", $folders.demo_run, "-NoOpen")',
             '$addinName = "DATETIMEPICKER.$tag.xlam"',
             '$demoName = "DATETIMEPICKER-demo-$tag.xlsm"',
+            '$starterName = "DATETIMEPICKER-starter-$tag.xlsm"',
             '$pdfName = "DATETIMEPICKER-user-manual-$tag.pdf"',
         ):
             with self.subTest(step=needle):
@@ -120,6 +123,24 @@ class ReleaseScriptTests(unittest.TestCase):
         for option in required:
             with self.subTest(option=option):
                 self.assertIn(f'"{option}"', call)
+
+    def test_the_starter_is_assembled_copied_and_published(self) -> None:
+        # #338: only from the version the validator requires it, in every step that handles it.
+        since = ".".join(str(part) for part in check_release.STARTER_SINCE)
+        for needle in (f'$starterSince = [version]"{since}"',
+                       "$publishStarter = ($version -match '^\\d+\\.\\d+\\.\\d+$' "
+                       "-and [version]$version -ge $starterSince)",
+                       "$buildStarter = ($publishStarter -or $Rehearse)",
+                       'if ($publishStarter) { $assemble += @("--starter-build", $folders.starter_build) }',
+                       "if ($publishStarter) { $packages += , @($starterPath, $starterName) }",
+                       "if ($publishStarter) { $assets += Join-Path $assetsDir $starterName }",
+                       '        if ($buildStarter) {\n'
+                       '            if ((Invoke-ToolScript "Build-Addin.ps1" @("-Starter", ',
+                       "4 = @($folders.addin_build, $folders.demo_build, $folders.starter_build)"):
+            with self.subTest(text=needle):
+                self.assertEqual(self.code.count(needle), 1)
+        names = check_release.package_names("1.4.0")
+        self.assertEqual(names["starter"], "DATETIMEPICKER-starter-$tag.xlsm".replace("$tag", "v1.4.0"))
 
     def test_manual_checks_are_the_validators(self) -> None:
         start = self.code.index("$manualChecks = [ordered]@{")
@@ -259,7 +280,8 @@ class ReleaseCheckWorkflowTests(unittest.TestCase):
 
     def test_the_published_manifest_and_record_are_verified(self) -> None:
         self.assertIn('for name in release-evidence.json "DATETIMEPICKER-user-manual-${RELEASE_TAG}.pdf" '
-                      "release-manifest.json; do", self.text)
+                      "release-manifest.json \\\n              "
+                      '"DATETIMEPICKER-starter-${RELEASE_TAG}.xlsm"; do', self.text)
         self.assertIn('patterns+=(--pattern "$name")', self.text)
         self.assertIn('manifest=(--manifest "$RUNNER_TEMP/release-assets/release-manifest.json")', self.text)
         self.assertIn('--require-tag "${manifest[@]}"', self.text)

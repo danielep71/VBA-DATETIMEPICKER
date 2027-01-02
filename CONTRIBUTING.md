@@ -310,8 +310,9 @@ private module, qualified with the module name, for example
 `M_DP_Picker.DP_Show_Impl`. Calls flow one way, from the facade to the private
 modules: internal code (other modules, the form and the classes) calls the
 `_Impl` procedure, never the wrapper. Callback names registered with Excel
-are strings that name the facade procedure. The add-in's own `ThisWorkbook`
-code under `src/addin/` is a host and calls the supported API like any other.
+are strings that name the facade procedure. The `ThisWorkbook`
+code of the packages, under `src/addin/` and `src/starter/`, is a host and calls
+the supported API like any other.
 To add a supported procedure, write the implementation as `<Name>_Impl` in the
 private module, add the wrapper to the facade, and classify both.
 
@@ -402,9 +403,10 @@ under review.
 A source regression pass does not by itself certify a packaged `.xlam` or demo workbook. Release evidence must establish the relationship among the tested source, rebuilt asset, artifact hash, release notes, and tag.
 
 A release is built, certified and recorded in this order, all at one frozen
-commit: build both packages from it (`tools/Build-Addin.cmd`,
-`tools/Build-Demo.cmd`); run both packs on the source and inside each built
-package (`tools/Certify-Excel.cmd`, with `-Package`); assemble
+commit: build the packages from it (`tools/Build-Addin.cmd`,
+`tools/Build-Demo.cmd`, `tools/Build-Starter.cmd`); run both packs on the source
+and inside the built add-in and demo workbook (`tools/Certify-Excel.cmd`, with
+`-Package`); assemble
 `release-evidence.json` and `release-manifest.json` from those results and the
 tested bytes (`tools/assemble_release.py`); tag and publish; download the
 release again and verify it. `tools/Release.cmd` runs the whole chain
