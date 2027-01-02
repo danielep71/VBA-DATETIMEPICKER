@@ -758,7 +758,8 @@ class StarterReleaseTests(AssembleFixture):
             self.validate_record(files, record)
 
     def test_the_starter_must_be_the_build_of_its_configuration(self) -> None:
-        for field, value, message in (("configuration", "packaged-hosts", "configuration 'packaged-hosts', not starter"),
+        for field, value, message in (("configuration", "packaged-hosts",
+                                       "configuration 'packaged-hosts', not starter"),
                                       ("kind", "demo", "built a 'demo' package, not starter"),
                                       ("compile", {"status": "FAIL"}, "compile did not pass"),
                                       ("result", "FAIL", "result 'FAIL'")):

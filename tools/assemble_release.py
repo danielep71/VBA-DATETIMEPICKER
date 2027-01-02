@@ -430,7 +430,7 @@ def assemble(args: argparse.Namespace) -> dict[str, str]:
         require(args.starter_build is not None, f"v{version} publishes a starter workbook: --starter-build is required")
         assets.append(starter_asset(args.starter_build, args.assets_dir, version, sha))
     else:
-        require(args.starter_build is None, f"v{version} publishes no starter workbook: --starter-build is not accepted")
+        require(args.starter_build is None, f"v{version} publishes no starter workbook: --starter-build is refused")
     pdf = args.assets_dir / f"DATETIMEPICKER-user-manual-v{version}.pdf"
     require(pdf.is_file() and not pdf.is_symlink(), f"{pdf} is missing or a symlink")
     manual_pdf = {"filename": pdf.name, "size": pdf.stat().st_size, "sha256": sha256_of(pdf)}
