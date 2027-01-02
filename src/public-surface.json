@@ -3153,6 +3153,19 @@
       ]
     },
     {
+      "name": "M_ContextMenu_LeaveWindow",
+      "module": "M_DP_ContextMenu",
+      "kind": "Sub",
+      "classification": "internal",
+      "channels": [
+        "project-internal",
+        "test-harness"
+      ],
+      "signatures": [
+        "Sub M_ContextMenu_LeaveWindow()"
+      ]
+    },
+    {
       "name": "M_ContextMenu_Remove",
       "module": "M_DP_ContextMenu",
       "kind": "Sub",

@@ -4916,12 +4916,15 @@ Private Sub mExcelApp_WindowDeactivate( _
 '                             APP WINDOW DEACTIVATE
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Removes worksheet-level DatePicker artifacts when an Excel window is
-'   deactivated without forcibly closing the modeless picker
+'   Removes worksheet-level DatePicker artifacts and the right-click entry when
+'   an Excel window is deactivated, without forcibly closing the modeless picker
 '
 ' WHY THIS EXISTS
 '   Window deactivation can occur during legitimate modeless UserForm
 '   interaction. Closing the picker here may make the UI feel unstable
+'
+'   Excel keeps one copy of the right-click menus per window. An entry left in a
+'   window stays clickable after this workbook has closed (#356)
 '
 ' INPUTS
 '   Wb
@@ -4934,6 +4937,8 @@ Private Sub mExcelApp_WindowDeactivate( _
 '   Nothing
 '
 ' BEHAVIOR
+'   Removes this copy's right-click entry from the window that was left and its
+'   copy from the window that is now in front
 '   Clears grid artifacts only when the manager is idle and keeps any loaded
 '   modeless DatePicker form alive
 '
@@ -4941,6 +4946,7 @@ Private Sub mExcelApp_WindowDeactivate( _
 '   Best-effort. Does not raise into Excel event flow
 '
 ' DEPENDENCIES
+'   M_ContextMenu_LeaveWindow
 '   Clear_UI_IfIdle
 '
 ' NOTES
@@ -4949,6 +4955,7 @@ Private Sub mExcelApp_WindowDeactivate( _
 '   This routine intentionally does not call Handle_WorkbookContextChange because
 '   that path may close the picker depending on the close-after-selection policy
 '
+'   The next right-click adds the entry again
 '   If immediate icon restoration is required when the Excel window is activated
 '   again, use the matching activation/context-change handler to resolve the
 '   current active context into a TargetCell when possible
@@ -4956,7 +4963,7 @@ Private Sub mExcelApp_WindowDeactivate( _
 '   This event only fires when Application.EnableEvents is True
 '
 ' Author: Daniele Penza
-' Updated: 2026-05-03
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4988,6 +4995,12 @@ Private Sub mExcelApp_WindowDeactivate( _
         Err.Clear
     'Restore event-handler error handling
         On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' REMOVE THE RIGHT-CLICK ENTRY
+'-------------------------------------------------------------------------------
+    'Leave no entry in a window that is not in front
+        M_ContextMenu_LeaveWindow
 
 '-------------------------------------------------------------------------------
 ' CLEAR GRID ARTIFACTS ONLY

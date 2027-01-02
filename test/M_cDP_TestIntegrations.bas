@@ -2441,8 +2441,9 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates M_ContextMenu_EnsureForRightClick, which restores a missing
-'   right-click entry before Excel shows a cell context menu (#113), and which
-'   entries a copy may remove (#14)
+'   right-click entry before Excel shows a cell context menu (#113), which
+'   entries a copy may remove (#14), and that no window keeps an entry after it
+'   is left (#356)
 '
 ' WHY THIS EXISTS
 '   Loaded at Excel startup, the add-in started and owned the runtime, yet its
@@ -2465,7 +2466,7 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '   With the lease bar deleted but the token kept, asserts the lease is
 '   reclaimed and the entry restored. Under a planted foreign lease, and with no
 '   token and no lease, asserts nothing is added and no lease is taken. Then
-'   runs the ownership checks. Restores the lease, the setting and its
+'   runs the window and the ownership checks. Restores the lease, the setting and its
 '   registration afterwards
 '
 ' ERROR POLICY
@@ -2479,6 +2480,7 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '   M_Lease_TryAcquire
 '   M_Lease_Test_ClearOwnerToken
 '   M_Lease_Test_SilenceRefusalReport
+'   TST_DP_ContextMenu_CheckWindows
 '   TST_DP_ContextMenu_CheckOwnership
 '   TST_DP_ForceClearLeaseForTest
 '   TST_DP_ReadLeaseOwnerForTest
@@ -2495,7 +2497,7 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
 '   The lease is left owned by this project on exit, as RuntimeAdmission does
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-31
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2619,6 +2621,12 @@ Public Sub TST_DP_RunSuite_ContextMenuResync()
             0, TST_DP_ContextMenuControlCount()
 
 '-------------------------------------------------------------------------------
+' SEVERAL WINDOWS: ONLY THE ONE IN FRONT HAS AN ENTRY
+'-------------------------------------------------------------------------------
+    'Check what stays in a window that is left, added or closed
+        TST_DP_ContextMenu_CheckWindows TargetBarCount
+
+'-------------------------------------------------------------------------------
 ' TWO COPIES: EACH ENTRY BELONGS TO ONE
 '-------------------------------------------------------------------------------
     'Check whose entries a copy adds, replaces and removes
@@ -2651,6 +2659,204 @@ SuiteFail:
         Err.Clear
     'Restore state regardless
         Resume SuiteExit
+
+End Sub
+
+Private Sub TST_DP_ContextMenu_CheckWindows(ByVal BarCount As Long)
+
+'
+'-------------------------------------------------------------------------------
+'                        CHECK THE ENTRY ACROSS WINDOWS
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Validates that the right-click entry of this copy stays in no window but the
+'   one in front
+'
+' WHY THIS EXISTS
+'   Excel keeps one copy of the menus per window and gives a new workbook the
+'   menus in front. Entries left in those windows stayed clickable after the
+'   picker's workbook had closed (#356)
+'
+' INPUTS
+'   BarCount
+'     Number of menus that receive an entry
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   With events off, adds a workbook and asserts that Excel copies the entry
+'   into it, that leaving the window clears both windows, that a right-click
+'   brings the entry back and takes it from the other window, that a verified
+'   removal reaches a window that is not in front, and that the entry of a
+'   closed window does no harm
+'   With events on and a manager, adds a workbook as a user does and asserts
+'   that both windows are clear
+'
+' ERROR POLICY
+'   Closes its workbooks and restores the event state and the manager, then
+'   raises the error to the ContextMenuResync suite
+'
+' DEPENDENCIES
+'   M_ContextMenu_Update
+'   M_ContextMenu_EnsureForRightClick
+'   M_ContextMenu_LeaveWindow
+'   M_ContextMenu_TryRemove
+'   M_Picker_EnsureManager
+'   M_Settings_SetShowRightClick
+'   M_Lease_TryAcquire
+'   TST_DP_ContextMenuControlCount
+'   TST_DP_DeleteMenuEntriesForTest
+'   TST_DP_ForceClearLeaseForTest
+'   TST_DP_ActivateWorksheetForTest
+'
+' NOTES
+'   A count covers the menus of the active window only, so each window is
+'   activated before it is counted
+'
+'   Called only by TST_DP_RunSuite_ContextMenuResync, which restores the lease
+'   and the setting
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_cDP_TestIntegrations.TST_DP_ContextMenu_CheckWindows"    'Current procedure name
+
+    Dim SecondBook          As Excel.Workbook   'Workbook added with events off
+    Dim ThirdBook           As Excel.Workbook   'Workbook added with events on
+    Dim EventsBefore        As Boolean          'Application.EnableEvents on entry
+    Dim ManagerBefore       As Boolean          'True when a runtime manager existed on entry
+    Dim Removed             As Boolean          'Outcome of the verified removal
+    Dim RemoveErrNumber     As Long             'Failure number of the verified removal
+    Dim RemoveErrText       As String           'Failure description of the verified removal
+    Dim ErrorNumber         As Long             'Captured error number
+    Dim ErrorDescription    As String           'Captured error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Remember the state to restore
+        EventsBefore = Excel.Application.EnableEvents
+        ManagerBefore = Not (gDP_Manager Is Nothing)
+    'Close the workbooks whatever happens
+        On Error GoTo ErrorHandler
+    'Begin as the runtime owner, with the entry in the window of the harness
+        Excel.Application.EnableEvents = False
+        TST_DP_ForceClearLeaseForTest
+        TST_DP_AssertTrue "Window setup acquires a free lease", _
+            M_Lease_TryAcquire()
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        TST_DP_DeleteMenuEntriesForTest
+        M_Settings_SetShowRightClick True
+        M_ContextMenu_Update
+        TST_DP_AssertEqualsLong "Window setup adds the entry", _
+            BarCount, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
+' LEAVING A WINDOW CLEARS IT AND THE NEXT ONE
+'-------------------------------------------------------------------------------
+    'Excel gives the new workbook the menus in front, with the entry
+        Set SecondBook = Excel.Application.Workbooks.Add
+        TST_DP_AssertEqualsLong "Excel copies the entry into a new workbook", _
+            BarCount, TST_DP_ContextMenuControlCount()
+    'Do what the WindowDeactivate event does, then look at both windows
+        M_ContextMenu_LeaveWindow
+        TST_DP_AssertEqualsLong "The new workbook keeps no copy", _
+            0, TST_DP_ContextMenuControlCount()
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        TST_DP_AssertEqualsLong "The window that was left keeps no entry", _
+            0, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
+' A RIGHT-CLICK MOVES THE ENTRY
+'-------------------------------------------------------------------------------
+    'The entry comes back in the window that is right-clicked
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "A right-click brings the entry back", _
+            BarCount, TST_DP_ContextMenuControlCount()
+    'With events off the window was not cleared; the next right-click does it
+        SecondBook.Activate
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "A right-click adds the entry in the second window", _
+            BarCount, TST_DP_ContextMenuControlCount()
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        TST_DP_AssertEqualsLong "A right-click takes the entry from the first window", _
+            0, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
+' A STOP REACHES A WINDOW THAT IS NOT IN FRONT
+'-------------------------------------------------------------------------------
+    'The entry is in the second window and the harness is in front
+        Removed = M_ContextMenu_TryRemove(RemoveErrNumber, RemoveErrText)
+        TST_DP_AssertTrue "Removal from another window verifies clean", Removed
+        SecondBook.Activate
+        TST_DP_AssertEqualsLong "Removal reaches the window that is not in front", _
+            0, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
+' A CLOSED WINDOW DOES NO HARM
+'-------------------------------------------------------------------------------
+    'Close the window that has the entry, then leave and right-click
+        M_ContextMenu_EnsureForRightClick
+        SecondBook.Close SaveChanges:=False
+        Set SecondBook = Nothing
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        M_ContextMenu_LeaveWindow
+        M_ContextMenu_EnsureForRightClick
+        TST_DP_AssertEqualsLong "The entry works after its window was closed", _
+            BarCount, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
+' EXCEL RAISES THE EVENT
+'-------------------------------------------------------------------------------
+    'Add a workbook while the manager listens, as Ctrl+N does
+        M_Picker_EnsureManager
+        Excel.Application.EnableEvents = True
+        Set ThirdBook = Excel.Application.Workbooks.Add
+        Excel.Application.EnableEvents = False
+        TST_DP_AssertEqualsLong "With events on, a new workbook keeps no copy", _
+            0, TST_DP_ContextMenuControlCount()
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        TST_DP_AssertEqualsLong "With events on, the window that was left is clear", _
+            0, TST_DP_ContextMenuControlCount()
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+CleanExit:
+    'Never let restoration raise back into the handler
+        On Error Resume Next
+    'Close the workbooks with events off
+        Excel.Application.EnableEvents = False
+        If Not ThirdBook Is Nothing Then ThirdBook.Close SaveChanges:=False
+        If Not SecondBook Is Nothing Then SecondBook.Close SaveChanges:=False
+        Set ThirdBook = Nothing
+        Set SecondBook = Nothing
+    'Restore the manager, the sheet and the event state
+        If Not ManagerBefore Then Set gDP_Manager = Nothing
+        TST_DP_ActivateWorksheetForTest gTST_DP_ScratchSheet
+        Excel.Application.EnableEvents = EventsBefore
+        Err.Clear
+        On Error GoTo 0
+    'Report a failure to the suite once everything is restored
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Restore everything first
+        Resume CleanExit
 
 End Sub
 

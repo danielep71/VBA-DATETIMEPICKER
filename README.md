@@ -2063,9 +2063,10 @@ Copies from `v1.4.0` on run together
 [Several copies in one Excel process](#-several-copies-in-one-excel-process).
 Three limits remain:
 
-- a copy can remove its right-click entry only from the active window. In another
-  window the entry stays until you right-click a cell there, or until Excel
-  closes;
+- a copy removes its right-click entry when you leave the window
+  ([#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356)). If a macro adds a
+  workbook while `Application.EnableEvents` is off, Excel copies the entry into
+  it and the copy stays until you right-click a cell there or Excel closes;
 - after a VBA reset a copy knows its icon and entry again only when its code
   runs, so two entries can be visible until then;
 - if other code replaces the `Ctrl + Shift + D` binding, no copy notices it.
@@ -2127,10 +2128,12 @@ From `v1.4.0` each entry records which copy of the DatePicker added it. The
 running copy removes entries left by a copy that was closed or reset, and
 `M_ContextMenu_Update` adds an entry only in the copy that serves the active
 workbook.
-Excel keeps one set of right-click menus per window and only the active window
-can be changed, so an entry in another window is corrected when you right-click
-a cell there. After the last copy closes, an entry can stay in another window
-until Excel closes.
+Excel keeps one set of right-click menus per window and gives a new workbook a
+copy of the ones in front. The entry is therefore added when you right-click a
+cell and removed when you leave the window, so none stays behind when the
+DatePicker closes ([#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356)).
+Before `v1.4.0` an entry could stay in another open workbook; clicking it after
+the DatePicker had closed made Excel open its workbook again.
 
 ### Accessibility / DPI
 
