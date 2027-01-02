@@ -11,7 +11,7 @@
 [![Excel VBA](https://img.shields.io/badge/Excel_VBA-32%20%2F%2064--bit-217346?style=for-the-badge&logo=microsoft-excel&logoColor=white)](https://github.com/danielep71/VBA-DATETIMEPICKER)
 [![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#requirements)
 [![Source](https://img.shields.io/badge/Source-v1.3.0-6f42c1?style=for-the-badge)](#release-status)
-[![Tests](https://img.shields.io/badge/Regression_v1.2.3-980%2F980-2ea44f?style=for-the-badge)](#regression-testing)
+[![Tests](https://img.shields.io/badge/Regression_v1.3.0-1402%2F1402-2ea44f?style=for-the-badge)](#regression-testing)
 [![License](https://img.shields.io/badge/License-Apache_2.0-2ea44f?style=for-the-badge)](LICENSE)
 
 <br>
@@ -84,7 +84,8 @@ It is designed for real workbook workflows rather than an isolated UserForm demo
 - a **modeless** Date / Time Picker that leaves Excel usable while open;
 - date-only and date-time write-back through calendar selection and the **Today** and **Time** footer buttons;
 - smart date-cell eligibility and initialization from existing worksheet values;
-- configurable **right-click**, **in-grid icon**, **keyboard** and **Ribbon** entry points;
+- configurable **right-click**, **in-grid icon**, **double-click**, **keyboard** and **Ribbon** entry points;
+- a function, `DP_TryPickDate`, that returns the chosen date to your own macro or UserForm;
 - full keyboard navigation inside the picker;
 - optional compact layout, live clock and weekend highlighting;
 - optional Windows title-bar styling and mouse-positioning support;
@@ -1771,18 +1772,23 @@ It does not blindly retry `Worksheets.Add`.
 ## Latest recorded regression figures
 
 ```text
-standard:       State=PASS; Run=980; Passed=980; Failed=0; CleanupFailures=0
-with UI smoke:  State=PASS; Run=983; Passed=983; Failed=0; CleanupFailures=0
+add-in, standard:       Passed=1402 of 1402; Failed=0; CleanupFailures=0
+add-in, with UI smoke:  Passed=1405 of 1405; Failed=0; CleanupFailures=0
+demo, standard:         Passed=1406 of 1406; Failed=0; CleanupFailures=0
+demo, with UI smoke:    Passed=1409 of 1409; Failed=0; CleanupFailures=0
 ```
 
-These are the **`v1.2.3` release figures**, recorded on both packaged hosts —
-the demo `.xlsm` and the `.xlam` — and on the source host at the tag target
-[`2563821`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/256382179652b45744d05fda9b02ed380e835504)
-(32 standard suites, 33 with UI smoke; [#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122)). The current source
-registers more suites, so 980 is not its total; release tooling counts them
+These are the **`v1.3.0` release figures**, recorded inside both packages at the
+tag target
+[`af3604b`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/af3604bda031dd06b10f246b6ec9392cd8fe7994)
+(40 standard suites, 41 with UI smoke; [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219)). The current source
+registers more suites, so these are not its totals; release tooling counts them
 from the registrations in `TST_DP_SuiteRegistry` rather than from this page. The
-`v1.3.0` totals are measured at its release certification
-([#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219)).
+`v1.4.0` totals are measured at its release certification
+([#220](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/220)).
+
+For `v1.2.3` both packages recorded 980 standard and 983 with UI smoke (32 and 33
+suites; [#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122)).
 
 For `v1.2.2` the pack recorded 879 standard and 882 with UI smoke (28 and 29
 suites) on the development host; the
@@ -1861,6 +1867,7 @@ VBA-DATETIMEPICKER/
 │  ├─ ACCESSIBILITY.md
 │  ├─ BUG_REPORT_DETAILS.md
 │  ├─ FEATURE_REQUEST_DETAILS.md
+│  ├─ PROVIDER_COEXISTENCE_DESIGN.md
 │  ├─ RELEASE_CERTIFICATION_TEMPLATE.md
 │  └─ USER_MANUAL.md
 ├─ src/
@@ -2087,7 +2094,9 @@ Three limits remain:
 
 ### Mixed-version sessions are not protected
 
-A pre-`v1.2.0` copy does not know the provider-lease protocol.
+A copy at `v1.3.0` or earlier must run alone; see
+[Mixed-version boundary](#mixed-version-boundary). A pre-`v1.2.0` copy does not
+know the provider-lease protocol at all.
 
 Do not assume:
 
@@ -2127,8 +2136,11 @@ Loaded from Excel's **At startup, open all files in** folder, the add-in starts
 its runtime, but its right-click entry can be gone from the cell menu by the
 first right-click: on the affected host it was no longer on any `Cell` command
 bar, and the provider lease bar was gone too, although `DP_Start` had succeeded
-([#113](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/113)). What removes it was not identified;
-other add-ins that customize the cell menu are a likely cause.
+([#113](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/113)). The likely cause was found
+later ([#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356)): Excel keeps
+one set of command bars per workbook window, so the entry and the lease were
+there in the window where the add-in had started and missing in another one. The
+startup-folder case itself was not run again.
 
 From `v1.2.3` the add-in restores a missing entry, and reclaims its lease if it
 is free, when you right-click a cell, before the menu opens. Closing Excel no
@@ -2148,6 +2160,16 @@ cell and removed when you leave the window, so none stays behind when the
 DatePicker closes ([#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356)).
 Before `v1.4.0` an entry could stay in another open workbook; clicking it after
 the DatePicker had closed made Excel open its workbook again.
+
+### "Another copy is already active" with one copy, before `v1.4.0`
+
+In `v1.3.0` a right-click in a workbook that was already open when the picker
+started can make the only copy refuse itself in the other workbooks: it takes its
+own earlier lease for the lease of another copy. The cause is the one described
+above, one set of command bars per window
+([#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356)). Restart Excel to
+clear it, and open the picker before the other workbooks to avoid it. From
+`v1.4.0` the lease is the same in every window and this does not happen.
 
 ### Accessibility / DPI
 
@@ -2191,24 +2213,23 @@ The `v1.3.0` packages were certified on Excel 16.0.20625.20254 (64-bit) and Wind
 
 The project Wiki was rewritten and reviewed for `v1.2.0`, amended in `v1.2.1` for the corrections under [#17](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/17), reconciled for `v1.2.2`, and given a targeted `v1.2.3` update for [#88](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/88), [#89](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/89), [#90](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/90) and [#114](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/114).
 
-Every page is stamped with the release it applies to and its review point.
-Pages changed for `v1.2.3` name
-[`69a94d0`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/69a94d0a00d35f33bcb0ace7ca98a6b6399d94f2) for the changed
-sections and keep
-[`029d3d4`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/029d3d4a2fd33413009852b69c2602e03602a621) for the rest.
-Neither is a release tag target.
+Every page is stamped with the release it applies to and its review point. For
+`v1.3.0` the Wiki had a targeted update, stamped with the release commit
+[`af3604b`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/af3604bda031dd06b10f246b6ec9392cd8fe7994)
+([#299](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/299)).
 
-For `v1.3.0` the Wiki is reviewed against the frozen candidate and published
-with the GitHub Release ([#299](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/299)). Until then its pages describe
-`v1.2.3`: they still list internal helpers that `v1.3.0` hides from Alt+F8,
-and a demo macro that `v1.3.0` removes. This README and the source are the
-reference for `v1.3.0`.
+For `v1.4.0` the Wiki is reviewed against the frozen candidate and published
+with the GitHub Release ([#220](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/220)). Until then its pages describe
+`v1.3.0`: they do not cover several copies in one Excel session,
+`DP_TryPickDate`, the double-click, the new keys and the starter workbook. This
+README and the source are the reference for `v1.4.0`.
 
 The Wiki covers installation, API, manager/events, settings, testing/demo guidance, WinAPI behavior, Ribbon integration and deployment details.
 
 | Resource | Purpose |
 |---|---|
 | [User manual](docs/USER_MANUAL.md) | How to use the picker in Excel, for people who are not developers; each release also publishes it as a PDF |
+| [Accessibility](docs/ACCESSIBILITY.md) | Keys, High Contrast, display scales and the checks made by hand |
 | [Project website](https://danielep71.github.io/VBA-DATETIMEPICKER/) | Component overview, screenshots, downloads, and getting started |
 | [Wiki](https://github.com/danielep71/VBA-DATETIMEPICKER/wiki) | Extended installation, API and design documentation |
 | [README.md](README.md) | High-level contract, usage, architecture and limitations |
@@ -2226,11 +2247,38 @@ For source changes after the recorded Wiki baseline, the branch source and READM
 
 # 🧭 Release status
 
+## v1.4.0 — easy adoption and integration
+
+In preparation: `v1.3.0` stays the latest published release until the `v1.4.0`
+tag exists. A minor release:
+
+- several copies of the DatePicker run in one Excel session, and one serves each
+  workbook ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14));
+- `DP_TryPickDate` returns a date to a macro or a UserForm
+  ([#328](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/328));
+- a double-click on a date cell can open the picker; off by default
+  ([#99](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/99));
+- every command has a key, and the picker stays readable in a dark High Contrast
+  theme ([#29](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/29));
+- each release publishes a starter workbook with the picker already in it
+  ([#338](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/338));
+- no right-click entry stays in the other open workbooks when the picker closes
+  ([#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356)), a form
+  loaded in advance survives a selection change
+  ([#243](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/243)), and the cover of
+  the demo fills the window
+  ([#368](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/368)).
+
+No supported API name, signature or default changed. An embedded install imports
+two new modules and one new class; see [Upgrade](INSTALLATION.md#upgrade) and
+[CHANGELOG.md](CHANGELOG.md).
+
+Release certification will be recorded in [#220](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/220).
+
 ## v1.3.0 — modular architecture
 
-In preparation: `v1.2.3` stays the latest published release until the `v1.3.0`
-tag exists. A minor release. `M_DatePicker` is now a thin, stable facade over
-twenty-two private `M_DP_*` modules, one per responsibility
+Published on 2026-12-28. A minor release. `M_DatePicker` became a thin, stable
+facade over twenty-two private `M_DP_*` modules, one per responsibility
 ([#24](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/24), [#55](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/55)–[#60](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/60)), and production source compiles without the demo
 modules ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). `src/public-surface.json` classifies every public
 declaration, and CI keeps the supported surface and the Excel-dispatched
@@ -2240,13 +2288,16 @@ Ribbon **Show Picker** menu gains **Insert Today** and **Insert Now**
 a cover ([#312](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/312)) and its demo sheet reads as a first-run showcase
 ([#92](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/92)). Leaving a workbook purges only that workbook's grid icons
 ([#242](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/242)), and large writes with a few formulas no longer fall back to one
-write per cell ([#241](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/241)). Each release now publishes a
+write per cell ([#241](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/241)). Each release from then on publishes a
 `release-manifest.json`, and each package carries its build stamp
 ([#16](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/16)). No supported API name, signature or default changed; two demo entry
 points that nothing bound or called are removed, and an embedded install imports the twenty-two new modules (see
 [CHANGELOG.md](CHANGELOG.md#v1.3.0) and [INSTALLATION.md](INSTALLATION.md)).
 
-Release certification will be recorded in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219).
+Certified at [`af3604b`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/af3604bda031dd06b10f246b6ec9392cd8fe7994),
+the annotated tag target, with the six manual checks of RELEASING section 8
+accepted as deviations before tagging ([#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219)). The figures are
+under [Latest recorded regression figures](#latest-recorded-regression-figures).
 
 ## v1.2.3 — user-facing consistency and Ribbon source
 
@@ -2290,7 +2341,9 @@ API name, signature or default changed; the one technically public signature
 change, `M_Picker_EnsureManager`, is recorded under Compatibility in
 [CHANGELOG.md](CHANGELOG.md).
 
-Issue [#63](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/63) was administratively closed on 2026-10-01 with explicitly accepted deviations; mandatory manual evidence remains incomplete; see [Status](#-status).
+Published on 2026-10-01. Its annotated tag targets [`4d5b0419154c48b580c504f69629ea64efefa6d1`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/4d5b0419154c48b580c504f69629ea64efefa6d1). Both downloaded asset hashes match the Release's SHA-256 values. The Release reports both-host regression results (879/882 PASS). Issue [#63](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/63) was administratively closed on 2026-10-01 by maintainer decision with explicitly accepted deviations; this does **not** constitute full certification under [RELEASING.md](RELEASING.md), because mandatory manual matrices remain unexecuted: the manual matrices for [#50](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/50), [#27](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/27) (full real-`OnTime` reverification), [#53](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/53), [#52](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/52) and [#64](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/64), and the provenance of the custom Ribbon images ([#90](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/90)), were not run or recorded and are accepted as disclosed `v1.2.2` limitations. Publication and matching hashes do not substitute for those checks.
+
+Reviewed implementation baseline: [`d99fefa`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/d99fefaa8fec97348ffb990e066d42371a0cdb69). The `v1.2.2` behavioral claims on this page were then reviewed against that implementation commit; the endpoint comparison to the published tag has no `src/`, `test/` or `demo/` changes. This proves source-review continuity, not fresh package execution. It does not certify a later `main` SHA.
 
 ## v1.2.1 — integrity hotfix
 
@@ -2399,13 +2452,12 @@ The project has since evolved substantially, introducing its own architecture, r
 
 ## 📌 Status
 
-**In preparation:** `v1.3.0`, under certification in [#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219); it is not published until its tag and GitHub Release exist.
+**In preparation:** `v1.4.0`, to be certified in [#220](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/220); it is not published until its tag and GitHub Release exist.
 
-**Published release:** [v1.2.3](https://github.com/danielep71/VBA-DATETIMEPICKER/releases/tag/v1.2.3), published on 2026-11-16. Its annotated tag targets [`256382179652b45744d05fda9b02ed380e835504`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/256382179652b45744d05fda9b02ed380e835504). Both packages and the user manual PDF were hashed after testing, published with `release-evidence.json`, downloaded again and matched. The six manual matrices of RELEASING section 8 were not run and were accepted as deviations before tagging, and the user manual PDF was not checked page by page, so, as for `v1.2.2`, this is not a full certification under [RELEASING.md](RELEASING.md) ([#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122)).
+**Published release:** [v1.3.0](https://github.com/danielep71/VBA-DATETIMEPICKER/releases/tag/v1.3.0), published on 2026-12-28. Its annotated tag targets [`af3604bda031dd06b10f246b6ec9392cd8fe7994`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/af3604bda031dd06b10f246b6ec9392cd8fe7994). Both packages and the user manual PDF were hashed after testing, published with `release-evidence.json` and `release-manifest.json`, downloaded again and matched. The six manual checks of RELEASING section 8 were not run and were accepted as deviations before tagging, so, as for `v1.2.3`, this is not a full certification under [RELEASING.md](RELEASING.md) ([#219](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/219)).
 
-**Previous release:** [v1.2.2](https://github.com/danielep71/VBA-DATETIMEPICKER/releases/tag/v1.2.2), published on 2026-10-01. Its annotated tag targets [`4d5b0419154c48b580c504f69629ea64efefa6d1`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/4d5b0419154c48b580c504f69629ea64efefa6d1). Both downloaded asset hashes match the Release's SHA-256 values. The Release reports both-host regression results (879/882 PASS). Issue [#63](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/63) was administratively closed on 2026-10-01 by maintainer decision with explicitly accepted deviations; this does **not** constitute full certification under [RELEASING.md](RELEASING.md), because mandatory manual matrices remain unexecuted: the manual matrices for [#50](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/50), [#27](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/27) (full real-`OnTime` reverification), [#53](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/53), [#52](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/52) and [#64](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/64), and the provenance of the custom Ribbon images ([#90](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/90)), were not run or recorded and are accepted as disclosed `v1.2.2` limitations. Publication and matching hashes do not substitute for those checks.
+**Previous release:** [v1.2.3](https://github.com/danielep71/VBA-DATETIMEPICKER/releases/tag/v1.2.3), published on 2026-11-16. Its annotated tag targets [`256382179652b45744d05fda9b02ed380e835504`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/256382179652b45744d05fda9b02ed380e835504). Both packages and the user manual PDF were hashed after testing, published with `release-evidence.json`, downloaded again and matched. The six manual matrices of RELEASING section 8 were not run and were accepted as deviations before tagging, and the user manual PDF was not checked page by page, so, as for `v1.2.2`, this is not a full certification under [RELEASING.md](RELEASING.md) ([#122](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/122)).
 
-**Reviewed executable implementation baseline:** [`d99fefa`](https://github.com/danielep71/VBA-DATETIMEPICKER/commit/d99fefaa8fec97348ffb990e066d42371a0cdb69). The `v1.2.2` behavioral claims on this page were reviewed against that implementation commit; the endpoint comparison to the published tag has no `src/`, `test/` or `demo/` changes. This proves source-review continuity, not fresh package execution. This post-release documentation correction does not change the published tag or artifacts, or certify a later `main` SHA.
 
 The project is suitable for controlled Excel/VBA environments when the documented ownership, settings and application-wide shortcut boundaries are respected.
 

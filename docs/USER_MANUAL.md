@@ -29,8 +29,8 @@ source instructions in [README.md](../README.md)
 and [INSTALLATION.md](../INSTALLATION.md) instead.
 
 > [!NOTE]
-> This manual describes `v1.3.0`. The earlier `v1.2.3` and `v1.2.2` add-ins
-> look slightly different. See [Older versions](#older-versions).
+> This manual describes `v1.4.0`. Earlier versions work slightly differently.
+> See [Older versions](#older-versions).
 
 ## 🧭 Contents
 
@@ -609,16 +609,30 @@ down and [report the problem](#get-help).
 
 ## 🕰 Older versions
 
-The published `v1.2.3` add-in differs from this manual in a few visible ways
+`v1.3.0` differs from this manual in these ways
+(see [CHANGELOG.md](../CHANGELOG.md)):
+
+| In `v1.3.0` | In this manual (`v1.4.0`) |
+|---|---|
+| A second copy of the picker is usually refused | Several copies can be open together. See [More than one copy of the picker](#another-copy) |
+| A double-click always edits the cell | It can open the picker, if you turn on **Open on double-click** |
+| In the month view, the year view and the settings you need the mouse | Every command has a key. See [Keyboard](#keyboard) |
+| In a dark Windows High Contrast theme some texts cannot be read | Every text can be read |
+| After the picker closes, its right-click entry can stay in another open workbook. Do not click it: Excel opens the closed workbook again | The entry goes away with the picker |
+| The message "Another copy of the Date / Time Picker is already active" can appear with only one copy open, after a right-click in a workbook that was open before the picker. Save your work and restart Excel; open the picker first | This does not happen |
+| On a wide window a grey area stays beside the cover of the demo workbook | The cover fills the window |
+| There is no starter workbook | Each release publishes one |
+
+The `v1.2.3` version also differs in these ways
 (see [CHANGELOG.md](../CHANGELOG.md#v1.3.0)):
 
-| In `v1.2.3` | In this manual (`v1.3.0`) |
+| In `v1.2.3` | In `v1.3.0` and later |
 |---|---|
 | The **Show Picker** menu has **Reset** and **Demo** | It also has **Insert Today** and **Insert Now** |
 | Ribbon icons of different sizes and styles | One icon set in the style of the in-grid calendar icon |
 | The demo workbook opens on a **Start** sheet of instructions | It opens on a cover with the version, links to the project, its Releases page and this manual, and how to start |
 
-The `v1.2.2` add-in also differs in these ways
+The `v1.2.2` version also differs in these ways
 (see [CHANGELOG.md](../CHANGELOG.md#v1.2.3)):
 
 | In `v1.2.2` | In `v1.2.3` and later |

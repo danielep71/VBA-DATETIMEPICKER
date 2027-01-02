@@ -101,9 +101,12 @@ or copied workbooks.
 Import all twenty-five modules. `M_DatePicker` delegates to the private `M_DP_*`
 modules, which call one another without cycles, so none of them compiles
 without the others.
-An upgrade from a release before `v1.3.0` replaces `M_DatePicker` and adds the
-twenty-four `M_DP_*` modules; an upgrade from a release before `v1.4.0` also adds
-the class `cDatePickerKeyHook`. Nothing else changes for host code.
+An upgrade adds these components; nothing else changes for host code:
+
+| From | Import in addition |
+|---|---|
+| `v1.3.0` | `M_DP_Registry`, `M_DP_ModalPick` and the class `cDatePickerKeyHook` |
+| `v1.2.3` or earlier | All twenty-four `M_DP_*` modules, with the replaced `M_DatePicker`, and the class `cDatePickerKeyHook` |
 
 Additional source. None of it is needed to compile the twenty-nine `src/`
 components above:
@@ -298,7 +301,7 @@ A successful import is not sufficient evidence that the installation is correct.
 - Run `TST_DP_RunAll` when the regression harness is installed. Save the workbook with its macros first, because one suite opens copies of it.
 - For UI changes or package certification, run `TST_DP_RunAll_WithUISmoke`, then show and close the form manually.
 - Verify ordinary single-cell write-back, explicit table-column fill, formula preservation, protected/array-formula behavior, and structured results.
-- With a second copy from `v1.4.0` on open, verify that each workbook shows one icon and one right-click entry, and that closing one copy leaves the other working.
+- With a second copy from `v1.4.0` or later open, verify that each workbook shows one icon and one right-click entry, and that closing one copy leaves the other working.
 - Exercise the enabled keyboard, context-menu, grid-icon, double-click, and Ribbon entry paths.
 
 ### Minimum installation evidence
@@ -335,6 +338,7 @@ Before upgrading:
 5. decide whether stored configuration or generated assets are compatible.
 
 - Stop the old provider before replacing source or an add-in.
+- Import the components that are new in the release; the table under the import list names them.
 - Replace the complete module/class/form package from one version; keep the `.frm` and `.frx` synchronized.
 - Review write-back, settings, access-path, provider-lease, and formula-preservation changes in the changelog.
 - Do not run a copy at `v1.3.0` or earlier together with a newer one.

@@ -77,7 +77,7 @@ The Git tag adds the lower-case prefix: version `1.2.3` becomes annotated tag `v
 ## ✅ Readiness review
 
 - `M_DatePicker`, the `M_DP_*` modules, the three classes and the UserForm pair match `INSTALLATION.md`; they compile without the `demo/` modules ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)).
-- Only one provider implementation is active per Excel process.
+- In the session used for certification only the copy under test is active, except in the checks that need a second copy.
 - Every planned item is merged or explicitly deferred.
 - Compatibility and migration consequences are understood.
 - Security-sensitive work has completed private handling where necessary.
