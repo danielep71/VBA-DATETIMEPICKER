@@ -27,6 +27,8 @@ Option Private Module
 ' BEHAVIOR
 '   Provides:
 '     - M_ContextMenu_Update and M_ContextMenu_EnsureForRightClick
+'     - M_ContextMenu_LeaveWindow, which takes the entry out of a window that
+'       is no longer in front
 '     - M_ContextMenu_Remove, best-effort removal of this copy's entries and
 '       of leftovers
 '     - M_ContextMenu_TryRemove, removal verified on every Cell and
@@ -39,24 +41,29 @@ Option Private Module
 '   Office CommandBars object model
 '   M_DP_MacroNames (M_GetQualifiedMacroName)
 '   M_DP_Settings (gDP_ShowRightClick, M_Settings_EnsureLoaded)
-'   M_DP_Lease (M_Lease_IsOwner, M_Lease_IsOwnToken, M_Lease_LocalOwnerId,
-'   M_Lease_MayRemove, M_Lease_ServesActiveWorkbook,
-'   M_Lease_TryReclaimVanished)
+'   M_DP_Lease (M_Lease_IsOwner, M_Lease_LocalOwnerId, M_Lease_MayRemove,
+'   M_Lease_ServesActiveWorkbook, M_Lease_TryReclaimVanished)
 '
 ' NOTES
 '   The entry runs the facade callback DP_Click. Its tag keeps the legacy
 '   VBA_DATETIMEPICKER identifier for backward compatibility
 '
 '   Excel keeps one copy of its command bars per window, and
-'   Application.CommandBars reaches those of the active window only. Every
-'   procedure here therefore acts on the menus of the active window
+'   Application.CommandBars reaches those of the active window only. A new
+'   window takes a copy of the menus in front, with the entry in them. An entry
+'   left behind stays clickable after its workbook has closed, and the click
+'   makes Excel open that file again (#356)
+'
+'   A reference to an entry works from any window. This module therefore keeps
+'   the entries it added and removes them when their window is left, so only
+'   the window in front can have one
 '
 '   Option Private Module keeps every procedure out of other VBA projects
 '   and out of the macro dialog. Procedures are Public only where another
 '   module of the project calls them
 '
 ' UPDATED
-'   2027-01-01
+'   2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -66,6 +73,11 @@ Option Private Module
     Private Const DP_CONTEXT_MENU_CAPTION As String = "Date / Time Picker"  'Context-menu caption; matches DP_MSGBOX_TITLE (#88)
     Private Const DP_CONTEXT_MENU_FACEID  As Long = 1992                    'Context-menu icon FaceId
     Private Const DP_CONTEXT_MENU_BEFORE  As Long = 1                       'Context-menu insertion position
+
+'-------------------------------------------------------------------------------
+' PRIVATE STATE
+'-------------------------------------------------------------------------------
+    Private mDP_MenuEntries               As Collection                     'Entries this copy added and has not removed yet
 
 
 '
@@ -201,8 +213,8 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '   whatever they were removed
 '
 '   Excel also keeps one copy of the menus per window, and an entry can be
-'   added or removed only in the active one. The right-click is the moment the
-'   other windows can be corrected (#14)
+'   added only in the active one. The entry is removed when its window is left
+'   (#356), so the right-click is the moment it comes back
 '
 ' INPUTS
 '   None
@@ -234,7 +246,7 @@ Public Sub M_ContextMenu_EnsureForRightClick()
 '   A copy that is not running never touches the shared menus
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -311,10 +323,12 @@ Private Sub M_ContextMenu_Add()
 '   Nothing
 '
 ' BEHAVIOR
+'   Does nothing while no window is open
+'   Takes out the entries this copy added before, in whatever window they are
 '   Adds the DatePicker right-click entry to every standard cell context menu
 '   Adds the DatePicker right-click entry to every table / list range context
 '   menu
-'   Delegates leftover removal and duplicate-control prevention to
+'   Delegates the removal of leftovers and copies to
 '   M_ContextMenu_AddToCommandBar
 '   Delegates command-bar resolution to M_ContextMenu_GetCommandBars
 '
@@ -323,6 +337,7 @@ Private Sub M_ContextMenu_Add()
 '   Preserves the original error number and description
 '
 ' DEPENDENCIES
+'   M_ContextMenu_RemoveAdded
 '   M_ContextMenu_GetCommandBars
 '   M_ContextMenu_AddToCommandBar
 '   Application.CommandBars
@@ -331,9 +346,9 @@ Private Sub M_ContextMenu_Add()
 '   M_ContextMenu_Update has checked that this copy serves the active workbook,
 '   so it is registered and has a token to put on the entry
 '
-'   Duplicate-control prevention should remain inside
-'   M_ContextMenu_AddToCommandBar because that routine owns command-bar mutation
-'   logic and entry identity checks
+'   An entry added while no window is open would be copied into every window
+'   opened later, where this copy could not follow it (#356). An add-in loaded
+'   at startup is in that state; the first right-click adds its entry
 '
 '   This routine owns only the list of supported right-click command bars
 '
@@ -346,7 +361,7 @@ Private Sub M_ContextMenu_Add()
 '   extra coverage can never make a start fail that used to succeed
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -369,6 +384,14 @@ Private Sub M_ContextMenu_Add()
         On Error GoTo ErrorHandler
     'Initialize diagnostic step
         HandlerStep = "Initialize"
+    'Leave the entry to the first right-click while no window is open
+        If Excel.Application.ActiveWindow Is Nothing Then Exit Sub
+
+'-------------------------------------------------------------------------------
+' REMOVE THE ENTRIES ADDED BEFORE
+'-------------------------------------------------------------------------------
+    'Keep one window at a time with an entry of this copy
+        M_ContextMenu_RemoveAdded
 
 '-------------------------------------------------------------------------------
 ' ADD STANDARD CELL CONTEXT MENU ENTRIES
@@ -450,35 +473,35 @@ Public Sub M_ContextMenu_Remove()
 '   Nothing
 '
 ' BEHAVIOR
-'   Visits:
+'   Deletes the entries this copy added, in whatever window they are
+'   Then visits, in the active window:
 '     - every standard cell context menu
 '     - every table / list range context menu
 '   On each one removes the entries M_Lease_MayRemove allows. The entry
 '   of another copy that is running stays
 '
 ' ERROR POLICY
-'   Delegates best-effort removal to M_ContextMenu_RemoveFromCommandBar
+'   Delegates best-effort removal to M_ContextMenu_RemoveAdded and
+'   M_ContextMenu_RemoveFromCommandBar
 '   Does not normally raise for missing, protected, or stale command-bar controls
 '
 ' DEPENDENCIES
+'   M_ContextMenu_RemoveAdded
 '   M_ContextMenu_GetCommandBars
 '   M_ContextMenu_RemoveFromCommandBar
 '   Application.CommandBars
 '
 ' NOTES
-'   Deletion should remain inside M_ContextMenu_RemoveFromCommandBar because
-'   that routine owns the command-bar mutation logic
-'
 '   This routine owns only the list of supported right-click command bars
 '
 '   Every bar sharing a supported name is cleaned, including the Page Layout
 '   "Cell" bar, so an entry added there cannot outlive teardown (#114)
 '
-'   Copies of the entry in other windows stay until the owner serves a
-'   right-click there, because only the menus of the active window are reachable
+'   A copy that Excel put into a new window is reached only while that window
+'   is active. M_ContextMenu_LeaveWindow comes here as soon as it is
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-29
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -492,11 +515,17 @@ Public Sub M_ContextMenu_Remove()
     Dim TargetBar                       As Variant                      'Current command bar
 
 '-------------------------------------------------------------------------------
+' REMOVE THE ENTRIES THIS COPY ADDED
+'-------------------------------------------------------------------------------
+    'Reach them also in a window that is not in front
+        M_ContextMenu_RemoveAdded
+
+'-------------------------------------------------------------------------------
 ' REMOVE STANDARD CELL CONTEXT MENU ENTRIES
 '-------------------------------------------------------------------------------
     'Remove from every standard cell context menu
         For Each TargetBar In M_ContextMenu_GetCommandBars(CELL_COMMAND_BAR_NAME)
-            M_ContextMenu_RemoveFromCommandBar TargetBar, False
+            M_ContextMenu_RemoveFromCommandBar TargetBar
         Next TargetBar
 
 '-------------------------------------------------------------------------------
@@ -504,7 +533,7 @@ Public Sub M_ContextMenu_Remove()
 '-------------------------------------------------------------------------------
     'Remove from every table / list range context menu
         For Each TargetBar In M_ContextMenu_GetCommandBars(LIST_RANGE_COMMAND_BAR_NAME)
-            M_ContextMenu_RemoveFromCommandBar TargetBar, False
+            M_ContextMenu_RemoveFromCommandBar TargetBar
         Next TargetBar
 
 '-------------------------------------------------------------------------------
@@ -512,6 +541,170 @@ Public Sub M_ContextMenu_Remove()
 '-------------------------------------------------------------------------------
     'Release the command-bar reference
         Set TargetBar = Nothing
+
+End Sub
+
+Public Sub M_ContextMenu_LeaveWindow()
+
+'
+'-------------------------------------------------------------------------------
+'                                LEAVE A WINDOW
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Removes the DatePicker right-click entry of this copy when its window stops
+'   being the one in front
+'
+' WHY THIS EXISTS
+'   Excel keeps one copy of the menus per window, and a new workbook takes over
+'   the menus in front. Entries stayed in those windows after the picker's
+'   workbook closed. A click then made Excel open that file again, with a
+'   security notice and an error 400 (#356)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing when this copy has no entry anywhere
+'   Otherwise calls M_ContextMenu_Remove, which deletes the entry in the window
+'   that was left and the copy in the window that came to the front
+'
+' ERROR POLICY
+'   Best-effort. Never raises: it runs from an Excel event
+'
+' DEPENDENCIES
+'   M_ContextMenu_Remove
+'   mDP_MenuEntries
+'
+' NOTES
+'   When Excel raises WindowDeactivate, Application.CommandBars already reaches
+'   the menus of the next window. The one that was left is reached only through
+'   the references kept in mDP_MenuEntries
+'
+'   The entry comes back at the next right-click
+'
+'   With Application.EnableEvents off the event does not fire. A workbook that
+'   a macro adds in that state keeps its copy of the entry until a right-click
+'   there
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_LeaveWindow"    'Current procedure name
+
+    Dim ErrorNumber             As Long          'Captured error number
+    Dim ErrorDescription        As String        'Captured error description
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Protect the calling Excel event
+        On Error GoTo ErrorHandler
+
+'-------------------------------------------------------------------------------
+' REMOVE THE ENTRY
+'-------------------------------------------------------------------------------
+    'Stop when this copy has no entry in any window
+        If mDP_MenuEntries Is Nothing Then Exit Sub
+        If mDP_MenuEntries.Count = 0 Then Exit Sub
+    'Clear the window that was left and the one that is now in front
+        M_ContextMenu_Remove
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Write the diagnostic without interrupting the event
+        Debug.Print PROC_NAME & _
+            " | Error=" & VBA.CStr(ErrorNumber) & _
+            " | " & ErrorDescription
+    'Clear the suppressed error
+        Err.Clear
+
+End Sub
+
+Private Sub M_ContextMenu_RemoveAdded()
+
+'
+'-------------------------------------------------------------------------------
+'                      REMOVE THE ENTRIES THIS COPY ADDED
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Deletes every right-click entry this copy added, in whatever window it is
+'
+' WHY THIS EXISTS
+'   Application.CommandBars reaches only the menus of the active window. The
+'   reference returned when an entry was added reaches it from any window (#356)
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Deletes each entry in mDP_MenuEntries, then empties the list
+'
+' ERROR POLICY
+'   Best-effort. Does not raise outward. An entry that is already gone is
+'   skipped: its window was closed, or other code deleted it
+'
+' DEPENDENCIES
+'   mDP_MenuEntries
+'
+' NOTES
+'   The copies Excel made for other windows are not in the list. They are
+'   removed from the active window by M_ContextMenu_RemoveFromCommandBar
+'
+'   Excel answers with error 424 for an entry whose window was closed
+'
+' Author: Daniele Penza
+' Updated: 2027-01-02
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_RemoveAdded"    'Current procedure name
+
+    Dim EntryItem               As Variant       'Entry being deleted
+
+'-------------------------------------------------------------------------------
+' DELETE THE ENTRIES
+'-------------------------------------------------------------------------------
+    'Skip an entry that is already gone
+        On Error Resume Next
+        If Not mDP_MenuEntries Is Nothing Then
+            For Each EntryItem In mDP_MenuEntries
+                EntryItem.Delete
+            Next EntryItem
+        End If
+
+'-------------------------------------------------------------------------------
+' EMPTY THE LIST
+'-------------------------------------------------------------------------------
+    'Forget the entries and release the last reference
+        Set EntryItem = Nothing
+        Set mDP_MenuEntries = New Collection
+    'Clear any suppressed deletion error
+        Err.Clear
+        On Error GoTo 0
 
 End Sub
 
@@ -813,8 +1006,8 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '
 ' WHY THIS EXISTS
 '   DatePicker right-click integration can target multiple Excel context menus.
-'   The actual command-bar mutation must remain centralized so leftover removal,
-'   duplicate detection, tagging, ownership, button placement and button
+'   The actual command-bar mutation must remain centralized so the removal of
+'   leftovers and copies, tagging, ownership, button placement and button
 '   configuration stay consistent across all supported menus
 '
 ' INPUTS
@@ -825,11 +1018,10 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '   Nothing
 '
 ' BEHAVIOR
-'   Exits when no command bar is supplied. Removes entries that belong to no
-'   running copy, then exits when this copy's own entry is already present,
-'   after pointing it at the current workbook name.
-'   Otherwise adds a temporary command-bar button and configures its action,
-'   icon, caption, tag, owner token and grouping
+'   Exits when no command bar is supplied. Removes this copy's entries and
+'   those that belong to no running copy. Then adds a temporary command-bar
+'   button, remembers it in mDP_MenuEntries and configures its action, icon,
+'   caption, tag, owner token and grouping
 '
 ' ERROR POLICY
 '   Raises unexpected command-bar mutation failures back to the caller with this
@@ -837,12 +1029,12 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '
 ' DEPENDENCIES
 '   M_ContextMenu_RemoveFromCommandBar
-'   M_ContextMenu_KeepOwnEntry
 '   M_Lease_LocalOwnerId
 '   M_GetQualifiedMacroName
 '   CommandBar.Controls.Add
 '   CommandBarButton
 '   msoControlButton
+'   mDP_MenuEntries
 '   DP_CONTEXT_MENU_BEFORE
 '   DP_CONTEXT_MENU_FACEID
 '   DP_CONTEXT_MENU_CAPTION
@@ -852,8 +1044,10 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 ' NOTES
 '   The caller has verified that this project owns the runtime lease
 '
-'   A leftover is removed rather than reused: its action names the workbook
-'   that added it, which can be closed or can no longer own the runtime
+'   An entry already there is replaced, not reused. The action of a leftover
+'   names a workbook that can be closed, the one of an own entry names this
+'   workbook before a Save As, and a copy that Excel made for a new window is
+'   not in mDP_MenuEntries
 '
 '   The control is added as Temporary so Excel does not persist it permanently
 '   into the command-bar customization layer
@@ -862,7 +1056,7 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
 '   Together they are the identifier used later for cleanup
 '
 ' Author: Daniele Penza
-' Updated: 2027-01-01
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -887,12 +1081,10 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
         If TargetCommandBar Is Nothing Then Exit Sub
 
 '-------------------------------------------------------------------------------
-' RECLAIM LEFTOVERS AND AVOID A DUPLICATE
+' REMOVE WHAT IS ALREADY THERE
 '-------------------------------------------------------------------------------
-    'Remove entries of copies that are no longer running, keeping this copy's own
-        M_ContextMenu_RemoveFromCommandBar TargetCommandBar, True
-    'Exit when this copy's own entry is already present, with its action updated
-        If M_ContextMenu_KeepOwnEntry(TargetCommandBar) Then Exit Sub
+    'Remove this copy's entry and those of copies that are no longer running
+        M_ContextMenu_RemoveFromCommandBar TargetCommandBar
 
 '-------------------------------------------------------------------------------
 ' ADD BUTTON
@@ -902,6 +1094,8 @@ Private Sub M_ContextMenu_AddToCommandBar(ByVal TargetCommandBar As CommandBar)
             Type:=msoControlButton, _
             Before:=DP_CONTEXT_MENU_BEFORE, _
             Temporary:=True)
+    'Remember it, to reach it from another window
+        mDP_MenuEntries.Add ButtonControl
 
 '-------------------------------------------------------------------------------
 ' CONFIGURE BUTTON
@@ -939,9 +1133,8 @@ ErrorHandler:
 
 End Sub
 
-Private Sub M_ContextMenu_RemoveFromCommandBar( _
-    ByVal TargetCommandBar As CommandBar, _
-    ByVal KeepOwnEntry As Boolean)
+Private Sub M_ContextMenu_RemoveFromCommandBar(ByVal TargetCommandBar As CommandBar)
+
 '
 '-------------------------------------------------------------------------------
 '                            REMOVE FROM COMMAND BAR
@@ -959,9 +1152,6 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
 '   TargetCommandBar
 '     CommandBar object to clean
 '
-'   KeepOwnEntry
-'     True to remove leftovers only and keep the entry of this copy
-'
 ' RETURNS
 '   Nothing
 '
@@ -970,8 +1160,7 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
 '   Reads the command-bar control count defensively
 '   Exits safely when command-bar controls cannot be inspected
 '   Scans the command-bar controls backwards
-'   Deletes every DatePicker entry that M_Lease_MayRemove allows, except
-'   this copy's own entry when KeepOwnEntry is True
+'   Deletes every DatePicker entry that M_Lease_MayRemove allows
 '
 ' ERROR POLICY
 '   Best-effort cleanup
@@ -985,7 +1174,6 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
 '   CommandBar
 '   CommandBarControl
 '   M_ContextMenu_TryReadEntry
-'   M_Lease_IsOwnToken
 '   M_Lease_MayRemove
 '
 ' NOTES
@@ -996,7 +1184,7 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
 '   change with localization or UI wording
 '
 ' Author: Daniele Penza
-' Updated: 2026-12-30
+' Updated: 2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1060,9 +1248,6 @@ Private Sub M_ContextMenu_RemoveFromCommandBar( _
             RemoveEntry = False
             If M_ContextMenu_TryReadEntry(ControlItem, EntryToken) Then
                 RemoveEntry = M_Lease_MayRemove(EntryToken)
-                If KeepOwnEntry Then
-                    If M_Lease_IsOwnToken(EntryToken) Then RemoveEntry = False
-                End If
             End If
             'Delete the entry
             If RemoveEntry Then
@@ -1099,128 +1284,6 @@ ExitProcedure:
         On Error GoTo 0
 
 End Sub
-
-Private Function M_ContextMenu_KeepOwnEntry(ByVal TargetCommandBar As CommandBar) As Boolean
-
-'
-'-------------------------------------------------------------------------------
-'                          KEEP THIS COPY'S OWN ENTRY
-'-------------------------------------------------------------------------------
-' PURPOSE
-'   Returns whether one Excel command bar already contains the DatePicker entry
-'   that this copy added, and points that entry at this copy's workbook
-'
-' WHY THIS EXISTS
-'   DatePicker right-click menu integration must avoid duplicate controls when
-'   menus are refreshed, settings are reapplied, workbooks are activated, or the
-'   runtime is repaired. The entry of another copy does not count: its action
-'   opens that copy, not this one (#14)
-'
-'   The action holds the workbook name. After a Save As under another name the
-'   old action would make Excel open the old file, and start a second copy in it
-'
-' INPUTS
-'   TargetCommandBar
-'     CommandBar object to inspect
-'
-' RETURNS
-'   True when a DatePicker entry with this copy's owner token is found
-'   False when no matching control is found or the command bar cannot be scanned
-'
-' BEHAVIOR
-'   Exits safely when no command bar is supplied, then scans the controls and
-'   returns True at the first entry that carries this copy's token. Writes its
-'   action only when it is another one
-'
-' ERROR POLICY
-'   Safe-default predicate
-'
-'   An unexpected error is written to the Immediate Window. The result stays
-'   True when the entry was found and only its action could not be written, so
-'   no second entry is added beside it
-'
-' DEPENDENCIES
-'   CommandBar
-'   CommandBarControl
-'   M_ContextMenu_TryReadEntry
-'   M_Lease_IsOwnToken
-'   M_GetQualifiedMacroName
-'   DP_Click
-'
-' NOTES
-'   The caller has already removed leftovers
-'
-' Author: Daniele Penza
-' Updated: 2027-01-01
-'-------------------------------------------------------------------------------
-
-'-------------------------------------------------------------------------------
-' DECLARE
-'-------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_DP_ContextMenu.M_ContextMenu_KeepOwnEntry"   'Current procedure name
-
-    Dim ControlItem             As CommandBarControl    'CommandBar control being inspected
-    Dim EntryToken              As String               'Owner token of the current entry
-    Dim ActionName              As String               'Action that opens this copy
-    Dim ErrorNumber             As Long                 'Captured runtime error number
-    Dim ErrorDescription        As String               'Captured runtime error description
-
-'-------------------------------------------------------------------------------
-' INITIALIZE
-'-------------------------------------------------------------------------------
-    'Set safe default
-        M_ContextMenu_KeepOwnEntry = False
-    'Enable safe-default error handling
-        On Error GoTo ErrorHandler
-
-'-------------------------------------------------------------------------------
-' VALIDATE INPUT
-'-------------------------------------------------------------------------------
-    'Exit when no command bar is supplied
-        If TargetCommandBar Is Nothing Then Exit Function
-
-'-------------------------------------------------------------------------------
-' SCAN COMMAND-BAR CONTROLS
-'-------------------------------------------------------------------------------
-    'Name the action with the current workbook name
-        ActionName = M_GetQualifiedMacroName("DP_Click")
-    'Stop at the first entry that carries this copy's token
-        For Each ControlItem In TargetCommandBar.Controls
-            If M_ContextMenu_TryReadEntry(ControlItem, EntryToken) Then
-                If M_Lease_IsOwnToken(EntryToken) Then
-                    M_ContextMenu_KeepOwnEntry = True
-                    If ControlItem.OnAction <> ActionName Then ControlItem.OnAction = ActionName
-                    Exit For
-                End If
-            End If
-        Next ControlItem
-
-'-------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'-------------------------------------------------------------------------------
-    'Release object reference
-        Set ControlItem = Nothing
-    'Exit before the error handler
-        Exit Function
-
-'-------------------------------------------------------------------------------
-' ERROR HANDLER
-'-------------------------------------------------------------------------------
-ErrorHandler:
-    'Capture the error number
-        ErrorNumber = Err.Number
-    'Capture the error description
-        ErrorDescription = Err.Description
-    'Release object reference
-        Set ControlItem = Nothing
-    'Write diagnostics without interrupting context-menu synchronization
-        Debug.Print PROC_NAME & _
-            " | Error=" & VBA.CStr(ErrorNumber) & _
-            " | " & ErrorDescription
-    'Clear the suppressed predicate error
-        Err.Clear
-
-End Function
 
 '
 '-------------------------------------------------------------------------------

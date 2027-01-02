@@ -215,9 +215,7 @@ Use only the categories needed by a release.
   tagged entry, and an entry left by a closed or reset copy kept the running
   copy from adding its own, so a click still called the copy that had left it.
   Such a leftover is now replaced at start and at right-click. A right-click also
-  clears the entry when the setting is off, which corrects windows that were
-  not active when it was turned off: Excel keeps one set of menus per window
-  and only the active one can be changed. `M_ContextMenu_Update` adds nothing
+  clears the entry when the setting is off. `M_ContextMenu_Update` adds nothing
   in a copy that does not serve the active workbook. This is step 3 of the
   [coexistence design](docs/PROVIDER_COEXISTENCE_DESIGN.md). The
   `ContextMenuResync` suite covers both sides of the rule.
@@ -277,6 +275,17 @@ Use only the categories needed by a release.
   already in the menu was kept as it was, so after **Save As** under another name
   it still named the old file. The next right-click now corrects it. The
   `ContextMenuResync` suite covers it with an entry that has another action.
+- No right-click entry stays in the other open workbooks when the DatePicker
+  closes ([#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356)). Excel keeps
+  one set of menus per window and gives a new workbook a copy of the ones in
+  front, so after `Ctrl + N` the new workbook had the entry too. Only the window
+  in front was cleaned at the end. Clicking an entry left behind made Excel open
+  the closed file again, with a notice about links and an error `400`. The entry
+  is now removed from a window as soon as you leave it, and a right-click adds it
+  again. An add-in loaded while no workbook is open adds its entry at the first
+  right-click. One case remains: a workbook that a macro adds while
+  `Application.EnableEvents` is off keeps its copy until a right-click there. The
+  `ContextMenuResync` suite checks it with real windows and the real event.
 - A copy that finds its provider lease gone and claims it again keeps its owner
   token ([#14](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/14)).
   Before, it took a new one. Excel keeps the lease per window, so after a

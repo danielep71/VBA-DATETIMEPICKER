@@ -16,6 +16,10 @@ objects turned out to belong to one workbook window, so the registry moved
 from a command bar to the Excel process (D1), and the context-menu rules are
 stated per window (D7).
 
+**Revised on 2027-01-02** ([#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356)):
+a provider removes its context-menu entry when the window is left, so no copy
+stays in other windows (D7, W1 to W4).
+
 This document fixed the ownership and arbitration model before any code was
 written, as #14 requires. Each decision names the source it replaces and the
 measured fact it rests on, and says how it was delivered. The
@@ -266,6 +270,7 @@ events below it brings its own registrations in line with D4:
 | Workbook activation; save of its own host | Full reconciliation |
 | Selection change | Dead entries are removed; then the same, only when the registry text differs from the one seen last |
 | Right-click | The context-menu entry of the active window (D7) |
+| Window deactivation | The provider's context-menu entry is removed (D7) |
 | Double-click ([#99](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/99)) | None. The provider that serves the workbook opens its picker if its own setting allows it; the others leave the event alone |
 | Its own start, repair and settings changes | Its registrations, as before |
 
@@ -275,8 +280,8 @@ serve the active workbook, it also deletes its grid icon, because a hidden icon
 would still hold the icon name on that sheet. It never touches another provider's
 registrations, except the shortcut key as D5 states.
 
-The context menu is not part of it. The menus of a window are reachable only while
-the window is active, and the right-click is the moment that counts.
+The context menu is not part of it. An entry can be added only while its window is
+active, and the right-click is the moment that counts.
 
 A provider that starts while another one shows its icon can need one more
 selection: the icon already on the sheet goes at the other provider's next event.
@@ -301,17 +306,22 @@ not a selection, so it is no reference here; the run without a provider is.
 The legacy tag `VBA_DATETIMEPICKER` stays. Each entry also carries its
 provider's token in `Parameter`.
 
-Every rule below acts on the **active window's** `Cell` and
-`List Range Popup` menus, because that is all `Application.CommandBars`
-reaches. An entry exists in the window where it was added and in every window
-created afterwards, each with its own copy; deleting it in one window leaves
-the others as they were (F1 and F2).
+`Application.CommandBars` reaches only the **active window's** `Cell` and
+`List Range Popup` menus. An entry exists in the window where it was added, and
+a window created while that one is in front gets its own copy; deleting it in one
+window leaves the others as they were (F1, F2 and W2). The reference returned
+when an entry was added keeps working from any window (W3).
 
 - A provider adds, finds and removes only the entry with its own token.
+- It keeps a reference to the entries it added. When a window is left it deletes
+  them through the references, and deletes the copy in the window that came to
+  the front. At most one window has an entry of a provider.
+- It adds no entry while no window is open. Every window opened later would get a
+  copy (F3). The first right-click adds it.
 - At right-click the serving provider ensures its entry in the window that is
   right-clicked and the others remove theirs from it, so one entry is shown.
-  This is the moment the menu is built, so it is correct whatever copies other
-  windows hold.
+  This is the moment the menu is built. An entry of its own that is already there
+  is replaced, so that its reference is known.
 - An entry whose token belongs to a dead entry, to no entry, or that has no
   token, is reclaimable in the window where it is found, by any provider. An
   entry without a token can only be a leftover of a legacy provider.
@@ -319,13 +329,17 @@ the others as they were (F1 and F2).
   can be visible until it is entered again. That state is accepted and
   documented; both entries work.
 
-**Known limit: copies in other windows.** A provider that stops or closes can
-remove its entry only from the active window. Its copies in the other windows
-stay until a provider serves a right-click there and reclaims them, or until
-Excel closes. When no provider is left, a stale copy remains clickable. This
-follows from how Excel keeps command bars and is not introduced by
-coexistence; whether `v1.3.0` shows it is to be checked on the product and
-tracked in its own issue.
+**Copies in other windows.** Until [#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356) a
+provider that stopped could remove its entry only from the active window. Copies
+in other windows stayed clickable, and a click after the workbook had closed made
+Excel open it again. `v1.3.0` shows this after `Ctrl + N`. The references remove
+the cause. Two cases remain, because no event is raised or no reference is left:
+
+- a workbook added while `Application.EnableEvents` is off keeps its copy;
+- after a VBA reset the references are gone, and the entry in a window that is not
+  active stays.
+
+Both stay until a right-click in that window, or until Excel closes.
 
 Delivered with step 3 under exclusive admission, and with step 5b for several
 providers. The rule on removal is in one place for the menu, the icons and the
@@ -339,8 +353,8 @@ shortcut, `M_Lease_MayRemove`:
 - with an unverifiable registry it removes nothing else.
 
 At right-click the serving provider applies its setting to that window: enabled,
-it replaces leftovers with its entry, and points an entry it already has at the
-current name of its workbook, which a Save As changes; disabled, it clears its entry. The
+it replaces leftovers and its own entry with a new one, which names its workbook
+as it is called now, also after a Save As; disabled, it clears its entry. The
 `ContextMenuResync` and `ProviderCoexistence` suites represent the other copy by
 its token and its entries.
 
@@ -498,13 +512,21 @@ Facts the probes added:
 | F3 | Objects created while no window was visible were found from the windows shown or created afterwards. | #113 |
 | R2 | One environment variable of the process was written by two projects and read by a third, each with a different workbook active. `VBA.Environ$` does not return it. | D1 |
 
+The probes of [#356](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/356) added, on
+2027-01-02 in Excel 16.0 build 20625:
+
+| # | Fact | Decision |
+| --- | --- | --- |
+| W1 | When Excel raises `WindowDeactivate` and `WorkbookDeactivate`, `Application.CommandBars` already reaches the menus of the next window. The entry in the window that was left cannot be found any more. | D7 |
+| W2 | A new workbook or a second window of the same workbook takes its copy from the window that was in front, both with `Workbooks.Add` and with Excel's own **New** command. The copy is there before the first event. | D7 |
+| W3 | A reference to an entry can be read and deleted while another window is active. Once its window or workbook is closed, it raises error 424 and does no harm. | D7 |
+| W4 | One pass over the menus of a window takes about 1.2 ms. | D7 |
+
 F1 to F3 are a likely cause of #113, where the lease bar and the right-click
 entry were found missing and the actor stayed unknown. That link is not
 verified on the product.
 
-Not measured: where a new window takes its copies from when the window active
-at that moment does not hold them, and P1 on 32-bit Office. D11 keeps its
-fallback for the second; D7 and D12 do not depend on the first.
+Not measured: P1 on 32-bit Office. D11 keeps its fallback for it.
 
 ## 6. Delivery plan
 
