@@ -164,13 +164,27 @@ Use only the categories needed by a release.
   workbook answers. The new `DoubleClick` suite checks the rules; Excel raises
   the event only for a real double-click, so the event itself is a manual check.
 
+- Every command of the picker has a key
+  ([#29](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/29)). Before,
+  `M` and `Y` opened the month and the year view, but only the mouse could choose
+  in them, and the settings needed the mouse throughout. Now the arrows and
+  `Enter` or `Space` choose a month or a year, `PageUp` and `PageDown` move by
+  twelve years, and `S` opens the settings, where `Tab` moves between the
+  controls, `Space` toggles, `Ctrl + PageUp` / `Ctrl + PageDown` change tab,
+  `Enter` saves and `Esc` closes. The keys also work after a click on a check box,
+  which used to take them away from the picker. The new
+  [accessibility page](docs/ACCESSIBILITY.md) lists the keys, the focus order,
+  the contrast of the colors, the limits with screen readers and the checks made
+  by hand. **Upgrade:** import the new class
+  `src/classes/cDatePickerKeyHook.cls` together with the other source files.
+
 - Each release publishes a starter workbook,
   `DATETIMEPICKER-starter-vX.Y.Z.xlsm`, next to the add-in and the demo
   ([#338](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/338)): a clean
   macro-enabled workbook with every runtime component, the documented
   `ThisWorkbook` start and stop code and one **Start here** sheet. Open it,
   select a date cell and the picker is there; build your own application in it
-  instead of importing twenty-eight components by hand. It has no demo, no test
+  instead of importing twenty-nine components by hand. It has no demo, no test
   module and no Ribbon group. `tools/Build-Starter.cmd` builds it from the same
   commit as the other packages and checks that the picker starts with the
   workbook, opens and closes, and leaves nothing registered in Excel when the
@@ -250,6 +264,16 @@ Use only the categories needed by a release.
 
 ### Fixed
 
+- The picker stays readable in a dark Windows High Contrast theme
+  ([#29](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/29)). The day
+  numbers, the footer, the month and year views and the settings took their text
+  color from Windows while their background was always white, so the text turned
+  white on white. In such a theme Excel also fills transparent labels with their
+  background color, which was white, so the header arrows, the year, the weekday
+  names and the selected day disappeared. The text is now black in every theme
+  and each label has the color of what it covers; in a normal theme nothing
+  changes. The days outside the month are slightly darker, for a contrast of at
+  least 4.5 : 1.
 - The cover of the demo workbook fills the window
   ([#368](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/368)). Before,
   a grey area stayed beside it on a window wider than the cover, with or without

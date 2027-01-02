@@ -95,15 +95,17 @@ or copied workbooks.
 | 25 | `src/modules/M_DP_SettingsPanel.bas` | `M_DP_SettingsPanel` | Private: settings-panel save and integration refresh |
 | 26 | `src/classes/cDatePickerManager.cls` | `cDatePickerManager` | Application-level Excel event orchestration |
 | 27 | `src/classes/cDatePickerLabelHook.cls` | `cDatePickerLabelHook` | Runtime MSForms label-event routing |
-| 28 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Date / Time Picker UI and resources |
+| 28 | `src/classes/cDatePickerKeyHook.cls` | `cDatePickerKeyHook` | Sends the keys pressed in a settings control or a panel to the form |
+| 29 | `src/forms/UF_DatePicker.frm` with adjacent `.frx` | `UF_DatePicker` | Date / Time Picker UI and resources |
 
 Import all twenty-five modules. `M_DatePicker` delegates to the private `M_DP_*`
 modules, which call one another without cycles, so none of them compiles
 without the others.
 An upgrade from a release before `v1.3.0` replaces `M_DatePicker` and adds the
-twenty-four `M_DP_*` modules; nothing else changes for host code.
+twenty-four `M_DP_*` modules; an upgrade from a release before `v1.4.0` also adds
+the class `cDatePickerKeyHook`. Nothing else changes for host code.
 
-Additional source. None of it is needed to compile the twenty-eight `src/`
+Additional source. None of it is needed to compile the twenty-nine `src/`
 components above:
 
 | Source | Purpose |
@@ -117,7 +119,7 @@ components above:
 | `demo/test/M_DEMO_TEST.bas` | Demo regression suites (`DemoFastMode`, `DemoBuilder`). Optional: import it with the harness and the six `demo/` modules to test the demo too |
 
 > [!IMPORTANT]
-> The twenty-eight `src/` components above compile on their own. The Ribbon
+> The twenty-nine `src/` components above compile on their own. The Ribbon
 > **Demo** command reaches the demo package only by name, through
 > `Application.Run` on `DP_Demo_IsInstalled` and `DP_Demo_EnsureDemoSheet`
 > ([#86](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/86)). Without
@@ -155,7 +157,7 @@ components above:
 ## 🚀 Fresh installation
 
 1. Back up the macro-enabled destination workbook and stop any existing DatePicker runtime.
-2. Import the standard module, both classes, and the UserForm in the listed order. Keep `UF_DatePicker.frx` beside the `.frm`; do not import it separately.
+2. Import the standard module, the three classes, and the UserForm in the listed order. Keep `UF_DatePicker.frx` beside the `.frm`; do not import it separately.
    Import `demo/M_DP_DEMO.bas` and the five `demo/M_DEMO_*.bas` builder
    modules as well only if the workbook should offer the Ribbon **Demo**
    command.
@@ -188,7 +190,7 @@ are part of a reproducible source installation.
 
 From `v1.4.0` each release publishes `DATETIMEPICKER-starter-vX.Y.Z.xlsm`
 ([#338](https://github.com/danielep71/VBA-DATETIMEPICKER/issues/338)), a clean workbook that already
-contains the twenty-eight `src/` components and the `ThisWorkbook` code. Use it
+contains the twenty-nine `src/` components and the `ThisWorkbook` code. Use it
 to begin a new workbook; to add the picker to an existing one, import the source
 as above.
 

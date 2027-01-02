@@ -249,14 +249,30 @@ your keys go to the worksheet instead.
 | `Enter` or `Space` | Write the highlighted date |
 | `M` | Open the month view |
 | `Y` | Open the year view |
+| `S` | Open the settings |
 | `T` | Write today's date |
 | `N` | Write today's date and the current time |
 | `Esc` | Close the month view, year view or settings; otherwise close the picker |
 
-`M`, `Y`, `T` and `N` do nothing while you hold `Ctrl` or `Alt`.
+`M`, `Y`, `S`, `T` and `N` do nothing while you hold `Ctrl` or `Alt`.
 
-While the month view, year view or settings panel is open, `Esc` is the only key
-that works. Press it to go back to the day view.
+In the **month view** and the **year view**, the arrows move the highlight and
+`Enter` or `Space` chooses. In the year view `PageUp` and `PageDown` move by twelve
+years.
+
+In the **settings**:
+
+| Key | Action |
+|---|---|
+| `Tab` / `Shift + Tab` | Next / previous setting |
+| `Space` | Turn the check box on or off |
+| `↑` / `↓` | Change the first day of the week, when its list has the focus |
+| `Ctrl + PageUp` / `Ctrl + PageDown` | Previous / next tab |
+| `Enter` | Save |
+| `Esc` | Go back to the day view without saving |
+
+The picker stays readable in Windows High Contrast, where it keeps its own
+colors. It does not work with a screen reader: type the date in the cell instead.
 
 ### Closing the picker
 

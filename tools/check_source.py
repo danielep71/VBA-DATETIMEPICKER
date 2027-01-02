@@ -32,8 +32,8 @@ REQUIRED = {
     "src/modules/M_DP_FormLayout.bas",
     "src/modules/M_DP_SettingsPanel.bas",
     "src/classes/cDatePickerManager.cls",
-    "src/classes/cDatePickerLabelHook.cls", "src/forms/UF_DatePicker.frm",
-    "src/forms/UF_DatePicker.frx", "src/ribbon/customUI.xml",
+    "src/classes/cDatePickerLabelHook.cls", "src/classes/cDatePickerKeyHook.cls",
+    "src/forms/UF_DatePicker.frm", "src/forms/UF_DatePicker.frx", "src/ribbon/customUI.xml",
     "test/M_cDP_Test.bas", "test/M_cDP_TestSupport.bas",
     "test/M_cDP_TestSettings.bas", "test/M_cDP_TestUI.bas",
     "test/M_cDP_TestWriteBack.bas", "test/M_cDP_TestRuntime.bas",
@@ -193,6 +193,7 @@ def harness_layout_findings(texts: dict[str, str]) -> list[str]:
 
 
 LABEL_HOOK = "src/classes/cDatePickerLabelHook.cls"
+KEY_HOOK = "src/classes/cDatePickerKeyHook.cls"
 LABEL_FORM = "src/forms/UF_DatePicker.frm"
 LABEL_BRIDGE = "src/modules/M_DP_FormBridge.bas"
 
@@ -282,6 +283,24 @@ def label_hook_binding_findings(texts: dict[str, str]) -> list[str]:
         if action and action.group(1) and action.group(1).upper() not in allowed:
             findings.append(f"{LABEL_FORM}:{number}: hook action {action.group(1)} is not in the registry")
     findings.extend(unstored_hook_findings(form))
+    return findings
+
+
+def key_hook_binding_findings(texts: dict[str, str]) -> list[str]:
+    """The form must declare the member the key hook calls late-bound (#29)."""
+    if not all(p in texts for p in (KEY_HOOK, LABEL_FORM)):
+        return []
+    calls = re.findall(r"RoutedOwnerForm\.(\w+)\(([^)]*)\)", "\n".join(
+        strip_vba(line) for line in texts[KEY_HOOK].splitlines()))
+    if not calls:
+        return [f"{KEY_HOOK}: no call to the owner form was found"]
+    findings = []
+    for member, arguments in calls:
+        declared = re.search(rf"^Public\s+Function\s+{re.escape(member)}\s*\((.*?)\)\s+As\s+Boolean\b",
+                             texts[LABEL_FORM].replace("\r\n", "\n"), re.M | re.S | re.I)
+        if not declared or declared.group(1).count(",") != arguments.count(","):
+            findings.append(f"{LABEL_FORM}: the key member {member} must be a Public Function "
+                            f"As Boolean with {arguments.count(',') + 1} parameters")
     return findings
 
 
@@ -1188,6 +1207,8 @@ def run_check(root: Path) -> dict[str, Any]:
     findings.extend(demo_builder_findings(
         {p: (root / p).read_bytes().decode("cp1252") for p in paths}))
     findings.extend(label_hook_binding_findings(
+        {p: (root / p).read_bytes().decode("cp1252") for p in paths}))
+    findings.extend(key_hook_binding_findings(
         {p: (root / p).read_bytes().decode("cp1252") for p in paths}))
     findings.extend(harness_layout_findings(
         {p: (root / p).read_bytes().decode("cp1252") for p in paths if p.startswith(("test/", "demo/test/"))}))

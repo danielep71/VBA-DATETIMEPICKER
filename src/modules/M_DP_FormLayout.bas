@@ -44,7 +44,7 @@ Option Private Module
 '   their constants in UF_DatePicker, next to the controls they style
 '
 ' UPDATED
-'   2026-12-05
+'   2027-01-02
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -64,6 +64,7 @@ Option Private Module
 
     'Picker panel
     Public Const DP_PICKER_ITEM_COUNT              As Long = 12             'Month / year picker item count
+    Public Const DP_PICKER_ITEMS_PER_ROW           As Long = 3              'Month / year picker items per row
 
     'Day text labels
     Public Const DP_DAY_LABEL_WIDTH                As Single = 18           'Day text label width
