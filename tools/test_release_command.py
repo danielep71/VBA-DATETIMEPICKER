@@ -125,9 +125,17 @@ class ReleaseScriptTests(unittest.TestCase):
                 self.assertIn(f'"{option}"', call)
 
     def test_the_starter_is_assembled_copied_and_published(self) -> None:
-        # #338: optional for the assembler, which still builds earlier versions; required here.
-        for needle in ('"--starter-build", $folders.starter_build,', "@($starterPath, $starterName))",
-                       "(Join-Path $assetsDir $starterName), $pdfPath,",
+        # #338: only from the version the validator requires it, in every step that handles it.
+        since = ".".join(str(part) for part in check_release.STARTER_SINCE)
+        for needle in (f'$starterSince = [version]"{since}"',
+                       "$publishStarter = ($version -match '^\\d+\\.\\d+\\.\\d+$' "
+                       "-and [version]$version -ge $starterSince)",
+                       "$buildStarter = ($publishStarter -or $Rehearse)",
+                       'if ($publishStarter) { $assemble += @("--starter-build", $folders.starter_build) }',
+                       "if ($publishStarter) { $packages += , @($starterPath, $starterName) }",
+                       "if ($publishStarter) { $assets += Join-Path $assetsDir $starterName }",
+                       '        if ($buildStarter) {\n'
+                       '            if ((Invoke-ToolScript "Build-Addin.ps1" @("-Starter", ',
                        "4 = @($folders.addin_build, $folders.demo_build, $folders.starter_build)"):
             with self.subTest(text=needle):
                 self.assertEqual(self.code.count(needle), 1)

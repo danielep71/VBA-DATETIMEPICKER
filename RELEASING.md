@@ -119,7 +119,8 @@ It stops at the first failure and runs, in order:
 3. both source runs, `tools/Certify-Excel.ps1` standard and `-WithUISmoke`
    (section 6);
 4. the add-in, demo and starter builds with the release file names; they ask
-   nothing and check each reopened package by automation (section 7, step 9);
+   nothing and check each reopened package by automation (section 7, step 9).
+   A version before 1.4.0 publishes no starter workbook;
 5. both packs inside the add-in and the demo workbook, `Certify-Excel.ps1
    -Package` (section 7, step 10). The starter workbook carries no regression
    harness;
