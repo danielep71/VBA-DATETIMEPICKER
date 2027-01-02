@@ -161,9 +161,6 @@ $xlOpenXMLAddIn = 55
 $xlOpenXMLWorkbookMacroEnabled = 52
 $xlSheetVeryHidden = 2
 $xlLeft = -4131
-$xlYearCode = 19
-$xlMonthCode = 20
-$xlDayCode = 21
 $msoAutomationSecurityLow = 1
 $demoSheetName = "DATE PICKER DEMO"
 $startSheetName = "Start"
@@ -459,22 +456,22 @@ function Write-StarterSheet {
         $Sheet.Cells.Item($row, 2).Font.Bold = $true
     }
     $Sheet.Cells.Item(2, 2).Font.Size = 16
-    # The letters of a date format depend on the regional settings (Italian uses
-    # a and g for year and day), and "yyyy-mm-dd" is not understood everywhere.
-    # Excel is asked for its letters, and the format is tried on a known date
-    # before the cell is left empty. The file stores a language-neutral format.
+    # Excel gives a General cell a date format when a date is entered as text,
+    # and keeps it when the cell is cleared. No format or formula text is
+    # passed: both can depend on the regional settings ("yyyy-mm-dd" is not
+    # understood with Italian ones).
+    Write-Session "Writing the date cell"
     $dateCell = $Sheet.Cells.Item(7, 2)
-    $letters = @($script:xlYearCode, $script:xlMonthCode, $script:xlDayCode |
-        ForEach-Object { [string]$Sheet.Application.International($_) })
-    $dateFormat = ($letters[0] * 4) + "-" + ($letters[1] * 2) + "-" + ($letters[2] * 2)
-    $dateCell.NumberFormatLocal = $dateFormat
-    $dateCell.Value2 = 46023
-    if ([string]$dateCell.Text -ne "2026-01-01") {
-        throw "The date cell of '$($script:starterSheetName)' shows '$($dateCell.Text)' for 2026-01-01 with the format '$dateFormat'"
+    $dateCell.Value2 = "2026-01-01"
+    $stored = $dateCell.Value2
+    $shown = [string]$dateCell.Text
+    if ($stored -isnot [double] -or $stored -ne 46023 -or $shown -eq "46023") {
+        throw "The date cell of '$($script:starterSheetName)' holds '$stored' and shows '$shown' for 2026-01-01: Excel did not read a date"
     }
     [void]$dateCell.ClearContents()
     $dateCell.HorizontalAlignment = $script:xlLeft
     $dateCell.Interior.Color = 0xCCF2FF
+    Write-Session "Writing the documentation links"
     $links = @(
         @(19, "User manual", "/blob/main/docs/USER_MANUAL.md"),
         @(20, "VBA reference and integration guide", "/blob/main/README.md"),
